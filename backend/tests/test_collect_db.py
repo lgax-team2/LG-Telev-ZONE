@@ -46,6 +46,14 @@ def test_raw_same_source_and_date_is_overwritten(collect):
     assert load_raw(collect, "uplus", "2026-12-09") is None
 
 
+def test_raw_overwrite_updates_fetched_at(collect):
+    first, second = datetime(2026, 12, 1, 4, 0), datetime(2026, 12, 2, 4, 0)
+    save_raw(collect, "uplus", "2026-12-03", {"v": 1}, fetched_at=first)
+    save_raw(collect, "uplus", "2026-12-03", {"v": 2}, fetched_at=second)
+    row = collect.scalars(select(RawResponse)).one()
+    assert (row.payload, row.fetched_at) == ({"v": 2}, second)
+
+
 def test_series_upsert_by_series_key(collect):
     upsert(
         collect,

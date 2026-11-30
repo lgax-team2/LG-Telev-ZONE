@@ -5,7 +5,7 @@
 - 둘 다 실패한 날은 가장 최근 저장본으로 진행한다 (pipeline.py).
 """
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,12 +24,25 @@ def save_raw(
     payload: dict[str, Any],
     kind: str = "schedule",
     run_id: int | None = None,
+    fetched_at: datetime | None = None,
 ) -> None:
-    """원본 하나를 저장한다 (덮어쓰기). 편성표는 key = 날짜 YYYY-MM-DD."""
+    """원본 하나를 저장한다 (덮어쓰기). 편성표는 key = 날짜 YYYY-MM-DD.
+
+    다시 받아 덮어쓸 때도 fetched_at 을 새 수집 시각으로 바꾼다 (안 주면 지금 시각).
+    """
     upsert(
         session,
         RawResponse,
-        [{"source": source, "kind": kind, "key": key, "payload": payload, "run_id": run_id}],
+        [
+            {
+                "source": source,
+                "kind": kind,
+                "key": key,
+                "payload": payload,
+                "run_id": run_id,
+                "fetched_at": fetched_at or datetime.now(),
+            }
+        ],
         keys=["source", "kind", "key"],
     )
 
