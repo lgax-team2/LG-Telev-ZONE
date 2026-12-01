@@ -167,19 +167,35 @@ def _join(inner: str, outer: str) -> str:
     return f"{inner} / {outer}" if outer else inner
 
 
-def _strip_flag_labels(t: str, out: CleanTitle) -> str:
-    while (m := _LEAD_LABEL.match(t)) and m.group(1).strip() in FLAG_LABELS:
-        out.labels.append(m.group(1).strip())
+def _strip_lead_marks(t: str, out: CleanTitle) -> str:
+    """앞의 (생)·(재) 표시와 목록에 있는 [꼬리표]를 순서 상관없이 뗀다."""
+    while True:
+        if m := _LEAD_PAREN_TAG.match(t):
+            if m.group(1) == "재":
+                out.rerun = True
+            else:
+                out.tags.append(m.group(1))
+        elif (m := _LEAD_LABEL.match(t)) and m.group(1).strip() in FLAG_LABELS:
+            out.labels.append(m.group(1).strip())
+        else:
+            return t
         t = m.group(2)
-    return t
+
+
+_ONLY_LABELS = re.compile(r"^\s*(?:\[[^\[\]]+\]\s*)*$")
+
+
+def _has_core(prefix: str) -> bool:
+    """끝 괄호를 떼고 남을 앞부분에 진짜 제목 글자가 있는지. '[뜻 모를 꼬리표]' 만 남으면 떼지 않는다."""
+    return bool(prefix.strip()) and not _ONLY_LABELS.match(prefix)
 
 
 def clean_title(raw_title: str) -> CleanTitle:
     """끝의 표기를 순서 상관없이 떼고, 앞 꼬리표는 목록에 있을 때만 뗀다."""
     t = raw_title.strip()
     out = CleanTitle(title="")
-    # 목록에 있는 앞 꼬리표를 먼저 뗀다. '[자막] [가상제목]' 의 '[가상제목]' 이 부제로 떼이지 않게
-    t = _strip_flag_labels(t, out)
+    # 앞 (생)·목록 꼬리표를 먼저 뗀다. '(생) [자막] [가상제목]' 의 '[가상제목]' 이 부제로 떼이지 않게
+    t = _strip_lead_marks(t, out)
     changed = True
     while changed:
         changed = False
@@ -191,7 +207,7 @@ def clean_title(raw_title: str) -> CleanTitle:
                 out.tags.insert(0, tag)
             t, changed = t[: m.start()], True
             continue
-        if (m := _TAIL_DOUBLE.search(t)) and t[: m.start()].strip():
+        if (m := _TAIL_DOUBLE.search(t)) and _has_core(t[: m.start()]):
             out.subtitle = _join(m.group(1).strip(), out.subtitle)
             t, changed = t[: m.start()], True
             continue
@@ -199,11 +215,11 @@ def clean_title(raw_title: str) -> CleanTitle:
             out.part_range = f"{m.group(1)}-{m.group(2)}"
             t, changed = t[: m.start()], True
             continue
-        if (m := _TAIL_CUT.search(t)) and t[: m.start()].strip():
+        if (m := _TAIL_CUT.search(t)) and _has_core(t[: m.start()]):
             out.subtitle = _join(m.group(1).strip(), out.subtitle)
             t, changed = t[: m.start()], True
             continue
-        if (m := _TAIL_BRACKET.search(t)) and t[: m.start()].strip():
+        if (m := _TAIL_BRACKET.search(t)) and _has_core(t[: m.start()]):
             _bracket_tag(m.group(1) if m.group(1) is not None else m.group(2), out)
             t, changed = t[: m.start()], True
             continue
@@ -223,14 +239,8 @@ def clean_title(raw_title: str) -> CleanTitle:
                 out.episode = int(m.group(1))
             t, changed = t[: m.start()], True
 
-    if m := _LEAD_PAREN_TAG.match(t):
-        if m.group(1) == "재":
-            out.rerun = True
-        else:
-            out.tags.insert(0, m.group(1))
-        t = m.group(2)
-    # 앞 꼬리표: 목록에 있으면 떼고(여러 개 가능), 없으면 그대로 두고 표시만
-    t = _strip_flag_labels(t, out)
+    # 앞 표시·꼬리표: 목록에 있으면 떼고(여러 개 가능), 없으면 그대로 두고 표시만
+    t = _strip_lead_marks(t, out)
     if m := _LEAD_LABEL.match(t):
         out.label = m.group(1).strip()
     elif m := re.fullmatch(r"\s*\[([^\[\]]+)\]\s*", t):  # 제목 전체가 [ ] 로 감싸짐: '[장보러와요]'

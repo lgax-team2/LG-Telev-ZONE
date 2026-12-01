@@ -85,6 +85,20 @@ def test_flag_label_is_removed_before_tail_brackets():
     assert clean_title("[자막] [가상요리]").title != ct.title
 
 
+def test_lead_paren_tag_is_removed_before_tail_brackets():
+    ct = clean_title("(생) [자막] [가상장보기]")
+    assert (ct.title, ct.tags, ct.labels) == ("가상장보기", ["생"], ["자막"])
+
+
+def test_unknown_label_with_bracketed_rest_is_kept_whole():
+    # 뜻 모를 꼬리표 뒤 제목이 통째로 괄호면, 떼지 않고 그대로 (서로 다른 방송이 '가상트롯3' 으로 묶이지 않게)
+    a = clean_title("[가상트롯3] [가수의 여정]")
+    b = clean_title("[가상트롯3] [다른 무대]")
+    assert (a.title, a.label, a.extra()["label_role"]) == ("[가상트롯3] [가수의 여정]", "가상트롯3", "모름")
+    assert a.title != b.title
+    assert a.subtitle == ""
+
+
 def test_number_in_brackets_is_episode():
     ct = clean_title("가상쓰리랑 [3]")
     assert (ct.title, ct.episode) == ("가상쓰리랑", 3)
