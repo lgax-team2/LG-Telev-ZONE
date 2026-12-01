@@ -78,6 +78,13 @@ def test_clean_title_patterns(raw, title, extra):
         assert ct.extra()[k] == v, k
 
 
+def test_flag_label_is_removed_before_tail_brackets():
+    # 앞 꼬리표를 나중에 떼면 '[가상장보기]' 가 부제로 떼여 핵심 제목이 '자막' 이 되어 버림
+    ct = clean_title("[자막] [가상장보기]")
+    assert (ct.title, ct.labels, ct.subtitle) == ("가상장보기", ["자막"], "")
+    assert clean_title("[자막] [가상요리]").title != ct.title
+
+
 def test_number_in_brackets_is_episode():
     ct = clean_title("가상쓰리랑 [3]")
     assert (ct.title, ct.episode) == ("가상쓰리랑", 3)

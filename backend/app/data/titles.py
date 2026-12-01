@@ -167,10 +167,19 @@ def _join(inner: str, outer: str) -> str:
     return f"{inner} / {outer}" if outer else inner
 
 
+def _strip_flag_labels(t: str, out: CleanTitle) -> str:
+    while (m := _LEAD_LABEL.match(t)) and m.group(1).strip() in FLAG_LABELS:
+        out.labels.append(m.group(1).strip())
+        t = m.group(2)
+    return t
+
+
 def clean_title(raw_title: str) -> CleanTitle:
     """끝의 표기를 순서 상관없이 떼고, 앞 꼬리표는 목록에 있을 때만 뗀다."""
     t = raw_title.strip()
     out = CleanTitle(title="")
+    # 목록에 있는 앞 꼬리표를 먼저 뗀다. '[자막] [가상제목]' 의 '[가상제목]' 이 부제로 떼이지 않게
+    t = _strip_flag_labels(t, out)
     changed = True
     while changed:
         changed = False
@@ -221,9 +230,7 @@ def clean_title(raw_title: str) -> CleanTitle:
             out.tags.insert(0, m.group(1))
         t = m.group(2)
     # 앞 꼬리표: 목록에 있으면 떼고(여러 개 가능), 없으면 그대로 두고 표시만
-    while (m := _LEAD_LABEL.match(t)) and m.group(1).strip() in FLAG_LABELS:
-        out.labels.append(m.group(1).strip())
-        t = m.group(2)
+    t = _strip_flag_labels(t, out)
     if m := _LEAD_LABEL.match(t):
         out.label = m.group(1).strip()
     elif m := re.fullmatch(r"\s*\[([^\[\]]+)\]\s*", t):  # 제목 전체가 [ ] 로 감싸짐: '[장보러와요]'

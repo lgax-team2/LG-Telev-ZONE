@@ -152,9 +152,31 @@ def test_bad_field_type_fails_only_that_channel(collect):
 
 def test_recollect_removes_old_rows_when_start_time_changes(collect):
     run(DAY, collect, FakeUplusSource())
+    other_day = datetime(2026, 12, 2, 19, 0)  # 다른 날짜 줄은 지우면 안 됨
+    collect.add(
+        SrcProgram(
+            source="uplus", src_channel_id="9002", start=other_day, raw_title="가상 내일", title="가상 내일"
+        )
+    )
+    collect.commit()
     moved = load_fake("uplus_schedule_9002.json")
     moved["brdCntTvSchIDtoList"][1]["epgStrtTme"] = "19:10:00"  # 19:00 → 19:10 으로 바뀜
     run(DAY, collect, FakeUplusSource(bodies={"9002": json.dumps(moved).encode()}))
 
     starts = collect.scalars(select(SrcProgram.start).where(SrcProgram.src_channel_id == "9002")).all()
-    assert sorted(starts) == [datetime(2026, 12, 1, 5, 0), datetime(2026, 12, 1, 19, 10)]
+    assert sorted(starts) == [datetime(2026, 12, 1, 5, 0), datetime(2026, 12, 1, 19, 10), other_day]
+
+
+def test_items_without_start_time_do_not_wipe_existing_schedule(collect):
+    run(DAY, collect, FakeUplusSource())
+    broken = [{"brdPgmTitNm": "가상 시각 없음", "brdCntrTvChnlBrdDt": "20261201"}]
+    r = run(DAY, collect, FakeUplusSource(bodies={"9002": schedule_body(broken)}))
+
+    assert "9002" in r.failed_channels
+    kept = collect.scalars(select(SrcProgram.start).where(SrcProgram.src_channel_id == "9002")).all()
+    assert len(kept) == 2  # 지난번 편성 그대로
+
+
+def test_truly_empty_schedule_is_not_failure(collect):
+    r = run(DAY, collect, FakeUplusSource(bodies={"9002": schedule_body([])}))
+    assert "9002" in r.empty_channels and "9002" not in r.failed_channels

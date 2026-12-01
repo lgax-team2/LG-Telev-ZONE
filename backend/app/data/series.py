@@ -124,7 +124,10 @@ def assign_series(collect: Session, source: str = "uplus") -> SeriesStats:
     for p in programs:
         ct = clean_title(p.raw_title)
         p.title, p.episode = ct.title, ct.episode
-        kept = {k: v for k, v in (p.extra or {}).items() if k not in TITLE_EXTRA_KEYS}
+        old = p.extra or {}
+        kept = {k: v for k, v in old.items() if k not in TITLE_EXTRA_KEYS}
+        if old.get("subtitle") is True:  # #30 때는 자막방송 여부를 subtitle=True 로 저장했음 → 옮김
+            kept.setdefault("closed_caption", True)
         p.extra = kept | ct.extra()
         if ct.label:
             stats.unknown_label += 1

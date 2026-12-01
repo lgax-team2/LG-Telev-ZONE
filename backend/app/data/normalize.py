@@ -110,16 +110,22 @@ def normalize_uplus_channels(raw: dict[str, Any]) -> list[ChannelDraft]:
 
 def normalize_uplus_schedule(raw: dict[str, Any], channel_id: str, day: date) -> list[ProgramDraft]:
     """U+ 채널 하나의 그날 편성 원본 → 방송. 끝 = 다음 방송 시작, 마지막은 None."""
-    items = []
+    items, no_start = [], 0
     for p in raw.get("brdCntTvSchIDtoList") or []:
         if not isinstance(p, dict):
             raise TypeError(f"U+ 편성 항목 형식이 아님: {p!r:.80}")
         title = (p.get("brdPgmTitNm") or "").strip()
-        if not title or not p.get("epgStrtTme") or is_not_on_air(title):
+        if not title or is_not_on_air(title):
+            continue
+        if not p.get("epgStrtTme"):
+            no_start += 1
             continue
         bdate = p.get("brdCntrTvChnlBrdDt") or day.strftime("%Y%m%d")
         start = datetime.strptime(bdate + p["epgStrtTme"], "%Y%m%d%H:%M:%S")
         items.append((start, title, p))
+    if no_start and not items:
+        # 방송 항목은 왔는데 시작 시각이 하나도 없음 → 응답 이상. 빈 편성으로 보면 옛 편성을 지워 버린다
+        raise ValueError(f"채널 {channel_id}: 방송 {no_start}편 모두 시작 시각 없음")
     items.sort(key=lambda x: x[0])
 
     programs = []

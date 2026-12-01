@@ -100,6 +100,24 @@ def test_unknown_lead_label_is_kept_in_series(collect):
     assert st.unknown_label == 1
 
 
+def test_old_caption_flag_moves_to_closed_caption(collect):
+    # #30 때는 자막방송 여부를 extra["subtitle"] = True 로 저장했음
+    collect.add(
+        SrcProgram(
+            source="uplus",
+            src_channel_id="1",
+            start=datetime(2026, 12, 1, 9),
+            raw_title="가상 아침 드라마 [두 번째 봄]",
+            title="가상 아침 드라마 [두 번째 봄]",
+            extra={"subtitle": True, "resolution": "HD"},
+        )
+    )
+    collect.commit()
+    assign_series(collect)
+    p = collect.scalar(select(SrcProgram).where(SrcProgram.start == datetime(2026, 12, 1, 9)))
+    assert p.extra == {"resolution": "HD", "closed_caption": True, "subtitle": "두 번째 봄"}
+
+
 def test_assign_is_idempotent(collect):
     add(collect, "1", 7, "가상 자연인이다")
     collect.commit()
