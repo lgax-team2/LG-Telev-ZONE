@@ -140,3 +140,21 @@ def test_bad_channel_item_closes_run_as_failed_not_running(collect):
     assert row.status == "failed"
     assert row.error.startswith("채널 목록 실패")
     assert load_raw(collect, "uplus", "2026-12-01", kind="channels") is not None  # 원본은 남음
+
+
+def test_bad_field_type_fails_only_that_channel(collect):
+    bad = {"brdPgmTitNm": 123, "epgStrtTme": "05:00:00", "brdCntrTvChnlBrdDt": "20261201"}
+    r = run(DAY, collect, FakeUplusSource(bodies={"9002": schedule_body([bad])}))
+    assert r.status == "partial"
+    assert "9002" in r.failed_channels
+    assert r.programs == 6  # 9001 은 그대로
+
+
+def test_recollect_removes_old_rows_when_start_time_changes(collect):
+    run(DAY, collect, FakeUplusSource())
+    moved = load_fake("uplus_schedule_9002.json")
+    moved["brdCntTvSchIDtoList"][1]["epgStrtTme"] = "19:10:00"  # 19:00 → 19:10 으로 바뀜
+    run(DAY, collect, FakeUplusSource(bodies={"9002": json.dumps(moved).encode()}))
+
+    starts = collect.scalars(select(SrcProgram.start).where(SrcProgram.src_channel_id == "9002")).all()
+    assert sorted(starts) == [datetime(2026, 12, 1, 5, 0), datetime(2026, 12, 1, 19, 10)]
