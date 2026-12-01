@@ -303,3 +303,24 @@ def test_empty_latest_season_falls_back_to_single_season_rule(collect):
     tmdb, _ = client(collect)
     fill_cast(collect, tmdb, date(2026, 12, 1), date(2026, 12, 5))
     assert roles_of(collect, sr.id) == {"가상먹방": "check"}  # 전원 '지난 출연' 이 되지 않음
+
+
+def test_empty_season_credits_are_not_cached_and_refetched(collect):
+    from app.data.raw_store import load_raw, save_raw
+
+    tmdb, opener = client(collect)
+    assert tmdb.season_credits(9801, 2) == {"cast": []}
+    assert load_raw(collect, "tmdb", "9801:2", kind="season_credits") is None  # 빈 응답은 저장 안 함
+    tmdb.season_credits(9801, 2)
+    assert len(opener.seen_headers) == 2  # 다시 물어봄
+
+    # 예전에 저장된 빈 응답이 있어도 다시 받고, 출연진이 생겼으면 그걸 저장
+    save_raw(collect, "tmdb", "9801:2", {"cast": []}, kind="season_credits")
+    collect.commit()
+    data = dict(FAKE_TMDB)
+    data["season_credits:9801:2"] = {
+        "cast": [{"id": 901, "name": "가상먹방", "roles": [{"character": "MC"}]}]
+    }
+    tmdb2, _ = client(collect, fake_tmdb_opener(data))
+    assert tmdb2.season_credits(9801, 2)["cast"]
+    assert load_raw(collect, "tmdb", "9801:2", kind="season_credits")["cast"]
