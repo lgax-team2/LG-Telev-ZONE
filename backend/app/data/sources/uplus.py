@@ -12,6 +12,7 @@
 from datetime import date
 from typing import Any
 
+from . import SourceError
 from .http import PoliteClient
 
 URL = "https://www.lguplus.com/uhdc/fo/prdv/chnlgid/v1/tv-schedule-list"
@@ -30,12 +31,18 @@ class UplusSource:
     def fetch_channels(self, day: date) -> dict[str, Any]:
         """채널 목록 원본 (채널·장르 칸만). 실패하면 SourceError."""
         data = self.client.get_json(URL, referer=REFERER)
-        return {k: data.get(k, []) for k in CHANNEL_KEYS}
+        channels = data.get("brdCntrTvChnlIDtoList")
+        if not isinstance(channels, list) or not channels:
+            raise SourceError(f"U+ 채널 목록 응답에 채널이 없음 (키: {sorted(data)[:5]})")
+        return {k: data.get(k) or [] for k in CHANNEL_KEYS}
 
     def fetch_schedule(self, channel_id: str, day: date) -> dict[str, Any]:
         """채널 하나의 그날 편성 원본 (중복 채널 목록은 뺌). 실패하면 SourceError."""
         params = {"urcBrdCntrTvChnlId": channel_id, "brdCntrTvChnlBrdDt": day.strftime("%Y%m%d")}
         data = self.client.get_json(URL, params=params, referer=REFERER)
+        # 편성이 없는 채널도 이 칸은 있고 값이 [] 이다. 칸이 없거나 목록이 아니면 오류 응답으로 본다
+        if not isinstance(data.get("brdCntTvSchIDtoList"), list):
+            raise SourceError(f"U+ 편성 응답에 편성 목록이 없음: 채널 {channel_id} (키: {sorted(data)[:5]})")
         return {k: v for k, v in data.items() if k not in SCHEDULE_DROP_KEYS}
 
     @property

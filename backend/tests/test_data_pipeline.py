@@ -1,5 +1,6 @@
 """데이터 수집 pipeline: 가짜 U+(실제 응답과 같은 모양, 값은 가상, 네트워크 없음) → 수집 DB."""
 
+import json
 from datetime import date, datetime
 
 import pytest
@@ -17,9 +18,13 @@ from app.data.collect_db import (
 from app.data.pipeline import run
 from app.data.raw_store import load_raw
 from app.data.sources import SourceError
-from app.data.sources.fake import FakeUplusSource
+from app.data.sources.fake import FAKE_DIR, FakeUplusSource
 
 DAY = date(2026, 12, 1)
+
+
+def load_fake(name):
+    return json.loads((FAKE_DIR / name).read_text(encoding="utf-8").replace("{DATE}", "20261201"))
 
 
 @pytest.fixture
@@ -93,3 +98,45 @@ def test_channel_list_failure_is_recorded(collect):
     row = collect.scalars(select(CollectRun)).one()
     assert row.status == "failed"
     assert "채널 목록 실패" in row.error
+
+
+# ── 이상한 응답 (CodeRabbit 리뷰 반영) ─────────────────────
+
+
+def schedule_body(items) -> bytes:
+    return json.dumps({"brdCntTvSchIDtoList": items, "brdCntrTvChnlBrdDt": "20261201"}).encode()
+
+
+def test_null_schedule_item_fails_only_that_channel_and_keeps_raw(collect):
+    good = load_fake("uplus_schedule_9001.json")["brdCntTvSchIDtoList"][:2]
+    r = run(DAY, collect, FakeUplusSource(bodies={"9002": schedule_body([good[0], None])}))
+
+    assert r.status == "partial"
+    assert set(r.failed_channels) == {"9002", "9003"}
+    assert r.programs == 6  # 9001 은 그대로 다 들어감
+    # 정리에 실패한 9002 도 원본은 남아 원인을 볼 수 있음
+    assert load_raw(collect, "uplus", "2026-12-01:9002", kind="schedule")["brdCntTvSchIDtoList"][1] is None
+
+
+def test_schedule_response_without_list_is_failure_not_empty(collect):
+    r = run(DAY, collect, FakeUplusSource(bodies={"9002": b"{}"}))
+    assert "9002" in r.failed_channels
+    assert "9002" not in r.empty_channels
+    assert r.empty_channels == ["9004"]  # 진짜 빈 편성([])은 실패가 아님
+
+
+def test_empty_channel_list_response_fails_run(collect):
+    with pytest.raises(SourceError):
+        run(DAY, collect, FakeUplusSource(bodies={None: b"{}"}))
+    row = collect.scalars(select(CollectRun)).one()
+    assert (row.status, row.finished_at is not None) == ("failed", True)
+
+
+def test_bad_channel_item_closes_run_as_failed_not_running(collect):
+    body = json.dumps({"brdCntrTvChnlIDtoList": [{"urcBrdCntrTvChnlNo": "5"}], "brdGnreDtoList": []})
+    with pytest.raises(TypeError):
+        run(DAY, collect, FakeUplusSource(bodies={None: body.encode()}))
+    row = collect.scalars(select(CollectRun)).one()
+    assert row.status == "failed"
+    assert row.error.startswith("채널 목록 실패")
+    assert load_raw(collect, "uplus", "2026-12-01", kind="channels") is not None  # 원본은 남음

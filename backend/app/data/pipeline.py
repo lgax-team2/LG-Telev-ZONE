@@ -5,6 +5,8 @@
 - 채널 목록은 하루 1번 저장 (kind="channels", key=날짜)
 - 채널별 편성은 채널마다 저장 (kind="schedule", key="날짜:채널ID"), 중복 채널 목록은 뺀 원본
 - 한 채널이 실패해도 나머지는 계속. 실패 채널은 collect_runs.counts["failed_channels"] 에 기록
+- 채널별 원본은 정리 전에 먼저 저장 (정리에 실패해도 원인을 볼 수 있게)
+- 그 밖의 오류는 실행 기록을 failed 로 닫은 뒤 다시 던진다 (running 으로 남기지 않음)
 - 실행마다 collect_runs 에 한 줄 (ok: 전부 성공 / partial: 일부 채널 실패 / failed: 채널 목록부터 실패)
 
 아직 안 함 (다음 이슈):
@@ -64,37 +66,53 @@ def run(
     collect.commit()
     result = RunResult(day=day, run_id=run_row.id, status="failed")
 
+    stage = "채널 목록"
     try:
         ch_raw = uplus.fetch_channels(day)
-    except SourceError as e:
-        _finish(collect, run_row, result, t0, error=f"채널 목록 실패: {e}")
-        raise
-    save_raw(collect, uplus.name, day.isoformat(), ch_raw, kind="channels", run_id=run_row.id)
-    channels = normalize_uplus_channels(ch_raw)
-    save_channels(collect, uplus.name, channels)
-    result.channels = len(channels)
-    collect.commit()
+        save_raw(collect, uplus.name, day.isoformat(), ch_raw, kind="channels", run_id=run_row.id)
+        collect.commit()  # 정리에 실패해도 원본은 남김
+        channels = normalize_uplus_channels(ch_raw)
+        save_channels(collect, uplus.name, channels)
+        result.channels = len(channels)
+        collect.commit()
 
-    for i, ch in enumerate(channels, start=1):
-        if progress:
-            progress(i, len(channels), ch)
-        try:
-            raw = uplus.fetch_schedule(ch.id, day)
-            programs = normalize_uplus_schedule(raw, ch.id, day)
-        except (SourceError, KeyError, TypeError, ValueError) as e:
-            log.warning("채널 %s(%s) 실패: %s", ch.id, ch.name, e)
-            result.failed_channels.append(ch.id)
-            continue
-        save_raw(collect, uplus.name, f"{day.isoformat()}:{ch.id}", raw, kind="schedule", run_id=run_row.id)
-        save_programs(collect, uplus.name, programs)
-        collect.commit()  # 채널마다 저장 → 중간에 멈춰도 받은 만큼은 남음
-        result.programs += len(programs)
-        if not programs:
-            result.empty_channels.append(ch.id)
+        stage = "채널별 편성"
+        for i, ch in enumerate(channels, start=1):
+            if progress:
+                progress(i, len(channels), ch)
+            try:
+                raw = uplus.fetch_schedule(ch.id, day)
+            except SourceError as e:
+                _channel_failed(result, ch, e)
+                continue
+            key = f"{day.isoformat()}:{ch.id}"
+            save_raw(collect, uplus.name, key, raw, kind="schedule", run_id=run_row.id)
+            collect.commit()  # 원본 먼저 저장 → 정리에 실패해도 원인을 볼 수 있음
+            try:
+                programs = normalize_uplus_schedule(raw, ch.id, day)
+            except (KeyError, TypeError, ValueError) as e:
+                _channel_failed(result, ch, e)
+                continue
+            save_programs(collect, uplus.name, programs)
+            collect.commit()  # 채널마다 저장 → 중간에 멈춰도 받은 만큼은 남음
+            result.programs += len(programs)
+            if not programs:
+                result.empty_channels.append(ch.id)
+    except Exception as e:
+        # 어떤 오류든 실행 기록을 running 으로 남기지 않는다
+        collect.rollback()
+        result.status = "failed"
+        _finish(collect, run_row, result, t0, error=f"{stage} 실패: {e!r}")
+        raise
 
     result.status = "partial" if result.failed_channels else "ok"
     _finish(collect, run_row, result, t0)
     return result
+
+
+def _channel_failed(result: RunResult, ch: ChannelDraft, err: Exception) -> None:
+    log.warning("채널 %s(%s) 실패: %s", ch.id, ch.name, err)
+    result.failed_channels.append(ch.id)
 
 
 def _finish(collect: Session, run_row: CollectRun, result: RunResult, t0: float, error: str = "") -> None:

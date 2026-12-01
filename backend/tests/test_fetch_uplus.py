@@ -1,11 +1,13 @@
 """U+ 받기·정리: 제목 정리, 실제 모양 정리, 요청 간격·재시도. 가상 값만, 네트워크 없음."""
 
+import argparse
 import json
 import urllib.error
 from datetime import date, datetime
 
 import pytest
 
+from app.data.__main__ import build_parser, interval_arg
 from app.data.normalize import clean_title, is_not_on_air, normalize_uplus_channels, normalize_uplus_schedule
 from app.data.sources import SourceError
 from app.data.sources.fake import FAKE_DIR, fake_uplus_opener
@@ -126,3 +128,27 @@ def test_client_error_is_not_retried():
     with pytest.raises(SourceError):
         make_client(opener, FakeClock()).get_json("https://example.invalid/x")
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf", "-inf", "0.5", "61", "abc"])
+def test_interval_arg_rejects_non_finite_and_out_of_range(bad):
+    with pytest.raises(argparse.ArgumentTypeError):
+        interval_arg(bad)
+
+
+def test_interval_arg_default_and_valid():
+    assert build_parser().parse_args([]).interval == 1.0
+    assert build_parser().parse_args(["--interval", "2.5"]).interval == 2.5
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1.0])
+def test_client_rejects_bad_interval(bad):
+    with pytest.raises(ValueError):
+        PoliteClient(interval_s=bad)
+
+
+def test_normalize_rejects_non_dict_items():
+    with pytest.raises(TypeError):
+        normalize_uplus_schedule({"brdCntTvSchIDtoList": [None]}, "9001", DAY)
+    with pytest.raises(TypeError):
+        normalize_uplus_channels({"brdCntrTvChnlIDtoList": [{"urcBrdCntrTvChnlNo": "5"}]})

@@ -8,6 +8,7 @@
 
 import json
 import logging
+import math
 import time
 import urllib.error
 import urllib.parse
@@ -42,6 +43,10 @@ class PoliteClient:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ):
+        if not math.isfinite(interval_s) or interval_s < 0:
+            raise ValueError(f"interval_s 는 0 이상의 유한한 숫자여야 함: {interval_s}")
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise ValueError(f"timeout_s 는 0 보다 큰 유한한 숫자여야 함: {timeout_s}")
         self.interval_s = interval_s
         self.timeout_s = timeout_s
         self.retries = retries

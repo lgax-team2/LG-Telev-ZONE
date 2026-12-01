@@ -10,6 +10,7 @@
 
 import argparse
 import logging
+import math
 from datetime import date
 
 from app.settings import settings
@@ -21,20 +22,38 @@ from .sources.http import PoliteClient
 from .sources.uplus import UplusSource
 
 MIN_INTERVAL_S = 1.0
+MAX_INTERVAL_S = 60.0
 
 
-def main() -> None:
+def interval_arg(text: str) -> float:
+    """--interval 값: 1~60초의 유한한 숫자만 (nan·inf·음수 거부)."""
+    try:
+        v = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"숫자가 아님: {text}") from None
+    if not math.isfinite(v) or not MIN_INTERVAL_S <= v <= MAX_INTERVAL_S:
+        raise argparse.ArgumentTypeError(f"{MIN_INTERVAL_S:g}~{MAX_INTERVAL_S:g}초 사이여야 함: {text}")
+    return v
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="하루치 U+ 편성표 수집 → 수집 DB")
     parser.add_argument("--date", type=date.fromisoformat, default=date.today())
     parser.add_argument("--fake", action="store_true", help="가짜 출처 사용 (네트워크 없음)")
-    parser.add_argument("--interval", type=float, default=MIN_INTERVAL_S, help="요청 사이 간격(초), 최소 1")
-    args = parser.parse_args()
+    parser.add_argument(
+        "--interval", type=interval_arg, default=MIN_INTERVAL_S, help="요청 사이 간격(초), 1~60"
+    )
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
 
     if args.fake or settings.profile == "test":
         uplus = FakeUplusSource()
     else:
-        uplus = UplusSource(PoliteClient(interval_s=max(args.interval, MIN_INTERVAL_S)))
+        uplus = UplusSource(PoliteClient(interval_s=args.interval))
 
     def progress(i: int, total: int, ch) -> None:
         if i == 1 or i % 25 == 0 or i == total:

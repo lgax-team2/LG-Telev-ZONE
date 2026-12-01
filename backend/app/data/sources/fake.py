@@ -16,8 +16,16 @@ from .uplus import UplusSource
 FAKE_DIR = Path(__file__).resolve().parent / "fake_data"
 
 
-def fake_uplus_opener(fail_channels: set[str] = frozenset(), fail_times: int | None = None):
-    """U+ 주소를 흉내 내는 요청기. fail_channels 는 항상 실패, fail_times 면 처음 N번만 실패."""
+def fake_uplus_opener(
+    fail_channels: set[str] = frozenset(),
+    fail_times: int | None = None,
+    bodies: dict[str | None, bytes] | None = None,
+):
+    """U+ 주소를 흉내 내는 요청기.
+
+    fail_channels 는 항상 실패, fail_times 면 처음 N번만 실패,
+    bodies 는 {채널ID(목록은 None): 응답 바이트} 로 응답을 바꿔치기 (이상한 응답 시험용).
+    """
     calls = {"n": 0}
 
     def opener(url: str, headers: dict[str, str], timeout: float) -> bytes:
@@ -26,6 +34,8 @@ def fake_uplus_opener(fail_channels: set[str] = frozenset(), fail_times: int | N
             raise urllib.error.URLError("가짜 일시 실패")
         q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
         ch, day = q.get("urcBrdCntrTvChnlId"), q.get("brdCntrTvChnlBrdDt", "20261201")
+        if bodies and ch in bodies:
+            return bodies[ch]
         if ch in fail_channels:
             raise urllib.error.URLError(f"가짜 실패: {ch}")
         path = FAKE_DIR / (f"uplus_schedule_{ch}.json" if ch else "uplus_channels.json")
@@ -40,10 +50,13 @@ def fake_uplus_opener(fail_channels: set[str] = frozenset(), fail_times: int | N
 class FakeUplusSource(UplusSource):
     """가짜 U+. 기본으로 9003 채널은 실패한다 (한 채널 실패해도 계속하는지 보려고)."""
 
-    def __init__(self, fail_channels: set[str] = frozenset({"9003"})):
-        client = PoliteClient(
-            interval_s=0, opener=fake_uplus_opener(set(fail_channels)), sleep=lambda s: None
-        )
+    def __init__(
+        self,
+        fail_channels: set[str] = frozenset({"9003"}),
+        bodies: dict[str | None, bytes] | None = None,
+    ):
+        opener = fake_uplus_opener(set(fail_channels), bodies=bodies)
+        client = PoliteClient(interval_s=0, opener=opener, sleep=lambda s: None)
         super().__init__(client)
 
 

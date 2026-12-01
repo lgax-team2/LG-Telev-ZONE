@@ -133,7 +133,9 @@ def normalize_uplus_channels(raw: dict[str, Any]) -> list[ChannelDraft]:
         g["urcBrdCntrTvChnlGnreCd"]: g["urcBrdCntrTvChnlGnreNm"] for g in raw.get("brdGnreDtoList", [])
     }
     channels = []
-    for ch in raw.get("brdCntrTvChnlIDtoList", []):
+    for ch in raw.get("brdCntrTvChnlIDtoList") or []:
+        if not isinstance(ch, dict) or not ch.get("urcBrdCntrTvChnlId"):
+            raise TypeError(f"U+ 채널 항목 형식이 아님: {ch!r:.80}")
         no = str(ch.get("urcBrdCntrTvChnlNo", "")).strip()
         channels.append(
             ChannelDraft(
@@ -150,6 +152,8 @@ def normalize_uplus_schedule(raw: dict[str, Any], channel_id: str, day: date) ->
     """U+ 채널 하나의 그날 편성 원본 → 방송. 끝 = 다음 방송 시작, 마지막은 None."""
     items = []
     for p in raw.get("brdCntTvSchIDtoList") or []:
+        if not isinstance(p, dict):
+            raise TypeError(f"U+ 편성 항목 형식이 아님: {p!r:.80}")
         title = (p.get("brdPgmTitNm") or "").strip()
         if not title or not p.get("epgStrtTme") or is_not_on_air(title):
             continue
