@@ -9,7 +9,7 @@
 - programs
   - title = 정리한 제목, series_key = series.py 의 시리즈 키, cast = [] (출연진은 다음 단계)
   - 장르 = genres.py (U+ 코드 → 제목 키워드 → 채널 장르 → 기타), 같은 시리즈는 장르 하나로 통일
-  - end = 수집 때 정한 끝(다음 방송 또는 안내=공백 시작) → 없으면 다음 날 첫 방송 → 없으면 시작 + 60분 (추정)
+  - end = 수집 때 정한 끝과 다음 방송 시작(다음 날 첫 방송까지 봄) 중 이른 쪽 → 둘 다 없으면 시작 + 60분 (추정)
   - is_live = '(생)'·'<생>' 표시가 있을 때만. is_new 는 규칙으로 알 수 없어 False (모름)
   - 안내 항목('방송 시간이 아닙니다' 등)은 넣지 않는다
 """
@@ -119,7 +119,8 @@ def load_shelf(
             if is_not_on_air(p.raw_title):  # 옛 수집분에 남은 안내 줄: 넣지 않고 앞 방송의 끝 경계로만 씀
                 continue
             nxt = plist[i + 1].start if i + 1 < len(plist) else None
-            end = p.end or nxt
+            # 저장된 끝(안내=공백 시작 등)과 다음 방송 시작 중 이른 쪽: 옛 줄이 남은 경우에도 겹치지 않게
+            end = min((t for t in (p.end, nxt) if t is not None), default=None)
             if end is None:
                 end = p.start + timedelta(minutes=ESTIMATED_MINUTES)
                 stats.estimated_end += 1

@@ -230,3 +230,13 @@ def test_fake_and_load_together_are_refused(monkeypatch):
         cli.check_args(build_parser().parse_args(["--load"]))
     monkeypatch.setattr(cli.settings, "profile", "dev")
     cli.check_args(build_parser().parse_args(["--load"]))  # 진짜 출처면 괜찮음
+
+
+def test_end_is_capped_by_next_kept_row(collect, session):
+    # CodeRabbit #37 Major: 일부 시각이 빠져 옛 줄(07:00)이 남았을 때, 앞 방송(06:00)의 저장된 끝(23:00)이
+    # 남은 줄을 넘으면 겹침 → 다음 줄 시작으로 자름
+    p = collect.scalar(select(SrcProgram).where(SrcProgram.start == datetime(2026, 12, 1, 6, 0)))
+    p.end = datetime(2026, 12, 1, 23, 0)
+    collect.commit()
+    load_shelf(collect, session, date(2026, 12, 1), date(2026, 12, 1))
+    assert session.get(Program, "가상1-20261201-0600").end == datetime(2026, 12, 1, 7, 0)
