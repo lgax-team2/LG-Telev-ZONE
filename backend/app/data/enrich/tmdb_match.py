@@ -194,8 +194,15 @@ def _decide(
         why = "방송사를 확인할 수 없고 제목이 흔함" if common else f"같은 제목 한국 작품 {len(exact_kr)}개"
         return Match("ambiguous", score=1.0, reason=why + note, candidates=briefs)
 
+    if len(exact_kr) > MAX_DETAILS:  # 방송사를 다 확인할 수 없는 후보가 남으면 확정하지 않음
+        return Match(
+            "ambiguous",
+            score=1.0,
+            reason="방송사를 확인하지 않은 같은 제목 후보가 남음" + note,
+            candidates=briefs,
+        )
     fits = []
-    for c in exact_kr[:MAX_DETAILS]:
+    for c in exact_kr:
         nets = {compare_key(n.get("name", "")) for n in tmdb.tv(c["id"]).get("networks") or []}
         if any(n.startswith(tok) for n in nets for tok in tokens):
             fits.append(c)

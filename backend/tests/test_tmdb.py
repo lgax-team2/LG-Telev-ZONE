@@ -20,7 +20,7 @@ from app.data.collect_db import (
 from app.data.enrich.cast import cast_names, classify_role, fill_cast, korean_name, target_series
 from app.data.enrich.tmdb_match import match_series, queries_for
 from app.data.sources import SourceError
-from app.data.sources.fake import fake_tmdb_opener
+from app.data.sources.fake import FAKE_TMDB, fake_tmdb_opener
 from app.data.sources.http import PoliteClient
 from app.data.sources.tmdb import TmdbClient
 
@@ -200,3 +200,34 @@ def test_cli_refuses_tmdb_with_fake(monkeypatch):
     monkeypatch.setattr(cli.settings, "profile", "dev")
     with pytest.raises(SystemExit, match="네트워크"):
         cli.check_args(cli.build_parser().parse_args(["--fake", "--tmdb"]))
+
+
+def test_too_many_same_title_candidates_stay_ambiguous(collect):
+    data = dict(FAKE_TMDB)
+    data["search:가상 같은 이름"] = {
+        "results": [{"id": 9400 + i, "name": "가상 같은 이름", "origin_country": ["KR"]} for i in range(4)]
+    }
+    for i in range(4):
+        data[f"tv:{9400 + i}"] = {"networks": [{"name": "KBS2" if i in (0, 3) else "MBC"}]}
+    tmdb, _ = client(collect, fake_tmdb_opener(data))
+    m = match_series(tmdb, "가상 같은 이름", ["KBS2"])
+    assert m.status == "ambiguous" and "확인하지 않은" in m.reason
+
+
+def test_old_cast_is_dropped_when_match_changes(with_series):
+    tmdb, _ = client(with_series)
+    fill_cast(with_series, tmdb, date(2026, 12, 1), date(2026, 12, 5))
+    series = with_series.scalar(select(Series).where(Series.title == "가상 마을 이야기"))
+    assert cast_names(with_series)[series.id]
+
+    # 같은 시리즈가 다음 실행에서 '애매' 로 바뀜 (방송사가 안 맞는 채널로만 나왔다고 가정)
+    data = dict(FAKE_TMDB)
+    data["tv:9001"] = {"id": 9001, "networks": [{"name": "MBC"}], "number_of_episodes": 100}
+    with_series.query(RawResponse).filter(RawResponse.source == "tmdb").delete()
+    with_series.commit()
+    tmdb2, _ = client(with_series, fake_tmdb_opener(data))
+    fill_cast(with_series, tmdb2, date(2026, 12, 1), date(2026, 12, 5))
+
+    assert series.tmdb_id is None
+    assert with_series.scalars(select(SeriesPerson).where(SeriesPerson.series_id == series.id)).all() == []
+    assert cast_names(with_series) == {}

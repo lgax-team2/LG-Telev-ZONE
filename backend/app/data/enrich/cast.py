@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..collect_db import Series, SeriesMatch, SeriesPerson, SrcChannel, SrcProgram, upsert, upsert_person
@@ -157,7 +157,13 @@ def _save_match(collect: Session, series: Series, m: Match) -> None:
         ],
         keys=["series_id", "source"],
     )
-    series.tmdb_id = m.tmdb_id if m.status == "confident" else None
+    new_id = m.tmdb_id if m.status == "confident" else None
+    if series.tmdb_id != new_id:
+        # 연결이 바뀌거나 풀리면 예전 TMDB 출연진을 지움 (다른 작품 출연진이 섞이거나 남지 않게)
+        collect.execute(
+            delete(SeriesPerson).where(SeriesPerson.series_id == series.id, SeriesPerson.source == "tmdb")
+        )
+    series.tmdb_id = new_id
 
 
 def _save_credits(collect: Session, tmdb: TmdbClient, series: Series, tv_id: int, stats: CastStats) -> None:
@@ -207,13 +213,17 @@ def _save_credits(collect: Session, tmdb: TmdbClient, series: Series, tv_id: int
 def cast_names(
     collect: Session, roles: tuple[str, ...] = ("host", "regular"), limit: int = 8
 ) -> dict[int, list[str]]:
-    """시리즈 id → 진열대 programs.cast 에 넣을 이름 (진행·고정, 출연 회차 많은 순). 게스트는 회마다 달라 넣지 않음."""
+    """시리즈 id → 진열대 programs.cast 에 넣을 이름 (진행·고정, 출연 회차 많은 순). 게스트는 회마다 달라 넣지 않음.
+
+    지금 TMDB 와 '확실' 하게 연결된(series.tmdb_id 가 있는) 시리즈만.
+    """
     from ..collect_db import Person
 
     rows = collect.execute(
         select(SeriesPerson.series_id, Person.name, SeriesPerson.episode_count)
         .join(Person, Person.id == SeriesPerson.person_id)
-        .where(SeriesPerson.source == "tmdb", SeriesPerson.role.in_(roles))
+        .join(Series, Series.id == SeriesPerson.series_id)
+        .where(SeriesPerson.source == "tmdb", SeriesPerson.role.in_(roles), Series.tmdb_id.is_not(None))
     ).all()
     by: dict[int, list[tuple[int, str]]] = defaultdict(list)
     for sid, name, eps in rows:

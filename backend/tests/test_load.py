@@ -245,7 +245,9 @@ def test_end_is_capped_by_next_kept_row(collect, session):
 def test_cast_comes_from_tmdb_hosts_and_regulars(collect, session):
     from app.data.collect_db import Person, SeriesPerson
 
-    sid = collect.scalar(select(Series.id))
+    series = collect.scalar(select(Series))
+    series.tmdb_id = 777  # 지금 TMDB 와 '확실' 히 연결된 시리즈만 cast 가 들어감
+    sid = series.id
     for tmdb_id, name, role, eps in [
         (1, "가상진행", "host", 50),
         (2, "가상고정", "regular", 40),
