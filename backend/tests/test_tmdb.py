@@ -231,3 +231,75 @@ def test_old_cast_is_dropped_when_match_changes(with_series):
     assert series.tmdb_id is None
     assert with_series.scalars(select(SeriesPerson).where(SeriesPerson.series_id == series.id)).all() == []
     assert cast_names(with_series) == {}
+
+
+def add_series(collect, title, channel_name, channel_id, number, code="08"):
+    collect.add(
+        SrcChannel(
+            source="uplus",
+            src_id=channel_id,
+            number=number,
+            name=channel_name,
+            genre="지상파/종편",
+            is_candidate=True,
+        )
+    )
+    sr = Series(series_key=f"title:{title}", title=title)
+    collect.add(sr)
+    collect.flush()
+    for d in range(1, 4):
+        collect.add(
+            SrcProgram(
+                source="uplus",
+                src_channel_id=channel_id,
+                start=datetime(2026, 12, d, 10),
+                raw_title=title,
+                title=title,
+                genre=code,
+                series_id=sr.id,
+            )
+        )
+    collect.commit()
+    return sr
+
+
+def roles_of(collect, series_id):
+    return dict(
+        collect.execute(
+            select(Person.name, SeriesPerson.role)
+            .join(SeriesPerson, SeriesPerson.person_id == Person.id)
+            .where(SeriesPerson.series_id == series_id)
+        ).all()
+    )
+
+
+def test_latest_season_decides_current_host(collect):
+    sr = add_series(collect, "가상 여행 2", "KBS2", "1", 7)
+    tmdb, _ = client(collect)
+    st = fill_cast(collect, tmdb, date(2026, 12, 1), date(2026, 12, 5))
+    assert roles_of(collect, sr.id) == {"가상새진행": "host", "가상옛진행": "former"}
+    assert st.former_people == 1
+    assert cast_names(collect) == {sr.id: ["가상새진행"]}  # 지난 진행자는 진열대에서 빠짐
+
+
+def test_long_running_single_season_hosts_need_check(collect):
+    sr = add_series(collect, "가상 노래자랑", "KBS1", "2", 9)
+    tmdb, _ = client(collect)
+    st = fill_cast(collect, tmdb, date(2026, 12, 1), date(2026, 12, 5))
+    assert roles_of(collect, sr.id) == {"가상옛사회": "check", "가상지금사회": "check"}
+    assert (len(st.check_series), st.check_people) == (1, 2)
+    assert cast_names(collect) == {}  # 확인 필요는 진열대에 안 넣음
+
+
+def test_long_running_daily_drama_keeps_regular_cast(collect):
+    sr = add_series(collect, "가상 일일극", "KBS2", "3", 7, code="03")  # 드라마
+    tmdb, _ = client(collect)
+    fill_cast(collect, tmdb, date(2026, 12, 1), date(2026, 12, 5))
+    assert roles_of(collect, sr.id) == {"가상주연": "regular"}  # 드라마 출연진은 안 바뀜 → 확인 필요 아님
+
+
+def test_empty_latest_season_falls_back_to_single_season_rule(collect):
+    sr = add_series(collect, "가상 맛집", "MBC", "4", 11)
+    tmdb, _ = client(collect)
+    fill_cast(collect, tmdb, date(2026, 12, 1), date(2026, 12, 5))
+    assert roles_of(collect, sr.id) == {"가상먹방": "check"}  # 전원 '지난 출연' 이 되지 않음

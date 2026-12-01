@@ -3,7 +3,7 @@
 - 인증: backend/.env 의 TMDB_API_KEY ("API 읽기 액세스 토큰", Bearer) → settings.tmdb_api_key 로만 읽는다.
   토큰은 로그·오류·원본 저장 어디에도 남기지 않는다.
 - 받은 응답은 수집 DB raw_responses(source="tmdb")에 저장하고, 같은 요청은 다시 보내지 않는다 (캐시).
-  kind: search(키 = 검색어) / tv(키 = TMDB id) / credits(키 = TMDB id) / person(키 = TMDB id)
+  kind: search(키 = 검색어) / tv(키 = TMDB id) / credits(키 = TMDB id) / season_credits(키 = "id:시즌") / person(키 = TMDB id)
 - 요청 간격은 PoliteClient (기본 0.25초. TMDB 는 API 라 U+ 홈페이지보다 짧게, 그래도 초당 4번 이하)
 - 언어는 한국어(ko-KR). 라이선스: 비상업 무료, 앱 정보 화면에 TMDB 로고·출처 문구 필요 (명세 7장)
 """
@@ -62,6 +62,12 @@ class TmdbClient:
     def aggregate_credits(self, tv_id: int) -> dict[str, Any]:
         """시리즈 전체 출연진 (인물별 출연 회차 수 포함)."""
         return self._get("credits", str(tv_id), f"/tv/{tv_id}/aggregate_credits")
+
+    def season_credits(self, tv_id: int, season: int) -> dict[str, Any]:
+        """한 시즌의 출연진 (최신 시즌으로 지금 진행·고정을 판단할 때)."""
+        return self._get(
+            "season_credits", f"{tv_id}:{season}", f"/tv/{tv_id}/season/{season}/aggregate_credits"
+        )
 
     def person(self, person_id: int) -> dict[str, Any]:
         """인물: 다른 이름(also_known_as)·활동 분야·생일 (동명이인 구분용)."""
