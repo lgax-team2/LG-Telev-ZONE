@@ -131,6 +131,10 @@ class GeminiAdapter:
         return SearchResult(self._text(data), sources, supports, list(meta.get("webSearchQueries") or []))
 
 
+class ClaudeRejected(SourceError):
+    """Claude 가 요청 자체를 거절함 (도구 종류·모델 이름·인증 등 설정 문제). 다시 해도 같으니 멈추고 사람에게 알린다."""
+
+
 class ClaudeAdapter:
     """Claude Messages API (공식 anthropic 패키지). 유료 → 호출마다 CallGate 를 거친다 (스위치·상한·기록).
 
@@ -180,6 +184,16 @@ class ClaudeAdapter:
         self.gate.before(worst_case_cost(model, prompt_chars, max_tokens, searches))
         try:
             resp = self.client.messages.create(model=model, max_tokens=max_tokens, **kw)
+        except (
+            anthropic.BadRequestError,
+            anthropic.NotFoundError,
+            anthropic.AuthenticationError,
+            anthropic.PermissionDeniedError,
+        ) as e:
+            raise ClaudeRejected(
+                f"Claude 가 요청을 거절함 ({type(e).__name__} {getattr(e, 'status_code', '')}): "
+                f"{str(getattr(e, 'message', ''))[:300]}"
+            ) from None
         except anthropic.APIError as e:
             raise SourceError(
                 f"Claude 요청 실패: {type(e).__name__} {getattr(e, 'status_code', '')}"

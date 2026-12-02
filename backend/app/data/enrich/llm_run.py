@@ -26,7 +26,7 @@ from . import llm_tasks as T
 from . import search_tasks as S
 from .budget import CallGate, CostCapReached, PaidLlmDisabled, month_spent, task_averages
 from .judge import Judge, SearchBudgetExceeded
-from .llm import LLMAdapter
+from .llm import ClaudeRejected, LLMAdapter
 from .pricing import CHECKED_ON, price_lines, token_cost
 
 SCHEMA_OVERHEAD_TOKENS = 150  # 호출마다 붙는 JSON 형식 안내 (시험 전 추정)
@@ -226,6 +226,8 @@ def execute(ctx: Ctx, judge: Judge, task: Task, items: list[Item]) -> tuple[Coun
     for item in items:
         try:
             ans = task.run_one(ctx, judge, item)
+        except ClaudeRejected:
+            raise
         except SourceError:
             fails += 1
             kinds["요청 실패"] += 1
@@ -234,6 +236,9 @@ def execute(ctx: Ctx, judge: Judge, task: Task, items: list[Item]) -> tuple[Coun
             continue
         fails = 0
         kinds[_classify_one(ans)] += 1
+        if ans and ans.get("dropped_no_evidence"):
+            kinds["근거 없어 버린 이름(개)"] += len(ans["dropped_no_evidence"])
+            kinds["근거 없어 버린 이름이 있는 항목"] += 1
         if ans and ans.get("status") not in (None, "모름") and len(samples) < 6:
             samples.append(f"{item.payload.get('title') or item.payload.get('series_key')} → {_short(ans)}")
     return kinds, samples
@@ -422,14 +427,20 @@ def run_tasks(
     tasks: list[Task],
     make_adapter: Callable[[CallGate], LLMAdapter],
     limit: int | None = None,
+    search_limit: int | None = None,
+    demo_only: frozenset[str] = frozenset(),
 ) -> tuple[list[Report], CallGate]:
     """상한 안에서 처리. 시연일 방송(우선순위 첫 칸 0)을 먼저 모든 작업에서, 그다음 나머지."""
     gate = CallGate(ctx.collect, mode, cap)
     judge = Judge(make_adapter(gate), ctx.collect)
     reports = {t.name: Report(t) for t in tasks}
-    chosen = {
-        t.name: choose_for_trial(t, pending[t.name], limit) if limit else pending[t.name] for t in tasks
-    }
+
+    def pick(t: Task) -> list[Item]:
+        items = [i for i in pending[t.name] if i.priority[0] == 0] if t.name in demo_only else pending[t.name]
+        n = search_limit if t.uses == "search" and search_limit else limit
+        return choose_for_trial(t, items, n) if n else items
+
+    chosen = {t.name: pick(t) for t in tasks}
     try:
         for first in (0, 1):
             for t in tasks:
@@ -441,6 +452,8 @@ def run_tasks(
                 rep = reports[t.name]
                 try:
                     kinds, samples = execute(ctx, judge, t, items)
+                except ClaudeRejected:
+                    raise
                 except SourceError:  # 묶음 작업에서 요청이 실패: 이 작업은 건너뛰고 다음 작업으로
                     kinds, samples = Counter({"요청 실패": 1}), []
                 finally:
@@ -448,7 +461,7 @@ def run_tasks(
                 rep.kinds += kinds
                 rep.samples += samples[: 6 - len(rep.samples)]
                 rep.processed += len(items)
-    except (CostCapReached, PaidLlmDisabled, SearchBudgetExceeded) as e:
+    except (CostCapReached, PaidLlmDisabled, SearchBudgetExceeded, ClaudeRejected) as e:
         for r in reports.values():
             r.stopped = str(e)
     return list(reports.values()), gate

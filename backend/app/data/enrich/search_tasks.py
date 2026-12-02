@@ -82,6 +82,7 @@ def validate_people(
     if not 0 <= conf <= 1:
         return None
     keep: list[dict[str, Any]] = []
+    dropped: list[str] = []  # 근거 문장에 없어 버린 이름
     seen: set[str] = set()
     for p in raw:
         if not isinstance(p, dict):
@@ -91,11 +92,17 @@ def validate_people(
             continue
         src = result.evidence_for(name)
         if not src:  # 근거 문장에 없음 → 지어낸 것으로 보고 버림
+            dropped.append(name)
             continue
         seen.add(name)
         keep.append({"name": name, "role": role, "sources": [s.uri for s in src][:3]})
     ok = bool(keep) and obj.get("status") == "확인"
-    return {"status": "확인" if ok else "모름", "people": keep if ok else [], "confidence": conf}
+    return {
+        "status": "확인" if ok else "모름",
+        "people": keep if ok else [],
+        "confidence": conf,
+        "dropped_no_evidence": dropped,
+    }
 
 
 # ── 대상 고르기 ──────────────────────────────────────────

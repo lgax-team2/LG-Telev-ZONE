@@ -409,3 +409,45 @@ def test_search_task_end_to_end_with_claude_adapter(collect, paid_on):
     ]
     ests, _ = R.estimate_all(ctx, Judge(FakeLLM(), collect), None, [task])
     assert ests[0].pending == 0
+
+
+def test_rejected_request_stops_everything_and_names_the_reason(collect, paid_on):
+    from app.data.enrich.llm import ClaudeRejected
+
+    seed(collect)
+
+    class Rejecting(FakeClient):
+        def _create(self, **kw):
+            self.calls.append(kw)
+            raise ClaudeRejected("Claude 가 요청을 거절함 (BadRequestError 400): 가상 도구 종류 오류")
+
+    client = Rejecting([])
+    ctx = R.Ctx(collect)
+    tasks = [R.TASK_BY_NAME["check_cast"], R.TASK_BY_NAME["find_cast"]]
+    _, pending = R.estimate_all(ctx, Judge(FakeLLM(), collect), None, tasks)
+    reports, _ = R.run_tasks(
+        ctx, "trial", 5.0, pending, tasks, lambda g: ClaudeAdapter(g, client=client, key="k"), search_limit=10
+    )
+    assert len(client.calls) == 1 and "도구 종류" in reports[0].stopped  # 첫 거절에서 전체 멈춤
+
+
+def test_trial_limits_by_kind_and_demo_only(collect, paid_on):
+    seed(collect)
+    ctx = R.Ctx(collect)
+    tasks = [R.TASK_BY_NAME["find_cast"], R.TASK_BY_NAME["episode_singers"]]
+    _, pending = R.estimate_all(ctx, Judge(FakeLLM(), collect), None, tasks)
+    client = FakeClient([resp("글")] * 20)
+    reports, _ = R.run_tasks(
+        ctx,
+        "trial",
+        5.0,
+        pending,
+        tasks,
+        lambda g: ClaudeAdapter(g, client=client, key="k"),
+        limit=30,
+        search_limit=1,
+        demo_only=frozenset({"find_cast", "episode_singers"}),
+    )
+    assert [r.processed for r in reports] == [1, 1]  # 검색 작업은 1개씩, 시연일 대상에서만
+    saved = collect.scalars(select(LlmJudgment).where(LlmJudgment.kind == "episode_singers")).all()
+    assert all(j.question["day"] == "2026-12-04" for j in saved)

@@ -30,6 +30,13 @@ def add_llm_args(parser: argparse.ArgumentParser) -> None:
     g = parser.add_argument_group("유료 LLM (견적 → 시험 → 실행 → 기록)")
     g.add_argument("--estimate", action="store_true", help="견적 (스위치 꺼져 있어도 됨, 무료 토큰 세기만)")
     g.add_argument("--trial", type=int, metavar="N", help="작업마다 N개 시험 (--max-cost 필수)")
+    g.add_argument(
+        "--trial-search", type=int, metavar="N", help="검색 작업(①③④)은 N개만 시험 (기본: --trial 과 같음)"
+    )
+    g.add_argument(
+        "--demo-only",
+        help="쉼표로 구분한 작업은 시연일(12/4) 방송 대상만 시험 (예: find_cast,episode_singers)",
+    )
     g.add_argument("--run", action="store_true", help="상한 걸고 전체 실행 (--max-cost 필수)")
     g.add_argument("--max-cost", type=float, help="이번 실행 상한 금액(달러). 넘기 전에 멈춤")
     g.add_argument("--task", help="쉼표로 구분한 작업만: " + ", ".join(TASK_BY_NAME))
@@ -97,7 +104,15 @@ def main_llm(args: argparse.Namespace) -> None:
         mode = "trial" if args.trial else "run"
         print(f"\n== {'시험' if args.trial else '실행'} 시작 (상한 ${args.max_cost:,.2f}) ==")
         reports, gate = run_tasks(
-            ctx, mode, args.max_cost, pending, tasks, lambda g: ClaudeAdapter(g), limit=args.trial
+            ctx,
+            mode,
+            args.max_cost,
+            pending,
+            tasks,
+            lambda g: ClaudeAdapter(g),
+            limit=args.trial,
+            search_limit=args.trial_search,
+            demo_only=frozenset(n.strip() for n in (args.demo_only or "").split(",") if n.strip()),
         )
         print(format_reports(reports, gate))
         if args.trial:
