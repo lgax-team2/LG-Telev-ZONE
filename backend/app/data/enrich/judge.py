@@ -103,7 +103,7 @@ class Judge:
             return saved.answer
         self.asked += 1
         obj = self._load_json(self.llm.ask_json(prompt, schema))
-        answer = validate(obj) if obj is not None else None
+        answer = self._check(validate, obj)
         if answer is None:
             return None
         self._save(kind, qkey, question, answer, self.model)
@@ -139,7 +139,7 @@ class Judge:
         self._count_search()
         self.asked += 1
         obj = self._load_json(self.llm.ask_json(structure_prompt(result), schema))
-        answer = validate(obj, result) if obj is not None else None
+        answer = self._check(validate, obj, result)
         if answer is None:
             answer = {"status": "모름", "reason": "정리 형식이 틀림", "confidence": 0}
         answer["queries"] = result.queries
@@ -147,6 +147,18 @@ class Judge:
         return answer
 
     # ── 도우미 ──
+    @staticmethod
+    def _check(
+        validate: Callable[..., dict[str, Any] | None], obj: dict[str, Any] | None, *extra: Any
+    ) -> dict[str, Any] | None:
+        """검사 함수를 부르되, 엉뚱한 모양의 답(예: 목록이어야 할 칸이 숫자) 때문에 오류가 나면 '형식 틀림'(None)으로 본다."""
+        if obj is None:
+            return None
+        try:
+            return validate(obj, *extra)
+        except (TypeError, KeyError, ValueError, AttributeError):
+            return None
+
     @staticmethod
     def _load_json(text: str) -> dict[str, Any] | None:
         try:

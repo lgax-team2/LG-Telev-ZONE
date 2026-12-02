@@ -209,3 +209,26 @@ def test_run_batches_asks_once_per_batch(collect, monkeypatch):
     items = [{"id": i, "꼬리표": f"가상{i}"} for i in (1, 2, 3)]
     res = T.run_batches(Judge(llm, collect), "label", items, T.label_prompt, T.LABEL_SCHEMA, T.validate_label)
     assert llm.calls == 2 and res == {"1": "꾸밈", "2": "꾸밈", "3": "프로그램이름"}
+
+
+def test_wrong_shaped_answers_do_not_crash_and_are_not_saved(collect):
+    # CodeRabbit #48 Major: keywords 가 숫자, id 가 목록이어도 오류로 멈추지 않고 '형식 틀림' 으로 처리
+    ids = {1}
+    bad1 = '{"items": [{"id": 1, "genre": "다큐", "keywords": 42}]}'
+    bad2 = '{"items": [{"id": [1], "genre": "다큐", "keywords": ["가", "나", "다"]}]}'
+    for bad in (bad1, bad2):
+        judge = Judge(FakeLLM(default=bad), collect)
+        assert judge.ask_task("가상", {"q": bad}, "가상", {}, lambda o: T.validate_genre(o, ids)) is None
+    assert collect.scalars(select(LlmJudgment)).all() == []
+    assert T.validate_genre(json.loads(bad1), ids) is None  # 검사 함수 자체도 숫자 keywords 는 버림
+
+
+def test_search_validate_error_becomes_unknown_not_crash(collect):
+    llm = fake_search_llm()
+    judge = Judge(llm, collect, daily_search_limit=5)
+
+    def boom(obj, result):
+        raise TypeError("엉뚱한 모양")
+
+    r = judge.search_task("가상검색", {"t": "x"}, "가상 노래자랑 진행자?", lambda res: "정리", {}, boom)
+    assert r["status"] == "모름" and judge.searches_today() == 1  # 검색은 썼으니 저장하고 다시 검색 안 함

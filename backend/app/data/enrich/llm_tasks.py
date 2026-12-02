@@ -233,7 +233,10 @@ def validate_genre(obj: dict[str, Any], ids: set[int]) -> dict[str, Any] | None:
         if not isinstance(it, dict) or it.get("id") not in ids:
             continue
         g = it.get("genre")
-        kws = [k.strip() for k in it.get("keywords") or [] if isinstance(k, str) and 0 < len(k.strip()) <= 15]
+        raw_kws = it.get("keywords")
+        if not isinstance(raw_kws, list):  # 목록이어야 하는 칸이 다른 모양이면 이 항목은 버림
+            continue
+        kws = [k.strip() for k in raw_kws if isinstance(k, str) and 0 < len(k.strip()) <= 15]
         out[str(it["id"])] = {
             "genre": g if g in STANDARD_GENRES else "모름",
             "keywords": kws[:5] if len(kws) >= 3 else [],
