@@ -37,6 +37,7 @@ class Profile:
     seen_cast: set[str] = field(default_factory=set)
     seen_genres: set[str] = field(default_factory=set)
     slot_history: dict[str, float] = field(default_factory=dict)  # 시간대 → 기록만으로 정규화한 0~1
+    seed: dict = field(default_factory=dict)  # 첫날 설정 (개인 점수 비중 계산에 씀)
 
     def cast_scores(self) -> dict[str, float]:
         return dict(self.base.cast)
@@ -76,4 +77,5 @@ def build_profile(logs: list[WatchLog], senior: Senior, today: date) -> Profile:
         seen_cast=seen_cast,
         seen_genres={g for lg in kept for g in (lg.genres or [lg.genre])},
         slot_history={k: v / top for k, v in slot.items()} if top > 0 else {},
+        seed=dict(seed),
     )

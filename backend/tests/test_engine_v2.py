@@ -182,8 +182,38 @@ def test_reason_from_logs_is_habit():
     assert r in ("자주 보시는 프로그램이에요", "이 시간에 자주 보시는 방송이에요")
 
 
-def test_no_evidence_gives_neutral_reason():
+def test_no_evidence_gives_population_reason_not_personal():
     ps = [prog(f"p{h}", h) for h in range(8, 14)]
     s = senior()
     reasons = {_reason_of(f"p{h}", ps, s) for h in range(8, 14)} - {None}
-    assert reasons == {"오늘 볼 만한 방송이에요"}
+    assert reasons
+    assert all(r.startswith(("많은 분이 즐겨 보는", "오늘 볼 만한")) or "에서 하는" in r for r in reasons)
+    assert not any("자주 보시는" in r or "좋아하시" in r for r in reasons)
+
+
+# ── 3단계: 집단 사전값·탐색 ──
+
+
+def test_personal_share_grows_with_information():
+    from app.engine_v2.prior import personal_share
+
+    assert personal_share(0, {}) == 0.0
+    assert 0 < personal_share(0, {"genres": ["드라마"]}) < personal_share(5, {"genres": ["드라마"]}) < 1
+
+
+def test_prior_prefers_terrestrial_popular_series():
+    from app.engine_v2.prior import priors
+
+    ps = [prog("kbs", 19, ch="KBS1"), prog("small", 19, ch="작은채널")]
+    ps += [prog(f"kbs{i}", 8 + i, ch=f"채널{i}", series="title:kbs") for i in range(3)]  # 여러 채널에서 방송
+    pr = priors(ps)
+    assert pr["kbs"].value > pr["small"].value
+
+
+def test_exploration_mixes_genres_without_history():
+    genres = ["드라마", "뉴스", "교양", "트로트"]
+    ps = [prog(f"p{h}", h, genre=genres[h % 4], ch="KBS1") for h in range(6, 22)]
+    s = senior()
+    plan = build_plan(ps, [], s, build_profile([], s, DAY), RuleSet([], DAY), DAY)
+    picked = {e.source.genre for e in plan if e.kind == "pick"}
+    assert len(picked) >= 3

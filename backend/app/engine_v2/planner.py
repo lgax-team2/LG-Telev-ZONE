@@ -1,5 +1,6 @@
 """v2 배치.
 
+3단계: 점수에 집단 사전값을 섞고(engine_v2.prior), 기록이 없는 날은 한 장르가 너무 많으면 깎아 다시 배치(탐색)
 2단계 (점수): engine_v2.scoring — 신호마다 앎/모름, 모르는 칸은 평균 기대값으로 채움 (÷0.75 보정 없음)
 1단계 (후보 거르기·중복)
 - 부적합(어린이·교육·외국어·성인) 방송은 좋아한다는 신호가 없으면 뺌
@@ -92,20 +93,48 @@ def build_plan(
 ) -> list[Entry]:
     wake, _ = wake_and_sleep(senior, day)
     judged, floor = judge(programs, senior, profile, rules, day)
-    cands = [
-        Candidate(
-            j.program.id,
-            j.program.start,
-            j.program.end,
-            j.scored.score,
-            floor=floor,
-            pinned=rules.is_pinned(j.program.series_key),
-            payload=(j.program, j.scored),
-        )
-        for j in judged
-        if j.why_out is None
-    ]
-    picks = [_entry(c.payload[0], c.payload[1], "pick", pinned=c.pinned) for c in select_best(cands)]
+    usable = [j for j in judged if j.why_out is None]
+    penalty: dict[str, float] = {}  # 장르 → 점수 배율 (탐색)
+    rounds = (
+        config.EXPLORE_ROUNDS if profile.n_logs == 0 else 0
+    )  # 기록이 없는 날만 장르를 섞어 반응을 빨리 배움
+    for _ in range(rounds + 1):
+        cands = [
+            Candidate(
+                j.program.id,
+                j.program.start,
+                j.program.end,
+                # 탐색 감점은 기준점 위 여유분에만 → 순서만 바뀌고, 대안이 없으면 그대로 뽑힘
+                floor + (j.scored.score - floor) * penalty.get(_main_genre(j.program), 1.0),
+                floor=floor,
+                pinned=rules.is_pinned(j.program.series_key),
+                payload=(j.program, j.scored),
+            )
+            for j in usable
+        ]
+        chosen = select_best(cands)
+        over = _over_share(chosen)
+        if not over or rounds == 0:
+            break
+        penalty[over] = penalty.get(over, 1.0) * config.EXPLORE_PENALTY
+    picks = [_entry(c.payload[0], c.payload[1], "pick", pinned=c.pinned) for c in chosen]
     # 빈 시간 '채널 유지'는 걸러진 방송(부적합·취침 넘김)으로 채우지 않게, 후보로 남을 수 있었던 방송만 씀
     fillable = [j.program for j in judged if j.why_out in (None, "같은 시리즈 다른 시간", "기준점 미만")]
     return _fill_gaps(picks, fillable, lg_contents, profile.base, rules, wake)
+
+
+def _main_genre(p: Program) -> str:
+    return genres_of(p)[0]
+
+
+def _over_share(chosen: list[Candidate]) -> str | None:
+    """방송 시간 중 EXPLORE_MAX_GENRE_SHARE 를 넘는 장르 (가장 많은 것 하나), 없으면 None."""
+    minutes: dict[str, float] = {}
+    for c in chosen:
+        g = _main_genre(c.payload[0])
+        minutes[g] = minutes.get(g, 0.0) + (c.end - c.start).total_seconds() / 60
+    total = sum(minutes.values())
+    if not total:
+        return None
+    g, m = max(minutes.items(), key=lambda kv: (kv[1], kv[0]))
+    return g if m / total > config.EXPLORE_MAX_GENRE_SHARE else None

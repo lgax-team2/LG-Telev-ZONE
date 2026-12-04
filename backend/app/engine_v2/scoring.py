@@ -4,6 +4,7 @@
 - 모르는 신호: 그 사람의 평균 기대값(오늘 후보 중 그 신호를 아는 방송들의 평균), 그것도 없으면 집단 평균
   → v1 의 '출연자 모르면 나머지 ÷0.75' 보정은 없앰 (모르는 방송이 아는 방송보다 유리해지지 않게)
 - 이유 문장용 근거(evidence): 실제 설정·기록에서 온 값만 (채운 평균값은 근거가 아님)
+- (3단계) 최종 점수 = α·개인 점수 + (1−α)·집단 사전값, α = prior.personal_share (기록·설정이 많을수록 개인 쪽)
 """
 
 from dataclasses import dataclass, field
@@ -13,6 +14,7 @@ from statistics import mean
 from ..engine.genres import genres_of
 from ..models.db import Program
 from . import config
+from .prior import Prior, personal_share, priors
 from .profile import Profile
 
 SIGNALS = ("series", "cast", "genre", "timeslot", "fresh", "family")
@@ -28,6 +30,9 @@ class Scored:
     )  # 신호 → "log"(본 기록) | "seed"(설정) | "fact"(편성 정보)
     top_cast: str | None = None
     top_genre: str | None = None
+    personal: float = 0.0  # 개인 점수 (α 섞기 전)
+    alpha: float = 1.0  # 개인 점수 비중
+    prior: Prior | None = None
 
 
 @dataclass
@@ -99,7 +104,15 @@ def combine(r: Raw, means: dict[str, float]) -> Scored:
 def score_all(programs: list[Program], profile: Profile, family_picks: list[str]) -> dict[str, Scored]:
     raws = {p.id: raw_signals(p, profile, family_picks) for p in programs}
     means = fill_means(list(raws.values()))
-    return {pid: combine(r, means) for pid, r in raws.items()}
+    pri = priors(programs)
+    alpha = personal_share(profile.n_logs, profile.seed)
+    out = {}
+    for pid, r in raws.items():
+        s = combine(r, means)
+        s.personal, s.alpha, s.prior = s.score, alpha, pri[pid]
+        s.score = alpha * s.personal + (1 - alpha) * pri[pid].value
+        out[pid] = s
+    return out
 
 
 def at_minutes(dt: datetime) -> int:
