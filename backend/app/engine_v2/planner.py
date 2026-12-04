@@ -1,5 +1,6 @@
 """v2 배치.
 
+2단계 (점수): engine_v2.scoring — 신호마다 앎/모름, 모르는 칸은 평균 기대값으로 채움 (÷0.75 보정 없음)
 1단계 (후보 거르기·중복)
 - 부적합(어린이·교육·외국어·성인) 방송은 좋아한다는 신호가 없으면 뺌
   신호 = 그 종류를 실제로 골라 본 기록 / 그 시리즈를 좋아함 / 좋아하는 출연자가 나옴
@@ -22,11 +23,11 @@ from ..engine.planner import (
     wake_and_sleep,
 )
 from ..engine.rules import RuleSet
-from ..engine.scoring import Scored, score_program
 from ..models.db import LgContent, Program, Senior
 from . import config
 from .content import program_kind
 from .profile import Profile
+from .scoring import Scored, score_all
 
 
 @dataclass
@@ -43,10 +44,10 @@ def judge(
 ) -> tuple[list[Judged], float]:
     wake, sleep = wake_and_sleep(senior, day)
     latest_end = sleep + timedelta(minutes=config.SLEEP_OVERRUN_MAX_MIN)
-    family = senior.family_picks or []
+    scores = score_all(programs, profile, senior.family_picks or [])
     out: list[Judged] = []
     for p in programs:
-        s = score_program(p, profile.base, family)
+        s = scores[p.id]
         if not (wake <= p.start < sleep):
             why = "기상 전·취침 후"
         elif not rules.allows_start(p.start) or rules.blocks(p.series_key, genres_of(p)):

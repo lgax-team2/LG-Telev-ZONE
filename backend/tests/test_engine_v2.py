@@ -143,3 +143,47 @@ def test_view_page_uses_v2(v2_client):
     r = v2_client.get("/api/schedules/s1/view", params={"date": "2026-12-01"})
     assert r.status_code == 200
     assert '"engine": "v2"' in r.text
+
+
+# ── 2단계: 앎/모름 점수, 근거 있는 이유 ──
+
+
+def test_unknown_cast_is_not_boosted_like_v1():
+    """v1 은 출연진을 모르면 나머지를 ÷0.75 해서 오히려 유리했다. v2 는 평균 기대값으로 채움."""
+    from app.engine_v2.scoring import score_all
+
+    s = senior(genres=["드라마"], cast=["홍길동"])
+    ps = [prog("known0", 9, cast=["다른사람"]), prog("unknown", 10), prog("liked", 11, cast=["홍길동"])]
+    sc = score_all(ps, build_profile([], s, DAY), [])
+    assert sc["liked"].score > sc["unknown"].score >= sc["known0"].score
+    assert sc["unknown"].known["cast"] is False and sc["known0"].known["cast"] is True
+
+
+def _reason_of(pid, ps, s, logs=()):
+    from app.engine_v2.reason import make_reason
+
+    profile = build_profile(list(logs), s, DAY)
+    plan = build_plan(ps, [], s, profile, RuleSet([], DAY), DAY)
+    return {e.program_id: make_reason(e, profile) for e in plan}.get(pid)
+
+
+def test_reason_from_settings_is_not_called_habit():
+    ps = [prog("fav", 9, series="title:fav")]
+    assert _reason_of("fav", ps, senior(series=["title:fav"])) == "좋아하신다고 한 프로그램이에요"
+
+
+def test_reason_from_logs_is_habit():
+    ps = [prog("fav", 9, series="title:fav")]
+    s = senior()
+    logs = [log("title:fav") for _ in range(20)]  # 기록이 적으면 v1 취향표가 기록을 거의 안 믿음 (n/(n+10))
+    for lg in logs:
+        lg.genre, lg.genres = "드라마", ["드라마"]
+    r = _reason_of("fav", ps, s, logs)
+    assert r in ("자주 보시는 프로그램이에요", "이 시간에 자주 보시는 방송이에요")
+
+
+def test_no_evidence_gives_neutral_reason():
+    ps = [prog(f"p{h}", h) for h in range(8, 14)]
+    s = senior()
+    reasons = {_reason_of(f"p{h}", ps, s) for h in range(8, 14)} - {None}
+    assert reasons == {"오늘 볼 만한 방송이에요"}

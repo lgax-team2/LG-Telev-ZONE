@@ -104,6 +104,7 @@ def load_programs(engine: Engine) -> dict[date, list[Prog]]:
 
 REASON_KINDS = [
     ("님이 나와요", "인물"),
+    ("좋아하신다고 한 프로그램", "시리즈"),
     ("자주 보시는 프로그램", "시리즈"),
     ("좋아하시는", "장르"),
     ("이 시간에", "시간대"),
