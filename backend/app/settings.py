@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     team_db_url: str = ""
     # 실험 브랜치: 비우면 엔진·API 가 로컬 SQLite(mymode_db_path). "a_dev" 처럼 주면 팀 DB 의 그 스키마 (public 쓰기 거부)
     engine_db_schema: str = ""
+    # 실험 브랜치: 하루표 엔진 v1(app/engine, 기준판) | v2(app/engine_v2)
+    engine_version: Literal["v1", "v2"] = "v1"
 
 
 settings = Settings()

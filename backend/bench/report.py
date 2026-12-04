@@ -1,17 +1,22 @@
-"""비교 보고서 (report.html): 지표 표, 바뀐 칸 목록, 시나리오별 전/후 하루표 나란히."""
+"""비교 보고서 (report.html): 조정용·검증용 지표 표, 바뀐 칸 목록, 시나리오별 전/후 하루표 나란히."""
 
 from html import escape
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).parent
+MAX_CHANGE_ROWS = 500  # 바뀐 칸 목록은 앞 500개만 화면에 (개수는 전부 셈)
 METRICS = [
-    ("적중률", "하루표 시간 중 좋아할 방송 비율", True),
+    ("적중률", "하루표 시간 중 좋아할 방송(정답 프로·인물·습관 시간대의 정답 장르) 비율", True),
+    ("장르일치율", "하루표 시간 중 정답 장르 방송 비율", True),
     ("챙김률", "평가일에 볼 방송 중 하루표에 든 비율", True),
     ("선호인물예측", "정답 인물 중 엔진 상위 10명에 든 비율", True),
+    ("부적합비율", "어린이·교육·외국어·성인 방송이 하루표 시간에서 차지하는 비율", False),
     ("빈시간분", "기상~취침 중 하루표가 비운 시간(분)", False),
+    ("취침후분", "취침 뒤로 넘어가는 시간(분)", False),
     ("장르쏠림", "고른 방송 시간 중 한 장르 최대 비율", False),
-    ("같은프로반복", "하루표 안 같은 프로 반복 수", False),
+    ("같은시리즈중복", "하루표 안 같은 시리즈 반복 수", False),
+    ("근거없는이유", "기록·설정 근거가 없는 이유 칸 수", False),
     ("이유종류수", "이유 문장 종류 수(평균)", True),
 ]
 
@@ -41,6 +46,11 @@ def changed_cells(before: dict[str, Any], after: dict[str, Any]) -> list[tuple[s
     return out
 
 
+def _summary(result: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    s = result["summary"]
+    return s if isinstance(s, dict) else {"전체": s}  # 옛 결과 파일은 분할이 없음
+
+
 def _fmt(v: Any) -> str:
     return "—" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
 
@@ -62,68 +72,99 @@ def _plan_table(run: dict[str, Any] | None) -> str:
         for i in run["items"]
     )
     m = run["metrics"]
-    head = (
-        f"적중률 {_fmt(m['적중률'])} · 챙김률 {_fmt(m['챙김률'])} · 인물 {_fmt(m['선호인물예측'])} · "
-        f"빈 시간 {m['빈시간분']}분 · 쏠림 {_fmt(m['장르쏠림'])}({escape(m['쏠린장르'])})"
+    head = " · ".join(f"{k} {_fmt(m.get(k))}" for k, _, _ in METRICS if k in m)
+    return (
+        f'<p class="m">{escape(head)}</p><table class="plan">'
+        f"<tr><th>시각</th><th>방송</th><th>종류</th><th>이유</th></tr>{rows}</table>"
     )
-    return f'<p class="m">{head}</p><table class="plan"><tr><th>시각</th><th>방송</th><th>종류</th><th>이유</th></tr>{rows}</table>'
 
 
-def write_report(before: dict[str, Any], after: dict[str, Any], name: str) -> tuple[Path, int]:
-    changes = changed_cells(before, after)
-    bs = {s["scenario"]: s for s in before["summary"]}
+def _metric_table(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> str:
+    bs = {s["scenario"]: s for s in before}
     head = "".join(f"<th>{escape(k)}<br><small>{escape(d)}</small></th>" for k, d, _ in METRICS)
     rows = ""
-    for s in after["summary"]:
+    for s in after:
         o = bs.get(s["scenario"], {})
         cells = "".join(
-            f"<td>{_fmt(o.get(k))} → {_fmt(s[k])}<br>{_delta(o.get(k), s[k], good)}</td>"
+            f"<td>{_fmt(o.get(k))} → {_fmt(s.get(k))}<br>{_delta(o.get(k), s.get(k), good)}</td>"
             for k, _, good in METRICS
         )
-        rows += f"<tr><th>{escape(s['scenario'])}</th>{cells}</tr>"
-    reasons = "".join(
-        f"<tr><th>{escape(s['scenario'])}</th><td>{escape(', '.join(f'{k} {v}' for k, v in s['이유종류'].items()))}</td></tr>"
-        for s in after["summary"]
+        rows += f"<tr><th>{escape(s['scenario'])}<br><small>n={s['n']}</small></th>{cells}</tr>"
+    return f"<table><tr><th>시나리오</th>{head}</tr>{rows}</table>"
+
+
+def write_report(
+    before: dict[str, Any],
+    after: dict[str, Any],
+    name: str,
+    after_name: str = "지금",
+    out_name: str = "report.html",
+) -> tuple[Path, int]:
+    changes = changed_cells(before, after)
+    sb, sa = _summary(before), _summary(after)
+    tables = "".join(
+        f"<h3>{escape(split)}</h3>{_metric_table(sb.get(split, []), rows)}"
+        f"<p class='m'>이유 종류(나온 횟수): "
+        + escape(
+            " / ".join(
+                f"{r['scenario']}: {', '.join(f'{k} {v}' for k, v in r['이유종류'].items())}" for r in rows
+            )
+        )
+        + "</p>"
+        for split, rows in sa.items()
     )
     change_rows = (
         "".join(
             f"<tr><td>{escape(k)}</td><td>{t}</td><td>{escape(a)}</td><td>{escape(b)}</td></tr>"
-            for k, t, a, b in changes
+            for k, t, a, b in changes[:MAX_CHANGE_ROWS]
         )
         or '<tr><td colspan="4">바뀐 칸 없음</td></tr>'
     )
     b_runs = {r["key"]: r for r in before["runs"]}
     details = ""
-    for s in after["summary"]:
-        runs = [r for r in after["runs"] if r["stage"] == s["stage"] and r["cast"] == s["cast"]]
-        inner = ""
-        for r in runs:
-            n_changed = sum(1 for k, *_ in changes if k == r["key"])
-            inner += (
-                f"<details><summary>{escape(r['persona'])} · {r['day']} · 기록 {r['logs']}건 · "
-                f"바뀐 칸 {n_changed}</summary><div class='pair'>"
-                f"<div><h4>전 ({escape(name)})</h4>{_plan_table(b_runs.get(r['key']))}</div>"
-                f"<div><h4>후 (지금)</h4>{_plan_table(r)}</div></div></details>"
-            )
-        details += f"<section><h3>{escape(s['scenario'])}</h3>{inner}</section>"
+    for split, rows in sa.items():
+        for s in rows:
+            runs = [
+                r
+                for r in after["runs"]
+                if r.get("split", "전체") == split and r["stage"] == s["stage"] and r["cast"] == s["cast"]
+            ]
+            inner = ""
+            for r in runs:
+                n_changed = sum(1 for k, *_ in changes if k == r["key"])
+                inner += (
+                    f"<details><summary>{escape(r['persona'])} · {r['day']} · 기록 {r['logs']}건 · "
+                    f"바뀐 칸 {n_changed}</summary><div class='pair'>"
+                    f"<div><h4>전 ({escape(name)})</h4>{_plan_table(b_runs.get(r['key']))}</div>"
+                    f"<div><h4>후 ({escape(after_name)})</h4>{_plan_table(r)}</div></div></details>"
+                )
+            details += f"<section><h3>{escape(split)} · {escape(s['scenario'])}</h3>{inner}</section>"
+
+    def who(res: dict[str, Any], label: str) -> str:
+        dirty = " (+커밋 안 된 변경)" if res.get("dirty") else ""
+        return (
+            f"<b>{escape(label)}</b> — 엔진 {escape(res.get('engine', 'v1'))}, "
+            f"커밋 <code>{res['commit'][:10]}</code>{dirty}, {escape(res['made_at'])}"
+        )
+
     html = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>엔진 비교 보고서</title>
 <style>
 body{{font-family:system-ui,'Malgun Gothic',sans-serif;margin:24px;color:#111;background:#fff;line-height:1.45}}
-table{{border-collapse:collapse;margin:8px 0 20px}} th,td{{border:1px solid #bbb;padding:4px 8px;text-align:left;vertical-align:top;font-size:14px}}
+table{{border-collapse:collapse;margin:8px 0 12px}} th,td{{border:1px solid #bbb;padding:4px 8px;text-align:left;vertical-align:top;font-size:14px}}
 th{{background:#f2f2f2}} small{{font-weight:normal;color:#444}} .up{{color:#0a6b2d}} .down{{color:#b00020}} .same{{color:#555}}
-.pair{{display:grid;grid-template-columns:1fr 1fr;gap:16px}} .m{{font-size:13px;color:#333;margin:4px 0}}
+.pair{{display:grid;grid-template-columns:1fr 1fr;gap:16px}} .m{{font-size:13px;color:#333;margin:4px 0 16px}}
 details{{margin:4px 0;border:1px solid #ddd;padding:4px 8px}} summary{{cursor:pointer}} h4{{margin:6px 0}}
 </style></head><body>
 <h1>엔진 비교 보고서</h1>
-<p>전: <b>{escape(name)}</b> — 커밋 <code>{before["commit"][:10]}</code>{" (+커밋 안 된 변경)" if before.get("dirty") else ""}, {escape(before["made_at"])}<br>
-후: <b>지금</b> — 커밋 <code>{after["commit"][:10]}</code>{" (+커밋 안 된 변경)" if after.get("dirty") else ""}, {escape(after["made_at"])}<br>
-데이터: 팀 DB 스키마 <code>{escape(after["schema"])}</code> · 시나리오마다 시청자 5명 × 평가일 3일(12/4·12/6·12/8) 평균</p>
-<h2>지표 (전 → 후)</h2><table><tr><th>시나리오</th>{head}</tr>{rows}</table>
-<h2>이유 문장 종류 (후, 15번 중 나온 횟수)</h2><table>{reasons}</table>
-<h2>바뀐 칸 ({len(changes)}개)</h2><table><tr><th>시나리오(시청자|평가일|단계|출연진)</th><th>시각</th><th>전</th><th>후</th></tr>{change_rows}</table>
+<p>전: {who(before, name)}<br>후: {who(after, after_name)}<br>
+데이터: 팀 DB 스키마 <code>{escape(after["schema"])}</code> ·
+조정용 = 12/4 × p1·p2·p3 / 검증용 = 12/6·12/8 × p4·p5·q1·q2·q3 (검증용은 엔진을 고칠 때 보지 않음)</p>
+<h2>지표 (전 → 후)</h2>{tables}
+<h2>바뀐 칸 ({len(changes)}개{f", 앞 {MAX_CHANGE_ROWS}개만 표시" if len(changes) > MAX_CHANGE_ROWS else ""})</h2>
+<table><tr><th>시나리오(시청자|평가일|단계|출연진)</th><th>시각</th><th>전</th><th>후</th></tr>{change_rows}</table>
 <h2>시나리오별 하루표 (전 / 후)</h2>{details}
 </body></html>"""
-    out = HERE / "report.html"
+    out = HERE / out_name
     out.write_text(html, encoding="utf-8")
     return out, len(changes)

@@ -66,6 +66,17 @@ class Persona:
     def likes(self, p: Prog) -> bool:
         return self.appeal(p) >= LIKE_AT - 1e-9
 
+    def in_habit(self, at: datetime) -> bool:
+        """TV 켜는 시간대(tv_hours) 안에 시작하는가."""
+        return any(a <= at.hour < b for a, b, _ in self.truth["tv_hours"])
+
+    def likes_strict(self, p: Prog) -> bool:
+        """엄격한 '좋아할 방송': 정답 선호 프로 / 정답 선호 인물 출연 / 정답 선호 장르이면서 습관 시간대."""
+        t = self.truth
+        if p.series_key in t["series"] or set(p.cast) & set(t["cast"]):
+            return True
+        return any(g in t["genres"] for g in (p.genres or (p.genre,))) and self.in_habit(p.start)
+
 
 def airing(progs: list[Prog], at: datetime) -> list[Prog]:
     return [p for p in progs if p.start <= at < p.end]
