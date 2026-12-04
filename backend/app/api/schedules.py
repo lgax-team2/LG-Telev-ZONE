@@ -77,7 +77,8 @@ def missing_columns(engine: Engine) -> list[str]:
 
 
 def get_session() -> Iterator[Session]:
-    yield from open_session(settings.mymode_db_path)
+    target = f"team:{settings.engine_db_schema}" if settings.engine_db_schema else settings.mymode_db_path
+    yield from open_session(target)
 
 
 @router.get("/{senior_id}", response_model=ScheduleResponse)
