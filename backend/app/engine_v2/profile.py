@@ -16,6 +16,7 @@ from ..engine.preference import Profile as V1Profile
 from ..engine.preference import band_of, weigh_logs
 from ..engine.preference import build_profile as v1_build_profile
 from ..models.db import Senior, WatchLog
+from . import config
 from .content import log_kind
 
 
@@ -42,7 +43,14 @@ class Profile:
     def cast_scores(self) -> dict[str, float]:
         return dict(self.base.cast)
 
+    slot_hourly: list[float] = field(
+        default_factory=list
+    )  # 0~23시 → 기록만으로 정규화한 0~1 (앞뒤 1시간 번짐)
+
     def timeslot_value(self, dt: datetime) -> float:
+        """(3b) 시간 단위 습관. 같은 시리즈의 여러 방송 중 '평소 보는 시각'을 고르게 한다."""
+        if self.slot_hourly:
+            return self.slot_hourly[dt.hour]
         return self.slot_history.get(band_of(dt), 0.0)
 
 
@@ -55,6 +63,13 @@ def build_profile(logs: list[WatchLog], senior: Senior, today: date) -> Profile:
     for w in weighted:
         slot[band_of(w.log.started_at)] += w.weight
     top = max(slot.values(), default=0.0)
+    hourly = [0.0] * 24
+    for w in weighted:
+        h = w.log.started_at.hour
+        hourly[h] += w.weight
+        for nb in (h - 1, h + 1):
+            hourly[nb % 24] += w.weight * config.TIMESLOT_NEIGHBOR
+    htop = max(hourly)
     ok = {
         k
         for lg in logs
@@ -78,4 +93,5 @@ def build_profile(logs: list[WatchLog], senior: Senior, today: date) -> Profile:
         seen_genres={g for lg in kept for g in (lg.genres or [lg.genre])},
         slot_history={k: v / top for k, v in slot.items()} if top > 0 else {},
         seed=dict(seed),
+        slot_hourly=[v / htop for v in hourly] if htop > 0 else [],
     )
