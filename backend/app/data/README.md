@@ -208,6 +208,20 @@
 | `enrich/judge.py` | LLM 판단 (형식 검사·`llm_judgments` 저장) |
 | `load.py` | 진열대(공통 DB) 넣기 (`--load`) |
 | `pipeline.py` · `__main__.py` | 전체 순서 · 실행 입구 |
+| `team_sync.py` | 로컬 진열대 → 팀 DB(Supabase) 동기화 (programs 추가만) |
+
+## 팀 DB 동기화 (`team_sync.py`, #53)
+로컬 진열대(`mymode.db`)의 새 날짜 방송을 팀 공용 DB(Supabase)에 **추가만** 한다. 주소는 `backend/.env` 의 `TEAM_DB_URL`(`MYMODE_DB_PATH` 아님)에서만 읽고 출력하지 않는다. 드라이버는 실행할 때만 붙인다.
+
+```bash
+uv run --with "psycopg[binary]" python -m app.data.team_sync --from 2026-12-06 --to 2026-12-08 --dry-run  # 미리 보기 (읽기 전용)
+uv run --with "psycopg[binary]" python -m app.data.team_sync --from 2026-12-06 --to 2026-12-08            # 넣기
+uv run --with "psycopg[binary]" python -m app.data.team_sync --compare                                     # 해시·날짜별 행 수 비교 (읽기 전용)
+```
+- `INSERT ... ON CONFLICT (id) DO NOTHING` 만 씀: 기존 행 수정·삭제, 다른 표 변경 없음. 여러 번 돌려도 같은 결과
+- 팀 DB 에 없는 채널의 방송은 넣지 않고 보고만. `cast_roles` = `{}`, `episode` = NULL
+- 한 트랜잭션. 넣기 전후 날짜별 행 수를 보여 주고 기대와 다르면 롤백
+- test 프로필에서는 거부. 테스트(`test_team_sync.py`)는 계산 부분만, 주소를 비워 네트워크 없이
 
 ## 남은 일
 - U+tv: 이용약관 제25조(자동화 수단 접근은 사전 허락 필요) → 멘토 피드백으로 비영리 교육 목적 수집 진행 중 (명세 7장). 하루 1번·간격 1초·프로젝트 이름 UA·재배포 안 함을 지킨다
