@@ -43,6 +43,8 @@ class Settings(BaseSettings):
 
     db_path: str = "data/tune.db"  # 대화 기록(보류 기능)
     mymode_db_path: str = "data/mymode.db"  # 편성표·어르신·시청 기록 (SQLAlchemy)
+    # 팀 공용 DB(Supabase PostgreSQL, Session pooler 5432) 주소. app.data.team_sync 만 씀. 비밀번호가 들어 있으니 출력 금지
+    team_db_url: str = ""
 
 
 settings = Settings()
