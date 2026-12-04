@@ -83,6 +83,3 @@ EXPLORE_ROUNDS = 6
 
 # 사전값이 이유일 때 인기 대리 지표가 이 이상이면 "많은 분이 즐겨 보는 …" (가정)
 POPULAR_REASON_MIN = 0.6
-
-# (3b) 시간 단위 습관: 기록 시작 시각의 앞뒤 1시간에 이 비율만큼 번지게 (가정)
-TIMESLOT_NEIGHBOR = 0.5
