@@ -196,7 +196,10 @@ def run_all(engine: Engine) -> dict[str, Any]:
                         finally:
                             _hide_cast = False
                             outer.rollback()  # 시청자·기록·plan_items 모두 되돌림
-                    top = [n for n, v in sorted(profile.cast.items(), key=lambda kv: -kv[1]) if v > 0][:10]
+                    # 동점은 이름 순 (파이썬 set 순서는 실행마다 달라서)
+                    top = [
+                        n for n, v in sorted(profile.cast.items(), key=lambda kv: (-kv[1], kv[0])) if v > 0
+                    ][:10]
                     items = [
                         {
                             "program_id": i.program_id,
