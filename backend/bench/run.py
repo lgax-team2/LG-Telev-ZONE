@@ -367,12 +367,13 @@ def git_state() -> dict[str, Any]:
 def execute(engine: Engine, version: str) -> dict[str, Any]:
     n = len(plan_runs(load_personas())) * len(STAGES) * len(CAST_MODES)
     print(f"엔진 {version} · 시나리오 {n}개 실행 (스키마 {db.schema_name()})")
+    state = git_state()  # 돌리기 시작할 때의 코드 상태를 기록 (도중에 파일을 고쳐도 섞이지 않게)
     result = run_all(engine, version)
     return {
         "made_at": datetime.now().isoformat(timespec="seconds"),
         "engine": version,
         "schema": db.schema_name(),
-        **git_state(),
+        **state,
         **result,
     }
 
