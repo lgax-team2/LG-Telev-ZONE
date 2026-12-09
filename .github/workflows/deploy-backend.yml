@@ -1,0 +1,29 @@
+name: deploy-backend
+
+on:
+  push:
+    branches: [release]
+    paths: ["backend/**"]   # 백엔드가 바뀔 때만
+  workflow_dispatch:        # Actions 화면에서 손으로도 실행 가능
+
+# 연달아 올려도 배포가 겹치지 않게 하나씩 차례로
+concurrency: deploy-backend
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: EC2 에 배포
+        env:
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          install -m 600 /dev/null key.pem
+          printf '%s\n' "$KEY" > key.pem
+          ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST" '
+            set -e
+            cd ~/app && git pull --ff-only origin release
+            cd backend && ~/.local/bin/uv sync
+            sudo systemctl restart televzone-backend
+            sleep 3 && curl -sf http://localhost:8000/docs > /dev/null && echo "배포 완료"
+          '
