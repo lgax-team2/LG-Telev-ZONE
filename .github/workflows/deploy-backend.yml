@@ -1,10 +1,11 @@
+#백엔드 배포용 워크플로우
 name: deploy-backend
 
 on:
   push:
     branches: [release]
-    paths: ["backend/**"]   # 백엔드가 바뀔 때만
-  workflow_dispatch:        # Actions 화면에서 손으로도 실행 가능
+    paths: ["backend/**"]   # 백엔드가 바뀔 때
+  workflow_dispatch:        # Actions 화면에서 실행 가능
 
 # 연달아 올려도 배포가 겹치지 않게 하나씩 차례로
 concurrency: deploy-backend
