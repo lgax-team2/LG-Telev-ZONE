@@ -399,7 +399,7 @@ def compose(
     score = scorer(view, parts, list(signals), set(recent))
     scores = {v.id: score(v) for v in pool}
     lg_left = config.LG_SHARE_MAX * sum((b - a).total_seconds() / 60 for a, b, _ in free)
-    cap = limits.caps(view.wake, view.sleep, any(t.key == "memory" for t in parts))
+    cap = limits.caps(view.wake, view.sleep, {t.key for t in parts})
     spent: dict[tuple[str, str], float] = defaultdict(float)  # 실시간이 먼저 쓴 몫
     for x in live:
         inside = (min(x.program.end, view.sleep) - max(x.program.start, view.wake)).total_seconds() / 60

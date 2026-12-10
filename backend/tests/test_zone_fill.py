@@ -1,13 +1,14 @@
 """ZONE 자동 편성: 적합 기준선 → 영상 채우기(LG 30%·하루 한 번·개인화) → 광고 자리 → 응답 칸."""
 
 import json
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
 
-from app.zone import ads, config, fill, planner
+from app.zone import ads, config, fill, limits, planner
 from app.zone import eval as zone_eval
 from app.zone.planner import Slot
 from app.zone.reader import Cand, DayView, Log
@@ -436,3 +437,57 @@ def test_api_items_have_source_fields(tmp_path):
             assert i["sample"] and i["label"] == "LG채널 · 샘플"
     food = next(z for z in card["zones"] if z["ref"] == "theme:food")
     assert food["now"] and food["now"]["program_id"] in {i["program_id"] for i in items}
+
+
+CULTURE = [BY_KEY["culture"]]
+
+
+def _music(pid, h, mins, channel, genre, score=0.5):
+    p = SimpleNamespace(
+        id=pid, title=f"가상 연주 {pid}", series_key=pid, genre=genre, genres=[genre],
+        start=t(h), end=t(h) + timedelta(minutes=mins), channel_id=channel,
+    )  # fmt: skip
+    return Cand(p, score, 9)
+
+
+def _classic_minutes(out, facets):
+    both = {"클래식", "국악"}
+    total = 0.0
+    for x in out:
+        if isinstance(x, Slot):
+            if both & set(x.program.genres):
+                total += x.minutes
+        elif both & set(facets.get(x.ref_id, ())):
+            total += x.minutes
+    return total
+
+
+def test_classic_and_gugak_share_one_cap_live_and_video(monkeypatch):
+    """배움 ZONE: 따로는 35% 안이어도 합쳐서 25% 까지. 실시간이 먼저 쓰고 영상은 남은 몫만."""
+    videos = [
+        replace(v, facets=(("클래식", "국악")[i % 2],), themes=("culture",))
+        for i, v in enumerate(_videos(24, 20.0))
+    ]
+    monkeypatch.setattr(fill, "candidates", lambda parts, rows: videos)
+    cands = [
+        _music("c1", 7, 120, "채널가", "클래식", 0.9),
+        _music("g1", 10, 120, "채널나", "국악", 0.8),
+        _music("c2", 13, 120, "채널다", "클래식", 0.7),
+        _music("h1", 16, 60, "채널라", "취미", 0.6),
+    ]
+    v = view(cands)
+    slots = planner.build(v, CULTURE, fit=True)
+    assert {x.program.id for x in slots} == {"c1", "g1", "h1"}  # c2 는 합산 상한(240분) 때문에 빠짐
+    out = fill.compose(v, CULTURE, slots, [])
+    facets = {x.id: x.facets for x in videos}
+    assert _classic_minutes(out, facets) <= config.CLASSIC_GUGAK_SHARE_MAX * 16 * 60
+    assert not [x for x in blocks(out) if x.ref_id in facets]  # 실시간이 상한을 다 써서 영상은 비움
+    assert _classic_minutes(fill.compose(v, CULTURE, [], []), facets) <= 240  # 영상만 있어도 같은 상한
+
+
+def test_classic_cap_is_only_for_culture():
+    wake, sleep = t(6), t(22)
+    assert limits.caps(wake, sleep, {"culture"})(limits.CLASSIC) == 240
+    assert limits.caps(wake, sleep, {"travel"})(limits.CLASSIC) == 960
+    assert limits.CLASSIC in limits.keys("가상", "채널", False, ("국악",))
+    assert limits.CLASSIC not in limits.keys("가상", "채널", False, ("건강",))
