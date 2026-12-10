@@ -46,8 +46,16 @@ jobs:
             command -v node > /dev/null || { echo "EC2 에 node 가 없어요"; exit 1; }
             cd ~/app/remote-controller
             npm ci --omit=dev --no-audit --no-fund
-            pkill -f "^node .*relay\.mjs" || true
-            sleep 1
+            # 8787 을 이미 쓰는 게 있으면: 누가 쓰는지 보여 주고, 우리 중계(~/app/remote-controller)가 아니면 끄고 바꿈
+            owner=$(sudo ss -ltnpH "sport = :8787" | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2 || true)
+            if [ -n "$owner" ]; then
+              echo "8787 사용 중: pid $owner"; ps -o pid,user,cmd -p "$owner" || true
+              echo "작업 폴더: $(sudo readlink /proc/$owner/cwd || true)"
+              systemctl list-units --type=service --all --no-pager | grep -iE "relay|remote" || echo "(중계 서비스 없음)"
+              unit=$(systemctl status "$owner" --no-pager 2> /dev/null | head -1 | grep -o "[A-Za-z0-9@._-]*\.service" || true)
+              if [ -n "$unit" ]; then echo "서비스 $unit 로 도는 중 → 그 서비스를 그대로 다시 시작"; sudo systemctl restart "$unit"; sleep 2; sudo ss -ltn | grep -q ":8787 " && echo "중계 켜짐 ($unit)"; exit 0; fi
+              sudo kill "$owner"; sleep 1
+            fi
             setsid nohup node server/relay.mjs > ~/relay.log 2>&1 < /dev/null &
             pid=$!
             sleep 3
