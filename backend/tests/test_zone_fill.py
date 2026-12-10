@@ -1,13 +1,14 @@
 """ZONE 자동 편성: 적합 기준선 → 영상 채우기(LG 30%·하루 한 번·개인화) → 광고 자리 → 응답 칸."""
 
 import json
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
 
-from app.zone import ads, config, fill, planner
+from app.zone import ads, config, fill, limits, planner
 from app.zone import eval as zone_eval
 from app.zone.planner import Slot
 from app.zone.reader import Cand, DayView, Log
@@ -75,11 +76,8 @@ def test_gap_limits():
     assert not [x for x in blocks(out) if x.source != "ad" and x.start < t(7, 5)]
     out = compose(view([live("c", 14, 0, 60)]))
     for a, b in ((t(6), t(14)), (t(15), t(22))):
-        assert (
-            1
-            <= len([x for x in blocks(out) if x.source != "ad" and a <= x.start < b])
-            <= config.GAP_MAX_ITEMS
-        )
+        n = len([x for x in blocks(out) if x.source != "ad" and a <= x.start < b])
+        assert 1 <= n <= fill.max_items((b - a).total_seconds() / 60)
 
 
 def test_lg_share_cap_sample_and_no_channel_number():
@@ -96,6 +94,40 @@ def test_empty_when_pool_runs_out(monkeypatch):
     monkeypatch.setattr(fill, "lg_samples", lambda: ())
     got = [x for x in blocks(compose(view([live("a", 12, 0, 60)]))) if x.source != "ad"]
     assert [x.ref_id for x in got] == ["yt:only"]  # 되풀이하지 않고 비워 둠
+
+
+def test_item_limit_grows_with_gap_length():
+    got = {m: fill.max_items(m) for m in (10, 60, 90, 91, 150, 240, 810)}
+    assert got == {10: 3, 60: 3, 90: 3, 91: 4, 150: 5, 240: 8, 810: 8}
+
+
+def _videos(n, minutes=40.0, channels=("a", "b", "c")):
+    return [
+        fill.Video(f"v{i}", "youtube", f"영상 {i}", channels[i % len(channels)], "", (), ("food",), minutes)
+        for i in range(n)
+    ]
+
+
+def test_long_gap_gets_more_videos_without_same_channel_in_a_row():
+    vs = _videos(40)
+    got = fill.best_combo(vs, {v.id: (0.5, "") for v in vs}, 810, 0)
+    assert len(got) == config.GAP_MAX_ITEMS_CAP and len({v.id for v in got}) == len(got)
+    assert all(a.channel != b.channel for a, b in pairwise(got))
+
+
+def test_one_channel_only_is_not_stacked():
+    vs = _videos(20, channels=("only",))
+    assert len(fill.best_combo(vs, {v.id: (0.5, "") for v in vs}, 600, 0)) == 1  # 이어 붙이느니 비워 둠
+
+
+def test_long_empty_day_does_not_repeat_and_keeps_ad_rate(monkeypatch):
+    two = tuple(_videos(2, channels=("a", "b")))
+    monkeypatch.setattr(fill, "youtube_pool", lambda: {"food": two})
+    monkeypatch.setattr(fill, "lg_samples", lambda: ())
+    out = compose(view())
+    assert sorted(x.ref_id for x in blocks(out, "youtube")) == ["v0", "v1"]
+    hours = [x.start.hour for x in blocks(out, "ad")]
+    assert all(hours.count(h) <= config.AD_BREAKS_PER_HOUR_MAX * config.AD_BREAK_MAX_ITEMS for h in hours)
 
 
 def test_one_long_beats_several_short():
@@ -303,7 +335,7 @@ def test_past_days_are_recomputed_for_repeats(tmp_path, monkeypatch):
 
     second = ids(DAY + timedelta(days=1))  # 첫날을 부른 적 없어도
     first = ids(DAY)
-    assert first and second and len(first & second) <= 1
+    assert first and second and len(first & second) <= len(second) // 3  # 하루 영상이 늘어 가끔 겹침
     assert ids(DAY + timedelta(days=1)) == second
     s.close()
 
@@ -405,3 +437,57 @@ def test_api_items_have_source_fields(tmp_path):
             assert i["sample"] and i["label"] == "LG채널 · 샘플"
     food = next(z for z in card["zones"] if z["ref"] == "theme:food")
     assert food["now"] and food["now"]["program_id"] in {i["program_id"] for i in items}
+
+
+CULTURE = [BY_KEY["culture"]]
+
+
+def _music(pid, h, mins, channel, genre, score=0.5):
+    p = SimpleNamespace(
+        id=pid, title=f"가상 연주 {pid}", series_key=pid, genre=genre, genres=[genre],
+        start=t(h), end=t(h) + timedelta(minutes=mins), channel_id=channel,
+    )  # fmt: skip
+    return Cand(p, score, 9)
+
+
+def _classic_minutes(out, facets):
+    both = {"클래식", "국악"}
+    total = 0.0
+    for x in out:
+        if isinstance(x, Slot):
+            if both & set(x.program.genres):
+                total += x.minutes
+        elif both & set(facets.get(x.ref_id, ())):
+            total += x.minutes
+    return total
+
+
+def test_classic_and_gugak_share_one_cap_live_and_video(monkeypatch):
+    """배움 ZONE: 따로는 35% 안이어도 합쳐서 25% 까지. 실시간이 먼저 쓰고 영상은 남은 몫만."""
+    videos = [
+        replace(v, facets=(("클래식", "국악")[i % 2],), themes=("culture",))
+        for i, v in enumerate(_videos(24, 20.0))
+    ]
+    monkeypatch.setattr(fill, "candidates", lambda parts, rows: videos)
+    cands = [
+        _music("c1", 7, 120, "채널가", "클래식", 0.9),
+        _music("g1", 10, 120, "채널나", "국악", 0.8),
+        _music("c2", 13, 120, "채널다", "클래식", 0.7),
+        _music("h1", 16, 60, "채널라", "취미", 0.6),
+    ]
+    v = view(cands)
+    slots = planner.build(v, CULTURE, fit=True)
+    assert {x.program.id for x in slots} == {"c1", "g1", "h1"}  # c2 는 합산 상한(240분) 때문에 빠짐
+    out = fill.compose(v, CULTURE, slots, [])
+    facets = {x.id: x.facets for x in videos}
+    assert _classic_minutes(out, facets) <= config.CLASSIC_GUGAK_SHARE_MAX * 16 * 60
+    assert not [x for x in blocks(out) if x.ref_id in facets]  # 실시간이 상한을 다 써서 영상은 비움
+    assert _classic_minutes(fill.compose(v, CULTURE, [], []), facets) <= 240  # 영상만 있어도 같은 상한
+
+
+def test_classic_cap_is_only_for_culture():
+    wake, sleep = t(6), t(22)
+    assert limits.caps(wake, sleep, {"culture"})(limits.CLASSIC) == 240
+    assert limits.caps(wake, sleep, {"travel"})(limits.CLASSIC) == 960
+    assert limits.CLASSIC in limits.keys("가상", "채널", False, ("국악",))
+    assert limits.CLASSIC not in limits.keys("가상", "채널", False, ("건강",))
