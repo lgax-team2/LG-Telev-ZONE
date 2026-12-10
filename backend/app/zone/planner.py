@@ -132,7 +132,7 @@ def keys_of_slot(x: Slot) -> list[tuple[str, str]]:
 
 def _over_cap(chosen: list[Slot], view: DayView, parts: list[Theme]) -> Slot | None:
     """비중 상한을 넘긴 묶음이 있으면 그 묶음에서 뺄 칸 (점수가 가장 낮은 것)."""
-    cap = limits.caps(view.wake, view.sleep, any(t.key == "memory" for t in parts))
+    cap = limits.caps(view.wake, view.sleep, {t.key for t in parts})
     groups: dict[tuple[str, str], list[Slot]] = {}
     used: dict[tuple[str, str], float] = {}
     for x in chosen:

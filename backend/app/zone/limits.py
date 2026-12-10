@@ -2,6 +2,7 @@
 
 - 한 프로그램·한 채널: 깨어 있는 시간의 SERIES_SHARE_MAX 까지
 - 한 세부 주제(facet): FACET_SHARE_MAX 까지 (세부 주제가 없는 칸은 안 셈)
+- 배움 ZONE 의 클래식 + 국악: 합쳐서 CLASSIC_GUGAK_SHARE_MAX 까지 (세부 주제 상한과 둘 다 적용)
 - 추억 ZONE 의 최근 경연·예능 무대: SHOW_STAGE_SHARE_MAX 까지. 옛 것으로 분류되면 무대로 세지 않음
 상한을 넘기는 것은 빼고 다음 후보를 쓴다. 후보가 없으면 비워 둔다.
 """
@@ -15,6 +16,8 @@ from .themes import norm
 _OLD = re.compile(config.OLD_PATTERN)
 _STAGE = re.compile(config.STAGE_PATTERN)
 STAGE = ("stage", "")
+CLASSIC = ("classic", "")  # 클래식 + 국악 합산
+CLASSIC_FACETS = frozenset({"클래식", "국악"})
 
 
 def is_old(*texts: str) -> bool:
@@ -31,16 +34,19 @@ def keys(program: str, channel: str, stage: bool, facets=()) -> list[tuple[str, 
     out = [("program", norm(program))] if program else []
     out += [("channel", channel)] if channel else []
     out += [("facet", f) for f in facets]
+    out += [CLASSIC] if CLASSIC_FACETS & set(facets) else []
     return [*out, STAGE] if stage else out
 
 
-def caps(wake: datetime, sleep: datetime, memory: bool):
+def caps(wake: datetime, sleep: datetime, themes: set[str]):
     """묶음 → 하루 최대 분."""
     total = (sleep - wake).total_seconds() / 60
 
     def cap(key: tuple[str, str]) -> float:
         if key == STAGE:
-            return config.SHOW_STAGE_SHARE_MAX * total if memory else total
+            return config.SHOW_STAGE_SHARE_MAX * total if "memory" in themes else total
+        if key == CLASSIC:
+            return config.CLASSIC_GUGAK_SHARE_MAX * total if "culture" in themes else total
         if key[0] == "facet":
             return config.FACET_SHARE_MAX * total
         return config.SERIES_SHARE_MAX * total

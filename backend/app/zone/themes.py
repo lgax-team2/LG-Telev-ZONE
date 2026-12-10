@@ -17,7 +17,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from ..engine.genres import genres_of  # 팀 엔진 (읽기만)
+from ..engine.genres import CLASSIC_CHANNELS, genres_of  # 팀 엔진 (읽기만)
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,7 @@ THEMES: tuple[Theme, ...] = (
         ),
         facets=("국내여행", "해외여행", "문화유산"),
         # 12/10: '풍경·마을'이 든 음악 프로그램·드라마, 시사가 들어오던 것
-        not_genres=("드라마", "트로트", "시사"),
+        not_genres=("드라마", "트로트", "시사", "클래식"),
         not_events=("대회", "결승", "챔피언", "리그", "컵"),  # 트레킹·낚시는 남김
         sports_words=(
             "여행",
@@ -107,7 +107,7 @@ THEMES: tuple[Theme, ...] = (
         keywords=("추억", "그시절", "복고", "7080", "고전", "명작", "레트로", "트로트", "가요", "노래"),
         facets=("옛드라마", "옛가요", "옛이야기", "트로트"),
         # 12/10: 클래식 전문 채널이 음악 장르(=트로트)로 묶여 추억의 3분의 1을 차지하던 것
-        not_channels=("한경arteTV", "토마토클래식", "STINGRAY cmusic", "ORFEO"),
+        not_channels=CLASSIC_CHANNELS,  # 제목에 '노래·고전'이 있어도 추억에 안 넣음
         not_keywords=("누가누가잘하나",),  # 어린이 노래 대회
         mixable=True,
         short="추억",
