@@ -4,8 +4,8 @@ name: deploy-backend
 on:
   push:
     branches: [release]
-    paths: ["backend/**"]   # 백엔드가 바뀔 때
-  workflow_dispatch:        # Actions 화면에서 실행 가능
+    paths: ["backend/**", "remote-controller/**"]   # 백엔드·리모컨 중계가 바뀔 때
+  workflow_dispatch:        # Actions 화면에서 실행 가능 (중계만 다시 켜고 싶을 때도 이 버튼)
 
 # 연달아 올려도 배포가 겹치지 않게 하나씩 차례로
 concurrency: deploy-backend
@@ -14,17 +14,42 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: EC2 에 배포
+      - name: EC2 열쇠 준비
         env:
           KEY: ${{ secrets.EC2_SSH_KEY }}
-          HOST: ${{ secrets.EC2_HOST }}
         run: |
           install -m 600 /dev/null key.pem
           printf '%s\n' "$KEY" > key.pem
+
+      - name: EC2 에 배포
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
           ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST" '
             set -e
             cd ~/app && git pull --ff-only origin release
             cd backend && ~/.local/bin/uv sync
             sudo systemctl restart televzone-backend
-            sleep 3 && curl -sf http://localhost:8000/docs > /dev/null && echo "배포 완료"
+            # 서버가 뜰 때까지 최대 30초 기다림 (12/10: 3초로는 못 켜져 실패로 보였음)
+            for i in $(seq 1 30); do curl -sf http://localhost:8000/docs > /dev/null && break; sleep 1; done
+            curl -sf http://localhost:8000/docs > /dev/null && echo "배포 완료"
+          '
+
+      # 폰 리모컨 중계 (remote-controller/server/relay.mjs, 포트 8787 → CloudFront /relay)
+      # 예전 중계를 끄고 release 의 중계(버튼 + 말 voice.text·대답 voice.reply)로 다시 켬
+      - name: 리모컨 중계 다시 켜기
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST" '
+            set -e
+            command -v node > /dev/null || { echo "EC2 에 node 가 없어요"; exit 1; }
+            cd ~/app/remote-controller
+            npm ci --omit=dev --no-audit --no-fund
+            pkill -f "^node .*relay\.mjs" || true
+            sleep 1
+            setsid nohup node server/relay.mjs > ~/relay.log 2>&1 < /dev/null &
+            pid=$!
+            sleep 3
+            if kill -0 "$pid" 2> /dev/null; then echo "중계 켜짐 (pid $pid)"; tail -3 ~/relay.log; else echo "중계가 바로 꺼짐:"; tail -20 ~/relay.log; exit 1; fi
           '
