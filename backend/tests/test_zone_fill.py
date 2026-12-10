@@ -75,11 +75,8 @@ def test_gap_limits():
     assert not [x for x in blocks(out) if x.source != "ad" and x.start < t(7, 5)]
     out = compose(view([live("c", 14, 0, 60)]))
     for a, b in ((t(6), t(14)), (t(15), t(22))):
-        assert (
-            1
-            <= len([x for x in blocks(out) if x.source != "ad" and a <= x.start < b])
-            <= config.GAP_MAX_ITEMS
-        )
+        n = len([x for x in blocks(out) if x.source != "ad" and a <= x.start < b])
+        assert 1 <= n <= fill.max_items((b - a).total_seconds() / 60)
 
 
 def test_lg_share_cap_sample_and_no_channel_number():
@@ -96,6 +93,40 @@ def test_empty_when_pool_runs_out(monkeypatch):
     monkeypatch.setattr(fill, "lg_samples", lambda: ())
     got = [x for x in blocks(compose(view([live("a", 12, 0, 60)]))) if x.source != "ad"]
     assert [x.ref_id for x in got] == ["yt:only"]  # 되풀이하지 않고 비워 둠
+
+
+def test_item_limit_grows_with_gap_length():
+    got = {m: fill.max_items(m) for m in (10, 60, 90, 91, 150, 240, 810)}
+    assert got == {10: 3, 60: 3, 90: 3, 91: 4, 150: 5, 240: 8, 810: 8}
+
+
+def _videos(n, minutes=40.0, channels=("a", "b", "c")):
+    return [
+        fill.Video(f"v{i}", "youtube", f"영상 {i}", channels[i % len(channels)], "", (), ("food",), minutes)
+        for i in range(n)
+    ]
+
+
+def test_long_gap_gets_more_videos_without_same_channel_in_a_row():
+    vs = _videos(40)
+    got = fill.best_combo(vs, {v.id: (0.5, "") for v in vs}, 810, 0)
+    assert len(got) == config.GAP_MAX_ITEMS_CAP and len({v.id for v in got}) == len(got)
+    assert all(a.channel != b.channel for a, b in pairwise(got))
+
+
+def test_one_channel_only_is_not_stacked():
+    vs = _videos(20, channels=("only",))
+    assert len(fill.best_combo(vs, {v.id: (0.5, "") for v in vs}, 600, 0)) == 1  # 이어 붙이느니 비워 둠
+
+
+def test_long_empty_day_does_not_repeat_and_keeps_ad_rate(monkeypatch):
+    two = tuple(_videos(2, channels=("a", "b")))
+    monkeypatch.setattr(fill, "youtube_pool", lambda: {"food": two})
+    monkeypatch.setattr(fill, "lg_samples", lambda: ())
+    out = compose(view())
+    assert sorted(x.ref_id for x in blocks(out, "youtube")) == ["v0", "v1"]
+    hours = [x.start.hour for x in blocks(out, "ad")]
+    assert all(hours.count(h) <= config.AD_BREAKS_PER_HOUR_MAX * config.AD_BREAK_MAX_ITEMS for h in hours)
 
 
 def test_one_long_beats_several_short():
@@ -303,7 +334,7 @@ def test_past_days_are_recomputed_for_repeats(tmp_path, monkeypatch):
 
     second = ids(DAY + timedelta(days=1))  # 첫날을 부른 적 없어도
     first = ids(DAY)
-    assert first and second and len(first & second) <= 1
+    assert first and second and len(first & second) <= len(second) // 3  # 하루 영상이 늘어 가끔 겹침
     assert ids(DAY + timedelta(days=1)) == second
     s.close()
 

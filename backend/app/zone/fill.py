@@ -3,7 +3,8 @@
 - 영상 후보: video_pool.json 유튜브 (그 테마가 없으면 demo_videos.json) + LG채널 (lg_contents·lgch_samples.json, 전부 가상 샘플
   → sample=True, 채널 번호 없음)
 - 영상 점수(그분 기준) = 기본 + 즐겨 본 세부 주제 + 즐겨 본 프로그램 + 고른 더 깊게·새롭게 − 최근 편성 감점 + 사람·날 흔들기
-- 구간마다 Σ(점수+FILL_PER_MIN)×분 − 개수·출처 전환 벌점 이 가장 큰 조합 (최대 GAP_MAX_ITEMS). 큰 구간부터
+- 구간마다 Σ(점수+FILL_PER_MIN)×분 − 개수·출처 전환 벌점 이 큰 조합 (개수는 구간 길이에 비례, max_items). 큰 구간부터
+- 한 구간 안에서 같은 채널 영상은 이어 붙이지 않는다 (그럴 수밖에 없으면 비워 둠)
 - LG채널은 남는 시간의 LG_SHARE_MAX 까지. 하루 같은 영상 한 번. 모자라면 비워 둠 (되풀이하지 않음)
 - 반복 피하기 (저장·기억 없음): ① 영상을 묶음으로 나눠 날마다 다른 묶음을 먼저 ② 지난 날 편성을 같은 방식으로
   다시 계산해 나온 영상을 감점 (service.recent_videos). 지난 날의 지난 날까지는 안 따라가므로 가끔 겹칠 수 있음
@@ -12,11 +13,11 @@
 
 import hashlib
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import lru_cache
-from itertools import combinations
+from math import ceil
 from pathlib import Path
 
 from . import ads, config, demo_video, limits, taste
@@ -271,32 +272,108 @@ def _within(combo: tuple, left) -> bool:
     return all(m <= left(k) for k, m in used.items())
 
 
+def max_items(minutes: float) -> int:
+    """구간 길이에 비례한 영상 최대 개수: ceil(분/30), 최소 GAP_MAX_ITEMS ~ 최대 GAP_MAX_ITEMS_CAP."""
+    by_length = ceil(minutes / config.GAP_MIN_PER_ITEM)
+    return min(config.GAP_MAX_ITEMS_CAP, max(config.GAP_MAX_ITEMS, by_length))
+
+
+def channel_of(v: Video) -> str:
+    return "LG채널" if v.source == "lgch" else v.channel
+
+
+def _alternates(combo) -> bool:
+    """같은 채널이 붙지 않게 늘어놓을 수 있는가 (한 채널이 절반(올림)을 넘으면 불가)."""
+    return not combo or max(Counter(channel_of(v) for v in combo).values()) <= (len(combo) + 1) // 2
+
+
+def arrange(combo, scores: dict) -> tuple[Video, ...]:
+    """같은 채널이 이어지지 않게 번갈아. 남은 편수가 많은 채널부터(막히지 않게), 같으면 점수 높은 것."""
+    left = sorted(combo, key=lambda v: (-scores[v.id][0], v.id))
+    out: list[Video] = []
+    while left:
+        counts = Counter(channel_of(v) for v in left)
+        last = channel_of(out[-1]) if out else None
+        free = [v for v in left if channel_of(v) != last] or left
+        pick = max(free, key=lambda v: (counts[channel_of(v)], scores[v.id][0], v.id))
+        out.append(pick)
+        left.remove(pick)
+    return tuple(out)
+
+
 def best_combo(
     pool: list[Video], scores: dict, minutes: float, lg_left: float, left=None
 ) -> tuple[Video, ...]:
-    """구간(minutes)에 들어가는 조합 중 값이 가장 큰 것. 영상 사이 광고 자리를 빼고 잼."""
+    """구간(minutes)에 들어가는 조합 중 값이 큰 것. 영상 사이 광고 자리를 빼고 잰다.
+    개수가 GAP_MAX_ITEMS 이하면 전부 따지고, 긴 구간은 길이 칸마다 좋은 조합만 남기며 늘려 간다(조합 폭발 방지)."""
+    limit = max_items(minutes)
     fit = [
         v
         for v in pool
         if v.minutes <= minutes and (v.source != "lgch" or v.minutes <= lg_left) and _within((v,), left)
     ]
     fit.sort(key=lambda v: (-(scores[v.id][0] + config.FILL_PER_MIN) * v.minutes, v.id))
-    short = sorted(fit, key=lambda v: (-scores[v.id][0], v.id))[: config.GAP_POOL // 3]  # 짧아도 점수 높은 것
-    top = list({v.id: v for v in [*fit[: config.GAP_POOL], *short]}.values())
-    best, best_value = (), 0.0
-    for k in range(1, config.GAP_MAX_ITEMS + 1):
-        room = minutes - (k - 1) * config.AD_RESERVE_SEC / 60
-        for combo in combinations(top, k):
-            if sum(x.minutes for x in combo) > room:
-                continue
-            if sum(x.minutes for x in combo if x.source == "lgch") > lg_left or not _within(combo, left):
-                continue
-            value = _value(combo, scores)
-            if value > best_value:
-                best, best_value = combo, value
-    # 같은 출처끼리 이어지게, 그 안에서는 점수 순
-    lead = {s: max(scores[x.id][0] for x in best if x.source == s) for s in {x.source for x in best}}
-    return tuple(sorted(best, key=lambda x: (-lead[x.source], x.source, -scores[x.id][0], x.id)))
+    size = max(config.GAP_POOL, limit * 10)
+    short = sorted(fit, key=lambda v: (-scores[v.id][0], v.id))[: size // 3]  # 짧아도 점수 높은 것
+    top = list({v.id: v for v in [*fit[:size], *short]}.values())
+    if limit > config.GAP_MAX_ITEMS:  # 긴 구간: 채널이 번갈아 나올 수 있게 채널마다 좋은 것도 후보에
+        per: dict[str, int] = Counter()
+        for v in fit:
+            if per[channel_of(v)] < limit and v not in top:
+                top.append(v)
+            per[channel_of(v)] += 1
+
+    # 후보마다 한 번만 계산해 두고 (조합마다 다시 계산하면 느림) 조합 값은 앞 조합에 이어서 더한다
+    mins = [v.minutes for v in top]
+    gain = [(scores[v.id][0] + config.FILL_PER_MIN) * v.minutes for v in top]
+    lg = [v.minutes if v.source == "lgch" else 0.0 for v in top]
+    keys = [keys_of(v) for v in top] if left is not None else [[]] * len(top)
+    room = {k: left(k) for ks in keys for k in ks}
+    best_ids: tuple[int, ...] = ()
+    best_value = 0.0
+    pad = config.AD_RESERVE_SEC / 60
+
+    # 상태 = (고른 번호들, 분, LG 분, 값 합, 출처들, 묶음 → 분)
+    frontier = [((), 0.0, 0.0, 0.0, frozenset(), {})]
+    exhaustive = limit <= config.GAP_MAX_ITEMS
+    seen: set[frozenset[int]] = set()
+    for n in range(1, limit + 1):
+        buckets: dict[int, list] = defaultdict(list)
+        for chosen, used, lg_used, total, sources, spent in frontier:
+            start = chosen[-1] + 1 if exhaustive and chosen else 0  # 전부 따질 때는 순서만 다른 것을 건너뜀
+            for j in range(start, len(top)):
+                if used + mins[j] > minutes - (n - 1) * pad or lg_used + lg[j] > lg_left:
+                    continue
+                if not exhaustive:
+                    if j in chosen or (key := frozenset((*chosen, j))) in seen:
+                        continue
+                    seen.add(key)
+                if any(spent.get(k, 0.0) + mins[j] > room[k] for k in keys[j]):
+                    continue
+                srcs = sources | {top[j].source}
+                value = total + gain[j]
+                score = value - config.SWITCH_PENALTY * (n - 1) - config.SOURCE_PENALTY * (len(srcs) - 1)
+                ids = (*chosen, j)
+                if score > best_value and _alternates([top[i] for i in ids]):
+                    best_ids, best_value = ids, score
+                if n < limit:
+                    bucket = int((used + mins[j]) // config.GAP_BEAM_BUCKET_MIN)
+                    buckets[bucket].append(
+                        (score, ids, used + mins[j], lg_used + lg[j], value, srcs, spent, j)
+                    )
+        frontier = []
+        for states in buckets.values():
+            if not exhaustive:  # 긴 구간: 길이 칸마다 값이 큰 것만 남김
+                states = sorted(states, key=lambda x: (-x[0], x[1]))[: config.GAP_BEAM]
+            for _score, ids, used, lg_used, value, srcs, spent, j in states:
+                got = dict(spent)
+                for k in keys[j]:
+                    got[k] = got.get(k, 0.0) + mins[j]
+                frontier.append((ids, used, lg_used, value, srcs, got))
+        if not frontier:
+            break
+    best = tuple(top[i] for i in best_ids)
+    return arrange(best, scores)
 
 
 def video_ids(entries: list) -> set[str]:

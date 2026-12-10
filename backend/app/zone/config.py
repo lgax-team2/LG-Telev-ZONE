@@ -68,7 +68,11 @@ FIT_MIN_SCORE = 0.24  # 실시간 방송은 점수(팀 점수 + ZONE 가산)가 
 FIT_MIN_MIN = 15  # ⚠ 이보다 짧은 방송은 실시간 칸으로 안 씀
 
 GAP_MIN_MIN = 5  # ⚠ 이보다 짧은 빈 구간은 안 채움
-GAP_MAX_ITEMS = 3  # 한 구간에 영상 최대 개수
+GAP_MAX_ITEMS = 3  # 짧은 구간의 영상 최대 개수. 긴 구간은 아래처럼 길이에 비례해 늘어남
+GAP_MIN_PER_ITEM = 30  # 구간 이 분마다 영상 1개까지 (ceil(구간 분 / 30))
+GAP_MAX_ITEMS_CAP = 8  # 아무리 긴 구간도 이 개수까지
+GAP_BEAM = 3  # ⚠ 긴 구간 조합 찾기: 길이 칸마다 남겨 둘 조합 수 (계산량)
+GAP_BEAM_BUCKET_MIN = 10  # ⚠ 그 길이 칸의 폭 (분)
 GAP_POOL = 30  # 구간마다 조합을 따져 볼 상위 영상 수 (계산량 제한)
 LG_SHARE_MAX = 0.30  # LG채널은 그날 남는 시간의 이 비율까지
 SWITCH_PENALTY = 6.0  # ⚠ 영상 하나 더 넣을 때마다 (점수×분 단위) → 긴 것 하나가 짧은 여러 개보다 유리
