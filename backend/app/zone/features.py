@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..data.sources import SourceError
+from ..engine.genres import genre_of
 from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program, Senior, WatchLog
 from . import episode, taste
@@ -215,7 +216,7 @@ def _about(session: Session, p: Program) -> ProgramAbout | None:
     return ProgramAbout(
         channel=ch.name,
         number=ch.number,
-        genre=p.genre or "",
+        genre=genre_of(p),
         start=p.start.strftime("%H:%M"),
         end=p.end.strftime("%H:%M"),
         cast=[c for c in (p.cast or []) if c][:3],

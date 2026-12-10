@@ -142,7 +142,7 @@ def build_profile(
         ),
         seen_series={lg.series_key for lg in kept},
         seen_cast=seen_cast,
-        seen_genres={g for lg in kept for g in (lg.genres or [lg.genre])},
+        seen_genres={g for lg in kept for g in genres_of(lg)},
         slot_history={k: v / top for k, v in slot.items()} if top > 0 else {},
         seed=dict(seed),
         strong_series=strong,
