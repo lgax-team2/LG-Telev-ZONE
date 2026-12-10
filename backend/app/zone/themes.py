@@ -1,6 +1,9 @@
 """테마 ZONE 과 방송 주제 표시.
 
 테마 = 모두에게 같은 방송국 틀 (오늘 뭐 먹지? · 훌쩍 떠나고 싶은 오후 · 그 시절 우리가 사랑한 방송 · 주말에 뭐 배워볼까?). 안의 방송·순서는 사람마다 다름 (팀 v2 개인 점수).
+12/9 사용자: 시니어가 보는 장르는 전부 ZONE 으로 만들어 두고(뉴스·드라마·예능·스포츠·운동, 12/9 오후 동물), 앞에는 기본 4개 + 그분이 고르거나
+즐겨 보는 것만 띄움. 나머지는 숨겨 두었다가 말하거나(“뉴스 틀어줘”) 'ZONE 더 보기'에서 고르면 바로 나옴 (featured=False).
+어린이 방송은 만들지 않음 (시니어 서비스).
 방송이 어느 테마에 드나 = 장르 OR 제목 낱말 OR 프로그램 이름 목록(tags.json) 중 하나라도.
 - 제목 낱말 규칙은 팀 ZONE 설계안(backend/docs/zone_engine_design.md §2) 초안과 같은 낱말에서 시작
 - 추억은 장르·낱말로 못 가려서(개그콘서트·금융시장 같은 오탐) 프로그램 이름 목록이 주력
@@ -28,17 +31,26 @@ class Theme:
     mixable: bool = False  # 취향 조합 ZONE 재료 (12/8 사용자: 요리+추억+여행, 밤: 배움도 — 이름표 copy.json)
     short: str = ""  # 짧은 말 (조합 ZONE 아래 줄 '요리 + 추억 + 여행', 이유 한 줄)
     extra: dict = field(default_factory=dict)
+    not_genres: tuple[str, ...] = ()  # 이 장르가 붙은 방송은 빼기 (요가·체조 = 건강+운동 → 운동 ZONE 으로만)
+    featured: bool = (
+        True  # 기본으로 앞에 띄움. False 면 숨겨 두고 즐겨 보거나 고르거나 말하면 나옴 (service.visibility)
+    )
+    not_keywords: tuple[str, ...] = ()  # 제목에 이 말이 있으면 빼기 (낱말이 우연히 겹치는 것)
+    not_channels: tuple[str, ...] = ()  # 이 채널 방송은 빼기 (channel_id = 채널 이름)
+    not_events: tuple[str, ...] = ()  # 스포츠 장르이면서 제목에 이 말(대회 이름)이 있으면 빼기
+    sports_words: tuple[str, ...] = ()  # 있으면: 스포츠 장르는 제목에 이 말이 있을 때만 (트레킹·낚시 …)
 
 
 # 12/8 밤 사용자 기준: 감성 ZONE 이름 + 추천 4개(콘텐츠 범위 · 주요 개인화 데이터 표). 순서 = 그 표 순서.
 # 트로트 ZONE 은 '추억·음악·드라마' 에 합침. 생활운동·여가('오늘도 가볍게 움직여볼까?'), 스포츠·팬덤('우리 팀 응원하는 날')은
-# 이름만 정해졌고 이번엔 안 만듦 (사용자: "일단 이렇게 구현").
+# 12/9 에 뉴스·드라마·예능과 함께 숨겨 두는 ZONE 으로 만듦 (아래).
 THEMES: tuple[Theme, ...] = (
     Theme(
         "food",
         "오늘 뭐 먹지? ZONE",
         "요리 · 맛집 · 식문화 · 음식 여행",
         genres=("요리",),
+        not_genres=("스포츠",),  # 12/10: 후원사 이름의 '미식' 때문에 당구 대회가 들어오던 것
         keywords=("요리", "밥상", "집밥", "맛집", "먹방", "레시피", "셰프", "반찬", "백반", "식탁", "미식"),
         facets=("집밥", "맛집", "향토음식", "시장"),
         mixable=True,
@@ -67,6 +79,22 @@ THEMES: tuple[Theme, ...] = (
             "유산",
         ),
         facets=("국내여행", "해외여행", "문화유산"),
+        # 12/10: '풍경·마을'이 든 음악 프로그램·드라마, 시사가 들어오던 것
+        not_genres=("드라마", "트로트", "시사"),
+        not_events=("대회", "결승", "챔피언", "리그", "컵"),  # 트레킹·낚시는 남김
+        sports_words=(
+            "여행",
+            "트레킹",
+            "트래블",
+            "캠핑",
+            "기행",
+            "낚시",
+            "등산",
+            "산행",
+            "걷기",
+            "탐방",
+            "오지",
+        ),
         mixable=True,
         short="여행",
         extra={"personal": "선호 지역 · 여행 방식 · 관심 주제"},
@@ -78,6 +106,9 @@ THEMES: tuple[Theme, ...] = (
         genres=("트로트", "가요"),
         keywords=("추억", "그시절", "복고", "7080", "고전", "명작", "레트로", "트로트", "가요", "노래"),
         facets=("옛드라마", "옛가요", "옛이야기", "트로트"),
+        # 12/10: 클래식 전문 채널이 음악 장르(=트로트)로 묶여 추억의 3분의 1을 차지하던 것
+        not_channels=("한경arteTV", "토마토클래식", "STINGRAY cmusic", "ORFEO"),
+        not_keywords=("누가누가잘하나",),  # 어린이 노래 대회
         mixable=True,
         short="추억",
         extra={"personal": "선호 시대 · 가수 · 배우 · 프로그램"},
@@ -105,9 +136,131 @@ THEMES: tuple[Theme, ...] = (
             "박물관",
         ),
         facets=("취미", "건강", "클래식", "국악"),
+        # 12/9: 요가·체조는 '오늘도 가볍게 움직여볼까?' ZONE 몫 (건강+운동 장르가 함께 붙어 옴). 12/10: 시사
+        # 12/10: 트로트·가요 프로그램('건강' 이 든 노래 방송)·게임(e스포츠)도 배움이 아님
+        not_genres=("운동", "시사", "트로트", "가요", "게임"),
+        # e스포츠는 장르가 '취미' 로 와서 채널·낱말로도 거름
+        not_channels=("OGN",),
+        not_keywords=(
+            "국정원",
+            "스타크래프트",
+            "스타리그",
+            "프로리그2012",
+            "스타프로리그",
+            "e스포츠",
+            "LCK",
+        ),  # '국정원' 속 '정원'
         mixable=True,
         short="배움",
         extra={"personal": "학습 · 취미 관심사"},
+    ),
+    # ── 12/9: 숨겨 두는 ZONE (featured=False). 이름은 사용자 표(운동·응원) + AI 초안(뉴스·드라마·예능) ──
+    Theme(
+        "news",
+        "밤새 별일 없었나? ZONE",
+        "뉴스 · 시사 · 세상 소식",
+        genres=("뉴스", "시사"),
+        keywords=("뉴스", "시사", "토론", "브리핑", "특파원", "news"),
+        facets=("뉴스", "시사"),
+        short="뉴스",  # 그날그날 바뀌는 방송이라 조합 재료로 안 씀
+        extra={"personal": "선호 채널 · 시간대 · 관심 소식"},
+        featured=False,
+    ),
+    Theme(
+        "drama",
+        "오늘도 출생의 비밀 ZONE",
+        "요즘 드라마 · 연속극 · 사극",
+        genres=("드라마", "사극"),
+        keywords=("드라마", "연속극", "일일극", "주말극", "사극", "시트콤"),
+        facets=("드라마", "사극"),
+        mixable=True,
+        short="드라마",
+        extra={"personal": "보던 드라마 · 배우 · 시대"},
+        featured=False,
+    ),
+    Theme(
+        "variety",
+        "배꼽 도둑 ZONE",
+        "예능 · 토크쇼 · 웃음",
+        genres=("예능",),
+        keywords=("예능", "토크쇼", "코미디", "개그", "버라이어티"),
+        facets=("예능",),
+        mixable=True,
+        short="예능",
+        extra={"personal": "좋아하는 출연자 · 프로그램"},
+        featured=False,
+    ),
+    Theme(
+        "sports",
+        "우리 팀 응원하는 날 ZONE",
+        "야구 · 축구 · 배구 · 농구 · 경기 소식",
+        # '경기'(경기도)·'중계'(문화가중계)는 오탐이 많아 제목 낱말에서 뺌 — 장르가 주력
+        genres=("스포츠", "야구", "축구", "배구", "농구"),
+        keywords=(
+            "스포츠",
+            "스포타임",
+            "리그",
+            "야구",
+            "축구",
+            "배구",
+            "농구",
+            "골프",
+            "씨름",
+            "월드컵",
+            "올림픽",
+            "아시안게임",
+        ),
+        facets=("야구", "축구", "배구", "농구"),
+        mixable=True,
+        short="응원",
+        extra={"personal": "응원하는 팀 · 종목 · 선수"},
+        featured=False,
+    ),
+    Theme(
+        "exercise",
+        "오늘도 가볍게 움직여볼까? ZONE",
+        "체조 · 요가 · 걷기 · 생활 운동",
+        genres=("운동",),
+        keywords=(
+            "체조",
+            "스트레칭",
+            "걷기",
+            "필라테스",
+            "홈트",
+            "맨손",
+        ),  # '요가'는 '가요가 좋다' 오탐 → 장르로
+        facets=("운동",),
+        mixable=True,
+        short="운동",
+        extra={"personal": "운동 강도 · 시간대 · 관심 운동"},
+        featured=False,
+    ),
+    # 12/9 사용자 "동물 관련도 많이 보잖아": TV 동물농장 같은 동물 방송 → 숨겨 두는 ZONE. 이름 = '멍 때리기 좋은 멍멍 ZONE'
+    # (12/9 사용자가 후보 중 고름. 처음 이름 '바둑아, 이리 온! ZONE' 은 음성 별칭으로만 남김). U+ 스냅샷(11/29~12/2)의 '자연·동물' 장르 316편(동물농장·개는 훌륭하다·동물의 왕국·해외 자연 다큐)이 주재료
+    Theme(
+        "animal",
+        "멍 때리기 좋은 멍멍 ZONE",
+        "동물 · 반려동물 · 자연 다큐",
+        genres=("자연·동물", "동물"),
+        keywords=(
+            "동물",
+            "애니멀",
+            "반려견",
+            "반려묘",
+            "반려동물",
+            "강아지",
+            "고양이",
+            "야생",
+            "개는훌륭",
+            "나쁜개는",
+            "꿀펫",
+        ),
+        facets=("동물",),
+        not_genres=("어린이",),  # 어린이 동물 방송은 안 넣음 (시니어 서비스)
+        mixable=True,
+        short="동물",
+        extra={"personal": "좋아하는 동물 · 반려동물 · 자연 다큐"},
+        featured=False,
     ),
 )
 BY_KEY = {t.key: t for t in THEMES}
@@ -129,12 +282,30 @@ FACETS: dict[str, dict] = {
     "건강": {"say": "건강 상식", "wider": ("취미",)},
     "클래식": {"say": "클래식 공연", "wider": ("국악", "취미")},
     "국악": {"say": "우리 소리", "wider": ("클래식", "옛가요")},
+    # 12/9 새 ZONE 세부 주제 = 장르 이름 그대로 (방송 표의 장르 칸에서 바로 붙음)
+    "뉴스": {"say": "그날그날 뉴스", "wider": ("시사",)},
+    "시사": {"say": "시사 토론", "wider": ("뉴스",)},
+    "드라마": {"say": "요즘 드라마", "wider": ("사극", "옛드라마")},
+    "사극": {"say": "사극", "wider": ("드라마", "옛드라마", "문화유산")},
+    "예능": {"say": "웃음 가득 예능", "wider": ("트로트", "옛가요")},
+    "야구": {"say": "야구 경기", "wider": ("축구", "배구", "농구")},
+    "축구": {"say": "축구 경기", "wider": ("야구", "배구", "농구")},
+    "배구": {"say": "배구 경기", "wider": ("농구", "야구", "축구")},
+    "농구": {"say": "농구 경기", "wider": ("배구", "야구", "축구")},
+    "운동": {"say": "따라 하는 운동", "wider": ("건강",)},
+    "동물": {"say": "동물 이야기", "wider": ("해외여행", "국내여행")},
 }
+# 장르 이름이 곧 세부 주제인 것 — 다른 ZONE 의 '더 깊게' 후보로는 안 씀 (여행 ZONE 에 '요즘 드라마 더 보기'가 뜨지 않게)
+GENRE_FACETS = frozenset(
+    {"뉴스", "시사", "드라마", "사극", "예능", "야구", "축구", "배구", "농구", "운동", "동물"}
+)
 
 TAGS_FILE = Path(__file__).parent / "tags.json"
 
 
+@lru_cache(maxsize=65536)
 def norm(text: str | None) -> str:
+    """띄어쓰기 빼고 소문자. 같은 제목·낱말을 하루 편성마다 수백만 번 다시 계산해서 기억해 둠 (결과는 같음)."""
     return "".join((text or "").split()).lower()
 
 
@@ -173,6 +344,17 @@ def keys_of(item: Any) -> set[str]:
 
 
 def in_theme(theme: Theme, item: Any) -> bool:
+    if theme.not_genres and set(genres_of(item)) & set(theme.not_genres):
+        return False
+    if getattr(item, "channel_id", None) in theme.not_channels:
+        return False
+    if any(norm(k) in norm(title_of(item)) for k in theme.not_keywords):
+        return False
+    if "스포츠" in genres_of(item):
+        if any(k in title_of(item) for k in theme.not_events):
+            return False
+        if theme.sports_words and not any(k in title_of(item) for k in theme.sports_words):
+            return False
     if set(genres_of(item)) & set(theme.genres):
         return True
     if set(facets_of(item)) & set(theme.facets):

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..engine.planner import wake_and_sleep
 from ..engine.service import SeniorNotFound  # noqa: F401  (API 가 같은 예외를 잡음)
 from ..engine_v2.planner import judge
-from ..engine_v2.service import load_inputs
+from ..engine_v2.service import Inputs, load_inputs
 from ..models.db import Program, Senior, WatchLog
 from . import config
 
@@ -33,6 +33,7 @@ class DayView:
     sleep: datetime
     cands: list[Cand]  # ZONE 에 넣을 수 있는 방송 (하드 제외 뺌, 시작 순)
     logs: list["Log"]  # 그날 전 시청 기록 (팀 v2 가 읽은 것 + 프로그램 이름)
+    past: list["DayView"] | None = None  # 지난 며칠 (영상 반복 피하기용, service 가 필요할 때 채움)
 
 
 @dataclass
@@ -55,7 +56,11 @@ def hard_out(why: str | None) -> bool:
 
 def read_day(session: Session, senior_id: str, day: date) -> DayView:
     """없는 어르신이면 SeniorNotFound (팀 엔진 것)."""
-    x = load_inputs(session, senior_id, day)
+    return view_of(session, load_inputs(session, senior_id, day), day)
+
+
+def view_of(session: Session, x: Inputs, day: date) -> DayView:
+    """팀 v2 입력(load_inputs 결과) → ZONE 후보. 하루표도 같이 만드는 곳(tvplan)이 DB 를 두 번 안 읽게 나눔."""
     judged, _ = judge(x.programs, x.senior, x.profile, x.rules, day, x.extra)
     cands = [
         Cand(j.program, j.score, x.numbers.get(j.program.channel_id))

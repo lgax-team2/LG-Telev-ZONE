@@ -3,22 +3,35 @@
 팀 contracts/rest.py 는 고치지 않으려고 여기 둔다 (openapi 에는 그대로 실림 → pnpm gen 으로 화면 타입 생성).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from ..contracts.rest import ScheduleItem
+from .demo_video import DemoVideo
 
 
 class ZoneItem(ScheduleItem):
     themes: list[str] = Field(
-        default_factory=list, description="이 방송이 드는 테마 키 (food·travel·memory·culture)"
+        default_factory=list,
+        description="이 방송이 드는 테마 키 (food·travel·memory·culture·news·drama·variety·sports·exercise)",
     )
     changed: bool = Field(
         default=False,
         description="오늘 취향 더하기·넓히기로 새로 들어온 칸 (오프닝 편성표에서 색 + '바뀜' 글자로 구분)",
     )
+
+    source: Literal["live", "lgch", "youtube", "ad"] = Field(
+        default="live", description="live 실시간 방송 · lgch LG채널 · youtube 유튜브 영상 · ad 광고"
+    )
+    label: str = Field(
+        default="", description="화면에 붙일 표시: 유튜브 · LG채널 · 광고 · 샘플 (실시간은 빈 글자)"
+    )
+    embed_url: str | None = Field(default=None, description="재생 경로 (유튜브 퍼가기 주소). 모르면 null")
+    watch_url: str | None = Field(default=None, description="원본 보기 주소 (출처)")
+    sample: bool = Field(default=False, description="true = 가상 샘플 (실제 콘텐츠 아님)")
+    why: str = Field(default="", description="이 칸이 들어온 이유 한 줄")
 
 
 class ZoneCard(BaseModel):
@@ -30,12 +43,28 @@ class ZoneCard(BaseModel):
     count: int = Field(description="오늘(또는 at 뒤) 편성 칸 수")
     now: ZoneItem | None = Field(default=None, description="at 에 방송 중인 칸")
     next: ZoneItem | None = Field(default=None, description="at 뒤 첫 칸")
+    intro: str = Field(default="", description="소개 한 줄 (copy.json)")
+    shown: Literal["featured", "liked", "pinned", "hidden"] = Field(
+        default="featured",
+        description="앞에 나온 까닭: featured 기본 4개 · liked 요즘 즐겨 봄 · pinned 직접 고름(또는 조합 ZONE) · hidden 숨김(더 보기 목록)",
+    )
+    main: str = Field(default="", description="주 주제 (테마 ZONE 은 그 테마, 조합 ZONE 은 비중 1위)")
+    features: list[str] = Field(default_factory=list, description="이 ZONE 기능 (copy.json features)")
 
 
 class ZoneMixSuggestion(BaseModel):
     key: str = Field(description="조합 열쇠, 예: food+memory+travel")
     name: str = Field(description="감성 이름, 예: 주말에 옛 동네로 떠나는 날 (copy.json)")
     intro: str = Field(description="ZONE 만들기 화면 소개 한 줄 (copy.json)")
+    main: str = Field(default="", description="주 주제 = 조합 안 최근 14일 무게 1위 (12/9 비중 규칙)")
+    copy_key: str = Field(
+        default="", description="이름표 열쇠 '주>부+부', 예: travel>food+memory (copy.json ordered)"
+    )
+    shares: dict[str, int] = Field(default_factory=dict, description="재료마다 비중 % (합 100)")
+    features: list[str] = Field(
+        default_factory=list,
+        description="이 ZONE 에서 쓸 기능 (주 주제 2개 + 부 주제마다 1개, copy.json features)",
+    )
     parts: list[str]
     part_names: list[str]
     anchor: str | None = Field(default=None, description="이름을 따온 방송")
@@ -49,7 +78,11 @@ class ZoneMixSuggestion(BaseModel):
 class ZoneListResponse(BaseModel):
     senior_id: str
     date: str
-    zones: list[ZoneCard]
+    zones: list[ZoneCard] = Field(description="앞에 띄울 ZONE (조합 ZONE → 요즘 많이 본 순)")
+    more: list[ZoneCard] = Field(
+        default_factory=list,
+        description="숨겨 둔 ZONE ('ZONE 더 보기' 메뉴). 말로 부르거나 POST …/{ref}/show 로 앞에 꺼냄",
+    )
     mix_suggestion: ZoneMixSuggestion | None = None
 
 
@@ -70,6 +103,23 @@ class ZoneScheduleResponse(BaseModel):
     items: list[ZoneItem]
     empty_reason: str | None = Field(default=None, description="칸이 없을 때 어르신께 보일 이유")
     change: ZoneChange | None = Field(default=None, description="취향 더하기·넓히기 직후에만")
+
+
+class ZoneOtherResponse(BaseModel):
+    """'이거 말고 딴 거': 편성은 그대로 두고 지금 칸만 바꿀 방송. 아무것도 저장하지 않음 (싫어함으로 배우지 않음)."""
+
+    status: Literal["switch", "lg", "next", "none"] = Field(
+        description="switch 같은 시각 그 ZONE 의 다른 실시간 방송 · lg 실시간 후보가 없어 LG채널·VOD · "
+        "next 보던 방송이 곧 끝나 다음 ZONE 칸을 기다림 · none 바꿀 방송 없음(보던 방송 유지)"
+    )
+    item: ZoneItem | None = Field(
+        default=None, description="바꿀 방송 (next 면 곧 시작할 다음 칸, none 이면 없음)"
+    )
+    say: str = Field(description="어르신께 보이고 읽어 줄 한 줄")
+    left_min: int | None = Field(
+        default=None, description="보던 방송이 끝나기까지 남은 분 (program_id 를 알 때)"
+    )
+    video: DemoVideo | None = Field(default=None, description="시연용 대체 영상 (실제 방송 아님)")
 
 
 class ZoneTasteOption(BaseModel):
@@ -104,7 +154,7 @@ class ZoneTasteRequest(BaseModel):
 
 
 class ZoneMixRequest(BaseModel):
-    key: str
+    key: str = Field(description="food+memory+travel 또는 주 주제를 붙인 travel>food+memory")
     name: str | None = Field(default=None, description="비우면 오늘 제안 이름")
     date: str | None = None
 
@@ -112,3 +162,230 @@ class ZoneMixRequest(BaseModel):
 class ZoneRejectRequest(BaseModel):
     key: str
     date: str | None = None
+
+
+# ── 12/9 ZONE 기능 (/api/zones/{senior_id}/features/…) ──
+class FeatureSource(BaseModel):
+    url: str = ""
+    title: str = ""
+
+
+class FeaturePlace(BaseModel):
+    name: str
+    region: str = ""
+    kind: str = Field(default="", description="마을·시장·식당·명소·유적·전시")
+    note: str = ""
+    lat: float | None = None
+    lng: float | None = None
+    sources: list[FeatureSource] = Field(
+        default_factory=list, description="이 이름이 나온 출처 (없으면 저장 안 함)"
+    )
+    image: str = Field(
+        default="",
+        description="사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
+    )
+
+
+class FeatureDish(BaseModel):
+    name: str
+    recipe_url: str = Field(default="", description="방송사가 공개한 레시피 주소 (출처에 있을 때만)")
+    sources: list[FeatureSource] = Field(default_factory=list)
+    image: str = Field(
+        default="",
+        description="사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
+    )
+
+
+class ProgramAbout(BaseModel):
+    """'저게 뭐야?' 의 첫 대답 = 편성표에 적힌 사실만 (AI 가 지어내지 않음)."""
+
+    channel: str = Field(description="방송사(채널 이름)")
+    number: int | None = Field(default=None, description="리모컨 채널 번호")
+    genre: str = ""
+    start: str = Field(description="HH:MM")
+    end: str = Field(description="HH:MM")
+    cast: list[str] = Field(default_factory=list, description="출연자 (편성표에 있을 때만, 최대 3명)")
+    live: bool = False
+    rerun: bool = Field(default=False, description="제목에 (재) 가 붙은 재방송")
+
+
+class FeatureEpisode(BaseModel):
+    program_id: str
+    title: str
+    air_date: str
+    status: Literal["found", "none", "error", "not_topic"] = Field(
+        description="found 찾음 · none 방송 정보에 없음 · error 찾다 실패 · not_topic 요리·여행·배움 방송 아님"
+    )
+    places: list[FeaturePlace] = Field(default_factory=list)
+    dishes: list[FeatureDish] = Field(default_factory=list)
+    sample: bool = Field(default=False, description="시연 샘플 (방송 내용 아님) — 화면 밖에 '샘플' 표시")
+    say: str = Field(description="TV 가 읽어 줄 한 줄")
+    about: ProgramAbout | None = Field(
+        default=None, description="무슨 방송인지 (편성표에 있는 방송만). 회차 정보가 없어도 이걸로 답함"
+    )
+
+
+class FeaturePrefs(BaseModel):
+    teams: list[str] = Field(default_factory=list, description="응원 팀 (팬 캘린더)")
+    artists: list[str] = Field(default_factory=list, description="좋아하는 가수·배우 (최애 모음·공연 일정)")
+    servings: int = Field(default=2, ge=1, le=10, description="식구 수 (레시피 인원수 기본값)")
+
+
+class SavedPlace(FeaturePlace):
+    id: int
+    program_title: str = ""
+    air_date: str = ""
+    sample: bool = False
+
+
+class FeatureWho(BaseModel):
+    senior_id: str = Field(description="기능 API 에 쓸 어르신 id")
+    name: str
+    asked: str = Field(description="화면이 물은 id")
+    same: bool = Field(description="false 면 물은 id 가 DB 에 없어 첫 어르신으로 대신함")
+
+
+class PlaceSaveRequest(BaseModel):
+    name: str
+    program_id: str | None = Field(
+        default=None, description="그 방송에서 찾은 장소면 넣음 (좌표·출처를 그대로 씀)"
+    )
+    region: str = ""
+    kind: str = ""
+
+
+class PlacesResponse(BaseModel):
+    places: list[SavedPlace]
+    share_text: str = Field(description="카카오톡으로 보내기 본문")
+    map_credit: str = Field(default="", description="지도 자료 출처 표시 (OpenStreetMap 이면 필수)")
+
+
+class RecipeRequest(BaseModel):
+    dish: str
+    servings: int | None = Field(default=None, ge=1, le=10, description="없으면 식구 수 설정")
+    program_id: str | None = None
+
+
+class Ingredient(BaseModel):
+    name: str
+    amount: str
+
+
+class RecipeResponse(BaseModel):
+    dish: str
+    servings: int
+    ingredients: list[Ingredient]
+    steps: list[str]
+    shopping: list[str]
+    label: str = Field(description="'일반 요리법' — 방송 레시피 그대로가 아님을 화면에 표시")
+    recipe_url: str = Field(default="", description="방송사 공개 레시피가 있으면 그 주소")
+    share_text: str = Field(description="장보기 목록 카카오톡으로 보내기 본문")
+    image: str = Field(
+        default="",
+        description="사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
+    )
+
+
+class FavoriteAiring(BaseModel):
+    program_id: str
+    title: str
+    start: datetime
+    channel_id: str
+
+
+class FavoriteItem(BaseModel):
+    title: str
+    series_key: str
+    reason: str = Field(description="'요즘 자주 보신 방송' · '좋아하는 ○○ 나옴'")
+    airings: list[FavoriteAiring] = Field(default_factory=list, description="앞으로 7일 방송")
+
+
+class FavoritesResponse(BaseModel):
+    items: list[FavoriteItem]
+    say: str
+
+
+class ConcertSeller(BaseModel):
+    name: str
+    url: str = ""
+
+
+class ConcertItem(BaseModel):
+    id: str
+    title: str
+    venue: str
+    area: str
+    start: str
+    end: str
+    cast: str = ""
+    times: str = ""
+    price: str = ""
+    sellers: list[ConcertSeller] = Field(default_factory=list, description="예매처 (KOPIS 상세 relates)")
+    poster: str = Field(default="", description="공연 포스터 주소 (KOPIS 상세 poster, 샘플이면 빈 글자)")
+
+
+class ConcertsResponse(BaseModel):
+    artists: list[str]
+    concerts: list[ConcertItem]
+    sample: bool = False
+    share_text: str = Field(description="공연 일정·예매처 카카오톡으로 보내기 본문")
+    say: str
+    credit: str = Field(default="", description="자료 출처 표시 (KOPIS)")
+
+
+class HobbyRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=40)
+
+
+class HobbyGuide(BaseModel):
+    topic: str
+    steps: list[str]
+    prep: list[str]
+    record_tip: str
+    label: str = Field(default="AI 정리", description="화면 표시용")
+    image: str = Field(
+        default="",
+        description="사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
+    )
+
+
+class GameItem(BaseModel):
+    program_id: str
+    title: str
+    start: datetime
+    channel_id: str
+    team: str = Field(default="", description="맞은 응원 팀 (없으면 빈 글자)")
+    alert: str = Field(description="시작 알림 문구")
+
+
+class FanCalendarResponse(BaseModel):
+    teams: list[str]
+    games: list[GameItem]
+    say: str
+
+
+class ExerciseSlot(BaseModel):
+    program_id: str
+    title: str
+    start: datetime
+    end: datetime
+    channel_id: str
+    when: Literal["morning", "evening", "other"]
+
+
+class ExerciseDay(BaseModel):
+    day: date
+    minutes: int = Field(description="그날 따라 본 운동 방송 분 (5분 미만 시청은 뺌, 안 본 날 0)")
+
+
+class ExerciseRecord(BaseModel):
+    days: int = Field(description="최근 7일 중 운동 방송을 따라 본 날")
+    minutes: int
+    titles: list[str]
+    week: list[ExerciseDay] = Field(default_factory=list, description="최근 7일 날짜순 (도장 줄)")
+
+
+class ExerciseResponse(BaseModel):
+    slots: list[ExerciseSlot]
+    record: ExerciseRecord
+    say: str

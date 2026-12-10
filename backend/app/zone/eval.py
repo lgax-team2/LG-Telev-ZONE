@@ -20,6 +20,7 @@ import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from itertools import pairwise
 from pathlib import Path
 
 from sqlalchemy import select
@@ -41,10 +42,20 @@ PEOPLE: list[tuple[str, dict[str, float], dict[str, float] | None]] = [
     ("배움 애호", {"culture": 0.7, "etc": 0.3}, None),
     ("요리+여행", {"food": 0.4, "travel": 0.4, "etc": 0.2}, None),
     ("요리+여행+추억", {"food": 0.3, "travel": 0.3, "memory": 0.25, "etc": 0.15}, None),
+    ("여행6·요리2·추억2", {"travel": 0.5, "food": 0.17, "memory": 0.17, "etc": 0.16}, None),
+    ("추억6·요리2·여행2", {"memory": 0.5, "food": 0.17, "travel": 0.17, "etc": 0.16}, None),
     ("추억→요리", {"memory": 0.7, "etc": 0.3}, {"food": 0.7, "etc": 0.3}),
     ("여행→배움", {"travel": 0.7, "etc": 0.3}, {"culture": 0.7, "etc": 0.3}),
+    # 12/9 숨겨 두는 ZONE (뉴스·드라마·예능·응원·운동) — 앞에 저절로 나오나
+    ("뉴스 애호", {"news": 0.7, "etc": 0.3}, None),
+    ("드라마 애호", {"drama": 0.7, "etc": 0.3}, None),
+    ("예능 애호", {"variety": 0.7, "etc": 0.3}, None),
+    ("스포츠 애호", {"sports": 0.7, "etc": 0.3}, None),
+    ("운동 애호", {"exercise": 0.7, "etc": 0.3}, None),
+    ("드라마+예능", {"drama": 0.4, "variety": 0.4, "etc": 0.2}, None),
+    ("추억→드라마", {"memory": 0.7, "etc": 0.3}, {"drama": 0.7, "etc": 0.3}),
 ]
-MIXERS = {"요리+여행", "요리+여행+추억"}
+MIXERS = {"요리+여행", "요리+여행+추억", "드라마+예능", "여행6·요리2·추억2", "추억6·요리2·여행2"}
 
 
 @dataclass
@@ -211,14 +222,66 @@ class Row:
     base_share: float | None  # 같은 ZONE 을 그 테마 애호가가 아닌 사람이 받았을 때 비율 (기대값)
     mix: str | None
     zone_items: frozenset[str]
+    surfaced: frozenset[str] = frozenset()  # 앞에 저절로 나온 숨김 ZONE (liked)
+    likes: frozenset[str] = frozenset()  # 그날 진짜 취향 테마
+    mix_main: str | None = None  # 조합 제안의 주 주제 (비중 1위)
+    tops: frozenset[str] = frozenset()
+    metric: dict[str, float] = field(default_factory=dict)  # schedule_metrics
+    sid: str = ""
+    videos: frozenset[str] = frozenset()
 
 
 def _share(items, fav: set[str], keys: dict[str, str]) -> float | None:
+    items = [i for i in items if i.program_id in keys]  # 실시간 방송 칸만 (영상·광고는 프로그램 표에 없음)
     tot = sum((i.end - i.start).total_seconds() for i in items)
     if not tot:
         return None
     hit = sum((i.end - i.start).total_seconds() for i in items if keys[i.program_id] in fav)
     return hit / tot
+
+
+SOURCES = ("live", "lgch", "youtube", "ad")
+
+
+def schedule_metrics(items, wake: datetime, sleep: datetime, themes: list[str]) -> dict[str, float]:
+    """ZONE 편성표 하나의 숫자. 분 = 깨어 있는 시간 안만."""
+    clip = [(i, max(i.start, wake), min(i.end, sleep)) for i in sorted(items, key=lambda i: i.start)]
+    clip = [(i, a, b) for i, a, b in clip if b > a]
+    mins = {k: 0.0 for k in SOURCES}
+    for i, a, b in clip:
+        mins[i.source] += (b - a).total_seconds() / 60
+    shows = [(i, a, b) for i, a, b in clip if i.source != "ad"]
+    show_min = sum((b - a).total_seconds() / 60 for _, a, b in shows)
+    themed = sum((b - a).total_seconds() / 60 for i, a, b in shows if set(i.themes) & set(themes))
+    switches = sum(x[0].source != y[0].source for x, y in pairwise(shows))
+    holes, t_ = [], wake
+    for _, a, b in clip:
+        if a > t_:
+            holes.append((a - t_).total_seconds() / 60)
+        t_ = max(t_, b)
+    if sleep > t_:
+        holes.append((sleep - t_).total_seconds() / 60)
+    hours = sum(mins.values()) / 60
+    return {
+        **{f"min_{k}": v for k, v in mins.items()},
+        "theme_fill": themed / show_min if show_min else 0.0,
+        "switches_per_hour": switches / hours if hours else 0.0,
+        "ad_min_per_hour": mins["ad"] / hours if hours else 0.0,
+        "score": sum(i.score for i, _, _ in shows) / len(shows) if shows else 0.0,
+        "empty": sum(holes),
+        "longest": max(holes, default=0.0),
+    }
+
+
+def repeats(days: list[set[str]]) -> int:
+    """여러 날 편성에서 같은 영상이 다시 나온 횟수 (days = 날마다 영상 id 모음)."""
+    return sum(len(v) for v in days) - len(set().union(*days)) if days else 0
+
+
+def difference(sets: list[set[str]]) -> float | None:
+    """사람 간 차이 = 1 − Jaccard 평균."""
+    got = [1 - len(a & b) / len(a | b) for i, a in enumerate(sets) for b in sets[i + 1 :] if a | b]
+    return sum(got) / len(got) if got else None
 
 
 def measure(s, people: list[Person], n: int) -> list[Row]:
@@ -232,6 +295,11 @@ def measure(s, people: list[Person], n: int) -> list[Row]:
         top = p.top(n)
         items = service.zone_schedule(s, p.sid, f"theme:{top}", d, None).items
         plans[(p.sid, top)] = items
+        wake, sleep = (
+            datetime.combine(d, time(6, 30)),
+            datetime.combine(d, time(22, 30)),
+        )  # make_people 과 같음
+        metric = schedule_metrics(items, wake, sleep, [top])
         rows.append(
             Row(
                 p.label,
@@ -243,6 +311,13 @@ def measure(s, people: list[Person], n: int) -> list[Row]:
                 None,
                 lst.mix_suggestion.name if lst.mix_suggestion else None,
                 frozenset(i.program_id for i in items),
+                frozenset(z.ref[6:] for z in themes if z.shown == "liked"),
+                frozenset(k for k in p.taste(n) if k != "etc"),
+                lst.mix_suggestion.main if lst.mix_suggestion else None,
+                frozenset(p.tops(n)),
+                metric,
+                p.sid,
+                frozenset(i.program_id for i in items if i.source in ("youtube", "lgch")),
             )
         )
     # 기준값: 같은 테마 ZONE 을 '그 테마가 1위가 아닌' 사람들 편성으로 쟀을 때 이 사람의 즐겨 보는 프로그램 비율
@@ -312,13 +387,59 @@ def report(rows: list[Row]) -> str:
     lines.append(
         f"같은 테마 ZONE 두 사람 편성 겹침 ({last}일째, 평균): {pct(sum(ov) / len(ov) if ov else None)}"
     )
+    # 숨김 ZONE 앞에 꺼내기: 좋아하는 숨김 테마가 나왔나 / 안 좋아하는 숨김 테마가 나왔나 (8일째 이후)
+    hidden = {k for k, t in BY_KEY.items() if not t.featured}
+    late = [r for r in rows if r.n >= 8]
+    want = [(r, k) for r in late for k in r.likes & hidden]
+    got = sum(k in r.surfaced for r, k in want)
+    wrong = [r for r in late if r.surfaced - r.likes]
+    lines.append(
+        f"숨김 ZONE 앞에 나옴: 좋아하는 숨김 테마 {got}/{len(want)}, "
+        f"안 좋아하는 숨김 테마가 나온 사람·날 {len(wrong)}/{len(late)}"
+        + (
+            f" (예: {wrong[0].label} {wrong[0].n}일째 {sorted(wrong[0].surfaced - wrong[0].likes)})"
+            if wrong
+            else ""
+        )
+    )
+    with_main = [r for r in rows if r.n >= 8 and r.mix_main and r.label in MIXERS]
+    lines.append(
+        f"조합 제안 주 주제 = 그분이 가장 많이 보는 테마 (섞어 보는 사람): "
+        f"{sum(r.mix_main in r.tops for r in with_main)}/{len(with_main)}"
+    )
     single = [r for r in rows if r.label not in MIXERS and r.n >= 8]
     mixers = [r for r in rows if r.label in MIXERS and r.n >= 8]
     lines.append(
         f"조합 제안: 섞어 보는 사람 {sum(r.mix is not None for r in mixers)}/{len(mixers)}, "
         f"한 테마 애호·바뀌는 사람 {sum(r.mix is not None for r in single)}/{len(single)}"
     )
+    lines.append("")
+    lines.append(_metric_lines(rows))
     return "\n".join(lines)
+
+
+def _metric_lines(rows: list[Row]) -> str:
+    got = [r for r in rows if r.metric]
+    if not got:
+        return ""
+    avg = {k: sum(r.metric[k] for r in got) / len(got) for k in got[0].metric}
+    by_person: dict[tuple[str, str], list[set[str]]] = defaultdict(list)
+    same: dict[tuple[str, int], list[set[str]]] = defaultdict(list)
+    for r in got:
+        by_person[(r.sid, r.top_true)].append(set(r.videos))
+        same[(r.top_true, r.n)].append(set(r.zone_items))
+    diff = [d for d in (difference(v) for v in same.values()) if d is not None]
+    return "\n".join(
+        [
+            "ZONE 편성표 지표 (진짜 1위 테마 ZONE, 모든 사람·날 평균)",
+            f"테마 충족률 {pct(avg['theme_fill'])} · 칸 점수 {avg['score']:.2f}",
+            "분: " + " · ".join(f"{k} {avg['min_' + k]:.0f}" for k in SOURCES),
+            f"시간당 출처 바뀜 {avg['switches_per_hour']:.2f} · 시간당 광고 {avg['ad_min_per_hour']:.2f}분",
+            f"빈 시간 합 {avg['empty']:.0f}분 · 가장 긴 빈 구간 {avg['longest']:.0f}분",
+            f"여러 날 같은 영상 반복 (사람당 평균, 잰 날들 사이) {sum(repeats(v) for v in by_person.values()) / len(by_person):.1f}",
+            f"사람 간 차이 1−Jaccard: {pct(sum(diff) / len(diff) if diff else None)}",
+        ]
+    )
 
 
 def main() -> None:

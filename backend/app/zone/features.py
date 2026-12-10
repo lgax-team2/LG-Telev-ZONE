@@ -1,0 +1,614 @@
+"""ZONE 기능 (12/9 사용자 결정, 기획서 11-3). 드라마·예능·뉴스는 기능 없음.
+
+| ZONE | 기능 | 자료 |
+| 여행 | 여기 어디야(방송 속 장소) · 가고 싶은 곳 지도 저장 · 카카오톡으로 보내기 | 회차 정보(episode.py) · 좌표(Nominatim) |
+| 요리 | 방송 음식 · 인원수별 레시피 · 장보기 목록 카카오톡 | 회차 정보 · AI '일반 요리법' |
+| 추억 | 최애 모음(자주 본 옛 방송 + 7일 방송) · 좋아하는 가수 공연 일정·예매처 카카오톡 | 시청 기록 · 편성 · KOPIS |
+| 배움 | 취미 가이드 · 문화 탐방 노트(방송 속 유적·전시) | AI · 회차 정보 |
+| 응원 | 팬 캘린더 (응원 팀 경기·시작 알림) | 편성 |
+| 운동 | 아침·저녁 운동 방송 · 따라 본 기록 (기기 연동 없음) | 편성 · 시청 기록 |
+
+AI 가 방송 속 음식·장소를 지어내지 않게: 회차 정보는 출처가 있는 이름만, 레시피는 늘 '일반 요리법' 표시.
+카카오톡으로 보내기는 본문(share_text)만 만든다 (실제 전송은 화면·가족 앱 몫).
+"""
+
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..data.sources import SourceError
+from ..engine.service import SeniorNotFound
+from ..models.db import Channel, Program, Senior, WatchLog
+from . import episode, taste
+from .adapters import SAMPLES, FakeConcerts, make_ai, make_concerts, make_geocoder
+from .contracts import (
+    ConcertItem,
+    ConcertsResponse,
+    ExerciseDay,
+    ExerciseRecord,
+    ExerciseResponse,
+    ExerciseSlot,
+    FanCalendarResponse,
+    FavoriteAiring,
+    FavoriteItem,
+    FavoritesResponse,
+    FeatureDish,
+    FeatureEpisode,
+    FeaturePlace,
+    FeaturePrefs,
+    GameItem,
+    HobbyGuide,
+    Ingredient,
+    PlaceSaveRequest,
+    PlacesResponse,
+    ProgramAbout,
+    RecipeRequest,
+    RecipeResponse,
+    SavedPlace,
+)
+from .env import env
+from .models import ZonePlace, ZonePref
+from .reader import logs_with_titles
+from .themes import BY_KEY, in_theme
+
+CULTURE_KINDS = ("유적", "전시", "공연장", "박물관", "미술관")
+OSM_CREDIT = "© OpenStreetMap contributors (ODbL)"
+KOPIS_CREDIT = "자료: KOPIS 공연예술통합전산망 (예술경영지원센터)"
+NO_INFO = "방송 정보에 없어요."
+
+
+def image_for(name: str) -> str:
+    """음식·장소 이름 → 예시 사진 ('sample:<이름>', 확인 화면에 든 사진). 없으면 빈 글자 → 화면이 주제 그림으로.
+
+    실제 서비스는 이 자리에 식약처 레시피 DB 완성 사진·TourAPI 사진 주소를 넣음 (방송 화면 캡처는 안 씀).
+    """
+    key = SAMPLES.get("images", {}).get(name.strip())
+    return f"sample:{key}" if key else ""
+
+
+def hobby_image(topic: str) -> str:
+    key = next((v for k, v in SAMPLES.get("hobby_images", {}).items() if k in topic), "")
+    return f"sample:{key}" if key else ""
+
+
+class ProgramNotFound(LookupError):
+    pass
+
+
+def _senior(session: Session, sid: str) -> None:
+    if session.get(Senior, sid) is None:
+        raise SeniorNotFound(sid)
+
+
+# 편성표에 없는 방송(확인 화면 예시 등)을 이름으로 부를 때 쓰는 id: title:<주제>:<날짜>:<이름>
+TITLE_ID = "title:"
+GENRE_OF = {"food": "요리", "travel": "여행", "culture": "취미"}
+
+
+def _program(session: Session, pid: str) -> Program:
+    if pid.startswith(TITLE_ID):
+        theme, day, title = (pid[len(TITLE_ID) :].split(":", 2) + ["", ""])[:3]
+        try:
+            d = date.fromisoformat(day)
+        except ValueError:
+            raise ProgramNotFound(pid) from None
+        return program_by_title(session, title, theme, d)
+    p = session.get(Program, pid)
+    if p is None:
+        raise ProgramNotFound(pid)
+    return p
+
+
+def program_by_title(session: Session, title: str, theme: str, day: date) -> Program:
+    """이름으로 방송 찾기. 편성표에 있으면 그날(없으면 가장 가까운 앞) 회차, 없으면 저장 안 하는 임시 방송.
+
+    임시 방송은 주제(theme)로 장르만 붙여 회차 정보 찾기에만 쓴다 (DB 에 안 넣음).
+    """
+    t = episode.base_title(title)
+    if not t:
+        raise ProgramNotFound(title)
+    rows = [
+        p
+        for p in session.scalars(
+            select(Program).where(Program.title.like(f"{t}%")).order_by(Program.start.desc())
+        )
+        if episode.base_title(p.title) == t
+    ]
+    if rows:
+        return next((p for p in rows if p.start.date() <= day), rows[-1])
+    if theme not in GENRE_OF:
+        raise ProgramNotFound(title)
+    g = GENRE_OF[theme]
+    start = datetime.combine(day, time(12))
+    return Program(
+        id=f"{TITLE_ID}{theme}:{day.isoformat()}:{t}",
+        channel_id="",
+        title=t,
+        series_key=t,
+        genre=g,
+        genres=[g],
+        start=start,
+        end=start + timedelta(hours=1),
+        cast=[],
+    )
+
+
+def _programs(session: Session, start: datetime, end: datetime) -> list[Program]:
+    return list(
+        session.scalars(
+            select(Program)
+            .where(Program.start >= start, Program.start < end)
+            .order_by(Program.start, Program.id)
+        )
+    )
+
+
+def _day0(d: date) -> datetime:
+    return datetime.combine(d, time.min)
+
+
+def _when(t: datetime) -> str:
+    """'12월 1일 19시 30분' (윈도에서 안 되는 %-m 대신)."""
+    return f"{t.month}월 {t.day}일 {t.hour}시 {t.minute:02d}분"
+
+
+# ---------------------------------------------------------------- 설정 (응원 팀·가수·식구 수)
+
+
+def who(session: Session, sid: str) -> dict:
+    """화면이 쓸 어르신 id: 그 id 가 있으면 그대로, 없으면(시연 화면 demo1 등) DB 첫 어르신."""
+    s = session.get(Senior, sid) or session.scalars(select(Senior).order_by(Senior.id)).first()
+    if s is None:
+        raise SeniorNotFound(sid)
+    return {"senior_id": s.id, "name": s.name, "asked": sid, "same": s.id == sid}
+
+
+def get_prefs(session: Session, sid: str) -> FeaturePrefs:
+    _senior(session, sid)
+    rows = {
+        r.key: list(r.value or []) for r in session.scalars(select(ZonePref).where(ZonePref.senior_id == sid))
+    }
+    servings = rows.get("servings") or ["2"]
+    return FeaturePrefs(
+        teams=rows.get("teams", []),
+        artists=rows.get("artists", []),
+        servings=int(servings[0]) if str(servings[0]).isdigit() else 2,
+    )
+
+
+def put_prefs(session: Session, sid: str, p: FeaturePrefs) -> FeaturePrefs:
+    _senior(session, sid)
+    clean = lambda xs: list(dict.fromkeys(x.strip() for x in xs if x and x.strip()))[:10]
+    want = {"teams": clean(p.teams), "artists": clean(p.artists), "servings": [str(p.servings)]}
+    have = {r.key: r for r in session.scalars(select(ZonePref).where(ZonePref.senior_id == sid))}
+    for k, v in want.items():
+        if k in have:
+            have[k].value = v
+        else:
+            session.add(ZonePref(senior_id=sid, key=k, value=v))
+    session.commit()
+    return get_prefs(session, sid)
+
+
+# ---------------------------------------------------------------- 회차 정보 (여행·요리·배움 공통)
+
+
+def episode_of(session: Session, sid: str, pid: str, kinds: tuple[str, ...] | None = None) -> FeatureEpisode:
+    _senior(session, sid)
+    return _episode(session, _program(session, pid), kinds)
+
+
+def episode_by_title(
+    session: Session, sid: str, title: str, theme: str, day: date, kinds: tuple[str, ...] | None = None
+) -> FeatureEpisode:
+    _senior(session, sid)
+    return _episode(session, program_by_title(session, title, theme, day), kinds)
+
+
+def _about(session: Session, p: Program) -> ProgramAbout | None:
+    """편성표에 있는 방송이면 채널·장르·시각·출연자 (임시 방송은 없음)."""
+    ch = session.get(Channel, p.channel_id) if p.channel_id else None
+    if ch is None:
+        return None
+    return ProgramAbout(
+        channel=ch.name,
+        number=ch.number,
+        genre=p.genre or "",
+        start=p.start.strftime("%H:%M"),
+        end=p.end.strftime("%H:%M"),
+        cast=[c for c in (p.cast or []) if c][:3],
+        live=bool(p.is_live),
+        rerun=bool(episode.RERUN.search(p.title or "")),
+    )
+
+
+def _ida(word: str) -> str:
+    """'…이에요/…예요' (받침 있으면 이에요). 한글이 아니면 이에요."""
+    c = (word or " ")[-1]
+    if "가" <= c <= "힣":
+        return "이에요" if (ord(c) - 0xAC00) % 28 else "예요"
+    return "이에요"
+
+
+def _clock(hm: str) -> str:
+    h, m = (int(x) for x in hm.split(":"))
+    ampm = "오전" if h < 12 else "오후"
+    h12 = h % 12 or 12
+    return f"{ampm} {h12}시" + (f" {m}분" if m else "")
+
+
+def say_about(title: str, a: ProgramAbout) -> str:
+    """'저게 뭐야?' 첫 대답 한 줄 (TV 가 읽음). 편성표 사실만."""
+    what = "재방송" if a.rerun else "생방송" if a.live else ""
+    name = f"{a.channel} ‘{title}’"
+    line = f"지금 보시는 건 {name} {what}{_ida(what)}." if what else f"지금 보시는 건 {name}{_ida(title)}."
+    if a.genre:
+        line += f" {a.genre} 방송이고, {_clock(a.end)}까지 해요."
+    else:
+        line += f" {_clock(a.end)}까지 해요."
+    if a.cast:
+        line += f" {', '.join(a.cast)} 님이 나와요."
+    return line
+
+
+def _episode(session: Session, p: Program, kinds: tuple[str, ...] | None) -> FeatureEpisode:
+    ep = episode.ensure(session, p)
+    title = episode.base_title(p.title)
+    about = _about(session, p)
+    base = {"program_id": p.id, "title": title, "air_date": p.start.date().isoformat(), "about": about}
+
+    def none(status: str) -> FeatureEpisode:
+        # 회차 정보가 없어도 편성표에 있는 방송이면 '무슨 방송인지'는 답함. 방송 속 곳·음식은 지어내지 않음
+        if about is None:
+            return FeatureEpisode(**base, status=status, say=NO_INFO)
+        tail = " 오늘 나온 곳·음식은 방송 정보에 없어요." if status != "not_topic" else ""
+        return FeatureEpisode(**base, status=status, say=say_about(title, about) + tail)
+
+    if ep is None:
+        return none("none" if episode.wanted(p) else "not_topic")
+    places = [
+        FeaturePlace(**{**x, "image": x.get("image") or image_for(x.get("name", ""))})
+        for x in ep.places
+        if not kinds or x.get("kind") in kinds
+    ]
+    dishes = [
+        FeatureDish(**{**x, "image": x.get("image") or image_for(x.get("name", ""))}) for x in ep.dishes
+    ]
+    found = ep.status == "found" and bool(places or (dishes and not kinds))
+    if not found:
+        return none("none" if ep.status != "error" else "error")
+    return FeatureEpisode(
+        **base,
+        status="found",
+        places=places,
+        dishes=[] if kinds else dishes,
+        sample=ep.sample,
+        say=_say_episode(places, [] if kinds else dishes),
+    )
+
+
+def _say_episode(places: list[FeaturePlace], dishes: list[FeatureDish]) -> str:
+    if places:
+        more = f" 외 {len(places) - 1}곳" if len(places) > 1 else ""
+        last = more or places[0].name
+        ga = "이" if _ida(last) == "이에요" else "가"
+        return f"‘{places[0].name}’{more}{ga} 나왔어요. 가고 싶은 곳 지도에 저장할까요?"
+    names = "·".join(d.name for d in dishes[:2])
+    return f"오늘 방송 음식은 {names}{_ida(names)}. 몇 인분으로 정리해 드릴까요?"
+
+
+def culture_note(session: Session, sid: str, pid: str) -> FeatureEpisode:
+    """문화 탐방 노트 = 방송 속 유적·전시만."""
+    return episode_of(session, sid, pid, kinds=CULTURE_KINDS)
+
+
+# ---------------------------------------------------------------- 여행: 가고 싶은 곳 지도
+
+
+def _saved(r: ZonePlace) -> SavedPlace:
+    src = [{"url": r.source_url, "title": r.program_title}] if r.source_url else []
+    return SavedPlace(
+        id=r.id,
+        name=r.name,
+        region=r.region,
+        kind=r.kind,
+        lat=r.lat,
+        lng=r.lng,
+        sources=src,
+        program_title=r.program_title,
+        air_date=r.air_date,
+        sample=r.sample,
+        image=image_for(r.name),
+    )
+
+
+def places(session: Session, sid: str) -> PlacesResponse:
+    _senior(session, sid)
+    rows = session.scalars(
+        select(ZonePlace)
+        .where(ZonePlace.senior_id == sid, ZonePlace.active.is_(True))
+        .order_by(ZonePlace.saved_at)
+    ).all()
+    out = [_saved(r) for r in rows]
+    lines = ["[가고 싶은 곳]"] + [
+        f"· {p.name}"
+        + (f" ({p.region})" if p.region else "")
+        + (f" — {p.program_title}에서" if p.program_title else "")
+        for p in out
+    ]
+    return PlacesResponse(
+        places=out,
+        share_text="\n".join(lines) if out else "",
+        map_credit=OSM_CREDIT if env.real("geocoder") else "",
+    )
+
+
+def save_place(session: Session, sid: str, req: PlaceSaveRequest) -> SavedPlace:
+    _senior(session, sid)
+    name = req.name.strip()
+    if not name:
+        raise ValueError("장소 이름이 비어 있어요")
+    dup = session.scalars(
+        select(ZonePlace).where(
+            ZonePlace.senior_id == sid, ZonePlace.name == name, ZonePlace.active.is_(True)
+        )
+    ).first()
+    if dup:
+        return _saved(dup)
+    row = ZonePlace(senior_id=sid, name=name, region=req.region, kind=req.kind)
+    if req.program_id:
+        p = _program(session, req.program_id)
+        ep = episode.ensure(session, p)
+        hit = next((x for x in (ep.places if ep else []) if x.get("name") == name), None)
+        row.program_title = episode.base_title(p.title)
+        row.air_date = p.start.date().isoformat()
+        if hit:
+            row.region, row.kind = hit.get("region", ""), hit.get("kind", "")
+            row.lat, row.lng = hit.get("lat"), hit.get("lng")
+            row.source_url = next((s.get("url", "") for s in hit.get("sources", []) if s.get("url")), "")
+            row.sample = bool(ep and ep.sample)
+    if row.lat is None:
+        got = make_geocoder().locate(name, row.region)
+        row.lat, row.lng = got if got else (None, None)
+    session.add(row)
+    session.commit()
+    return _saved(row)
+
+
+def delete_place(session: Session, sid: str, place_id: int) -> None:
+    _senior(session, sid)
+    row = session.get(ZonePlace, place_id)
+    if row is None or row.senior_id != sid or not row.active:
+        raise ProgramNotFound(f"place:{place_id}")
+    row.active = False
+    session.commit()
+
+
+# ---------------------------------------------------------------- 요리: 인원수별 레시피 · 장보기
+
+_recipes: dict[tuple[str, str, int], RecipeResponse] = {}
+_guides: dict[tuple[str, str], HobbyGuide] = {}
+
+
+def recipe(session: Session, sid: str, req: RecipeRequest) -> RecipeResponse:
+    prefs = get_prefs(session, sid)
+    dish = req.dish.strip()
+    if not dish:
+        raise ValueError("음식 이름이 비어 있어요")
+    n = req.servings or prefs.servings
+    url = ""
+    if req.program_id:
+        ep = episode.ensure(session, _program(session, req.program_id))
+        url = next((d.get("recipe_url", "") for d in (ep.dishes if ep else []) if d.get("name") == dish), "")
+    ai = make_ai()
+    key = (getattr(ai, "name", ""), dish, n)
+    if key not in _recipes:
+        r = ai.recipe(dish, n)
+        shop = r.shopping or [i["name"] for i in r.ingredients]
+        _recipes[key] = RecipeResponse(
+            dish=dish,
+            servings=n,
+            ingredients=[Ingredient(**i) for i in r.ingredients],
+            steps=r.steps,
+            shopping=shop,
+            label="일반 요리법 (방송 레시피 그대로가 아니에요)",
+            share_text="\n".join([f"[장보기] {dish} {n}인분"] + [f"· {s}" for s in shop]),
+        )
+    return _recipes[key].model_copy(update={"recipe_url": url, "image": image_for(dish)})
+
+
+# ---------------------------------------------------------------- 배움: 취미 가이드
+
+
+def hobby(session: Session, sid: str, topic: str) -> HobbyGuide:
+    _senior(session, sid)
+    ai = make_ai()
+    key = (getattr(ai, "name", ""), topic.strip())
+    if key not in _guides:
+        g = ai.hobby_guide(topic.strip())
+        _guides[key] = HobbyGuide(
+            topic=g.topic, steps=g.steps, prep=g.prep, record_tip=g.record_tip, image=hobby_image(g.topic)
+        )
+    return _guides[key]
+
+
+# ---------------------------------------------------------------- 추억: 최애 모음 · 공연 일정
+
+
+def _logs(session: Session, sid: str, day: date, days: int):
+    rows = session.scalars(
+        select(WatchLog).where(
+            WatchLog.senior_id == sid,
+            WatchLog.started_at >= _day0(day) - timedelta(days=days),
+            WatchLog.started_at < _day0(day),
+        )
+    ).all()
+    return logs_with_titles(session, list(rows))
+
+
+def favorites(session: Session, sid: str, day: date) -> FavoritesResponse:
+    """자주 본 추억 방송(최근 14일 무게) + 좋아하는 가수·배우가 나오는 방송 → 앞으로 7일 방송 시각."""
+    prefs = get_prefs(session, sid)
+    memory = BY_KEY["memory"]
+    logs = [lg for lg in _logs(session, sid, day, 14) if in_theme(memory, lg)]
+    weight = taste.by_series(logs, day)
+    titles = {lg.series_key: lg.title for lg in logs}
+    ahead = [p for p in _programs(session, _day0(day), _day0(day) + timedelta(days=7)) if in_theme(memory, p)]
+    items: dict[str, FavoriteItem] = {}
+    for key, _w in sorted(weight.items(), key=lambda kv: -kv[1])[:5]:
+        items[key] = FavoriteItem(
+            title=episode.base_title(titles[key]), series_key=key, reason="요즘 자주 보신 방송"
+        )
+    for p in ahead:
+        who = next((a for a in prefs.artists if a in (p.title or "") or a in " ".join(p.cast or [])), "")
+        if who and p.series_key not in items:
+            items[p.series_key] = FavoriteItem(
+                title=episode.base_title(p.title), series_key=p.series_key, reason=f"좋아하는 {who} 나옴"
+            )
+        if p.series_key in items and len(items[p.series_key].airings) < 3:
+            items[p.series_key].airings.append(
+                FavoriteAiring(program_id=p.id, title=p.title, start=p.start, channel_id=p.channel_id)
+            )
+    out = list(items.values())
+    if not out:
+        return FavoritesResponse(
+            items=[], say="아직 모아 드릴 추억 방송이 없어요. 좋아하는 가수를 알려 주시면 찾아 드릴게요."
+        )
+    nxt = min((a for it in out for a in it.airings), key=lambda a: a.start, default=None)
+    say = f"최애 방송 {len(out)}개를 모았어요." + (
+        f" 다음은 {_when(nxt.start)} ‘{nxt.title}’예요." if nxt else ""
+    )
+    return FavoritesResponse(items=out, say=say)
+
+
+def concerts(session: Session, sid: str, day: date, days: int = 31) -> ConcertsResponse:
+    prefs = get_prefs(session, sid)
+    if not prefs.artists:
+        return ConcertsResponse(
+            artists=[],
+            concerts=[],
+            share_text="",
+            say="좋아하는 가수를 알려 주시면 공연 일정을 찾아 드릴게요.",
+        )
+    src = make_concerts()
+    found: dict[str, ConcertItem] = {}
+    for a in prefs.artists[:5]:
+        try:
+            got = src.search(a, day, days)
+        except SourceError:  # KOPIS 장애 — 그 가수만 건너뜀
+            got = []
+        for c in got:
+            found.setdefault(c.id, ConcertItem(**c.__dict__))
+    out = sorted(found.values(), key=lambda c: c.start)
+    lines = []
+    for c in out:
+        lines += [f"[공연] {c.title}", f"· {c.venue} ({c.area}) {c.start}~{c.end}"]
+        if c.times:
+            lines.append(f"· {c.times}")
+        lines += [f"· 예매: {s.name} {s.url}".rstrip() for s in c.sellers]
+    sample = isinstance(src, FakeConcerts)
+    say = (
+        f"{', '.join(prefs.artists[:2])} 공연 {len(out)}건을 찾았어요. 카카오톡으로 보내 드릴까요?"
+        if out
+        else f"앞으로 {days}일 안에 {', '.join(prefs.artists[:2])} 공연 소식이 없어요."
+    )
+    return ConcertsResponse(
+        artists=prefs.artists,
+        concerts=out,
+        sample=sample,
+        share_text="\n".join(lines),
+        say=say,
+        credit="" if sample else KOPIS_CREDIT,
+    )
+
+
+# ---------------------------------------------------------------- 응원: 팬 캘린더
+
+
+def fan_calendar(session: Session, sid: str, day: date, days: int = 7) -> FanCalendarResponse:
+    prefs = get_prefs(session, sid)
+    sports = BY_KEY["sports"]
+    games = []
+    for p in _programs(session, _day0(day), _day0(day) + timedelta(days=days)):
+        if not in_theme(sports, p):
+            continue
+        team = next((t for t in prefs.teams if t in (p.title or "")), "")
+        if prefs.teams and not team:
+            continue
+        games.append(
+            GameItem(
+                program_id=p.id,
+                title=p.title,
+                start=p.start,
+                channel_id=p.channel_id,
+                team=team,
+                alert=f"{_when(p.start)} ‘{p.title}’ 시작 10분 전에 알려 드려요.",
+            )
+        )
+    if not games:
+        say = (
+            "앞으로 7일 안에 응원 팀 경기 방송이 없어요."
+            if prefs.teams
+            else "응원하는 팀을 알려 주시면 경기만 골라 드릴게요."
+        )
+    else:
+        g = games[0]
+        say = f"다음 경기는 {_when(g.start)} ‘{g.title}’예요. 시작 전에 알려 드릴게요."
+    return FanCalendarResponse(teams=prefs.teams, games=games, say=say)
+
+
+# ---------------------------------------------------------------- 운동: 아침·저녁 운동 방송 · 따라 본 기록
+
+
+def exercise(session: Session, sid: str, day: date) -> ExerciseResponse:
+    _senior(session, sid)
+    ex = BY_KEY["exercise"]
+
+    def when(t: datetime) -> str:
+        return "morning" if 5 <= t.hour < 11 else ("evening" if 17 <= t.hour < 22 else "other")
+
+    slots = [
+        ExerciseSlot(
+            program_id=p.id,
+            title=p.title,
+            start=p.start,
+            end=p.end,
+            channel_id=p.channel_id,
+            when=when(p.start),
+        )
+        for p in _programs(session, _day0(day), _day0(day) + timedelta(days=1))
+        if in_theme(ex, p)
+    ]
+    logs = [
+        lg
+        for lg in _logs(session, sid, day, 7)
+        if in_theme(ex, lg) and not lg.cancelled and lg.watched_min >= 5
+    ]
+    by_day: dict[date, float] = defaultdict(float)
+    for lg in logs:
+        by_day[lg.started_at.date()] += lg.watched_min
+    rec = ExerciseRecord(
+        days=len(by_day),
+        minutes=int(sum(by_day.values())),
+        titles=list(dict.fromkeys(episode.base_title(lg.title) for lg in logs))[:5],
+        week=[
+            ExerciseDay(day=d, minutes=int(by_day.get(d, 0)))
+            for d in (day - timedelta(days=k) for k in range(7, 0, -1))
+        ],
+    )
+    picks = [s for s in slots if s.when != "other"] or slots
+    if picks:
+        s = picks[0]
+        say = f"{'아침' if s.when == 'morning' else '저녁' if s.when == 'evening' else '오늘'} {s.start.hour}시 {s.start.minute:02d}분에 ‘{s.title}’ 틀어 드릴게요."
+    else:
+        say = "오늘은 운동 방송이 없어요."
+    if rec.days:
+        say += f" 이번 주 {rec.days}일, {rec.minutes}분 따라 하셨어요."
+    return ExerciseResponse(slots=slots, record=rec, say=say)
+
+
+def reset_caches() -> None:
+    _recipes.clear()
+    _guides.clear()
