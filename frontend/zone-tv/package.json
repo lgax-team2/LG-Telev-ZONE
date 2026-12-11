@@ -1,0 +1,33 @@
+{
+  "name": "zone-tv",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "테레비:ZONE TV 화면 (확인 화면 preview/zone-flow 를 React + Tailwind + JS 로 옮기는 중)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "oxlint src tools",
+    "test": "vitest run",
+    "parity": "node tools/parity.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.2.0",
+    "oxlint": "^1.97.0",
+    "pixelmatch": "^7.2.0",
+    "playwright-core": "^1.66.0",
+    "pngjs": "^7.0.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
