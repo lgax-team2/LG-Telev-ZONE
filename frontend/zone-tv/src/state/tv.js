@@ -2,6 +2,8 @@
 // React 와 따로 둠 → TVRemote.state() 가 바로(동기로) 답하고, 테스트도 DOM 없이 돎. 화면은 subscribe 로 다시 그림.
 import { BYGEN, EZ_TILES, EZ_ROW2, GEN, HOME_DEF, NAMES, ONB_MAX } from '../data/setup.js'
 import { engShort, enc, jfetch, zapiFrom } from './server.js'
+import { CHANGE, DAY, NEWZONE, PG, THEME_OF, ZONES } from '../data/demo.js'
+import { curVideo as pickVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
 
 export const ONB_COLS = 4
@@ -10,9 +12,35 @@ export const TOAST_MS = 5000
 export const CAP_MS = 8000
 
 // 아직 React 로 옮기지 않은 화면. 들어가면 '옛 화면에서 보기' 안내만 그리고, 포커스 줄은 옛 화면과 같게 둠 (나란히 비교가 어긋나지 않게)
-export const PORTED = ['s00', 's01', 's01b']
+export const PORTED = ['s00', 's01', 's01b', 's03']
+export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
 
-const fresh = () => ({ s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0 })
+const fresh = () => ({
+  s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
+  prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
+})
+
+// 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
+export function zoneOf(st) {
+  const z = st.zone === 'new' ? NEWZONE : ZONES[st.zi]
+  const ch = st.zone !== 'new' && st.applied[st.zi]
+  return ch ? { ...z, items: CHANGE[ch].items.map(([t, tag, w], i) => [t, w || ['지금 방송 · 10:00', '다음 방송 · 11:00', '이어서 · 12:00'][i], tag === '새롭게 추가']) } : z
+}
+// 오늘 취향 더하기·넓히기를 반영한 ZONE 을 보고 있으면 (정보 띠에 바뀐 칸 + 되돌리기)
+export const changed = st => !!(st.fromZone && st.zone !== 'new' && st.applied[st.zi])
+// 지금 방송의 장르 (대체 영상 고르기)
+export function curTheme(st) {
+  if (st.demo) return st.demo
+  if (!st.fromZone) return THEME_OF[st.prog] || 'travel'
+  const z = zoneOf(st), parts = z.key.split('+'), own = THEME_OF[st.prog]
+  return parts.includes(own) ? own : parts[Math.max(0, z.items.findIndex(x => x[0] === st.prog)) % parts.length]
+}
+// 정보 띠 다음 3칸: ZONE 에서 틀었으면 그 ZONE 편성, 아니면 하루표 [이름, 시각, 바뀜]
+export function nextItems(st) {
+  return st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch])
+    : DAY.filter(([, n]) => n !== st.prog).slice(0, 3).map(([t, n]) => [n, t, false])
+}
+export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
 
 // 01-2 후보: 고른 장르의 프로그램을 장르마다 번갈아 섞음 (최대 ONB_MAX). [제목, 사진 열쇠, 장르]
 export function onbAll(st, bygen = BYGEN) {
@@ -35,6 +63,7 @@ export function gridOf(st, bygen = BYGEN) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
+    case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
     case 's04': return [['nmic'], ['watch', 'sched'], ['all'], HOME_DEF.map(k => 'z' + k), ['resume']]
     default: return [['noop']]
   }
@@ -67,6 +96,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     replyOut(d)
   }
 
+  let infoWas = '', infoT = 0, okAt = 0, okS = ''
   const grid = () => gridOf(st, bygen)
   const foc = () => focusId(grid(), st.f)
   const say = t => { st.toast = t }
@@ -86,7 +116,17 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (id && id.startsWith(pre) && /^\d+$/.test(id.slice(pre.length))) { const r = Math.floor(+id.slice(pre.length) / ONB_COLS); if (r < t) t = r; if (r > t + ONB_ROWS - 1) t = r - ONB_ROWS + 1 }
     st[top] = Math.max(0, Math.min(t, rows - ONB_ROWS))
   }
+  // 방송을 틀면 정보 띠가 뜨고 가만히 두면 저절로 숨음: 아무것도 안 골랐으면 5초, 버튼을 골랐으면 마지막 키 뒤 10초
+  const infoOn = () => st.s === 's03' && st.info
+  function infoArm() {
+    clearTimer(infoT)
+    if (!infoOn()) return
+    infoT = setTimer(() => { if (infoOn()) { st.info = false; st.f = -1; emit() } }, st.f < 0 ? INFO_IDLE : INFO_IDLE_FOC)
+  }
   function emit() {
+    const infoNow = infoOn() ? st.prog || ' ' : ''
+    if (infoNow && infoNow !== infoWas) { st.f = -1; infoArm() }   // 띠가 막 떴을 때(방송이 바뀌어 새로 떴을 때도)는 아무 버튼도 안 골라져 있음
+    infoWas = infoNow
     if (st.s === 's01') scrollCards('g', 'gTop', GEN.length)
     if (st.s === 's01b') scrollCards('p', 'pTop', onbList(st, bygen).length)
     toastArm()
@@ -97,7 +137,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   function go(s, f = s === 's09' ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = '' }
   const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch') }
-  function setupDone() { st.hist = []; go('s03'); api = `POST /api/schedules/{id}/interests  {genres:[${st.genres.map(i => GEN[i][0]).join(', ')}], series:[${st.picked.length ? st.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
+  function play(name, fromZone = false) { st.demo = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
+  function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
+  function setupDone() { st.hist = []; play('걸어서 세계속으로'); api = `POST /api/schedules/{id}/interests  {genres:[${st.genres.map(i => GEN[i][0]).join(', ')}], series:[${st.picked.length ? st.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
   function onbClear() { st.q = null; st.pTop = 0; onbTok++; st.f = grid()[0].length }
 
   function act(id) {
@@ -120,16 +162,21 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'next') { if (st.picked.length >= 1) setupDone(); else say('하나 이상 고르거나 건너뛰기를 눌러 주세요.') }
       else if (id === 'sall') onbClear()
       else if (/^p\d+$/.test(id)) { const t = onbList(st, bygen)[+id.slice(1)][0]; st.picked = st.picked.includes(t) ? st.picked.filter(x => x !== t) : [...st.picked, t] }
+    } else if (s === 's03') {
+      if (id === 'undo3') { st.applied = { ...st.applied, [st.zi]: null }; st.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); api = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 바뀜 표시 사라짐' }
+      else st.info = !st.info
     }
   }
 
   function back() {
     const s = st.s; st.toast = ''
     if (s === 's01b' && st.q) { onbClear(); return }   // 찾은 목록이면 뒤로 = 전체 목록
-    if (s === 'ad' || s === 's00') { /* 갈 곳 없음 */ }
+    if (s === 's03') { if (st.info) st.info = false; else st.s = backTo() }
+    else if (s === 'ad' || s === 's00') { /* 갈 곳 없음 */ }
     else if (s === 's01') st.s = 's00'
     else if (s === 's01b') st.s = 's01'
     else if (s === 'fx') st.s = st.hist.pop() || 's06'
+    else if (s === 's04') st.s = 's03'
     else st.s = BACK[s] || 's00'   // 아직 안 옮긴 화면: 옛 화면의 기본 갈 곳 (상황 따라 바뀌는 건 옮길 때 그대로)
     st.f = 0
     if (st.s === 's04') homeFocus()
@@ -146,12 +193,19 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   // k = 키보드 이름 (ArrowUp … Enter · Escape · Home)
   function key(k) {
+    if (!['Escape', 'Home', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return false
+    if (k === 'Enter') {   // 방송 중 확인 두 번 빠르게(0.3초 안) = 이 방송의 ZONE 사이드 드로어 (드로어는 아직 안 옮김 → 정보 띠만)
+      const now = Date.now(), quick = now - okAt < OK2 && okS === 's03'; okAt = quick ? 0 : now; okS = st.s
+      if (quick && st.s !== 's03') { emit(); return true }
+    }
     if (k === 'Escape') back()
     else if (k === 'Home') home()
-    else if (k === 'Enter') act(foc())
-    else if (k.startsWith('Arrow')) st.f = moveFocus(grid(), st.f, k)
-    else return false
+    else if (infoOn() && st.f < 0) { if (k === 'Enter') st.info = false; else st.f = Math.max(0, grid().flat().indexOf('more3')) }
+    else if (k === 'Enter') { if (st.s === 's03' && !st.info) st.info = true; else act(foc()) }
+    else if (st.s === 's03' && !st.info) st.info = true
+    else st.f = moveFocus(grid(), st.f, k)
     emit()
+    infoArm()   // 키를 누를 때마다 정보 띠 숨김 시간을 다시 잼
     return true
   }
 
@@ -220,11 +274,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }).catch(() => {})
 
   function state() {
-    return { screen: st.s, screenName: NAMES[st.s] || st.s, focus: foc() || null, focusIndex: st.f, grid: grid(), toast: st.toast || null, lastApi: api || null, ported: PORTED.includes(st.s) }
+    return { screen: st.s, screenName: NAMES[st.s] || st.s, focus: foc() || null, focusIndex: st.f, grid: grid(), program: st.prog, fromZone: st.fromZone, infoShown: st.info,
+      volume: st.vol, toast: st.toast || null, lastApi: api || null, ported: PORTED.includes(st.s) }
   }
 
   return {
     key, voice, wheel, onbFind,
+    video: () => (st.s === 's03' || st.s === 's10' ? pickVideo(st.prog, curTheme(st)) : null),
+    say(t) { st.toast = t; emit() },
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) st.f = i; act(id); emit() },
     reset() { st = fresh(); api = ''; emit() },
