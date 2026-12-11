@@ -1,6 +1,7 @@
 """폰 리모컨 예비 중계 (app/zone/relay.py): 같은 방끼리만 그대로 전달, 모양이 이상한 건 버림."""
 
 import json
+import re
 
 from fastapi.testclient import TestClient
 
@@ -79,10 +80,20 @@ def test_remote_page_served():
 
 
 def test_tv_photos_served():
-    """확인 화면 사진(img/*.jpg)은 TV 페이지 옆 주소로 나가고, 이상한 이름은 404."""
+    """확인 화면 사진(img/*.webp)은 TV 페이지 옆 주소로 나가고, 이상한 이름은 404."""
     with TestClient(app) as c:
-        r = c.get("/api/zones/demo1/voice/img/palace.jpg")
-        assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and len(r.content) > 10_000
-        assert c.get("/api/zones/demo1/voice/img/nope.jpg").status_code == 404
+        r = c.get("/api/zones/demo1/voice/img/palace.webp")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and len(r.content) > 10_000
+        assert c.get("/api/zones/demo1/voice/img/fig-amalfi.webp").status_code == 200  # 글자에서 뺀 사진
+        assert c.get("/api/zones/demo1/voice/img/nope.webp").status_code == 404
         assert c.get("/api/zones/demo1/voice/img/..%2Fflows.js").status_code == 404
-        assert c.get("/api/zones/demo1/voice/img/Palace.JPG").status_code == 404
+        assert c.get("/api/zones/demo1/voice/img/Palace.WEBP").status_code == 404
+
+
+def test_tv_page_has_no_inline_photos():
+    """TV 화면은 사진을 글자(base64)로 품지 않음 → 한 장이 1MB 를 넘지 않음 (tools/extract_images.py)."""
+    with TestClient(app) as c:
+        page = c.get("/api/zones/demo1/voice/tv").text
+        blobs = re.findall(r";base64,([A-Za-z0-9+/=]+)", page)
+        assert max(map(len, blobs), default=0) < 20_000  # 작은 아이콘(로고·프로필)만 남음
+        assert len(page.encode()) < 1_000_000

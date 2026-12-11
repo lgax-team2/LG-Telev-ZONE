@@ -364,16 +364,20 @@ def voice_tv_page(senior_id: str) -> HTMLResponse:
     return HTMLResponse(_with_videos("index.html"))
 
 
-_IMG_NAME = re.compile(r"[a-z0-9_]+\.jpg")
+_IMG_NAME = re.compile(r"[a-z0-9_-]+\.(jpg|webp)")
+_IMG_TYPE = {"jpg": "image/jpeg", "webp": "image/webp"}
 
 
 @router.get("/{senior_id}/voice/img/{name}", include_in_schema=False)
 def voice_tv_image(senior_id: str, name: str) -> FileResponse:
-    """확인 화면 사진(frontend/preview/zone-flow/img/*.jpg). 화면이 'img/이름.jpg' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
+    """확인 화면 사진(frontend/preview/zone-flow/img/*.webp, tools/extract_images.py 가 만듦). 화면이 'img/이름.webp' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
     path = _PREVIEW / "img" / name
-    if not _IMG_NAME.fullmatch(name) or not path.is_file():
+    m = _IMG_NAME.fullmatch(name)
+    if not m or not path.is_file():
         raise HTTPException(status_code=404, detail="no image")
-    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(
+        path, media_type=_IMG_TYPE[m.group(1)], headers={"Cache-Control": "public, max-age=86400"}
+    )
 
 
 def _with_videos(name: str) -> str:
