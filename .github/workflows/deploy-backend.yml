@@ -4,7 +4,8 @@ name: deploy-backend
 on:
   push:
     branches: [release]
-    paths: ["backend/**", "remote-controller/**"]   # 백엔드·리모컨 중계가 바뀔 때
+    # 백엔드·리모컨 중계 + 백엔드가 그대로 내주는 TV·폰 화면(frontend/preview) + 이 파일이 바뀔 때 (12/11 사용자 승인)
+    paths: ["backend/**", "remote-controller/**", "frontend/preview/**", ".github/workflows/deploy-backend.yml"]
   workflow_dispatch:        # Actions 화면에서 실행 가능 (중계만 다시 켜고 싶을 때도 이 버튼)
 
 # 연달아 올려도 배포가 겹치지 않게 하나씩 차례로
