@@ -1,0 +1,31 @@
+# 테레비:ZONE TV 화면 — React + Tailwind + JS (옮기는 중)
+
+확인 화면 `frontend/preview/zone-flow/index.html`(한 파일, 그리기를 글자로 이어 붙임)을 **React + Tailwind + JavaScript** 로 한 화면씩 옮기는 곳.
+다 옮길 때까지 옛 화면이 기준이고, 옮긴 화면은 **옛 화면과 같은 키를 눌렀을 때 상태·그림이 같아야** 한다.
+
+| 화면 | 상태 |
+| --- | --- |
+| s00 이지 TV 홈 · s01 장르 고르기 | 옮김 (그림 차이 0~0.05%) |
+| 나머지 (s01b · s03 · s04 · s05 · s06 · s07 · s09 · s10 · fx · s11~13 · flows.js 판) | 아직. 들어가면 '옛 화면에서 보세요' 안내, 뒤로·홈은 됨 |
+
+## 실행
+```bash
+cd frontend/zone-tv
+pnpm install
+pnpm dev            # http://localhost:5173/ = 새 화면, /compare.html = 옛 화면과 나란히 (키 하나로 둘 다 누름)
+pnpm test           # 상태·리모컨·화면 테스트 (vitest)
+pnpm parity         # 옛 화면과 같은 순서로 눌러 상태·스크린샷 비교 (크롬 필요: CHROME_PATH)
+pnpm build          # dist/ (사진은 preview/zone-flow/img 를 그대로 복사)
+```
+
+## 짜임
+- `src/state/tv.js` — 상태와 리모컨 동작 (옛 `st` · `GRID` · `key` · `act` · `back` · `home`). React 와 따로라 `TVRemote.state()` 가 바로 답함
+- `src/remote/remote.js` — `window.TVRemote` (press · state · subscribe), 키보드(webOS 뒤로 461), `postMessage({tvRemote})`, `BroadcastChannel("tv-remote")`. 옛 화면 README 1절과 같은 약속
+- `src/screens/*.jsx` — 화면 하나 = 파일 하나. 좌표는 피그마 그대로(1920×1080), 모양은 Tailwind
+- `src/tv/figma.jsx` — 피그마 조각 (글자 기준선 `FT`, 머리줄, 버튼 `FB`, 체크, 포커스)
+- 사진은 옛 화면과 같은 `preview/zone-flow/img/*.webp` (두 벌로 두지 않음)
+
+## 화면 하나 옮기는 순서
+1. 옛 `index.html` 에서 그 화면의 `GRID` 줄·`render` 블록·`act`/`back` 줄을 찾는다
+2. `gridOf` · `act` · `back` 에 옮기고 `src/screens/` 에 화면을 만든 뒤 `App.jsx` 의 `SCREENS`, `tv.js` 의 `PORTED` 에 넣는다
+3. `tools/parity.mjs` 의 `RUNS` 에 그 화면을 지나는 키 순서를 더하고 `pnpm parity` 가 "모두 같음" 이 될 때까지 맞춘다

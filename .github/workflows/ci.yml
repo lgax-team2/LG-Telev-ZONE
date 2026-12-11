@@ -31,6 +31,26 @@ jobs:
       - name: 확인 화면(preview/zone-flow)에 사진이 글자로 박히지 않았는지
         run: python3 preview/zone-flow/tools/extract_images.py --check
 
+  zone-tv:
+    # TV 화면 React 판 (frontend/zone-tv). 옛 확인 화면(preview/zone-flow)과 같은 키로 눌러 상태·그림이 같은지도 봄 (pnpm parity)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend/zone-tv } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/zone-tv/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - name: 옛 확인 화면과 나란히 비교
+        run: pnpm parity
+        env: { CHROME_PATH: /usr/bin/google-chrome }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: zone-tv-parity, path: frontend/zone-tv/tools/parity-out, if-no-files-found: ignore }
+
   contracts:
     # 계약 파일·프론트 타입이 백엔드 원본과 어긋나면 실패 (pnpm gen 을 깜빡한 경우)
     runs-on: ubuntu-latest

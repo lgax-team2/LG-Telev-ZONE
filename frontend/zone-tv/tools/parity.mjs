@@ -1,0 +1,78 @@
+// 옛 확인 화면(preview/zone-flow)과 React 화면(zone-tv)을 같은 리모컨 순서로 눌러 비교.
+//   1) 상태: 화면 id · 포커스 칸 · 안내 글이 매 단계 같아야 함 (다르면 실패)
+//   2) 그림: 옮긴 화면(PORTED)은 1920×1080 스크린샷 픽셀 차이가 MAX_DIFF 이하여야 함 (다르면 실패, tools/parity-out/ 에 그림)
+// 쓰는 법: pnpm parity   (크롬 경로는 CHROME_PATH, 기본 /usr/bin/google-chrome · CI ubuntu-latest 에 있음)
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import pixelmatch from 'pixelmatch'
+import { chromium } from 'playwright-core'
+import { PNG } from 'pngjs'
+import { createServer } from 'vite'
+import { PORTED } from '../src/state/tv.js'
+
+const ROOT = resolve(import.meta.dirname, '..')
+const OUT = resolve(ROOT, 'tools/parity-out')
+const MAX_DIFF = Number(process.env.PARITY_MAX_DIFF || 0.02)   // 픽셀 2% (사진 압축·글꼴 안티앨리어싱 차이 여유)
+
+// 누를 순서들 (각각 새로 열고 처음부터). 옮긴 화면이 늘면 여기에 더함
+const RUNS = {
+  '처음 설정 기본': ['ok', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'home'],
+  '장르 없이 다음 · 뒤로': ['ok', 'up', 'ok', 'back', 'right', 'right', 'ok', 'down', 'ok'],
+  '카드 줄 끝까지 내리기': ['ok', 'down', 'down', 'down', 'right', 'ok', 'up', 'up', 'left', 'left', 'ok', 'up', 'ok'],
+  '홈 버튼 바로': ['home', 'back'],
+}
+
+const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0 } })
+await server.listen()
+const base = server.resolvedUrls.local[0]
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox', '--font-render-hinting=none'] })
+mkdirSync(OUT, { recursive: true })
+
+async function open(url) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  // 바깥 주소(글꼴 CDN·유튜브·중계)는 막음 → 두 화면 모두 같은 조건 (CI 에서 네트워크에 따라 흔들리지 않게)
+  await page.route(u => !u.href.startsWith(base), r => r.abort())
+  await page.goto(url, { waitUntil: 'load' })
+  await page.waitForFunction(() => window.TVRemote)
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(300)
+  return { page, errors }
+}
+const stateOf = p => p.evaluate(() => { const s = window.TVRemote.state(); return { screen: s.screen, focus: s.focus, toast: s.toast } })
+async function shot(p) { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); return PNG.sync.read(await p.screenshot()) }
+
+let failed = 0
+const report = []
+for (const [name, keys] of Object.entries(RUNS)) {
+  // ?speech=off: 옛 화면의 TV 말소리 끔. ?zrelay=off: 옛 화면이 중계에 안 붙음
+  const old = await open(`${base}legacy/index.html?speech=off&zrelay=off&clock=10:00`)
+  const neu = await open(`${base}index.html`)
+  for (let i = 0; i <= keys.length; i++) {
+    const k = keys[i - 1]
+    if (k) { await old.page.evaluate(b => window.TVRemote.press(b), k); await neu.page.evaluate(b => window.TVRemote.press(b), k); await neu.page.waitForTimeout(120) }
+    const a = await stateOf(old.page), b = await stateOf(neu.page)
+    // 안 옮긴 화면은 화면 id 만 맞춤 (포커스·안내는 옮길 때 맞춤)
+    const same = PORTED.includes(a.screen) ? JSON.stringify(a) === JSON.stringify(b) : a.screen === b.screen
+    let px = null
+    if (same && PORTED.includes(a.screen)) {
+      const A = await shot(old.page), B = await shot(neu.page), D = new PNG({ width: A.width, height: A.height })
+      px = pixelmatch(A.data, B.data, D.data, A.width, A.height, { threshold: 0.15 }) / (A.width * A.height)
+      if (px > MAX_DIFF) {
+        const tag = `${name.replace(/\s+/g, '_')}-${String(i).padStart(2, '0')}`
+        writeFileSync(resolve(OUT, `${tag}-old.png`), PNG.sync.write(A)); writeFileSync(resolve(OUT, `${tag}-new.png`), PNG.sync.write(B)); writeFileSync(resolve(OUT, `${tag}-diff.png`), PNG.sync.write(D))
+      }
+    }
+    const ok = same && (px === null || px <= MAX_DIFF)
+    if (!ok) failed++
+    report.push(`${ok ? '✓' : '✗'} [${name}] ${i ? k : '(처음)'} → 옛 ${a.screen}/${a.focus}${a.toast ? ` "${a.toast}"` : ''}` +
+      (same ? '' : ` · 새 ${b.screen}/${b.focus}${b.toast ? ` "${b.toast}"` : ''}`) + (px === null ? '' : ` · 그림 차이 ${(px * 100).toFixed(2)}%`))
+  }
+  for (const [who, x] of [['옛', old], ['새', neu]]) { if (x.errors.length) { failed++; report.push(`✗ [${name}] ${who} 화면 오류: ${x.errors.join(' | ')}`) } await x.page.close() }
+}
+await browser.close()
+await server.close()
+console.log(report.join('\n'))
+console.log(failed ? `\n다른 곳 ${failed}군데 (그림은 tools/parity-out/)` : '\n모두 같음')
+process.exit(failed ? 1 : 0)

@@ -1,0 +1,41 @@
+// 리모컨 입력은 한 곳 (옛 확인 화면 README 1절과 같은 약속): 키보드 · 폰 리모컨 · 다른 창이 모두 TVRemote.press 를 탐.
+//   TVRemote.press("up"|"down"|"left"|"right"|"ok"|"back"|"home") → 모르는 값이면 false
+//   TVRemote.state() · TVRemote.subscribe(fn) (돌려받은 함수를 부르면 해제)
+//   window.postMessage({tvRemote: "ok"}) · new BroadcastChannel("tv-remote").postMessage({tvRemote: "down"})
+// 아직 옮기지 않은 것: say · channel · voice · mic · end · 음량/채널 (옛 화면에서 확인)
+
+export const KEYMAP = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', home: 'Home' }
+const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'Home']
+
+// 키보드 이벤트 → 리모컨 키 (없으면 null). webOS 리모컨 '뒤로' = keyCode 461, PC 는 Esc·Backspace, H = 홈
+export function keyOf(e) {
+  if (e.keyCode === 461 || e.key === 'Backspace') return 'Escape'
+  if (e.key === 'h' || e.key === 'H') return 'Home'
+  return KEYS.includes(e.key) && e.key !== 'Home' ? e.key : null
+}
+
+export function installRemote(tv, win = window) {
+  const remote = {
+    press(b) {
+      const k = KEYMAP[b] || b
+      if (!KEYS.includes(k)) return false
+      return tv.key(k)
+    },
+    state: () => tv.state(),
+    subscribe(fn) { const off = tv.subscribe(fn); fn(tv.state()); return off },
+  }
+  const onKey = e => {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return
+    const k = keyOf(e)
+    if (!k) return
+    e.preventDefault(); tv.key(k)
+  }
+  const onMessage = m => { if (m && typeof m === 'object' && m.tvRemote) remote.press(m.tvRemote) }
+  const onPost = e => onMessage(e.data)
+  const bc = 'BroadcastChannel' in win ? new win.BroadcastChannel('tv-remote') : null
+  if (bc) bc.onmessage = onPost
+  win.addEventListener('keydown', onKey)
+  win.addEventListener('message', onPost)
+  win.TVRemote = remote
+  return () => { win.removeEventListener('keydown', onKey); win.removeEventListener('message', onPost); if (bc) bc.close(); if (win.TVRemote === remote) delete win.TVRemote }
+}
