@@ -1,37 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import { DAY, ZN } from '../data/demo.js'
-import { pic } from '../data/pics.js'
+import { ZN } from '../data/demo.js'
+import { FE, Img, PRow, platOf, spanOf } from '../tv/parts.jsx'
 import { changed, nextItems, pgOf } from '../state/tv.js'
 import { useTv } from '../tv/context.js'
 import { FB } from '../tv/figma.jsx'
 import { YT_WAIT, ytStore } from '../tv/yt.js'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
-export const PLATC = { 'LG Channels': 'rgba(12,35,212,.6)', YouTube: 'rgba(255,0,0,.62)', Wavve: 'rgba(221,0,255,.65)', IPTV: 'rgba(75,161,0,.6)', '실시간': 'rgba(75,161,0,.6)' }
-export const platOf = n => (n === '걸어서 세계속으로' || n === '동네 한 바퀴' ? 'IPTV' : 'LG Channels')
-export function spanOf(n, t) {
-  let i = DAY.findIndex(d => d[1] === n); if (t && i >= 0 && DAY[i][0] !== t) i = -1
-  const a = t || (DAY[i] || [])[0] || ''
-  const b = (i >= 0 && DAY[i + 1] || [])[0] || (a ? String(+a.slice(0, 2) + 1).padStart(2, '0') + a.slice(2) : '')
-  return a && b ? `${a} – ${b}` : a
-}
 const progOf = () => [60, 24]   // [총 분, 남은 분] (엔진 연결 전 시연 값)
 
-// 기준선 글자 (옛 FE): 폭을 넘으면 … 로 줄임
-export function FE({ x, base, wd, px, color = '#fff', w = 400, children }) {
-  return <div className="absolute overflow-hidden text-ellipsis whitespace-nowrap leading-[1.19]" style={{ left: x, top: +(base - px * 0.95).toFixed(1), width: wd, fontSize: px, color, fontWeight: w }}>{children}</div>
-}
-export function Img({ x, y, w, h, r = 18, k, style }) {
-  return <div className="absolute overflow-hidden bg-[#2a2d34] bg-cover bg-center bg-no-repeat" style={{ left: x, top: y, width: w, height: h, borderRadius: r, backgroundImage: `url('${String(pic(k)).replace(/'/g, '%27')}')`, ...style }} />
-}
-export function PRow({ x, y, name, time, px = 12, h = 28, tpx = 20 }) {
-  return (
-    <div className="absolute flex items-center gap-4 whitespace-nowrap" style={{ left: x, top: y, height: h }}>
-      <span className="flex items-center text-white" style={{ height: h, padding: `0 ${Math.round(h * 0.43)}px`, borderRadius: h / 2, background: PLATC[name] || 'rgba(255,255,255,.2)', fontSize: px, fontWeight: px >= 14 ? 500 : 400 }}>{name}</span>
-      <span className="text-white" style={{ fontSize: tpx }}>{time}</span>
-    </div>
-  )
-}
 const Bar = ({ x, y, w, h, r, bg }) => <div className="absolute" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: bg }} />
 const Dot = ({ m }) => <i className="inline-block rounded-full bg-[#D9D9D9] align-middle" style={{ width: 6, height: 6, margin: m }} />
 
