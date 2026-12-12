@@ -28,6 +28,7 @@ export function installRemote(tv, win = window) {
     voice: text => tv.voice(text),
     say: (text, reply) => tv.say(text, reply),   // 음성 예시 문장 그대로 (옛 VOICE 목록)
     state: () => tv.state(),
+    goto: s => tv.goto(s),   // 확인용: 화면 바로 열기 (옛 화면 비교 도구 · 서버 없이 못 가는 11~13·광고)
     subscribe(fn) { const off = tv.subscribe(fn); fn(tv.state()); return off },
   }
   const onKey = e => {

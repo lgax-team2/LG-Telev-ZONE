@@ -38,6 +38,10 @@ const RUNS = {
   // 03 정보 띠는 5초 뒤 저절로 숨으니, 방송이 바뀌지 않는 말은 두 개까지만 잇달아 (두 화면 시각 차이로 흔들리지 않게)
   '음성 예시 문장': ['home', 'say:뭐라고 말하면 돼?', 'say:전체 편성표 보여줘', 'say:요리 ZONE 열어줘', 'say:추억 ZONE 열어줘', 'say:홈 화면 보여줘', 'back', 'say:다음 방송 틀어줘', 'say:지금 뭐 해?', 'say:이 방송 빼줘',
     'say:다른 분위기 추천해줘', 'back', 'say:이거 말고 딴 거 볼래', 'say:이거 말고 딴 거 볼래', 'say:이거 말고 딴 거 볼래', 'say:이거 말고 딴 거 볼래', 'say:자막 켜줘', 'say:자막 꺼줘', 'say:담아 줘'],
+  'ZONE 기능 (서버 없이) · 레시피 말로': ['home', 'back', 'say:이 레시피 정리해줘', 'down', 'right', 'ok', 'right', 'ok', 'back', 'say:이 레시피 정리해줘', 'ok', 'back'],
+  'My Point → ZONE → 기능': ['home', 'back', 'say:저게 뭐야?', 'down', 'ok', 'ok', 'up', 'ok', 'back', 'back', 'back'],
+  '11 → 12 → 13 (서버 없이 기본 그림)': ['home', 'goto:s11', 'right', 'left', 'ok', 'right', 'right', 'left', 'ok', 'ok', 'down', 'ok', 'goto:s11', 'right', 'ok'],
+  '12 광고 보고 13': ['home', 'goto:s12', 'ok', 'wait:3600', 'down', 'back', 'goto:s12', 'back'],
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
 
@@ -80,7 +84,12 @@ for (const [name, keys] of Object.entries(RUNS)) {
       // 'wait:ms' = 그만큼 기다림 (저절로 넘어가는 화면)
       // 'say:말' = 음성 예시 문장 (TVRemote.say)
       const run = b => b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
+      // 'goto:화면' = 서버 없이는 못 가는 화면(11~13·광고)을 바로 엶 (옛 화면은 안쪽 st 를 바꾸고 다시 그림)
       if (k.startsWith('wait:')) await neu.page.waitForTimeout(+k.slice(5))
+      else if (k.startsWith('goto:')) {
+        const s = k.slice(5)
+        await old.page.evaluate(s => window.ZF.X(`st.s = '${s}'; st.f = 0; st.ad = 3; render()`), s); await neu.page.evaluate(s => window.TVRemote.goto(s), s); await neu.page.waitForTimeout(150)
+      }
       else { await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(/^(voice|say):/.test(k) ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
     }
     const a = await stateOf(old.page), b = await stateOf(neu.page)

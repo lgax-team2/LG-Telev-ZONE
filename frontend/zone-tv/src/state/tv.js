@@ -5,6 +5,7 @@ import { engShort, enc, jfetch, makeZf, zapiFrom } from './server.js'
 import { CHANGE, DAY, LIST, NEWZONE, PG, SIDE_ZONE, THEME_OF, ZN, ZONES } from '../data/demo.js'
 import { curVideo as pickVideo, dvNext, setVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
+import { makeFx } from './fx.js'
 
 export const ONB_COLS = 4
 export const ONB_ROWS = 2
@@ -20,6 +21,7 @@ const fresh = () => ({
   prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,
   auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null, mp: null, saved: false, other: null,
+  pass: { free: 0, sub: false }, gate: null, prem: null, ad: 0, saved13: false, buddy: null,
 })
 
 // 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
@@ -48,7 +50,7 @@ export function homeOrder(st, order = HOME_DEF) {
   const o = [...st.pinned, ...base]; return st.added ? ['new', ...o.slice(0, 5)] : o.slice(0, 6)
 }
 export const HOME_HERO = { title: '요리 대결의 맛있고 짜릿한 순간', line: '즐겨 보신 요리 서바이벌 취향을 담았어요', prog: '요리 대결 서바이벌' }
-// ZONE 기능 (옛 FX 의 열쇠만. 기능 화면은 fx 를 옮길 때)
+// ZONE 기능 열쇠 (state/fx.js 의 FX 와 같은 순서)
 export const FX_KEYS = ['food', 'travel', 'memory', 'culture', 'note', 'animal', 'sports', 'exercise']
 // 06 ZONE 화면의 기능 단추: 요리 ZONE 은 없음(레시피는 My Point·음성으로), 기능이 없는 ZONE 도 없음
 export const zmore = st => { const k = zoneOf(st).key.split('+')[0]; return k !== 'food' && FX_KEYS.includes(k) }
@@ -80,7 +82,7 @@ export const onbWords = t => String(t).toLowerCase().split(/[\s.,!?~“”"‘�
 const squash = t => String(t || '').replace(/[\s.,!?~“”"‘’]/g, '')
 const cardRows = (n, pre) => { const rows = []; for (let r = 0; r * ONB_COLS < n; r++) rows.push([...Array(ONB_COLS).keys()].map(c => r * ONB_COLS + c).filter(i => i < n).map(i => pre + i)); return rows }
 
-export function gridOf(st, bygen = BYGEN, zapi = null) {
+export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
   switch (st.s) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
@@ -93,6 +95,10 @@ export function gridOf(st, bygen = BYGEN, zapi = null) {
     case 's08': return [['undo', 'apply']]
     case 's09': return [['later', 'add']]
     case 's10': return st.mp && st.mp.preview ? [['pclose']] : mpBare(st, zapi) ? [['close'], ['adv']] : [['kakao', 'save'], ['adv']]
+    case 'fx': return fx && st.fx ? fx.fxGrid(st) : [['close']]
+    case 's11': return [['make', 'skip']]
+    case 's12': return [['o0', 'o1', 'o2']]
+    case 's13': return [['thinq'], ['tv']]
     default: return [['noop']]
   }
 }
@@ -125,11 +131,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
 
   let infoWas = '', infoT = 0, okAt = 0, okS = ''
-  const grid = () => gridOf(st, bygen, zapi)
+  const grid = () => gridOf(st, bygen, zapi, fx)
   const zf = makeZf(zapi, fetchJson)
   const foc = () => focusId(grid(), st.f)
   let said = 0
   const say = t => { st.toast = t; said++ }
+  // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
+  const fx = makeFx({ st: () => st, zf, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { api = t }, grid: () => grid(),
+    buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), pay: () => ({ ...st.pass, gate: st.gate ? st.gate.label : null }) })
 
   // 안내 글은 새 글이 뜨고 5초 뒤 저절로 지움. '…' 로 끝나는 진행 중 글은 그대로 (옛 toastArm)
   function toastArm() {
@@ -163,6 +172,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const HO = homeOrder(st), fi = HO.findIndex(k => 'z' + k === String(foc() || ''))
       if (fi >= 0) st.homeOff = Math.min(Math.max(0, HO.length - 4), Math.max(fi - 3, Math.min(st.homeOff || 0, fi)))
     }
+    if (st.s === 's13' && st.prem) premRun()
     toastArm()
     st = { ...st }   // 새 객체 → React 가 바뀐 걸 앎
     const s = state()
@@ -195,11 +205,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else { const i = DAY.findIndex(d => d[1] === st.prog); play(DAY[(i + 1) % DAY.length][1]); say('다음 편성 방송으로 이어서 볼게요.') }
     emit()
   }
-  // ZONE 기능 화면 (fx 는 아직 옮기지 않음 → 화면 id 만 옛 화면과 같게)
-  function openFx(zoneKey, items) {
-    const k = String(zoneKey || '').split('+')[0], i = Math.max(0, FX_KEYS.indexOf(k))
-    st.fx = { tab: i, ti: 0, items: items || [], view: null, preview: false, fromProg: ['s03', 's10'].includes(st.s) }; go('fx', i)
-  }
+  const openFx = (...a) => fx.openFx(...a)
   // ── My Point(10) "저게 뭐야?": 첫 대답 = 무슨 방송인지, 그다음 방송 속 곳·음식 (출처 있는 회차 정보만, 없으면 없다고) ──
   let mpAskQ = ''
   const MP_WANT = ['food', 'travel', 'culture']
@@ -232,7 +238,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     text = String(text || '').trim(); if (!text) { say('보낼 내용이 아직 없어요.'); return null }
     const n = buddyPost('buddy.note', { title, text: text.slice(0, 1500), from: 'TV' })
     say(n ? `‘${title}’${eul(title)} 내 폰으로 보냈어요.` : '지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.')
-    st.buddy = { title, text, sent: n, got: 0 }
+    api = `LG 버디로 내 폰에 보내기 → 중계 buddy.note ‘${title}’ (${n ? '폰 ' + n + '대' : '연결된 폰 없음, 붙으면 다시 보냄'}) · 실제 LG 버디 연동 자리`
+    st.buddy = { title, text, sent: n, got: 0 }; return st.buddy
   }
   async function mpSave(share) {
     const p = mpPlace(st), e = st.mp && st.mp.ep
@@ -250,6 +257,98 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } catch (err) { say(`저장하지 못했어요: ${err.message}`) }
     emit()
   }
+  // ── 유료 기능 문 (12/11 사용자: 보내기는 무료, '스마트 가전으로 요리하기'·'여행 계획 짜기'는 유료) ──
+  // 광고 1편 = 1번 · 1회 이용권 = 1번 · ZONE+ 구독 = 계속. 결제는 시연용 가짜 (flows.js PAY)
+  const AD_SEC = 3
+  function gate(label, run) {
+    if (st.pass.sub) { api = `유료 기능 ‘${label}’ → ZONE+ 구독 중이라 바로`; return run() }
+    if (st.pass.free > 0) { st.pass.free--; api = `유료 기능 ‘${label}’ → 받아 둔 이용권 1장 씀 (남은 ${st.pass.free}장)`; return run() }
+    st.gate = { from: st.s, f: st.f, label, run }; go('s12')
+    api = `유료 기능 ‘${label}’ → 이용 방법 선택 (광고 1편 = 1번 · 1회 이용권 = 1번 · ZONE+ 구독 = 계속, 결제 없음)`
+  }
+  function gateDone(msg) { const g = st.gate; if (!g) return; st.gate = null; st.s = g.from; st.f = g.f; if (msg) say(msg); g.run() }
+  function gateAct(id) {
+    if (id === 'o0') {
+      st.s = 'ad'; st.ad = AD_SEC
+      const t = () => { if (st.s !== 'ad' || !st.gate) return; if (st.ad <= 0) { gateDone('광고를 다 보셨어요. 한 번 쓸 수 있어요.'); emit(); return } emit(); setTimer(() => { st.ad--; t() }, 1000) }
+      return t()
+    }
+    if (id === 'o2') st.pass.sub = true
+    gateDone(id === 'o1' ? '시연: 결제 없이 1회 이용권을 드렸어요.' : '시연: ZONE+ 구독으로 계속 쓸 수 있어요.')
+  }
+  // 광고 보는 중(게이트 없이 11 → 12 에서 고른 길): 3초 뒤 13
+  function adTick() { if (st.s !== 'ad') return; if (st.ad <= 0) { st.s = 's13'; st.f = 0; emit(); return } emit(); setTimer(() => { st.ad--; adTick() }, 1000) }
+  // ── AI 맞춤 서비스 (My Point 10 → 11 → 12 → 13). 결과는 지어내지 않음: 여행 = 담기 + 가까운 순서(…/outing), 음식 = 일반 요리법(…/recipe) ──
+  function premOpen() {
+    const place = mpPlace(st), dish = mpDish(st); st.prem = null
+    if (!zapi || !(place || dish)) return false
+    st.prem = { kind: place ? 'travel' : 'food', place, dish, ep: st.mp.ep, result: null, loading: false, sent: null }
+    go('s11'); api = 'My Point ‘AI 맞춤 서비스’ → 고급 AI 기능 제안 (11)'; return true
+  }
+  function travelPlan(v) {
+    const e = v && v.e, pl = e && (e.places || [])[0]; if (!pl) { say('계획에 넣을 곳이 아직 없어요.'); return }
+    st.prem = { kind: 'travel', place: pl, dish: null, ep: e, result: null, loading: false, sent: null }; go('s13')
+  }
+  function premRun() {   // 13 에 들어오면 한 번만
+    const m = st.prem; if (!m || m.result || m.loading) return
+    m.loading = true
+    const fail = e => { if (st.prem !== m) return; m.loading = false; m.result = { error: '지금은 만들지 못했어요. 잠시 뒤에 다시 해 주세요.' }; api = `AI 맞춤 서비스 실패: ${e.message}`; emit() }
+    if (m.kind === 'travel') {
+      const places = (m.ep.places || []).slice(0, 3)
+      Promise.all(places.map(pl => zf('places', { method: 'POST', body: { name: pl.name, program_id: m.ep.program_id } }).catch(() => null)))
+        .then(() => zf(`outing${m.place.region ? '?region=' + enc(m.place.region) : ''}`)).then(r => {
+          if (st.prem !== m) return
+          m.loading = false
+          const stops = (r.days && r.days.length ? r.days : [r.stops]).filter(d => d.length), two = stops.length > 1
+          // 근처 밥집 = 서버가 TourAPI 에서 받은 실제 가게만. 해외는 '프리미엄 준비 중' 한 줄
+          const line = x => x.name + (x.from_prev_km != null ? ` (앞 곳에서 약 ${x.from_prev_km}km)` : '') + ((x.eats || []).length ? ` · 근처 밥집 ${x.eats.map(e => e.name).join(', ')}` : x.eats_note ? ` · ${x.eats_note}` : '')
+          if (!stops.length) { m.result = { error: r.say || '담아 둔 곳이 없어 계획을 만들지 못했어요.' }; emit(); return }
+          const sights = (m.place.sights || []).slice(0, 5), smp = r.sample || (m.place.sources || []).some(x => /샘플/.test(x.title || ''))
+          const days = sights.length ? [{ label: stops.flat().length > 1 ? '가는 순서' : '담아 둔 곳', items: stops.flatMap((d, i) => d.map(x => (two ? `${i + 1}일째 · ` : '') + line(x))).slice(0, 7) }, { label: `‘${m.place.name}’ 둘러볼 곳`, items: sights }]
+            : stops.map((d, i) => ({ label: `DAY ${i + 1}`, items: d.map(line) }))
+          m.result = { title: '나들이 계획이 준비됐어요.', sub: (sights.length ? '담아 두신 곳을 가까운 순서로 잇고, 그 곳의 널리 알려진 볼거리를 붙였어요.' : '방송 속 장소와 담아 두신 곳을 가까운 순서로 이었어요.') + (smp ? ' (시연 샘플 장소 · 방송 내용 아님)' : ''),
+            name: `${r.region || m.place.name} 나들이 ${two ? '이틀' : '하루'} 계획`, note: (r.tips || [])[0] || '여는 날과 시간은 가기 전에 확인해 주세요.', days, shareTitle: '나들이 계획',
+            share: [r.share_text, ...(sights.length ? [`■ ‘${m.place.name}’ 둘러볼 곳 (널리 알려진 곳 · 방송 일정 아님)`, ...sights.map(x => '· ' + x)] : [])].filter(Boolean).join('\n') }
+          api = `POST …/features/places ×${places.length} → GET …/features/outing${r.region ? '?region=' + r.region : ''} → ${r.stops.length}곳 (가까운 순서, AI 안 씀)${r.sample ? ' · sample=true' : ''}`; emit()
+        }).catch(fail)
+    } else {
+      zf('recipe', { method: 'POST', body: { dish: m.dish.name, ...(m.ep.program_id ? { program_id: m.ep.program_id } : {}) } }).then(r => {
+        if (st.prem !== m) return
+        m.loading = false
+        if (!r.steps.length) { m.result = { error: r.label }; api = `POST …/features/recipe {dish: ${r.dish}} → 요리법 없음 (지어내지 않음)`; emit(); return }
+        // 재료가 7줄을 넘으면 뒤에서부터 두 개씩 한 줄에 (빠지는 재료가 없게)
+        const pack = (a, n) => { const out = a.slice(); for (let i = out.length - 2; out.length > n && i >= 0; i -= 2) out.splice(i, 2, out[i] + ' · ' + out[i + 1]); return out.slice(0, n) }
+        const NUM = '①②③④⑤⑥⑦', ing = r.ingredients.map(i => `${i.name} ${i.amount}`.trim()), cook = r.appliance || []
+        const share = [`[요리 준비] ${r.dish} ${r.servings}인분`, '■ 재료', ...ing.map(x => '· ' + x), '■ 만드는 순서', ...r.steps.map((x, i) => `${i + 1}. ${x}`),
+          ...(cook.length ? ['■ LG 스마트 가전이 있으면 (ThinQ 연동 자리)', ...cook.map(x => '· ' + x)] : []), `(${r.label})`].join('\n')
+        m.result = { title: '요리 준비가 정리됐어요.', sub: r.label, name: `${r.dish} ${r.servings}인분`, note: '재료와 분량, 만드는 순서를 한 장에 정리했어요.',
+          days: [{ label: `재료 (${r.servings}인분)`, items: pack(ing, 7) }, { label: '만드는 순서', items: r.steps.slice(0, 5).map((x, i) => `${NUM[i]} ${x}`) }], cook, shareTitle: `${r.dish} 요리 준비`, share }
+        api = `POST …/features/recipe {dish: ${r.dish}} → 재료 ${r.ingredients.length} · 순서 ${r.steps.length} · 가전 설정 제안 ${cook.length} (${r.label})`; emit()
+      }).catch(fail)
+    }
+  }
+  // true = 여기서 끝, false = 원래 길로
+  function premAct(s, id) {
+    const m = st.prem
+    if (s === 's11') {
+      if (id === 'make') {
+        if (st.pass.sub || st.pass.free > 0) { if (!st.pass.sub) st.pass.free--; go('s13'); say(st.pass.sub ? 'ZONE+ 구독 중이라 바로 만들어 드려요.' : '받아 두신 무료 이용권을 썼어요.') }
+        else { go('s12'); api = '이용권 0장 → 이용 방법 선택 (피그마 07.1). 실제 앱은 이용권 장부 API 가 필요 (지금은 이 화면 안 상태, 결제 없음)' }
+      } else { st.s = 's10'; st.toast = ''; st.f = Math.max(0, grid().flat().indexOf('adv')) }
+      return true
+    }
+    if (s === 's12') { if (id === 'o2') st.pass.sub = true; return false }
+    if (s === 's13') {
+      if (id === 'thinq') {
+        const r = m && m.result; if (!r || r.error || !r.share) { say('아직 보낼 내용이 없어요.'); return true }
+        m.sent = r.shareTitle; buddySend(r.shareTitle, r.share)
+        api = m.kind === 'food' ? 'ThinQ로 레시피 보내기 = LG 가전 연동 자리 (가전을 직접 움직이지 않음) → 지금은 LG 버디로 내 폰에 재료·순서·불 세기를 보냄' : 'ThinQ에 저장 = 연동 자리 → 지금은 LG 버디로 내 폰에 보냄 (중계 buddy.note)'
+        return true
+      }
+      st.prem = null; return false
+    }
+    return false
+  }
   function recipeNow() { const t = THEME_OF[st.prog] === 'food' ? st.prog : '한국인의 밥상'; openFx('food', [t]) }
   function openZone(key) {
     if (SETUP(st.s)) return false
@@ -259,6 +358,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // "담아 줘" · "내 폰으로 보내 줘": 리모컨과 같은 버튼을 누름 (기능 화면 = fx 를 옮길 때)
   function voiceKeep(share) {
     if (SETUP(st.s)) return
+    if (st.s === 'fx') {
+      st.toast = ''
+      if (share) return fx.fxAct('share')
+      const id = foc(), fn = ((st.fx.view || {}).pick || [])[id && id[0] === 'c' ? +id.slice(1) : 0]
+      if (fn) return fn()
+      say('여기서는 담을 게 없어요. 사진 카드가 있는 화면에서 말씀해 주세요.'); return
+    }
     if (st.s !== 's10') { if (st.s !== 's03') { say('방송을 보다가 말씀하시면 화면에 나온 걸 담아 드려요.'); return } go('s10') }
     const press = (n = 0) => { if (st.s !== 's10') return; if (!zapi || (st.mp && st.mp.ep)) { act(share ? 'kakao' : 'save'); emit() } else if (n < 20) setTimer(() => press(n + 1), 150) }
     press()
@@ -305,6 +411,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   function act(id) {
     const s = st.s; st.toast = ''
+    if (s === 's10' && id === 'adv' && premOpen()) return
+    if (st.gate && s === 's12') { gateAct(id); return }
+    if (st.prem && ['s11', 's12', 's13'].includes(s) && premAct(s, id)) return
     if (s === 's00') {
       if (id === 'ez0') { if (st.genres.length) setupDone(); else { go('s01', 1); st.hist = [] } api = '이지 TV 홈 → 테레비:ZONE 타일 = 앱 실행 (처음이면 처음 설정, 아니면 바로 방송)' }
       else say('시연에서는 ‘테레비:ZONE’ 타일만 열려요.')
@@ -377,6 +486,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         } else if (mpDish(st)) openFx('food', [st.prog])
         else openFx('travel', [st.prog])
       }
+    } else if (s === 'fx') fx.fxAct(id)
+    else if (s === 's11') {
+      if (id === 'make') { go('s12'); api = 'GET /api/schedules/{id}/premium/pass?at=…  → 이용권 0장이면 이 화면' } else { st.s = 's10'; st.f = grid().flat().indexOf('adv') }
+    } else if (s === 's12') {
+      api = `이용 방식 선택: ${{ o0: 'ad', o1: 'buy', o2: 'subscribe' }[id]} (시연: 결제 없음)`
+      if (id === 'o0') { st.s = 'ad'; st.ad = AD_SEC; adTick() } else { go('s13'); say(id === 'o1' ? '시연: 결제 없이 넘어가요.' : '시연: 구독 없이 넘어가요.') }
+    } else if (s === 's13') {
+      if (id === 'thinq') { st.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { st.s = 's03'; st.f = 0; st.info = true }
     } else if (s === 's09') {
       if (id === 'add') { st.added = true; st.zone = 'new'; go('s06'); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); api = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
       else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
@@ -387,10 +504,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const s = st.s; st.toast = ''
     if (s === 's01b' && st.q) { onbClear(); return }   // 찾은 목록이면 뒤로 = 전체 목록
     if (s === 's03') { if (st.info) st.info = false; else st.s = backTo() }
+    else if (s === 's12' && st.gate) { const g = st.gate; st.gate = null; st.s = g.from; st.f = g.f; return }
     else if (s === 'ad' || s === 's00') { /* 갈 곳 없음 */ }
     else if (s === 's01') st.s = 's00'
     else if (s === 's01b') st.s = 's01'
-    else if (s === 'fx') st.s = st.hist.pop() || 's06'
+    else if (s === 'fx') { if (st.fx.preview) { st.fx.preview = false; st.f = 0; return } st.s = st.hist.pop() || 's06' }
     else if (s === 's04') st.s = 's03'
     else if (s === 's06' && ['s03', 's10'].includes(st.hist[st.hist.length - 1])) st.s = st.hist.pop()   // 방송 중 사이드바·My Point 에서 들어온 ZONE
     else if (s === 's06' || s === 's05' || s === 's09') st.s = 's04'
@@ -404,7 +522,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   function home() {
     if (st.s === 'ad') return
-    const skipped = SETUP(st.s); st.toast = ''
+    const skipped = SETUP(st.s); st.toast = ''; st.prem = null
     if (skipped) { if (!st.genres.length) st.genres = [0]; st.hist = [] }
     homeFocus()
     if (skipped) say('처음 설정은 건너뛰었어요. 새로 고치면 다시 정할 수 있어요.')
@@ -420,6 +538,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }
     if (k === 'Escape') back()
     else if (k === 'Home') home()
+    else if (st.s === 'fx' && fx.fxKey(k, foc())) return true
     else if (infoOn() && st.f < 0) { if (k === 'Enter') st.info = false; else st.f = Math.max(0, grid().flat().indexOf('more3')) }
     else if (k === 'Enter') { if (st.s === 's03' && !st.info) st.info = true; else act(foc()) }
     else if (st.s === 's03' && !st.info) st.info = true
@@ -500,6 +619,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   return {
     key, voice, wheel, onbFind, endShow, say: sayText, VOICE: VOICE.map(v => v[0]),
+    fx,
+    // 확인용: 화면 바로 열기 (옛 화면 비교 도구가 서버 없이 못 가는 화면 11~13·광고를 볼 때)
+    goto(s) { st.s = s; st.f = 0; if (s === 'ad') st.ad = 3; emit() },
     setBuddy(fn) { buddyPost = fn }, setCaptionHook(fn) { capHook = fn },
     zapiOn: !!zapi,
     video: () => (st.s === 's03' || st.s === 's10' ? pickVideo(st.prog, curTheme(st)) : null),

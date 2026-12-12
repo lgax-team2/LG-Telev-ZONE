@@ -1,0 +1,273 @@
+// ZONE 기능 화면(fx): 옛 확인 화면 index.html 의 FX · openFx · fxLoad · fx* 불러오기 · fxGrid · fxAct 와 flows.js 의 감싸기
+// (한 ZONE 것만 · 첫 칸에 없으면 다음 방송 · 인분 ◀▶ · 보내기 창 고르기)를 옮긴 것. 화면 모양은 screens/Fx.jsx.
+// 결과는 서버(backend/app/zone/features_api.py)가 준 것만. 서버 없이 열면 '서버 없이 연 화면' 안내.
+import { THEME_OF } from '../data/demo.js'
+import { picOf } from '../data/art.js'
+import { enc } from './server.js'
+
+export const CULTURE = ['유적', '전시', '공연장', '박물관', '미술관']
+export const WD = '일월화수목금토'
+export const md = s => { const d = new Date(s); return `${d.getMonth() + 1}월 ${d.getDate()}일` }
+export const hm = s => { const d = new Date(s); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }
+export const ampm = t => { const d = new Date(t), h = d.getHours(), m = d.getMinutes(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}` }
+const eul = t => { const c = String(t).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (c - 0xAC00) % 28 ? '을' : '를' }
+const SERVINGS = [1, 2, 3, 4, 6]
+export const PLAN_LABEL = '여행 계획 짜기 ✦'
+
+// 우리 집 동물 앨범: 가족이 보낸 사진 (시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo)
+const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
+export const ALBUM = (() => { try { return JSON.parse(localStorage.getItem('tz_album') || '[]').filter(a => a && DATA_IMG.test(a.src || '')) } catch { return [] } })()
+
+export function makeFx(c) {
+  const st = () => c.st()
+  // 엔진(하루표) 연결 전: 방송 시각을 모름 → 지금 방송인지 판단 안 함 (옛 화면 ENG.plan 없을 때와 같음)
+  const fxAt = () => '', onAir = () => false
+  const fullOf = t => t
+
+  const FX = [
+    { key: 'food', short: '레시피', name: '오늘 방송 음식 · 우리 집 레시피', zone: 'food', titles: ['한국인의 밥상', '백반기행', '요리 대결 서바이벌'], load: t => fxFood(t) },
+    { key: 'travel', short: '여행 지도', name: '방송 속 그곳 · 가고 싶은 곳 지도', zone: 'travel', titles: ['동네 한 바퀴', '걸어서 세계속으로'], load: t => fxPlaces(t, 'travel') },
+    { key: 'memory', short: '최애·공연', name: '나의 최애 모음 · 공연 소식', load: () => fxMemory() },
+    { key: 'culture', short: '취미', name: '따라 해 보는 취미 가이드', zone: 'culture', titles: ['주말 텃밭 교실', '클래식 산책', '손으로 만드는 하루'], load: t => fxHobby(t) },
+    { key: 'note', short: '문화 탐방', name: '문화 탐방 수첩 · 방송 속 유적·전시', titles: ['역사저널 그날', '동네 한 바퀴'], load: t => fxPlaces(t, 'culture') },
+    { key: 'animal', short: '동물 앨범', name: '우리 집 동물 앨범 · 오늘 동물 방송', load: () => fxAnimals() },
+    // 응원·운동은 숨김 → 그 ZONE 에서 열었을 때만 그 탭 하나가 더 보임
+    { key: 'sports', short: '팬 캘린더', name: '응원 팀 팬 캘린더', hidden: true, load: () => fxFan() },
+    { key: 'exercise', short: '운동 기록', name: '운동 방송 · 이번 주 도장', hidden: true, load: () => fxExercise() },
+  ]
+  const fxTabs = () => FX.map((t, i) => i).filter(i => !FX[i].hidden || (st().fx && st().fx.tab === i))
+  // solo = 한 기능만 (12/11 사용자: ZONE 기능은 그 ZONE 것 하나만, 탭 줄 없음)
+  function openFx(zoneKey, items, then, solo = false) {
+    const k = String(zoneKey || '').split('+')[0], i = FX.findIndex(t => t.key === k)
+    solo = solo || i >= 0
+    const s = st()
+    s.fx = { tab: Math.max(0, i), ti: 0, items: items || [], view: null, preview: false, tok: 0, then, solo, fromProg: ['s03', 's10'].includes(s.s), sent: false }
+    c.go('fx', solo ? 0 : Math.max(0, fxTabs().indexOf(Math.max(0, i)))); fxLoad()
+  }
+  function fxTitles(t) { const f = st().fx; return t.titles ? [...new Set([...f.items.filter(x => THEME_OF[x] === t.zone || t.titles.includes(x)), ...t.titles])] : [] }
+  const fxTitle = () => { const f = st().fx, list = fxTitles(FX[f.tab]); return list.length ? list[f.ti % list.length] : '' }
+  const watching = t => st().fx.items.includes(t)
+  // 방송이 여러 개인 기능은 늘 '다른 방송 보기' 를 맨 끝에
+  function fxMore(v) {
+    const f = st().fx
+    if (fxTitles(FX[f.tab]).length > 1 && !(v.acts || []).some(a => a[0] === '다른 방송 보기 ›')) v.acts = [...(v.acts || []), ['다른 방송 보기 ›', () => { f.ti++; fxLoad() }]]
+    return v
+  }
+  const fxFix = () => { if (st().f >= c.grid().flat().length) st().f = 0 }
+  function fxLoad() {
+    const f = st().fx, t = FX[f.tab], title = fxTitle(), tok = ++f.tok
+    f.view = { kind: 'msg', lines: ['불러오는 중이에요…'], acts: [] }; f.preview = false
+    Promise.resolve().then(() => t.load(title)).then(v => {
+      if (st().fx !== f || f.tok !== tok) return
+      f.view = fxMore(v); if (v.note) c.api(v.note); fxFix(); c.emit()
+      if (f.then) { const fn = f.then; f.then = null; fn(v) }
+    }).catch(e => { if (st().fx === f && f.tok === tok) { f.view = fxMore({ kind: 'msg', lines: [e.message], acts: [] }); fxFix(); c.emit() } })
+  }
+  function fxRun(fn, after) {
+    const f = st().fx, tok = ++f.tok
+    if (!f.preview) { f.view = { kind: 'msg', lines: ['불러오는 중이에요…'], acts: [] }; c.emit() }   // 보내기 창에서 인분을 바꿀 땐 창을 그대로 두고 바꿈
+    fn().then(v => { if (st().fx === f && f.tok === tok) { f.view = fxMore(v); if (v.note) c.api(v.note); if (after) after(v); fxFix(); c.emit() } })
+      .catch(e => { if (st().fx === f && f.tok === tok) { f.view = fxMore({ kind: 'msg', lines: [e.message], acts: [] }); c.emit() } })
+  }
+  // ZONE 에서 열면 그 기능 결과가 바로 → 첫 칸에 음식·곳이 없으면 다음 칸으로 (flows.js firstHit)
+  const firstHit = (fn, ok) => async (t, ...rest) => {
+    const f = st().fx, v = await fn(t, ...rest)
+    if (!f || !f.solo || ok(v)) return v
+    const list = fxTitles(FX[f.tab])
+    for (let k = 1; k < list.length; k++) { const i = (f.ti + k) % list.length, w = await fn(list[i], ...rest); if (ok(w)) { f.ti = i; return w } }
+    return v
+  }
+  const byTitle = e => /^제목에 나온/.test(((((e && (e.places || [])[0]) || (e && (e.dishes || [])[0]) || {}).sources || [])[0] || {}).title || '')
+  const none = (name, r, v) => ({ kind: 'msg', lines: [`‘${name}’`, r.label], acts: [], note: v.note })
+
+  // 요리: 방송 음식을 고르게 하지 않고 첫 음식 레시피를 바로 (식구 수 인분). 다른 음식·인분은 아래 버튼
+  const fxFood = firstHit(async t => {
+    t = fullOf(t)
+    const u = `where?title=${enc(t)}&theme=food`, e = await c.zf(u), note = `GET …/features/${decodeURIComponent(u)} → ${e.status}`
+    if (!e.dishes.length) return { kind: 'msg', lines: [`‘${e.title}’`, e.say], acts: [], note }
+    return fxRecipe(e.dishes[0].name, e.program_id, 0, { e, title: t, note })
+  }, v => v && v.kind !== 'msg')
+  const SEND_PICK = ['list']   // 보내기 창에서 마지막으로 고른 것 (인분을 바꿔 다시 불러도 유지)
+  function pickSend(v, i) { const o = (v.sendOpts || [])[i]; if (!o) return; v.sendPick = i; v.share = o.text; v.shareTitle = o.title; SEND_PICK[0] = o.id }
+  async function fxRecipe(dish, pid, n, ctx) {
+    const r = await c.zf('recipe', { method: 'POST', body: { dish, program_id: pid, ...(n ? { servings: n } : {}) } })
+    const p = picOf(r.image, 'dish_table'), next = { 1: 2, 2: 4 }[r.servings] || 1, v = { kind: 'recipe', r, pic: p, ex: p.ex, page: 0, acts: [] }
+    const t = ctx && ctx.title, others = ctx ? ctx.e.dishes.filter(d => d.name !== dish).slice(0, 1) : []
+    v.why = t ? `${watching(t) ? '지금 보신' : '요즘 방송'} ‘${t}’ 음식을 ${n ? '' : '우리 집 식구 수에 맞춰 '}${r.servings}인분으로 정리했어요` : `${r.servings}인분으로 정리했어요`
+    if (r.steps.length > 3) v.acts.push(['다음 순서 ›', () => { v.page = (v.page + 1) % Math.ceil(r.steps.length / 3); c.emit() }])
+    others.forEach(d => v.acts.push([`${d.name} 보기`, () => fxRun(() => fxRecipe(d.name, pid, n, ctx))]))
+    v.acts.push([`${next}인분으로 바꾸기`, () => fxRun(() => fxRecipe(dish, pid, next, ctx))])
+    v.share = r.share_text; v.shareLabel = '장보기 목록 내 폰으로 보내기'; v.shareTitle = `${r.dish} 장보기 목록`
+    // 스마트 가전: TV → 버디로 내 폰 → 폰의 LG ThinQ 앱 → 가전 (연동 자리)
+    v.lg = ['스마트 가전으로 요리하기', { kind: 'thinq', appliance: r.appliance || '', send: { title: `${r.dish} 레시피`, label: '레시피 내 폰으로 보내기',
+      text: [`[레시피] ${r.dish} ${r.servings}인분`, '재료: ' + r.ingredients.map(i => `${i.name} ${i.amount}`).join(', '), ...r.steps.map((x, i) => `${i + 1}. ${x}`)].join('\n') } }]
+    v.note = `${ctx ? ctx.note + ' → ' : ''}POST …/features/recipe {dish: ${dish}${n ? ', servings: ' + n : ''}} → 일반 요리법 + 장보기 문구`
+    // flows.js: 요리법이 없으면 안내 · 인분 ◀▶ · 보내기 창에서 장보기 목록/레시피 고르기
+    if (!r.steps.length) return none(dish, r, v)
+    v.args = { dish, pid, ctx }
+    const rec = v.lg[1].send
+    v.sendOpts = [{ id: 'list', label: '장보기 목록', title: v.shareTitle, text: v.share }, { id: 'recipe', label: '레시피', title: rec.title, text: rec.text }]
+    v.sendPick = Math.max(0, v.sendOpts.findIndex(o => o.id === SEND_PICK[0])); pickSend(v, v.sendPick)
+    if (ctx && byTitle(ctx.e)) v.why = `제목에 나온 ‘${dish}’${eul(dish)} ${r.servings}인분으로 정리했어요`
+    return v
+  }
+  // 여행·문화 탐방: 방송 속 장소 카드(확인 = 담기) + 오른쪽에 내가 모은 곳
+  const fxPlaces = firstHit(async (t, theme) => {
+    t = fullOf(t)
+    const u = `${theme === 'culture' ? 'culture-note' : 'where'}?title=${enc(t)}&theme=${theme}`
+    const [e, mine] = await Promise.all([c.zf(u), c.zf('places')])
+    const have = new Set(mine.places.map(p => p.name)), fall = theme === 'culture' ? 'place_fortress' : 'place_seaside'
+    const cards = e.places.slice(0, 2).map(p => ({ p, pic: picOf(p.image, fall), saved: have.has(p.name) }))
+    const v = { kind: 'places', theme, e, cards, mine: mine.places, ex: cards.some(x => x.pic.ex), acts: [],
+      why: cards.length ? `${watching(t) ? '지금 보신' : ''} ‘${e.title}’ ${md(e.air_date)} 방송에 나온 곳이에요. 확인을 누르면 ${theme === 'culture' ? '탐방 수첩에' : '가고 싶은 곳에'} 담겨요`.trim() : e.say,
+      note: `GET …/features/${decodeURIComponent(u)} → ${e.status} · GET …/features/places (${mine.places.length}곳)` }
+    v.pick = cards.map(x => () => fxRun(async () => {
+      if (!x.saved) await c.zf('places', { method: 'POST', body: { name: x.p.name, program_id: e.program_id } })
+      c.say(x.saved ? `‘${x.p.name}’${eul(x.p.name) === '을' ? '은' : '는'} 이미 담아 두셨어요.` : `‘${x.p.name}’${eul(x.p.name)} ${theme === 'culture' ? '탐방 수첩에' : '가고 싶은 곳에'} 담았어요.`)
+      return fxPlaces(t, theme)
+    }))
+    v.acts.push([theme === 'culture' ? '내 탐방 수첩 보기 ›' : '내가 담은 곳 모아 보기 ›', () => fxRun(() => fxSaved('', theme))])
+    if (theme !== 'culture') v.acts.push(['나들이 계획 짜 주기 ›', () => fxRun(() => fxOuting())])
+    v.share = mine.share_text; v.shareLabel = '담은 곳 내 폰으로 보내기'; v.shareTitle = '가고 싶은 곳'
+    if (cards.length) v.lg = ['LG Travel+로 여행 영상 보기', { kind: 'travel', place: cards[0].p, pic: cards[0].pic }]
+    if (cards.length && byTitle(e)) v.why = `영상 제목에 나온 곳이에요. 확인을 누르면 ${theme === 'culture' ? '탐방 수첩에' : '가고 싶은 곳에'} 담겨요`
+    // 12/11 사용자: 여행 계획 짜기 = 유료 (예전 무료 '나들이 계획 짜 주기 ›' 자리) → 이용 방법(12) → 결과(13)
+    if (cards.length && theme === 'travel') v.acts = [[PLAN_LABEL, () => c.gate('여행 계획 짜기', () => c.travelPlan(v))], ...v.acts.filter(a => !/^나들이 계획/.test(a[0]))]
+    return v
+  }, v => v && v.cards && v.cards.length)
+  async function fxSaved(head, theme) {
+    theme = theme || (FX[st().fx.tab].key === 'note' ? 'culture' : 'travel')
+    const r = await c.zf('places'), list = theme === 'culture' ? r.places.filter(p => CULTURE.includes(p.kind)) : r.places
+    const fall = theme === 'culture' ? 'place_fortress' : 'place_seaside', tiles = list.slice(-6).map(p => ({ p, pic: picOf(p.image, fall) }))
+    const v = { kind: 'saved', theme, tiles, mine: r.places, ex: tiles.some(x => x.pic.ex), acts: [],
+      why: head || (list.length ? `방송 보다 담아 두신 곳 ${list.length}곳이에요` : '아직 담아 둔 곳이 없어요. 방송에 나온 곳에서 확인을 눌러 보세요'),
+      note: `GET …/features/places (${r.places.length}곳)` }
+    const last = list[list.length - 1]
+    if (last) v.acts.push([`‘${last.name}’ 빼기`, () => fxRun(async () => { await c.zf(`places/${last.id}`, { method: 'DELETE' }); return fxSaved(`‘${last.name}’${eul(last.name)} 뺐어요.`, theme) })])
+    if (last && theme !== 'culture') v.acts.unshift(['나들이 계획 짜 주기 ›', () => fxRun(() => fxOuting())])
+    v.share = r.share_text; v.shareLabel = '담은 곳 내 폰으로 보내기'; v.shareTitle = '가고 싶은 곳'
+    if (last) v.lg = ['LG Travel+로 여행 영상 보기', { kind: 'travel', place: last, pic: picOf(last.image, fall) }]
+    return v
+  }
+  // 나들이 계획: 담아 둔 곳을 지역으로 묶어 가까운 순서로 하루 3곳 (서버가 좌표 직선거리로만 정함, AI 안 씀)
+  async function fxOuting(region) {
+    const r = await c.zf('outing' + (region ? `?region=${enc(region)}` : '')), stops = r.stops.map(p => ({ p, pic: picOf(p.image, 'place_seaside') }))
+    const v = { kind: 'outing', r, stops, ex: stops.some(x => x.pic.ex), acts: [],
+      why: stops.length ? `담아 두신 곳으로 ${r.region ? r.region + ' ' : ''}나들이 계획을 짰어요. 가까운 곳부터 차례로 돌아요` : r.say,
+      note: `GET …/features/outing${region ? '?region=' + region : ''} → ${r.stops.length}곳 (순서 = 좌표 직선거리)` }
+    r.regions.filter(x => x !== r.region).slice(0, 2).forEach(x => v.acts.push([`‘${x}’ 나들이로 다시 짜기`, () => fxRun(() => fxOuting(x))]))
+    v.acts.push(['내가 담은 곳 모아 보기 ›', () => fxRun(() => fxSaved('', 'travel'))])
+    if (stops.length) {
+      v.share = r.share_text; v.shareLabel = '나들이 계획 내 폰으로 보내기'; v.shareTitle = `${r.region ? r.region + ' ' : ''}나들이 계획`
+      v.lg = ['LG Travel+로 여행 영상 보기', { kind: 'travel', place: stops[0].p, pic: stops[0].pic }]
+    }
+    return v
+  }
+  async function fxMemory() {
+    const [fav, con, pref] = await Promise.all([c.zf('favorites' + fxAt()), c.zf('concerts'), c.zf('prefs')])
+    const v = { kind: 'memory', fav, con, pref, ex: true, acts: [],
+      why: pref.artists.length ? `좋아하시는 ${pref.artists.slice(0, 2).join(', ')} 나오는 방송부터 모았어요` : fav.items.some(it => it.reason.startsWith('오늘')) ? '오늘 하는 추억 방송이에요. 좋아하는 분을 고르면 그분 나오는 방송부터 모아 드려요' : '요즘 자주 보신 방송을 모았어요',
+      note: `GET …/features/favorites · concerts · prefs${con.credit ? ' · ' + con.credit : ''}` }
+    // 고를 이름 = 편성표 출연자 칸에 실제로 적힌 이름만 (favorites.people)
+    if (!pref.artists.length) (fav.people || []).slice(0, 3).forEach(name => v.acts.push([`‘${name}’ 좋아해요`, () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [name] } }); return fxMemory() })]))
+    else v.acts.push(['다른 분 고르기', () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [] } }); return fxMemory() })])
+    if (con.share_text) { v.share = con.share_text; v.shareLabel = '공연 일정 내 폰으로 보내기'; v.shareTitle = '공연 일정' }
+    return v
+  }
+  async function fxHobby(t) {
+    const full = fullOf(t)
+    const r = await c.zf('hobby', { method: 'POST', body: { topic: full } }), p = picOf(r.image, 'hobby_craft')
+    const v = { kind: 'hobby', r, pic: p, ex: p.ex, page: 0, acts: [], why: `${watching(full) ? '지금 보신' : '즐겨 보시는 배움 방송'} ‘${full}’, 오늘 10분만 따라 해 보세요`, note: `POST …/features/hobby {topic: ${full}}` }
+    if (r.steps.length > 3) v.acts.push(['다음 순서 ›', () => { v.page = (v.page + 1) % Math.ceil(r.steps.length / 3); c.emit() }])
+    v.lg = ['LG 이지 TV로 더 해 보기', { kind: 'easy' }]
+    if (!r.steps.length) return none(t, r, v)
+    if (r.topic !== full) v.why = `이 방송과 이어지는 ‘${r.topic}’, 오늘 10분만 따라 해 보세요`
+    return v
+  }
+  function fxWatch(a) {
+    if (!onAir(a)) { c.say(`‘${a.title}’${/[가-힣]$/.test(a.title) && (a.title.charCodeAt(a.title.length - 1) - 0xAC00) % 28 ? '은' : '는'} ${ampm(a.start)}에 ${a.channel}에서 해요.`); c.emit(); return }
+    c.play(a.title, false); c.emit()
+  }
+  async function fxAnimals() {
+    const r = await c.zf('animals' + fxAt()), airs = r.groups.flatMap(g => g.airings.slice(0, 1).map(a => ({ a, g }))).sort((x, y) => new Date(x.a.start) - new Date(y.a.start)).slice(0, 3)
+    const v = { kind: 'album', key: 'animal', r, photos: ALBUM.slice(0, 3), total: ALBUM.length, acts: [],
+      why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 LG 버디로 사진을 보내면 여기에 모여요',
+      note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` }
+    airs.forEach(({ a }) => v.acts.push([`${onAir(a) ? '지금' : ampm(a.start)} ‘${String(a.title).replace(/^(\[[^\]]*\]\s*)+/, '').slice(0, 9)}’ 보기`, () => fxWatch(a)]))
+    return v
+  }
+  async function fxFan() {
+    const r = await c.zf('fan-calendar' + fxAt())
+    return { kind: 'fan', r, acts: [], why: r.teams.length ? `응원하시는 ${r.teams.join(', ')} 경기 방송만 골랐어요` : r.games.length ? '앞으로 7일 편성표의 경기 방송이에요' : r.say,
+      lg: r.games.length ? ['My Page 응원 팀 위젯에 담기', { kind: 'mypage', game: r.games[0] }] : null, note: `GET …/features/fan-calendar → 경기 ${r.games.length}건` }
+  }
+  async function fxExercise() {
+    const r = await c.zf('exercise' + fxAt())
+    return { kind: 'exercise', r, acts: [], why: r.say, note: `GET …/features/exercise (최근 7일 ${r.record.days}일 · ${r.record.minutes}분)` }
+  }
+
+  // ── 보내기 · LG 연동 자리 ──
+  function fxShare(v) { const f = st().fx; f.preview = 'buddy'; st().f = 0; if (v.sendOpts) { f.sent = false; return } c.buddySend(v.shareTitle || 'TV에서 보낸 글', v.share) }
+  const fxSend = v => st().fx.preview === 'buddy' ? { title: v.shareTitle || 'TV에서 보낸 글', text: v.share, label: v.sendOpts && !st().fx.sent ? '내 폰으로 보내기' : '다시 보내기' } : (v.lg && v.lg[1].send) || null
+  function fxServings(d) {
+    const v = st().fx && st().fx.view; if (!v || v.kind !== 'recipe' || !v.args) return false
+    const i = SERVINGS.indexOf(v.r.servings), n = SERVINGS[Math.min(SERVINGS.length - 1, Math.max(0, (i < 0 ? 1 : i) + d))]
+    if (n === v.r.servings) return false; const a = v.args; fxRun(() => fxRecipe(a.dish, a.pid, n, a.ctx)); return n
+  }
+  function fxSide() {
+    const v = st().fx && st().fx.view; if (!v || v.kind !== 'recipe') return null; const i = SERVINGS.indexOf(v.r.servings)
+    return { less: i > 0 ? SERVINGS[i - 1] : null, more: i >= 0 && i < SERVINGS.length - 1 ? SERVINGS[i + 1] : null }
+  }
+
+  // 12/11 새 틀: 한 ZONE 에서 연 기능이고 결과가 그림 한 장으로 설명되는 것(레시피·취미·방송 속 곳·동물 앨범) = 왼쪽 큰 사진 + 오른쪽 버튼
+  function fxHeroVm(v) {
+    const f = st().fx; if (!f || !f.solo || !v || f.view !== v) return null
+    const pay = c.pay(), paySub = pay.sub ? 'ZONE+ 이용 중' : pay.free > 0 ? `이용권 ${pay.free}장 있음` : '광고 한 편 보고 1번 무료'
+    const acts = (v.acts || []).map(([label], i) => ({ id: 'a' + i, label: String(label) })), other = acts.find(a => /^다른 방송/.test(a.label))
+    const rest = acts.filter(a => a !== other && !/순서|단계|인분으로/.test(a.label)).map(a => ({ ...a, label: a.label.replace(/\s*›$/, ''), ...(/✦/.test(a.label) ? { sub: paySub, paid: 1 } : {}) }))
+    const paid = rest.filter(a => a.paid), free = rest.filter(a => !a.paid)
+    const lgPaid = v.kind === 'recipe', lg = v.lg ? [{ id: 'lg', label: v.lg[0] + (lgPaid ? ' ✦' : ''), icon: 'home', ...(lgPaid ? { sub: paySub, paid: 1 } : {}) }] : []
+    const share = v.share ? [{ id: 'share', label: v.shareLabel || '내 폰으로 보내기', icon: 'phone', sub: '무료' }] : []
+    if (v.kind === 'recipe') { const r = v.r; return { pic: v.pic, name: r.dish, sub: `${r.servings}인분 · 일반 요리법`, side: ['레시피 스마트 기능', '요리 시작하기'], btns: [...lg, ...share.map(b => ({ ...b, sub: `무료 · 장보기 목록·레시피 · ${r.servings}인분` })), ...paid, ...free], other } }
+    if (v.kind === 'hobby') { const r = v.r; return { pic: v.pic, name: r.topic, sub: (r.prep || []).length ? '준비물 · ' + r.prep.slice(0, 3).join(', ') : '오늘 10분이면 돼요', side: ['취미 가이드', '오늘 따라 해 보기'], btns: [{ id: 'steps', label: '따라 하는 순서 보기', sub: `${r.steps.length}단계 · 10분` }, ...paid, ...lg, ...share, ...free], other } }
+    if (v.kind === 'places' && v.cards.length) {
+      const cul = v.theme === 'culture', x = v.cards[0]
+      return { pic: x.pic, name: x.p.name, sub: [x.p.region, x.p.kind].filter(Boolean).join(' · ') || x.p.note || '', side: [cul ? '문화 탐방 수첩' : '가고 싶은 곳 지도', cul ? '방송 속 유적·전시' : '방송 속 그곳'],
+        btns: [...paid, ...v.cards.slice(0, 2).map((y, i) => ({ id: 'c' + i, label: y.saved ? (cul ? `✓ ‘${y.p.name}’ 수첩에 담음` : `♥ ‘${y.p.name}’ 담았어요`) : `‘${y.p.name}’ ${cul ? '수첩에 담기' : '가고 싶은 곳에 담기'}`, icon: 'heart' })).slice(0, paid.length ? 1 : 2), ...lg, ...share, ...free], other }
+    }
+    if (v.kind === 'album' && v.photos.length) { const a = v.photos[0]; return { pic: { src: a.src }, name: a.note || '우리 집 식구', sub: `${a.from}이 보낸 사진${v.total > 1 ? ` · 앨범 ${v.total}장` : ''}`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...paid, ...lg, ...share, ...free], other } }
+    return null
+  }
+  function fxGrid(s) {
+    const f = s.fx, v = f.view || {}
+    if (f.preview) return [...(f.preview === 'buddy' && v.sendOpts ? [v.sendOpts.slice(0, 3).map((_, i) => 'so' + i), ...(v.r && v.r.servings ? [['sserv']] : [])] : []), [...(fxSend(v) ? ['psend'] : []), 'pclose']]
+    const hx = fxHeroVm(v); if (hx) return [...hx.btns.slice(0, 4).map(b => [b.id]), [...(hx.other ? [hx.other.id] : []), 'close']]
+    return [f.solo ? [] : fxTabs().map(i => 't' + i), (v.cards || []).map((_, i) => 'c' + i), (v.acts || []).map((_, i) => 'a' + i), [...(v.lg ? ['lg'] : []), ...(v.share ? ['share'] : []), 'close']].filter(r => r.length)
+  }
+  const idx = id => c.grid().flat().indexOf(id)
+  function fxAct(id) {
+    const s = st(), f = s.fx, v = f.view || {}; if (!id) return
+    if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
+    else if (id === 'close') { s.s = s.hist.pop() || 's06'; s.f = 0 }
+    else if (id === 'steps') { f.preview = 'steps'; s.f = idx('pclose') }
+    else if (id === 'psend') { const x = fxSend(v); if (x && c.buddySend(x.title, x.text)) f.sent = true }
+    else if (/^so\d$/.test(id)) { f.sent = false; pickSend(v, +id.slice(2)) }
+    else if (id === 'sserv') c.say('인분은 리모컨 ◀ ▶ 로 줄이고 늘려요.')
+    else if (id === 'share') { if (v.share) { fxShare(v); s.f = idx('pclose') } else c.say('보낼 내용이 아직 없어요.') }
+    else if (id === 'lg') {
+      if (!v.lg) return
+      // 12/11 사용자: '스마트 가전으로 요리하기' = 유료 (광고 1편 = 1번 · 이용권 · 구독)
+      const open = () => { f.preview = v.lg[1].kind; st().f = idx('pclose') }
+      if (v.kind === 'recipe') c.gate('스마트 가전으로 요리하기', open); else open()
+    }
+    else if (id[0] === 't') { f.tab = +id.slice(1); f.ti = 0; s.f = Math.max(0, fxTabs().indexOf(f.tab)); fxLoad() }
+    else if (id[0] === 'c') { const fn = (v.pick || [])[+id.slice(1)]; if (fn) fn() }
+    else if (id[0] === 'a') { const a = (v.acts || [])[+id.slice(1)]; if (a) a[1]() }
+  }
+  // 보내기 창의 인분 칸에서 ◀▶ = 인분 바꾸기. true = 여기서 처리함
+  function fxKey(k, focus) {
+    if ((focus === 'serv' || focus === 'sserv') && (k === 'ArrowLeft' || k === 'ArrowRight')) { fxServings(k === 'ArrowLeft' ? -1 : 1); return true }
+    return false
+  }
+  return { FX, fxTabs, openFx, fxLoad, fxRun, fxAct, fxGrid, fxKey, fxHeroVm, fxSend, fxSide, fxSaved, fxShare }
+}

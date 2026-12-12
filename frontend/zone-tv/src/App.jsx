@@ -13,10 +13,12 @@ import Zone from './screens/Zone.jsx'
 import Ask from './screens/Ask.jsx'
 import Suggest from './screens/Suggest.jsx'
 import Point from './screens/Point.jsx'
+import Fx from './screens/Fx.jsx'
+import { Ad, S11, S12, S13 } from './screens/Premium.jsx'
 import YtLayer from './tv/YtLayer.jsx'
 import { ytDead, ytStore } from './tv/yt.js'
 
-const SCREENS = { s00: EasyHome, s01: SetupCards, s01b: SetupCards, s03: Play, s04: Home, s05: Schedule, s06: Zone, s07: Ask, s09: Suggest, s10: Point }
+const SCREENS = { s00: EasyHome, s01: SetupCards, s01b: SetupCards, s03: Play, s04: Home, s05: Schedule, s06: Zone, s07: Ask, s09: Suggest, s10: Point, fx: Fx, s11: S11, s12: S12, s13: S13, ad: Ad }
 
 export default function App({ tv }) {
   const st = useSyncExternalStore(tv.subscribe, tv.view)
