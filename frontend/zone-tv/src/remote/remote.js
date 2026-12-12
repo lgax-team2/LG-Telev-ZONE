@@ -2,7 +2,9 @@
 //   TVRemote.press("up"|"down"|"left"|"right"|"ok"|"back"|"home") → 모르는 값이면 false
 //   TVRemote.state() · TVRemote.subscribe(fn) (돌려받은 함수를 부르면 해제)
 //   window.postMessage({tvRemote: "ok"}) · new BroadcastChannel("tv-remote").postMessage({tvRemote: "down"})
-// 아직 옮기지 않은 것: say · channel · voice · mic · end · 음량/채널 (옛 화면에서 확인)
+//   TVRemote.voice("동물농장") · {type:"voice.text",data:{text}} = 폰에서 말한 글자 (지금은 01-2 찾기만)
+//   TVRemote.press("end") = 지금 방송을 끝까지 본 셈
+// 아직 옮기지 않은 것: say · channel · mic · 음량/채널
 
 export const KEYMAP = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', home: 'Home' }
 const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'Home']
@@ -17,10 +19,12 @@ export function keyOf(e) {
 export function installRemote(tv, win = window) {
   const remote = {
     press(b) {
+      if (b === 'end') { tv.endShow(); return true }   // 방송 끝까지 보기 (옛 화면 '방송 끝까지 보기' 단추)
       const k = KEYMAP[b] || b
       if (!KEYS.includes(k)) return false
       return tv.key(k)
     },
+    voice: text => tv.voice(text),
     state: () => tv.state(),
     subscribe(fn) { const off = tv.subscribe(fn); fn(tv.state()); return off },
   }
@@ -30,7 +34,11 @@ export function installRemote(tv, win = window) {
     if (!k) return
     e.preventDefault(); tv.key(k)
   }
-  const onMessage = m => { if (m && typeof m === 'object' && m.tvRemote) remote.press(m.tvRemote) }
+  const onMessage = m => {
+    if (!m || typeof m !== 'object') return
+    if (m.type === 'voice.text' && m.data) return void tv.voice(m.data.text)
+    if (m.tvRemote) remote.press(m.tvRemote)
+  }
   const onPost = e => onMessage(e.data)
   const bc = 'BroadcastChannel' in win ? new win.BroadcastChannel('tv-remote') : null
   if (bc) bc.onmessage = onPost

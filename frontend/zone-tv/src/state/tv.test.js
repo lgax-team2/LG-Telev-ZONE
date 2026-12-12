@@ -78,3 +78,132 @@ describe('처음 설정 흐름 (옛 확인 화면에서 같은 키로 잰 결과
     vi.useRealTimers()
   })
 })
+
+describe('01-2 최근 본 프로그램', () => {
+  const toS01b = (...genres) => { const tv = createTv({ zapi: null }); press(tv, 'ok'); for (const g of genres) { tv.click('g' + g) } press(tv, 'up'); tv.click('next'); return tv }
+
+  it('고른 장르의 프로그램을 장르마다 번갈아 섞음', () => {
+    const tv = toS01b(0, 1)
+    expect(tv.cards().slice(0, 4).map(x => x[0])).toEqual(['한국인의 밥상', '걸어서 세계속으로', '백반기행', '세계테마기행'])
+    expect(tv.state()).toMatchObject({ screen: 's01b', focus: 'p0' })
+  })
+
+  it('고르고 다음 → 방송(03), 건너뛰기 → 안내', () => {
+    let tv = toS01b(0)
+    press(tv, 'ok', 'up', 'right', 'ok')
+    expect(tv.state().screen).toBe('s03')
+    tv = toS01b(0)
+    press(tv, 'up', 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's03', toast: '건너뛰었어요. 고른 장르로 편성할게요.' })
+  })
+
+  it('말로 찾기 (서버 없음): 찾은 목록 → 뒤로 = 전체 목록', async () => {
+    const tv = toS01b(0)
+    const replies = []
+    tv.onReply(r => replies.push(r))
+    await tv.voice('동물농장 찾아줘')
+    expect(tv.cards().map(x => x[0])).toEqual(['TV 동물농장'])
+    expect(tv.view().cap).toMatchObject({ heard: '동물농장 찾아줘' })
+    expect(replies.at(-1).say).toBe('‘동물농장’ 프로그램을 1개 찾았어요. 보신 걸 골라 주세요.')
+    expect(tv.state().grid[0]).toEqual(['sall', 'skip', 'next'])
+    press(tv, 'back')
+    expect(tv.view().q).toBeNull()
+    expect(tv.state().focus).toBe('p0')
+  })
+
+  it('말로 찾기 (서버 있음): tv/setup/search 를 부름', async () => {
+    const calls = []
+    const fetchJson = async u => { calls.push(u); return u.includes('/search') ? { programs: [{ title: '[재] 가요무대', series_key: 's1', why: '출연 · 나훈아', thumb: 'abc' }], say: '1개 찾았어요', words: ['가요무대'], date_from: 'a', date_to: 'b' } : { genres: [] } }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    press(tv, 'ok', 'ok', 'up', 'ok')
+    await tv.voice('가요무대')
+    expect(calls).toContain('/api/zones/demo1/tv/setup/search?q=%EA%B0%80%EC%9A%94%EB%AC%B4%EB%8C%80')
+    expect(tv.cards()).toEqual([['가요무대', 'https://i.ytimg.com/vi/abc/mqdefault.jpg', '출연 · 나훈아']])
+  })
+})
+
+describe('03 자동 재생', () => {
+  // 확인 두 번 빠르게(0.3초) = 사이드바라, 시계를 가짜로 두고 확인 사이를 띄움
+  const toS03 = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); press(tv, 'home', 'back'); return tv }
+  const later = (tv, ...bs) => bs.map(b => { vi.advanceTimersByTime(400); return press(tv, b)[0] })
+
+  it('홈 → 뒤로 = 03, 정보 띠가 보이고 고른 칸 없음', () => {
+    const tv = toS03()
+    expect(tv.state()).toMatchObject({ screen: 's03', focus: null, infoShown: true, program: '걸어서 세계속으로' })
+    vi.useRealTimers()
+  })
+
+  it('확인 = 정보 띠 숨기기 · 다시 확인 = 보이기 · 뒤로 두 번 = 04 홈 · 뒤로 = 다시 03', () => {
+    const tv = toS03()
+    later(tv, 'ok'); expect(tv.state().infoShown).toBe(false)
+    later(tv, 'ok'); expect(tv.state().infoShown).toBe(true)
+    later(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's03', infoShown: false })
+    later(tv, 'back'); expect(tv.state().screen).toBe('s04')
+    later(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's03', focus: 'noop' })   // 옛 화면과 같음 (parity '03 정보 띠 숨기기·보이기')
+    vi.useRealTimers()
+  })
+
+  it('가만히 두면 5초 뒤 정보 띠가 저절로 숨음', () => {
+    const tv = toS03()
+    vi.advanceTimersByTime(5100)
+    expect(tv.state().infoShown).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('대체 영상: 지금 방송 장르(여행)의 영상을 고름', () => {
+    const tv = toS03()
+    const v = tv.video()
+    expect(v && v.zone).toBe('travel')
+    vi.useRealTimers()
+  })
+})
+
+describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
+  const later = (tv, ...bs) => bs.map(b => { vi.advanceTimersByTime(400); return press(tv, b)[0] })
+  const toZone = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'down', 'ok'); return tv }
+
+  it('홈 첫 ZONE 칸 → 06 음식 ZONE, 방송 시작 → ZONE 방송', () => {
+    const tv = toZone()
+    expect(tv.state()).toMatchObject({ screen: 's06', focus: 'start' })
+    later(tv, 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '요리 대결 서바이벌', fromZone: true })
+    vi.useRealTimers()
+  })
+
+  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 3.5초 뒤 바뀐 편성 다음 방송', () => {
+    const tv = toZone(); later(tv, 'ok'); tv.endShow()
+    expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper' })
+    expect(tv.view().auto).toBe(true)
+    later(tv, 'right', 'ok')
+    expect(tv.state().focus).toBe('p7')
+    vi.advanceTimersByTime(3600)
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '그때 그 거리', toast: '‘취향 넓히기’를 반영했어요. 바뀐 방송에 ‘바뀜’ 표시를 했어요.' })
+    vi.useRealTimers()
+  })
+
+  it('07 을 두 번 넘기면 그날은 더 묻지 않음', () => {
+    const tv = toZone(); later(tv, 'ok')
+    tv.endShow(); later(tv, 'back')
+    tv.endShow(); later(tv, 'back')
+    expect(tv.view().skips).toBe(2)
+    tv.endShow()
+    expect(tv.state()).toMatchObject({ screen: 's03', toast: '오늘은 두 번 넘기셔서 더 묻지 않아요.' })
+    vi.useRealTimers()
+  })
+
+  it('하루표 방송 끝 → 다음 방송', () => {
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'back'); tv.endShow()
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', toast: '다음 편성 방송으로 이어서 볼게요.' })
+    vi.useRealTimers()
+  })
+
+  it('09 추천 ZONE 추가 → 06 새 ZONE, 홈 맨 앞 칸', () => {
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's09', focus: 'add' })
+    later(tv, 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's06', toast: '‘주말에 옛 동네로 떠나는 날’을 나의 ZONE에 추가했어요.' })
+    later(tv, 'back', 'down', 'down')
+    expect(tv.state().focus).toBe('znew')
+    vi.useRealTimers()
+  })
+})
