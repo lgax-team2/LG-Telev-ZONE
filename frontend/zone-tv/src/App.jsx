@@ -3,6 +3,7 @@ import { TvContext } from './tv/context.js'
 import TvFrame from './tv/TvFrame.jsx'
 import Toast from './tv/Toast.jsx'
 import Caption from './tv/Caption.jsx'
+import Osd from './tv/Osd.jsx'
 import EasyHome from './screens/EasyHome.jsx'
 import SetupCards from './screens/SetupCards.jsx'
 import NotPorted from './screens/NotPorted.jsx'
@@ -36,6 +37,7 @@ export default function App({ tv }) {
         {/* 판(드로어·만들기·찾기)이 열려 있으면 안내 글은 왼쪽으로, 판 아래·위에 한 번씩 (옛 화면과 같은 겹침). 완료 화면(04.4)은 위 배지가 알림 */}
         {st.toast && <Toast text={st.toast} left={!!st.panel} under={!!st.panel} />}
         {st.cap && st.s !== 's10' && <Caption cap={st.cap} />}
+        <Osd st={st} />
         {st.panel && <Panel />}
         {st.panel && st.toast && !(st.panel.kind === 'drawer' && st.panel.badge && !st.panel.touched) && <Toast text={st.toast} left />}
       </TvFrame>

@@ -100,4 +100,26 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s05')
     expect(screen.getByText('오늘의 편성표')).toBeTruthy()
   })
+
+  it('음량·채널 옆 단추: 알림이 뜨고 번호로 바로 틂', () => {
+    const { container } = setup()
+    act(() => { window.TVRemote.goto('s03') })
+    const v = window.TVRemote.state().volume
+    act(() => { expect(window.TVRemote.press('volUp')).toBe(true) })
+    expect(window.TVRemote.state().volume).toBe(v + 1)
+    expect(screen.getByText('음량')).toBeTruthy()
+    act(() => { expect(window.TVRemote.channel(7)).toBe(true) })
+    expect(window.TVRemote.state().channel).toBe(7)
+    expect(screen.getByText('CH 7')).toBeTruthy()
+    expect(container.textContent).toContain('불후의 명곡')
+    act(() => { window.TVRemote.fromOutside({ tvChannel: 11 }) })
+    expect(window.TVRemote.state().channel).toBe(11)
+  })
+
+  it('말 한 마디 (서버 없이): 예시 문장이면 그대로, 아니면 안내', async () => {
+    const { tv } = setup()
+    await act(async () => { await window.TVRemote.voice('아무 말이나') })
+    expect(tv.view().cap).toEqual({ heard: '아무 말이나', say: expect.stringContaining('목록에 있는 문장만') })
+    expect(screen.getByText(/목록에 있는 문장만/)).toBeTruthy()
+  })
 })

@@ -5,9 +5,11 @@
 //   TVRemote.voice("동물농장") · {type:"voice.text",data:{text}} = 폰에서 말한 글자 (지금은 01-2 찾기만)
 //   TVRemote.press("end") = 지금 방송을 끝까지 본 셈
 //   TVRemote.say("저게 뭐야?") = 음성 예시 문장 (없는 문장이면 false)
-// 아직 옮기지 않은 것: channel · mic · 음량/채널
+//   TVRemote.press("volUp"|"volDown"|"chUp"|"chDown") = 음량·채널 (옆 단추) · TVRemote.channel(7) = 번호로 바로
+//   {tvChannel: 7} · {tvSay: "…", speak} · {tvVoice: 응답} · {speak}/{tvSpeak} = 옛 화면과 같은 모양 (다른 창 · 중계)
 
 export const KEYMAP = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', home: 'Home' }
+const SIDE = ['volUp', 'volDown', 'chUp', 'chDown']
 const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'Home']
 
 // 키보드 이벤트 → 리모컨 키 (없으면 null). webOS 리모컨 '뒤로' = keyCode 461, PC 는 Esc·Backspace, H = 홈
@@ -21,11 +23,14 @@ export function installRemote(tv, win = window) {
   const remote = {
     press(b) {
       if (b === 'end') { tv.endShow(); return true }   // 방송 끝까지 보기 (옛 화면 '방송 끝까지 보기' 단추)
+      if (b === 'mic') return true   // 옛 화면의 말하기 예시 판 (이 화면엔 없음, 말은 voice 로)
+      if (SIDE.includes(b)) { tv.side(b); return true }
       const k = KEYMAP[b] || b
       if (!KEYS.includes(k)) return false
       return tv.key(k)
     },
-    voice: text => tv.voice(text),
+    voice: (text, alts) => tv.voice(text, alts),
+    channel: n => tv.channel(n),
     say: (text, reply) => tv.say(text, reply),   // 음성 예시 문장 그대로 (옛 VOICE 목록)
     state: () => tv.state(),
     goto: s => tv.goto(s),   // 확인용: 화면 바로 열기 (옛 화면 비교 도구 · 서버 없이 못 가는 11~13·광고)
@@ -37,13 +42,21 @@ export function installRemote(tv, win = window) {
     if (!k) return
     e.preventDefault(); tv.key(k)
   }
+  const bc = 'BroadcastChannel' in win ? new win.BroadcastChannel('tv-remote') : null
+  // 다른 창 · 중계에서 온 것 (옛 fromOutside). id 가 오면 {tvHeard: id} 로 받았다고 알림
   const onMessage = m => {
     if (!m || typeof m !== 'object') return
-    if (m.type === 'voice.text' && m.data) return void tv.voice(m.data.text)
+    if (m.type === 'voice.text' && m.data) return void tv.voice(m.data.text, m.data.alts || [])
+    const reply = (m.tvVoice && m.tvVoice.say) || m.speak || m.tvSpeak || ''
     if (m.tvRemote) remote.press(m.tvRemote)
+    if (m.tvChannel) remote.channel(m.tvChannel)
+    if (m.tvSay) tv.say(m.tvSay, reply)
+    else if (m.tvVoice) tv.fromVoice(m.tvVoice, reply)
+    else if (reply) tv.speak(reply)
+    if (reply && m.id && bc) bc.postMessage({ tvHeard: m.id })
   }
+  remote.fromOutside = onMessage
   const onPost = e => onMessage(e.data)
-  const bc = 'BroadcastChannel' in win ? new win.BroadcastChannel('tv-remote') : null
   if (bc) bc.onmessage = onPost
   win.addEventListener('keydown', onKey)
   win.addEventListener('message', onPost)

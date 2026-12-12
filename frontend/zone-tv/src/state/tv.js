@@ -5,7 +5,7 @@ import { engShort, enc, jfetch, makeZf, zapiFrom } from './server.js'
 import { CHANGE, DAY, LIST, NEWZONE, PG, SIDE_ZONE, THEME_OF, ZN, ZONES } from '../data/demo.js'
 import { curVideo as pickVideo, dvNext, setVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
-import { makeFx } from './fx.js'
+import { ALBUM, makeFx } from './fx.js'
 import { dropMade, makePanel } from './panel.js'
 
 export const ONB_COLS = 4
@@ -22,7 +22,7 @@ const fresh = () => ({
   prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,
   auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null, mp: null, saved: false, other: null,
-  pass: { free: 0, sub: false }, gate: null, panel: null, prem: null, ad: 0, saved13: false, buddy: null,
+  pass: { free: 0, sub: false }, gate: null, panel: null, osd: null, tuned: null, prem: null, ad: 0, saved13: false, buddy: null,
 })
 
 // 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
@@ -108,6 +108,16 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
 const BACK = { s02: 's01b', s03: 's04', s04: 's03', s05: 's04', s06: 's04', s07: 's06', s08: 's07', s09: 's04', s10: 's03', s11: 's10', s12: 's11', s13: 's03' }
 
 const SETUP = s => ['s00', 's01', 's01b', 's02'].includes(s)
+
+// 채널표 (음성 "7번 틀어줘" · 채널 ▲▼). 표에 없는 번호는 방송 목록에서 번호마다 늘 같은 방송 (옛 CH · STATION_ONLY)
+export const CH = [[7, 'KBS2', '불후의 명곡'], [9, 'KBS1', '역사저널 그날'], [11, 'MBC', '나 혼자 산다'], [19, 'TV조선', '미스터트롯3'],
+  [101, 'LG Channels', '추억의 콘서트'], [102, 'LG Channels', '동물의 왕국'], [103, 'LG Channels', '주말 텃밭 교실'], [104, 'LG Channels', '그때 그 거리'], [105, 'LG Channels', '손으로 만드는 하루']]
+const STATION_ONLY = { 5: 'SBS', 13: 'EBS', 15: 'JTBC', 16: 'MBN', 17: 'tvN', 18: '채널A' }   // backend channels.STATIONS
+export const RC_SIDE = { volUp: +1, volDown: -1, chUp: +1, chDown: -1 }
+export const OSD_MS = 2500
+const KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', home: 'Home' }
+const LIKE_WORD = { love: '로맨스', drama: '드라마', variety: '예능', news: '뉴스', sports: '스포츠', exercise: '운동', food: '요리', travel: '여행', memory: '옛날 노래', culture: '교양', animal: '동물' }
+const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 
 export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zapi = zapiFrom(), fetchJson = jfetch } = {}) {
   dropMade()   // 지난번에 말로 만든 ZONE 은 지움 (옛 ready)
@@ -245,10 +255,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   let buddyPost = () => 0
   function buddySend(title, text) {
     text = String(text || '').trim(); if (!text) { say('보낼 내용이 아직 없어요.'); return null }
-    const n = buddyPost('buddy.note', { title, text: text.slice(0, 1500), from: 'TV' })
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n = buddyPost('buddy.note', { id, title, text: text.slice(0, 1500), from: 'TV' })
     say(n ? `‘${title}’${eul(title)} 내 폰으로 보냈어요.` : '지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.')
     api = `LG 버디로 내 폰에 보내기 → 중계 buddy.note ‘${title}’ (${n ? '폰 ' + n + '대' : '연결된 폰 없음, 붙으면 다시 보냄'}) · 실제 LG 버디 연동 자리`
-    st.buddy = { title, text, sent: n, got: 0 }; return st.buddy
+    st.buddy = { id, title, text, sent: n, got: 0 }; return st.buddy
   }
   async function mpSave(share) {
     const p = mpPlace(st), e = st.mp && st.mp.ep
@@ -420,6 +430,98 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (said === n && replyText) say(replyText)
     emit(); return true
   }
+  // ── 음량 · 채널 (옛 side · tune · osd) ──
+  let osdT = 0, volHook = () => {}
+  function osd(o) { st.osd = { ...o, until: Date.now() + OSD_MS }; clearTimer(osdT); osdT = setTimer(() => { st.osd = null; emit() }, OSD_MS + 100) }
+  function side(b) {
+    const d = RC_SIDE[b]
+    if (/^vol/.test(b)) {
+      if (st.s === 'ad') return
+      st.vol = Math.max(0, Math.min(100, st.vol + d)); volHook(true); osd({ kind: 'vol' })
+      api = `음량 ${st.vol} (${b === 'volUp' ? '＋' : '－'}) — 진짜 TV 음량은 LG 가 TV 에 얹을 때 webOS 음량으로`; emit(); return
+    }
+    if (SETUP(st.s) || st.s === 'ad') return
+    const i = CH.findIndex(c => c[2] === st.prog), n = CH.length
+    const [num, station, title] = CH[i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n]
+    play(title, false); st.info = true; osd({ kind: 'ch', n: num, station, title })
+    api = `채널 ${b === 'chUp' ? '▲' : '▼'} → ${num}번 ${station} ${title} · 직접 돌린 채널 → 그 시간대 자동 편성 멈춤, 끝날 때쯤 예고 띠로 하루표 복귀 (실제 셋톱 전환은 연동 몫)`; emit()
+  }
+  // 번호로 바로 (음성 "7번 틀어줘"). 어느 번호든 그 채널로 (1~999)
+  function tune(num) {
+    if (SETUP(st.s) || st.s === 'ad' || !(num >= 1 && num <= 999)) return false
+    const others = Object.keys(PG).filter(t => !CH.some(c => c[2] === t))
+    const [, station, title] = CH.find(x => x[0] === num) || [num, STATION_ONLY[num] || '', others[num % others.length]]
+    play(title, false); st.info = true; st.tuned = [num, title]; osd({ kind: 'ch', n: num, station, title })
+    api = `음성 → ${num}번 ${station} ${title} · 직접 돌린 채널과 같음 → 그 시간대 자동 편성 멈춤 (실제 셋톱 전환은 연동 몫)`; emit(); return true
+  }
+  // "요리 좋아해" · "뉴스 안 좋아해" = 그 ZONE 을 홈 앞줄에 올리고 내림 (옛 likeZone)
+  function likeZone(ref, off) {
+    const k = /^theme:(\w+)$/.exec(ref || ''), zi = k ? ZONES.findIndex(z => z.key === k[1]) : -1
+    if (zi < 0 || SETUP(st.s)) return false
+    const z = ZONES[zi], nm = z.name.replace(/ ZONE$/, ''), w = LIKE_WORD[z.key] || z.tile, front = homeOrder(st).includes(zi), was = st.s === 's04' ? foc() : null
+    const eun = eul(nm) === '을' ? '은' : '는'
+    if (off) {
+      if (!front) say(`‘${nm}’${eun} 지금도 홈 앞줄에 없어요.`)
+      else if (homeOrder(st).filter(x => x !== 'new').length < 2) say('홈에 ZONE이 하나는 있어야 해서 그대로 둘게요.')
+      else { st.pinned = st.pinned.filter(i => i !== zi); if (!z.hidden) st.dropped = [...st.dropped, zi]; say(`알겠어요. ‘${nm}’${eul(nm)} 홈 앞줄에서 내렸어요. 다시 보시려면 “${w} 좋아해”라고 말씀해 주세요.`); api = `DELETE /api/zones/{senior_id}/theme:${z.key} → 앞줄에서 내림` }
+    } else if (front) say(`‘${nm}’${eun} 이미 홈 앞줄에 있어요.`)
+    else {
+      st.dropped = st.dropped.filter(i => i !== zi); if (z.hidden) st.pinned = [zi, ...st.pinned.filter(i => i !== zi)].slice(0, 3)
+      say(`좋아하시는군요. ‘${nm}’${eul(nm)} 홈 앞줄에 올렸어요. 빼시려면 “${w} 안 좋아해”라고 말씀해 주세요.`); api = `POST /api/zones/{senior_id}/theme:${z.key}/show → 홈 앞줄로`
+    }
+    if (was) { const at = grid().flat().indexOf(was); st.f = at < 0 ? grid().flat().indexOf('z' + homeOrder(st).find(x => x !== 'new')) : at }
+    return true
+  }
+  // 대답을 화면 안내로: fn 이 아무 말도 안 했을 때만 (옛 asVoice)
+  function asVoice(fn, text) { const n = said; const r = fn ? fn() : undefined; if (said === n && text) say(text); return r }
+  // 음성 API 응답의 ZONE 동작 (옛 fromVoice): 'ZONE 틀어줘'(zone_on) · '좋아해'(zone_like)
+  function zoneVoice(r) {
+    const a0 = (r.actions || [])[0], k = a0 && a0.intent === 'zone_on' && /^theme:(\w+)$/.exec(a0.zone_ref || '')
+    if (a0 && a0.intent === 'zone_like' && likeZone(a0.zone_ref, a0.value === 'off')) return
+    if (k && !openZone(k[1]) && !SETUP(st.s)) say(`이 확인 화면에는 아직 없는 ZONE이에요: ‘${a0.zone_name || k[1]}’`)
+  }
+  // 말 한 마디 (폰 리모컨 · TVRemote.voice). 서버가 있으면 음성 API 가 알아듣고, 없으면 예시 문장과 똑같을 때만
+  let voicePending = null
+  async function voiceText(text, alts = []) {
+    let r
+    if (!zapi) {
+      const v = VOICE.find(([t]) => squash(t) === squash(text))
+      r = { heard: text, status: v ? 'do' : 'guide', actions: [], say: v ? '' : '이 화면은 서버 없이 열려서 목록에 있는 문장만 알아들어요.', match: v ? v[0] : null }
+    } else {
+      const ask = t => fetchJson(`/api/zones/${enc(zapi)}/voice`, { method: 'POST', body: { text: t, pending: voicePending, screen: st.s, program: st.prog || null, zone_ref: st.fromZone ? 'theme:' + curTheme(st) : null, candidates: VOICE.map(([x]) => x) } })
+      try {
+        r = await ask(text)
+        if (['guide', 'retry'].includes(r.status)) for (const alt of alts.filter(a => a && a !== text).slice(0, 2)) { const again = await ask(alt); if (['do', 'confirm'].includes(again.status)) { r = again; break } }   // 받아쓰기 다른 후보
+      } catch { r = { heard: text, status: 'retry', actions: [], say: '지금은 대답을 가져오지 못했어요. 잠시 뒤에 다시 말씀해 주세요.' } }
+    }
+    voicePending = r.status === 'confirm' ? r.actions[0] : null   // 되물음이면 다음 말에 같이 보냄
+    const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
+    if (r.status !== 'do') asVoice(null, speak)
+    else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(st.s)) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
+    else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
+    else if (num) asVoice(() => tune(num.number), speak)
+    else if (keys.length) { keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) { if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press) } }); asVoice(null, speak) }
+    else if (r.match) asVoice(VOICE.find(([t]) => t === r.match)[1], speak)
+    else asVoice(() => zoneVoice(r), speak)
+    // 판을 여는 말 (서버가 알아들은 뜻)
+    if (a0 && r.status === 'do') { if (a0.intent === 'zone_list') panel.openDrawer(); else if (a0.intent === 'zone_make') panel.openMake(null, false) }
+    api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ${r.status} ${r.actions.map(a => a.intent).join('+')}`
+    emit()
+    reply({ heard: r.heard || text, status: r.status, say: st.toast || speak })
+    return r
+  }
+  // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
+  function albumAdd(d) {
+    if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return
+    ALBUM.unshift({ src: d.src, from: String(d.from || '가족').slice(0, 10), note: String(d.note || '').slice(0, 40), at: new Date().toISOString() }); ALBUM.splice(12)
+    try { localStorage.setItem('tz_album', JSON.stringify(ALBUM)) } catch { /* 저장 자리가 없으면 이번 화면에서만 */ }
+    say('새 사진이 도착했어요. 우리 집 동물 앨범에 담았어요.'); api = `중계 buddy.photo → 우리 집 동물 앨범 ${ALBUM.length}장 (LG 버디 가족 사진 연동 자리)`
+    if (st.s === 'fx' && st.fx && fx.FX[st.fx.tab].key === 'animal' && !st.fx.preview) fx.fxLoad()
+    emit()
+  }
+  // 폰이 TV 가 보낸 글을 받았다고 알림 · 폰이 새로 붙으면 못 보낸 글을 다시
+  function buddyGot(id) { const b = st.buddy; if (b && b.id === id) { b.got++; if (b.got === 1) say('내 폰에 도착했어요.'); emit() } }
+  function buddyRetry(phones) { const b = st.buddy; if (b && !b.sent && phones > 0) b.sent = buddyPost('buddy.note', { id: b.id, title: b.title, text: b.text.slice(0, 1500), from: 'TV' }) }
   function onbClear() { st.q = null; st.pTop = 0; onbTok++; st.f = grid()[0].length }
 
   function act(id) {
@@ -609,11 +711,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     return onbFind(text, true)
   }
   // 폰 리모컨에서 말한 글자. 지금은 01-2 찾기만 (나머지 음성 명령은 음성 화면을 옮길 때)
-  function voice(text) {
+  function voice(text, alts = []) {
     text = String(text || '').trim(); if (!text) return false
     if (st.panel && panel.voice(text)) { emit(); return true }
-    if (st.s === 's01b') { onbVoice(text); return true }
-    return false
+    if (st.s === 's01b') { onbVoice(text); return true }   // 처음 설정 2단계에선 말 = 프로그램 찾기 (음성 명령 API 안 거침)
+    voiceText(text, alts)
+    return true
   }
   // 마우스 휠로 01-2 카드 줄 넘기기 (포커스 카드가 안 보이면 보이는 칸으로)
   function wheel(down) {
@@ -636,12 +739,15 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   function state() {
     return { screen: st.s, screenName: NAMES[st.s] || st.s, focus: foc() || null, focusIndex: st.f, grid: grid(), program: st.prog, fromZone: st.fromZone, infoShown: st.info,
-      volume: st.vol, toast: st.toast || null, lastApi: api || null, ported: PORTED.includes(st.s) }
+      volume: st.vol, channel: st.tuned && st.tuned[1] === st.prog ? st.tuned[0] : (CH.find(c => c[2] === st.prog) || [null])[0], toast: st.toast || null, lastApi: api || null, ported: PORTED.includes(st.s) }
   }
 
   return {
     key, voice, wheel, onbFind, endShow, say: sayText, VOICE: VOICE.map(v => v[0]),
-    fx, panel,
+    fx, panel, side, channel: n => tune(Number(n)), albumAdd, buddyGot, buddyRetry,
+    setVolHook(fn) { volHook = fn },
+    fromVoice(r, text) { asVoice(() => zoneVoice(r), text); emit() },   // 다른 창의 {tvVoice: 응답}
+    speak(text) { asVoice(null, text); emit() },                          // 대답만 ({speak} · {tvSpeak})
     // 확인용: 화면 바로 열기 (옛 화면 비교 도구가 서버 없이 못 가는 화면 11~13·광고를 볼 때)
     goto(s) { st.s = s; st.f = 0; if (s === 'ad') st.ad = 3; emit() },
     setBuddy(fn) { buddyPost = fn }, setCaptionHook(fn) { capHook = fn },

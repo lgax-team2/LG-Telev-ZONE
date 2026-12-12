@@ -48,6 +48,8 @@ const RUNS = {
   '새 ZONE 만들기 말로 · 뒤로': ['home', 'say:새 ZONE 만들어 줘', 'ok', 'down', 'right', 'down', 'back', 'say:새 ZONE 만들어 줘', 'voice:동물 방송 보고 싶어', 'wait:1400', 'voice:좋아', 'down', 'back'],
   '드로어 편집 → 07 · 만든 ZONE 다시 만들기': ['home', 'down', 'ok', 'right', 'ok', 'back', 'say:새 ZONE 만들어 줘', 'down', 'down', 'right', 'ok', 'wait:1400', 'ok', 'right', 'ok', 'back', 'back'],
   '04 말로 찾기': ['home', 'up', 'ok', 'down', 'ok', 'back', 'up', 'ok', 'voice:동네 찾아 줘', 'ok', 'home', 'say:가요무대 찾아 줘', 'voice:닫아'],
+  '음량·채널 옆 단추 · 번호로': ['home', 'back', 'volUp', 'volUp', 'volDown', 'chUp', 'chUp', 'chDown', 'wait:2700', 'ch:7', 'ch:250', 'home', 'volDown', 'chUp', 'back', 'ch:19'],
+  '말 한 마디 (서버 없이)': ['home', 'back', 'voice:아무 말이나', 'voice:자막켜줘', 'voice:전체 편성표 보여줘', 'back', 'voice:요리 ZONE 열어줘', 'wait:8200'],
   '03 확인 두 번 = 드로어': ['home', 'back', 'ok2', 'right', 'down', 'ok', 'back', 'back', 'ok2', 'back', 'say:나의 ZONE 보여줘', 'home'],
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
@@ -73,6 +75,7 @@ async function open(url) {
   await page.goto(url, { waitUntil: 'load' })
   await page.waitForFunction(() => window.TVRemote)
   await page.evaluate(() => document.fonts.ready)
+  await page.addStyleTag({ content: '.zfrelay{display:none!important}' })   // 리모컨 중계 배지 (화면 밖 안내)
   await page.waitForTimeout(300)
   return { page, errors }
 }
@@ -81,10 +84,10 @@ async function shot(p) { await p.evaluate(() => new Promise(r => requestAnimatio
 
 let failed = 0
 const report = []
-for (const [name, keys] of Object.entries(RUNS)) {
+for (const [name, keys] of Object.entries(RUNS).filter(([n]) => !process.env.PARITY_ONLY || n.includes(process.env.PARITY_ONLY))) {   // PARITY_ONLY=말 = 이름에 그 말이 든 것만
   // ?speech=off: 옛 화면의 TV 말소리 끔. ?zrelay=off: 옛 화면이 중계에 안 붙음
   const old = await open(`${base}legacy/index.html?speech=off&zrelay=off&clock=10:00`)
-  const neu = await open(`${base}index.html`)
+  const neu = await open(`${base}index.html?zrelay=off`)
   for (let i = 0; i <= keys.length; i++) {
     const k = keys[i - 1]
     if (k) {
@@ -92,7 +95,8 @@ for (const [name, keys] of Object.entries(RUNS)) {
       // 'wait:ms' = 그만큼 기다림 (저절로 넘어가는 화면)
       // 'say:말' = 음성 예시 문장 (TVRemote.say)
       // 'ok2' = 확인 두 번 빠르게 (03 에서 = 나의 ZONE 드로어)
-      const run = b => b === 'ok2' ? (window.TVRemote.press('ok'), window.TVRemote.press('ok')) : b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
+      // 'ch:번호' = 번호로 바로 (TVRemote.channel)
+      const run = b => b.startsWith('ch:') ? window.TVRemote.channel(+b.slice(3)) : b === 'ok2' ? (window.TVRemote.press('ok'), window.TVRemote.press('ok')) : b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
       // 'goto:화면' = 서버 없이는 못 가는 화면(11~13·광고)을 바로 엶 (옛 화면은 안쪽 st 를 바꾸고 다시 그림)
       if (k.startsWith('wait:')) await neu.page.waitForTimeout(+k.slice(5))
       else if (k.startsWith('goto:')) {

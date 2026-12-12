@@ -14,7 +14,10 @@
 | s11 · s12 · 광고 · s13 (AI 맞춤 서비스 · 유료 기능 문: 광고 1편 = 1번 · 1회 이용권 · 구독) | 옮김 (그림 차이 0%). 서버 없이 못 가는 화면이라 비교는 `goto:` 로 바로 엶 |
 | 나의 ZONE 드로어(홈 전체보기 · 방송 중 확인 두 번 · "나의 ZONE 보여줘") · 새 ZONE 만들기(예시 문장·말) · 홈 말로 찾기 | 옮김 (그림 차이 0%). 서버가 있으면 …/tv/make · …/tv/search |
 | s08 변경된 편성 확인 (옛 화면에도 가는 길은 없고 그림만 있음) | 옮김 (그림 차이 0%, 비교는 `goto:`) |
-| 화면이 아닌 것 (채널·소리 · 폰 리모컨 중계 · 서버 음성 · 하루표 엔진) | 아직 |
+| 음량·채널 옆 단추 · 번호로 채널(TVRemote.channel) · 음량/채널 알림 | 옮김 (그림 차이 0%) |
+| 말 한 마디(TVRemote.voice · 폰 voice.text): 서버 없이 = 예시 문장만, 서버가 있으면 …/voice | 옮김 (서버 없이 그림 차이 0%, 서버 쪽은 단위 테스트) |
+| 폰 리모컨 중계 (팀 중계 + 우리 백엔드 /api/zones/relay, `?room=` · `?relay=` · `?zrelay=off`) | 옮김 (`src/remote/relay.js`, 가짜 WebSocket 테스트) |
+| 하루표 엔진 | 아직 |
 
 ## 실행
 ```bash
@@ -28,7 +31,8 @@ pnpm build          # dist/ (사진은 preview/zone-flow/img 를 그대로 복�
 
 ## 짜임
 - `src/state/tv.js` — 상태와 리모컨 동작 (옛 `st` · `GRID` · `key` · `act` · `back` · `home`). React 와 따로라 `TVRemote.state()` 가 바로 답함
-- `src/remote/remote.js` — `window.TVRemote` (press · state · subscribe), 키보드(webOS 뒤로 461), `postMessage({tvRemote})`, `BroadcastChannel("tv-remote")`. 옛 화면 README 1절과 같은 약속
+- `src/remote/relay.js` — 폰 리모컨 중계 두 곳 연결 (버튼 · 말 · 대답 · 버디 글/사진), 왼쪽 아래 배지
+- `src/remote/remote.js` — `window.TVRemote` (press · channel · voice · say · state · subscribe), 키보드(webOS 뒤로 461), `postMessage({tvRemote})`, `BroadcastChannel("tv-remote")`. 옛 화면 README 1절과 같은 약속
 - `src/screens/*.jsx` — 화면 하나 = 파일 하나. 좌표는 피그마 그대로(1920×1080), 모양은 Tailwind
 - `src/tv/figma.jsx` — 피그마 조각 (글자 기준선 `FT`, 머리줄, 버튼 `FB`, 체크, 포커스)
 - 사진은 옛 화면과 같은 `preview/zone-flow/img/*.webp` (두 벌로 두지 않음)
