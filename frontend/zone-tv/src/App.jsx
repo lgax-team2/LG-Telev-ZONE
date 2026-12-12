@@ -4,6 +4,7 @@ import TvFrame from './tv/TvFrame.jsx'
 import Toast from './tv/Toast.jsx'
 import Caption from './tv/Caption.jsx'
 import Osd from './tv/Osd.jsx'
+import { EngBand, EngWait } from './tv/EngLayer.jsx'
 import EasyHome from './screens/EasyHome.jsx'
 import SetupCards from './screens/SetupCards.jsx'
 import NotPorted from './screens/NotPorted.jsx'
@@ -38,6 +39,8 @@ export default function App({ tv }) {
         {st.toast && <Toast text={st.toast} left={!!st.panel} under={!!st.panel} />}
         {st.cap && st.s !== 's10' && <Caption cap={st.cap} />}
         <Osd st={st} />
+        <EngBand st={st} />
+        <EngWait st={st} />
         {st.panel && <Panel />}
         {st.panel && st.toast && !(st.panel.kind === 'drawer' && st.panel.badge && !st.panel.touched) && <Toast text={st.toast} left />}
       </TvFrame>

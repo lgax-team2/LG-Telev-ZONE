@@ -4,6 +4,7 @@
 import { THEME_OF } from '../data/demo.js'
 import { picOf } from '../data/art.js'
 import { enc } from './server.js'
+import { ENG, engLearn } from './eng.js'
 
 export const CULTURE = ['유적', '전시', '공연장', '박물관', '미술관']
 export const WD = '일월화수목금토'
@@ -20,8 +21,9 @@ export const ALBUM = (() => { try { return JSON.parse(localStorage.getItem('tz_a
 
 export function makeFx(c) {
   const st = () => c.st()
-  // 엔진(하루표) 연결 전: 방송 시각을 모름 → 지금 방송인지 판단 안 함 (옛 화면 ENG.plan 없을 때와 같음)
-  const fxAt = () => '', onAir = () => false
+  // 엔진 하루표의 날짜·시각 (없으면 방송 시각을 모름 → 지금 방송인지 판단 안 함)
+  const fxAt = () => (ENG.plan && ENG.plan.at ? `?date=${ENG.plan.date}&at=${enc(ENG.plan.at)}` : '')
+  const onAir = a => !!(ENG.plan && ENG.plan.at) && new Date(a.start) <= new Date(ENG.plan.at) && new Date(a.end) > new Date(ENG.plan.at)
   const fullOf = t => t
 
   const FX = [
@@ -186,7 +188,8 @@ export function makeFx(c) {
   }
   function fxWatch(a) {
     if (!onAir(a)) { c.say(`‘${a.title}’${/[가-힣]$/.test(a.title) && (a.title.charCodeAt(a.title.length - 1) - 0xAC00) % 28 ? '은' : '는'} ${ampm(a.start)}에 ${a.channel}에서 해요.`); c.emit(); return }
-    c.play(a.title, false); c.emit()
+    const n = engLearn({ id: a.program_id, title: a.title, channel_id: a.channel, channel_number: a.number, themes: ['animal'], genres: [], start: a.start, end: a.end })
+    c.play(n, false); c.api(`ZONE 기능 → ${a.number ? a.number + '번 ' : ''}${a.channel} ‘${a.title}’ 틀기 (편성표의 지금 방송)`); c.emit()
   }
   async function fxAnimals() {
     const r = await c.zf('animals' + fxAt()), airs = r.groups.flatMap(g => g.airings.slice(0, 1).map(a => ({ a, g }))).sort((x, y) => new Date(x.a.start) - new Date(y.a.start)).slice(0, 3)
@@ -271,3 +274,5 @@ export function makeFx(c) {
   }
   return { FX, fxTabs, openFx, fxLoad, fxRun, fxAct, fxGrid, fxKey, fxHeroVm, fxSend, fxSide, fxSaved, fxShare }
 }
+
+export const fxNow = () => (ENG.plan && ENG.plan.at ? new Date(ENG.plan.at) : null)

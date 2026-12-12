@@ -9,7 +9,11 @@ const pool = k => DV.videos.filter(v => v.zone === k && v.checked && !v.bad)
 const used = new Set(), cursor = {}, by = {}
 const norm = t => String(t).replace(/\s/g, '').toLowerCase()
 
+// 엔진이 '영상 없음'이라고 한 칸은 대체 영상을 고르지 않음 (state/eng.js 가 바꿔 끼움)
+let veto = () => false
+export const setVeto = fn => { veto = fn }
 export function dvNext(theme, title = '', now = Date.now()) {
+  if (veto(title)) return null
   const vs = pool(theme); if (!vs.length) return null
   let v = title && vs.find(x => x.program && norm(title).includes(norm(x.program)) && !used.has(x.id))
   if (!v) {
@@ -26,3 +30,4 @@ export function dvNext(theme, title = '', now = Date.now()) {
 export function curVideo(title, theme) { const k = title + '|' + theme; return by[k] && !by[k].bad ? by[k] : (by[k] = dvNext(theme, title)) }
 export function markBad(id, code) { const v = DV.videos.find(x => x.id === id); if (v) v.bad = code; return v }
 export function setVideo(title, theme, v) { by[title + '|' + theme] = v }
+export function delVideo(title, theme) { delete by[title + '|' + theme] }

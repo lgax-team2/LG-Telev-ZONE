@@ -54,13 +54,23 @@ const RUNS = {
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
 
+// 서버를 켜고 비교 (PARITY_SERVER=http://127.0.0.1:8000, 백엔드 pnpm dev:be + pnpm sample): 하루표 엔진(POST …/tv/plan) 편성으로 두 화면이 같은지.
+//   옛 화면 = 백엔드가 내주는 /api/zones/demo/voice/tv, 새 화면 = ?senior=demo (vite 가 /api 를 백엔드로 넘김). 시각은 둘 다 ?clock=10:00
+const SERVER = process.env.PARITY_SERVER || ''
+const SERVER_RUNS = {
+  '엔진: 처음 설정 → 하루표 · 홈 · 편성표': ['ok', 'ok', 'right', 'ok', 'up', 'ok', 'wait:1500', 'ok', 'up', 'right', 'ok', 'wait:3000', 'ok', 'home', 'wait:300', 'down', 'right', 'ok', 'down', 'down', 'ok', 'home', 'ok'],
+  '엔진: 채널 ▲▼ · 번호로 · 다음 방송': ['ok', 'ok', 'right', 'ok', 'up', 'ok', 'wait:1500', 'ok', 'up', 'right', 'ok', 'wait:3000', 'chUp', 'chUp', 'chDown', 'ch:7', 'ch:8', 'ch:101', 'wait:4300', 'say:다음 방송 틀어줘', 'say:다음 방송 틀어줘', 'volUp'],
+  '엔진: 말 · My Point · 찾기 · 만들기': ['ok', 'ok', 'right', 'ok', 'up', 'ok', 'wait:1500', 'ok', 'up', 'right', 'ok', 'wait:3000', 'voice:7번 틀어줘', 'wait:1500', 'voice:요리 ZONE 열어줘', 'wait:1500', 'home', 'say:저게 뭐야?', 'wait:2000', 'home', 'up', 'ok', 'voice:동물농장 찾아 줘', 'wait:2000', 'back', 'say:새 ZONE 만들어 줘', 'voice:옛날 노래랑 여행', 'wait:3000', 'ok', 'wait:500', 'back'],
+  '엔진: 빨리 감기': ['ok', 'ok', 'right', 'ok', 'up', 'ok', 'wait:1500', 'ok', 'up', 'right', 'ok', 'wait:3000', 'ff', 'wait:3000', 'ok', 'wait:500', 'ff', 'wait:3000', 'back', 'ffundo', 'wait:500'],
+  '엔진: ZONE · 07 더하기': ['ok', 'ok', 'right', 'ok', 'up', 'ok', 'wait:1500', 'ok', 'up', 'right', 'ok', 'wait:3000', 'say:요리 ZONE 열어줘', 'down', 'right', 'ok', 'back', 'up', 'ok', 'end', 'wait:500', 'ok', 'wait:4000', 'say:추억 ZONE 열어줘', 'ok'],
+}
 // 옛 화면의 알려진 버그: 이 순서의 이 단계는 화면 id·안내 글만 맞춤 (포커스는 옛 화면이 틀림)
 //   07 고른 뒤 확인(p7) → 옛 화면은 다시 그리지 않아 포커스가 '되돌리기'에 남음 (다음에 그릴 때 아무것도 안 고름으로 바뀜)
 //   새 ZONE 만들기 '살펴보고 있어요'(0.9초 뒤 저절로 넘어감) → 두 화면 그림을 찍는 사이에 한쪽이 넘어갈 수 있어 화면 id·안내 글만 맞춤
 const KNOWN = { '06 ZONE 방송 → 끝 → 07 더하기': [9], '드로어 → 새 ZONE 만들기 → 지금 시청': [9], '새 ZONE 만들기 말로 · 뒤로': [9], '드로어 편집 → 07 · 만든 ZONE 다시 만들기': [11] }
 // 전체보기(04 'all')·마이크는 옛 화면에서 flows.js 판(드로어·찾기)이 열림 → 그 판을 옮길 때 09 순서를 더함
 
-const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0 } })
+const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, ...(SERVER ? { proxy: { '/api': SERVER } } : {}) } })
 await server.listen()
 const base = server.resolvedUrls.local[0]
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox', '--font-render-hinting=none'] })
@@ -71,7 +81,7 @@ async function open(url) {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   // 바깥 주소(글꼴 CDN·유튜브·중계)는 막음 → 두 화면 모두 같은 조건 (CI 에서 네트워크에 따라 흔들리지 않게)
-  await page.route(u => !u.href.startsWith(base), r => r.abort())
+  await page.route(u => !u.href.startsWith(base) && !(SERVER && u.href.startsWith(SERVER)), r => r.abort())
   await page.goto(url, { waitUntil: 'load' })
   await page.waitForFunction(() => window.TVRemote)
   await page.evaluate(() => document.fonts.ready)
@@ -84,10 +94,10 @@ async function shot(p) { await p.evaluate(() => new Promise(r => requestAnimatio
 
 let failed = 0
 const report = []
-for (const [name, keys] of Object.entries(RUNS).filter(([n]) => !process.env.PARITY_ONLY || n.includes(process.env.PARITY_ONLY))) {   // PARITY_ONLY=말 = 이름에 그 말이 든 것만
+for (const [name, keys] of Object.entries(SERVER ? SERVER_RUNS : RUNS).filter(([n]) => !process.env.PARITY_ONLY || n.includes(process.env.PARITY_ONLY))) {   // PARITY_ONLY=말 = 이름에 그 말이 든 것만
   // ?speech=off: 옛 화면의 TV 말소리 끔. ?zrelay=off: 옛 화면이 중계에 안 붙음
-  const old = await open(`${base}legacy/index.html?speech=off&zrelay=off&clock=10:00`)
-  const neu = await open(`${base}index.html?zrelay=off`)
+  const old = await open(SERVER ? `${SERVER}/api/zones/demo/voice/tv?speech=off&zrelay=off&clock=10:00` : `${base}legacy/index.html?speech=off&zrelay=off&clock=10:00`)
+  const neu = await open(`${base}index.html?zrelay=off${SERVER ? '&senior=demo&clock=10:00' : ''}`)
   for (let i = 0; i <= keys.length; i++) {
     const k = keys[i - 1]
     if (k) {
@@ -96,7 +106,8 @@ for (const [name, keys] of Object.entries(RUNS).filter(([n]) => !process.env.PAR
       // 'say:말' = 음성 예시 문장 (TVRemote.say)
       // 'ok2' = 확인 두 번 빠르게 (03 에서 = 나의 ZONE 드로어)
       // 'ch:번호' = 번호로 바로 (TVRemote.channel)
-      const run = b => b.startsWith('ch:') ? window.TVRemote.channel(+b.slice(3)) : b === 'ok2' ? (window.TVRemote.press('ok'), window.TVRemote.press('ok')) : b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
+      // 'ff' · 'ffundo' = 진행자 빨리 감기 (Shift+F · Shift+R)
+      const run = b => b === 'ff' ? (window.__fastForward || window.TVRemote.fastForward)() : b === 'ffundo' ? (window.__fastForwardUndo || window.TVRemote.fastForwardUndo)() : b.startsWith('ch:') ? window.TVRemote.channel(+b.slice(3)) : b === 'ok2' ? (window.TVRemote.press('ok'), window.TVRemote.press('ok')) : b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
       // 'goto:화면' = 서버 없이는 못 가는 화면(11~13·광고)을 바로 엶 (옛 화면은 안쪽 st 를 바꾸고 다시 그림)
       if (k.startsWith('wait:')) await neu.page.waitForTimeout(+k.slice(5))
       else if (k.startsWith('goto:')) {

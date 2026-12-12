@@ -33,11 +33,14 @@ export function installRemote(tv, win = window) {
     channel: n => tv.channel(n),
     say: (text, reply) => tv.say(text, reply),   // 음성 예시 문장 그대로 (옛 VOICE 목록)
     state: () => tv.state(),
-    goto: s => tv.goto(s),   // 확인용: 화면 바로 열기 (옛 화면 비교 도구 · 서버 없이 못 가는 11~13·광고)
+    goto: s => tv.goto(s),
+    fastForward: () => tv.fastForward(), fastForwardUndo: () => tv.fastForwardUndo(),   // 확인용: 화면 바로 열기 (옛 화면 비교 도구 · 서버 없이 못 가는 11~13·광고)
     subscribe(fn) { const off = tv.subscribe(fn); fn(tv.state()); return off },
   }
   const onKey = e => {
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return
+    // 진행자용 시연 빨리 감기: Shift+F = 3일 뒤로 · Shift+R = 되돌리기 (리모컨·TV 화면엔 단추 없음)
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyF' || e.code === 'KeyR')) { e.preventDefault(); if (e.code === 'KeyF') tv.fastForward(); else tv.fastForwardUndo(); return }
     const k = keyOf(e)
     if (!k) return
     e.preventDefault(); tv.key(k)

@@ -4,6 +4,7 @@
 import { HOME_DEF } from '../data/setup.js'
 import { COPY, NEWZONE, PART_IMG, PART_ITEMS, PG, ZONES } from '../data/demo.js'
 import { enc, engShort } from './server.js'
+import { ENG, engItems, engLearn } from './eng.js'
 
 const eul = w => { const c = String(w).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (c - 0xAC00) % 28 ? '을' : '를' }
 const eun = w => (eul(w) === '을' ? '은' : '는')
@@ -13,8 +14,6 @@ const clean = t => String(t).replace(/^(\[[^\]]*\]\s*)+/, '').trim() || String(t
 const tagsOf = t => String(t || '').split(/\s*[·+]\s*/).filter(Boolean).slice(0, 3)
 export const zname = z => z.name.replace(/\s*ZONE$/, '')
 const KO = { food: '음식', travel: '여행', memory: '추억', culture: '교양', drama: '드라마', variety: '예능', animal: '동물', love: '연애', sports: '스포츠', exercise: '운동', news: '뉴스' }
-// ZONE 카드 3칸 (엔진 결과 → [짧은 제목, 시각, 바뀜]). 광고 칸은 뺌
-const engItems = all => all.filter(x => x.source !== 'ad').slice(0, 3).map((x, i) => [engShort(x.title), `${i ? '이어서' : '지금 방송'} · ${hm(x.start)}`, !!x.changed])
 
 export const EXAMPLES = ['80년대 그 시절 노래와 추억의\n드라마를 보고 싶어.', '해외의 맛있는 음식 구경하면서\nTV 여행 떠나고 싶어.',
   '오늘은 지치는 날이라서 잔잔하거나\n조용한 프로그램 보며 쉬고 싶어.', '신나는 공연이나 예능 같이\n기분 좋아지는 방송 보고 싶어.']
@@ -65,7 +64,7 @@ export function makePanel(c) {
 
   // ── 나의 ZONE 목록: 추천으로 더한 ZONE · 말로 올리거나 만든 ZONE · 기본 ZONE (홈 앞줄과 같은 순서) ──
   const zoneAt = k => (k === 'new' ? NEWZONE : ZONES[k])
-  const mine = () => { const s = st(), base = HOME_DEF.filter(i => !ZONES[i].hidden && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone) }
+  const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => !ZONES[i].hidden && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone) }
   const drawerRows = () => { const slots = [...mine().map(x => String(x.k)), '+'], rows = []; for (let i = 0; i < slots.length; i += 2) rows.push(slots.slice(i, i + 2)); return rows }
   const slotIds = s => (s === '+' ? ['zf:new'] : ['zf:z' + s, 'zf:e' + s, 'zf:d' + s])
   const hasSuggest = () => !st().added && !!NEWZONE
@@ -134,7 +133,7 @@ export function makePanel(c) {
       const wait = Math.max(0, 900 - (Date.now() - t0))   // 살펴보는 화면이 너무 빨리 지나가지 않게
       c.setTimer(() => {
         if (my !== tok || open() !== p) return
-        if (!r.ok) { p.step = 1; p.f = 'zf:mic' } else { p.r = r; p.step = 3; p.f = 'zf:start' }
+        if (!r.ok) { p.step = 1; p.f = 'zf:mic' } else { (r.items || []).forEach(x => { if (!r.local) engLearn(x) }); p.r = r; p.step = 3; p.f = 'zf:start' }
         if (r.ok) st().toast = ''; else c.say(r.say)
         c.reply({ heard: text, status: r.ok ? 'confirm' : 'guide', say: r.say }); c.emit()
       }, wait)
@@ -153,13 +152,14 @@ export function makePanel(c) {
     if (r.kind === 'theme') {   // 주제 하나 = 그 주제 ZONE 을 앞줄 맨 앞으로 (숨김 ZONE 이면 꺼냄)
       const zi = ZONES.findIndex(z => z.key === r.key && !z.made); if (zi < 0) return -1
       s.dropped = s.dropped.filter(i => i !== zi); s.pinned = [zi, ...s.pinned.filter(i => i !== zi)]
-      if (r.items.length) { ZONES[zi].items = engItems(r.items); delete ZONES[zi].sample }
+      if (r.items.length) { ZONES[zi].items = engItems(r.items); if (!ZONES[zi].eng) ZONES[zi].eng = { key: r.key, items: r.items, deeper: null, wider: null }; delete ZONES[zi].sample }
+      if (ZONES[zi].hidden && !(s.called || []).includes(zi)) { s.called = [...(s.called || []), zi]; c.engStart() }
       return zi
     }
-    const order = [r.main, ...r.parts.filter(k => k !== r.main)]
+    const order = [r.main, ...r.parts.filter(k => k !== r.main)], eng = r.local ? null : { key: r.key, items: r.items, deeper: null, wider: null }
     const items = r.local ? r.titles.map(([t], i) => [t, ['지금 방송 · 10:00', '다음 방송 · 11:00', '이어서 · 12:00'][i] || '이어서']) : engItems(r.items)
     ZONES.push({ name: r.name, tile: r.part_names.join(' + '), img: PART_IMG[order[0]] || 'village', hero: PART_IMG[order[1] || order[0]] || 'village', theme: r.part_names.join(' · '),
-      personal: '말씀하신 취향으로 만든 ZONE', key: r.key, line: r.intro, items, made: true, hidden: true, heard: r.heard, ...(r.local ? { sample: 1 } : {}) })
+      personal: '말씀하신 취향으로 만든 ZONE', key: r.key, line: r.intro, items, eng, madeEng: eng, made: true, hidden: true, heard: r.heard, ...(r.local ? { sample: 1 } : {}) })
     const zi = ZONES.length - 1; s.pinned = [zi, ...s.pinned.filter(i => i !== zi)]
     return zi
   }
@@ -209,14 +209,15 @@ export function makePanel(c) {
     if (q) searchRun(q, spoken)
     return true
   }
-  const searchHints = () => ['가요무대', '동물']   // (엔진 연결 전: 지금 방송 이름 없음)
-  const isNow = () => true
+  // 이렇게 말해 보세요: 지금 하는 방송 이름 하나 + 가요무대 · 동물
+  const searchHints = () => { const now = ENG.plan ? ENG.plan.channels.filter(x => x.now).map(x => clean(x.now.title)) : []; return [...new Set([...now.filter(t => t.length <= 12).slice(0, 1), '가요무대', '동물'])].slice(0, 3) }
+  const isNow = x => !x.start || !ENG.plan || !ENG.plan.at || x.start <= ENG.plan.at
   function searchRows(p) {   // 방송 → 그 주제 ZONE → (아무것도 없으면) 이렇게 말해 보세요. 한 판에 네 줄
     if (p.loading) return []
     const rows = p.items.slice(0, p.zones.length ? 3 : 4).map((x, i) => {
-      const n = x.local ? x.title : engShort(x.title), now = isNow(x)
+      const n = x.local ? x.title : engShort(x.title), now = isNow(x), stn = ENG.station[x.channel_id] || ''
       return { id: 'zf:s' + i, title: clean(x.title), img: (PG[n] || {}).img || 'village',
-        sub: x.local ? (PG[n] || {}).sub || '' : [now ? '지금 방송' : `오늘 ${hm(x.start)}`, x.channel_number ? x.channel_number + '번' : '', (x.genres || [])[0]].filter(Boolean).join(' · ') }
+        sub: x.local ? (PG[n] || {}).sub || '' : [now ? '지금 방송' : `오늘 ${hm(x.start)}`, [x.channel_number ? x.channel_number + '번' : '', stn].filter(Boolean).join(' '), (x.genres || [])[0]].filter(Boolean).join(' · ') }
     })
     p.zones.slice(0, 4 - rows.length).forEach((k, i) => { const z = ZONES.find(y => y.key === k && !y.made); rows.push({ id: 'zf:t' + i, title: `${zname(z)} ZONE`, sub: `${KO[k] || ''} 방송을 모아 둔 ZONE 열기`, img: z.img }) })
     if (!rows.length) searchHints().forEach((t, i) => rows.push({ id: 'zf:q' + i, title: `“${t} 찾아 줘”`, sub: '이렇게 말씀해 보세요 · 확인을 누르면 이 말로 찾아요', img: (PG[t] || {}).img || 'vinyl' }))
@@ -227,7 +228,7 @@ export function makePanel(c) {
     const my = ++tok; p.loading = true; p.q = q; p.items = []; p.zones = []; p.f = 'zf:mic'; st().toast = ''; c.emit()
     const done = r => {
       if (my !== tok || open() !== p) return
-      p.items = r.items || []; p.zones = (r.zones || []).filter(k => ZONES.some(z => z.key === k && !z.made)); p.loading = false
+      ;(r.items || []).forEach(x => { if (!x.local) engLearn(x) }); p.items = r.items || []; p.zones = (r.zones || []).filter(k => ZONES.some(z => z.key === k && !z.made)); p.loading = false
       const rows = searchRows(p); p.f = rows.length && !rows[0].id.startsWith('zf:q') ? rows[0].id : 'zf:mic'
       st().toast = ''; c.reply({ heard: q, status: 'do', say: r.say }); c.emit()
     }

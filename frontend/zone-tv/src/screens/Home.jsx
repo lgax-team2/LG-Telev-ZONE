@@ -2,6 +2,7 @@ import { ICON, FICON } from '../data/icons.js'
 import { NEWZONE, TILE, TILE_KEY, ZONES } from '../data/demo.js'
 import { pic } from '../data/pics.js'
 import { HOME_HERO, homeOrder } from '../state/tv.js'
+import { ENG } from '../state/eng.js'
 import { useTv } from '../tv/context.js'
 import { Dotted, FB, FigHead, FT, Pill, VBar, useFocusable } from '../tv/figma.jsx'
 import { FE } from '../tv/parts.jsx'
@@ -82,13 +83,13 @@ export default function Home() {
       <FT x={1806} base={80} px={22} color="#D6DBE8" w={500}>영</FT>
       {/* 큰 화면 (80,133 1759×397 둥글기 40): 그림 + 왼쪽 검정 그라데이션 */}
       <div className="absolute left-20 top-[133px] h-[397px] w-[1759px] overflow-hidden rounded-[40px] bg-black">
-        <div className="absolute inset-y-0 left-[640px] right-0 bg-cover bg-center" style={{ backgroundImage: `url('${pic('homehero')}')` }} />
+        <div className="absolute inset-y-0 left-[640px] right-0 bg-cover bg-center" style={{ backgroundImage: `url('${pic(ENG.hero ? ENG.hero.img : 'homehero')}')` }} />
         <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#000 0,#000 36%,rgba(0,0,0,.55) 52%,rgba(0,0,0,0) 72%)' }} />
       </div>
       <Pill x={160} y={175} w={128}>AI 맞춤 편성</Pill>
       <FT x={160} base={262} px={28} w={500}>오늘은 이런 방송 어떠세요?</FT>
-      <FE x={160} base={331} wd={900} px={53} w={700}>{HOME_HERO.title}</FE>
-      <FE x={160} base={390} wd={900} px={28} color="#BFBFBF">{HOME_HERO.line}</FE>
+      <FE x={160} base={331} wd={900} px={53} w={700}>{ENG.hero ? ENG.hero.title : HOME_HERO.title}</FE>
+      <FE x={160} base={390} wd={900} px={28} color="#BFBFBF">{ENG.hero ? ENG.hero.line : HOME_HERO.line}</FE>
       <FB id="watch" x={160} y={433} w={166} h={56} kind="pri"><svg width="11" height="14" viewBox="184 454 11 14"><path d="M184 454V468L195 461L184 454Z" fill="#2F2F2F" /></svg>지금 시청하기</FB>
       <FB id="sched" x={350} y={433} w={131} h={56} kind="g">편성표 보기</FB>
       {/* 나의 ZONE */}

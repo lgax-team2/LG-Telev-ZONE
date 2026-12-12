@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { createTv, homeOrder } from './tv.js'
+import { ENG, resetEng } from './eng.js'
+import { DAY, LIST, ZONES } from '../data/demo.js'
+import { KEYMAP } from '../remote/remote.js'
+
+const press = (tv, ...bs) => bs.forEach(b => tv.key(KEYMAP[b] || b))
+const at = (h, m = 0) => `2026-12-01T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
+const item = (title, h, ch, extra = {}) => ({ program_id: `P-${title}`, title, series_key: 'sk-' + title, channel_id: ch.id, channel_number: ch.n, start: at(h), end: at(h + 1),
+  kind: 'pick', genres: ['요리'], themes: ['food'], changed: false, source: 'live', video: null, ...extra })
+const KBS1 = { id: 'KBS1', n: 9 }, MBC = { id: 'MBC', n: 11 }, LG = { id: 'LG채널', n: null }
+const PLAN = {
+  date: '2026-12-01', at: at(10), now_index: 1, themes: ['travel', 'food'], suggest: null, history: [],
+  day: [item('아침 체조', 9, KBS1), item('[재] 한국인의 밥상', 10, KBS1), item('동네 한 바퀴', 11, MBC, { themes: ['travel'], genres: ['교양'] }), item('LG 집밥', 12, LG, { kind: 'lg' })],
+  zones: [{ key: 'food', items: [item('[재] 한국인의 밥상', 10, KBS1), item('LG 집밥', 12, LG, { kind: 'lg' })], deeper: null, wider: null }],
+  mixes: [],
+  channels: [{ number: 9, channel_id: 'KBS1', name: 'KBS1', now: item('[재] 한국인의 밥상', 10, KBS1), next: item('동네 한 바퀴', 11, KBS1) },
+    { number: 11, channel_id: 'MBC', name: 'MBC', now: item('동네 한 바퀴', 10, MBC), next: null }],
+}
+const flush = () => new Promise(r => setTimeout(r, 0))
+function setup() {
+  const calls = []
+  const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => { calls.push([u, o && o.body]); if (u.includes('/tv/plan')) return structuredClone(PLAN); if (u.includes('/tv/setup')) return { genres: [] }; throw new Error('없음') } })
+  return { tv, calls }
+}
+afterEach(() => resetEng())
+
+describe('하루표 엔진 (POST …/tv/plan)', () => {
+  it('처음 설정을 마치면 고른 취향으로 편성을 받아 하루표·홈·ZONE 을 바꿈', async () => {
+    const { tv, calls } = setup()
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')   // 요리 고르고 01-2 → 건너뛰기
+    expect(tv.state()).toMatchObject({ screen: 's03', toast: '고르신 취향으로 오늘 편성을 만들고 있어요…' })
+    expect(tv.view().fresh).toBe(true)
+    await flush(); await flush()
+    const plan = calls.find(([u]) => u.includes('/tv/plan'))
+    expect(plan[1]).toMatchObject({ genres: ['요리·음식'], series: [], show: [] })
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', toast: null })
+    expect(DAY[0]).toEqual(['10:00', '한국인의 밥상'])
+    expect(LIST.map(x => x[1])).toEqual(['한국인의 밥상', '동네 한 바퀴', 'LG 집밥'])
+    expect(ENG.hero.title).toBe('한국인의 밥상')
+    const food = ZONES.findIndex(z => z.key === 'food')
+    expect(ZONES[food].items[0]).toEqual(['한국인의 밥상', '지금 방송 · 10:00', false])
+    expect(ZONES[food].items[1][1]).toBe('LG 채널 · 12:00')
+    expect(homeOrder(tv.view())[0]).toBe(ZONES.findIndex(z => z.key === 'travel'))
+  })
+
+  it('채널 ▲▼ = 셋톱 번호순, 없는 번호는 가까운 채널 안내', async () => {
+    const { tv } = setup()
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
+    await flush(); await flush()
+    tv.side('chUp')
+    expect(tv.state()).toMatchObject({ program: '동네 한 바퀴' })
+    expect(tv.view().engOsd).toMatchObject({ n: 11, name: 'MBC', title: '동네 한 바퀴' })
+    expect(tv.channel(9)).toBe(true)
+    expect(tv.state()).toMatchObject({ program: '한국인의 밥상' })
+    expect(ENG.ch).toBe(9)
+    expect(tv.channel(8)).toBe(true)
+    expect(tv.state().toast).toContain('8번은 지금 쓰시는 셋톱에 없는 채널이에요. 가까운 9번 KBS1를')
+  })
+
+  it('"다음 방송 틀어줘" = 하루표 다음 칸 · 다시 시작하면 예시 편성으로', async () => {
+    const { tv } = setup()
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
+    await flush(); await flush()
+    tv.say('다음 방송 틀어줘')
+    expect(tv.state().program).toBe('동네 한 바퀴')
+    tv.reset()
+    expect(ENG.plan).toBe(null)
+    expect(DAY[0]).toEqual(['10:00', '걸어서 세계속으로'])
+  })
+})

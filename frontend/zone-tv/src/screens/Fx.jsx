@@ -1,6 +1,7 @@
 // 06-2 ZONE 기능 화면 (fx): 옛 확인 화면 index.html 의 fxRender · fxBody · fxMine · fxMemoryBody · fxFanBody · fxExerciseBody · fxSheet · fxHero 를 옮긴 것.
 // 동작은 state/fx.js. 결과는 서버가 준 것만 그림 (서버 없이 열면 안내 글).
-import { CULTURE, WD, ampm, hm, md } from '../state/fx.js'
+import { CULTURE, WD, ampm, fxNow, hm, md } from '../state/fx.js'
+import { ENG } from '../state/eng.js'
 import { ART, picOf } from '../data/art.js'
 import { useTv } from '../tv/context.js'
 import { FigHead, FT, useFocusable } from '../tv/figma.jsx'
@@ -113,23 +114,23 @@ function MemoryBody({ v }) {
 }
 
 function FanBody({ v }) {
-  const g = v.r.games, n = g[0]
-  // eslint-disable-next-line react/purity -- 달력 첫 칸 = 오늘 (엔진 연결 전: 첫 경기 날 또는 지금)
-  const today = new Date((n ? new Date(n.start) : new Date()).toDateString())
+  const g = v.r.games, n = g[0], now = fxNow(), on = x => !!now && new Date(x.start) <= now
+  // eslint-disable-next-line react/purity -- 달력 첫 칸 = 화면의 오늘 (엔진 하루표 날짜 → 첫 경기 날 → 지금)
+  const today = new Date((ENG.plan && ENG.plan.date ? new Date(ENG.plan.date + 'T00:00') : n ? new Date(n.start) : new Date()).toDateString())
   const vs = x => x.sides && x.sides.length === 2 ? `${x.sides[0]} 대 ${x.sides[1]}` : x.title
   const badge = (x, y, s, t) => <div className="el emb" style={{ left: x, top: y, width: s, height: s, fontSize: Math.round(s / 3.6) }}>{t}</div>
   // 날짜 칸의 대표 경기: 생중계 → 아침 6시 뒤 첫 경기 → 그날 첫 경기
-  const lead = day => day.find(x => x.live) || day.find(x => new Date(x.start).getHours() >= 6) || day[0]
+  const lead = day => day.find(x => on(x)) || day.find(x => x.live) || day.find(x => new Date(x.start).getHours() >= 6) || day[0]
   return (
     <>
       {n ? (
         <>
           <BOX x={72} y={Y} w={1776} h={200} />{badge(104, Y + 30, 140, (n.team || '경기').slice(0, 3))}
-          <T x={280} y={Y + 24} px={28} cls="d">다음 경기 방송</T>
+          <T x={280} y={Y + 24} px={28} cls="d">{on(n) ? '지금 하는 경기 방송' : '다음 경기 방송'}</T>
           <TX x={280} y={Y + 60} w={1160} px={44} cls="b" lines={1}>{vs(n)}</TX>
           <TX x={280} y={Y + 122} w={1160} px={28} cls="d" lines={1}>{n.league || n.title}</TX>
-          <T x={280} y={Y + 160} px={28} cls="m">{`${md(n.start)} ${WD[new Date(n.start).getDay()]}요일 ${ampm(n.start)} · ${n.channel_id}${n.live ? ' · 생중계' : ''}`}</T>
-          <Tag x={1480} y={Y + 68} on big>시작 10분 전 알림</Tag>
+          <T x={280} y={Y + 160} px={28} cls="m">{`${on(n) ? '지금' : `${md(n.start)} ${WD[new Date(n.start).getDay()]}요일 ${ampm(n.start)}`} · ${n.channel_id}${n.live ? ' · 생중계' : ''}`}</T>
+          {!on(n) && <Tag x={1480} y={Y + 68} on big>시작 10분 전 알림</Tag>}
         </>
       ) : <><BOX x={72} y={Y} w={1776} h={200} /><TX x={112} y={Y + 60} w={1700} px={34} cls="b" lines={2}>{v.r.say}</TX></>}
       {[...Array(7).keys()].map(i => {
@@ -139,7 +140,7 @@ function FanBody({ v }) {
           <span key={i}>
             <BOX x={x} y={y} w={238} h={240} cls={i === 0 ? 'today' : ''} />
             <T x={x + 20} y={y + 18} px={28} cls="b">{`${i === 0 ? '오늘' : WD[d.getDay()] + '요일'} · ${d.getDate()}일`}</T>
-            {top ? <><T x={x + 20} y={y + 62} px={36} cls="b">{hm(top.start)}</T><TX x={x + 20} y={y + 112} w={200} px={28} lines={2}>{vs(top)}</TX>{day.length > 1 && <T x={x + 20} y={y + 192} px={28} cls="d">{`외 ${day.length - 1}경기`}</T>}</>
+            {top ? <><T x={x + 20} y={y + 62} px={36} cls="b">{on(top) ? '지금' : hm(top.start)}</T><TX x={x + 20} y={y + 112} w={200} px={28} lines={2}>{vs(top)}</TX>{day.length > 1 && <T x={x + 20} y={y + 192} px={28} cls="d">{`외 ${day.length - 1}경기`}</T>}</>
               : <T x={x + 20} y={y + 100} px={28} cls="d">경기 방송 없음</T>}
           </span>
         )
