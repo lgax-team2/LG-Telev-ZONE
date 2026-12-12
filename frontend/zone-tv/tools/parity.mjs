@@ -28,8 +28,18 @@ const RUNS = {
   '04 홈 둘러보기': ['home', 'up', 'up', 'down', 'right', 'down', 'down', 'right', 'right', 'right', 'right', 'right', 'left', 'down', 'up', 'up', 'up', 'left'],
   '04 홈 → 05 편성표 → 재생': ['home', 'right', 'ok', 'down', 'down', 'down', 'down', 'down', 'up', 'back', 'right', 'ok', 'down', 'ok', 'back', 'back'],
   '04 홈 바로 보기·지금 시청': ['home', 'down', 'down', 'down', 'ok', 'back', 'back', 'ok', 'back', 'back', 'down', 'down', 'right', 'right', 'ok', 'back'],
+  '06 ZONE 둘러보기·07 들어가기': ['home', 'down', 'down', 'ok', 'down', 'right', 'right', 'left', 'up', 'right', 'ok', 'up', 'down', 'right', 'back', 'back', 'down', 'down', 'right', 'ok', 'right', 'right', 'ok', 'back', 'back'],
+  '06 ZONE 방송 → 끝 → 07 더하기': ['home', 'down', 'down', 'ok', 'ok', 'end', 'right', 'ok', 'ok', 'back', 'end', 'back', 'back', 'back'],
+  '07 건너뛰기 두 번': ['home', 'down', 'down', 'ok', 'ok', 'end', 'up', 'right', 'ok', 'end', 'back', 'end', 'back', 'back'],
+  '07 넓히기 기다리기·기존 편성': ['home', 'down', 'down', 'right', 'ok', 'down', 'ok', 'end', 'right', 'ok', 'wait:3700', 'back', 'right', 'ok', 'up', 'ok', 'back'],
+  '하루표 방송 끝 → 다음 방송': ['home', 'back', 'end', 'end', 'back', 'back'],
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
+
+// 옛 화면의 알려진 버그: 이 순서의 이 단계는 화면 id·안내 글만 맞춤 (포커스는 옛 화면이 틀림)
+//   07 고른 뒤 확인(p7) → 옛 화면은 다시 그리지 않아 포커스가 '되돌리기'에 남음 (다음에 그릴 때 아무것도 안 고름으로 바뀜)
+const KNOWN = { '06 ZONE 방송 → 끝 → 07 더하기': [9] }
+// 전체보기(04 'all')·마이크는 옛 화면에서 flows.js 판(드로어·찾기)이 열림 → 그 판을 옮길 때 09 순서를 더함
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0 } })
 await server.listen()
@@ -62,14 +72,17 @@ for (const [name, keys] of Object.entries(RUNS)) {
     const k = keys[i - 1]
     if (k) {
       // 'voice:말' = 폰 리모컨에서 그 말을 한 셈 (TVRemote.voice)
+      // 'wait:ms' = 그만큼 기다림 (저절로 넘어가는 화면)
       const run = b => b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : window.TVRemote.press(b)
-      await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(k.startsWith('voice:') ? 300 : k === 'ok' ? 350 : 120)   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
+      if (k.startsWith('wait:')) await neu.page.waitForTimeout(+k.slice(5))
+      else { await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(k.startsWith('voice:') ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
     }
     const a = await stateOf(old.page), b = await stateOf(neu.page)
     // 안 옮긴 화면은 화면 id 만 맞춤 (포커스·안내는 옮길 때 맞춤)
-    const same = PORTED.includes(a.screen) ? JSON.stringify(a) === JSON.stringify(b) : a.screen === b.screen
+    const loose = (KNOWN[name] || []).includes(i)
+    const same = PORTED.includes(a.screen) && !loose ? JSON.stringify(a) === JSON.stringify(b) : a.screen === b.screen && (!loose || a.toast === b.toast)
     let px = null
-    if (same && PORTED.includes(a.screen)) {
+    if (same && PORTED.includes(a.screen) && !loose) {
       const A = await shot(old.page), B = await shot(neu.page), D = new PNG({ width: A.width, height: A.height })
       px = pixelmatch(A.data, B.data, D.data, A.width, A.height, { threshold: 0.15 }) / (A.width * A.height)
       if (px > MAX_DIFF) {

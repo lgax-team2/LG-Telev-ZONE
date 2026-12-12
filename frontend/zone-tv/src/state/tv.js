@@ -19,6 +19,7 @@ const fresh = () => ({
   s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
   prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,
+  auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null,
 })
 
 // 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
@@ -47,6 +48,12 @@ export function homeOrder(st, order = HOME_DEF) {
   const o = [...st.pinned, ...base]; return st.added ? ['new', ...o.slice(0, 5)] : o.slice(0, 6)
 }
 export const HOME_HERO = { title: '요리 대결의 맛있고 짜릿한 순간', line: '즐겨 보신 요리 서바이벌 취향을 담았어요', prog: '요리 대결 서바이벌' }
+// ZONE 기능 (옛 FX 의 열쇠만. 기능 화면은 fx 를 옮길 때)
+export const FX_KEYS = ['food', 'travel', 'memory', 'culture', 'note', 'animal', 'sports', 'exercise']
+// 06 ZONE 화면의 기능 단추: 요리 ZONE 은 없음(레시피는 My Point·음성으로), 기능이 없는 ZONE 도 없음
+export const zmore = st => { const k = zoneOf(st).key.split('+')[0]; return k !== 'food' && FX_KEYS.includes(k) }
+export const FX_NAME = { travel: '가고 싶은 곳 지도', memory: '최애·공연 일정', culture: '취미 가이드' }
+export const eul = t => { const c = String(t).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (c - 0xAC00) % 28 ? '을' : '를' }
 export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
 
 // 01-2 후보: 고른 장르의 프로그램을 장르마다 번갈아 섞음 (최대 ONB_MAX). [제목, 사진 열쇠, 장르]
@@ -73,6 +80,10 @@ export function gridOf(st, bygen = BYGEN) {
     case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
     case 's04': return [['nmic'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['resume']]
     case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
+    case 's06': return [['start', 'fork', ...(zmore(st) ? ['more'] : [])], zoneOf(st).items.map((_, i) => 'c' + i)]
+    case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
+    case 's08': return [['undo', 'apply']]
+    case 's09': return [['later', 'add']]
     default: return [['noop']]
   }
 }
@@ -152,6 +163,32 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function play(name, fromZone = false) { st.demo = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
   function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
   function setupDone() { st.hist = []; play('걸어서 세계속으로'); api = `POST /api/schedules/{id}/interests  {genres:[${st.genres.map(i => GEN[i][0]).join(', ')}], series:[${st.picked.length ? st.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
+  // ZONE 다음 방송으로 (취향 바꾸기·건너뛰기·방송 끝)
+  function nextInZone(msg) { const z = zoneOf(st), i = z.items.findIndex(x => x[0] === st.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
+  // 05.1: 고른 뒤 3.5초(또는 확인) 바뀐 편성을 보여 주고 다음 방송으로
+  let s07t = 0, cdT = 0
+  function s07go() { clearTimer(s07t); const id = st.s07p; st.s07p = null; nextInZone(`‘${CHANGE[id].label}’를 반영했어요. 바뀐 방송에 ‘바뀜’ 표시를 했어요.`); st.info = true }
+  // 07 이 저절로 뜰 때: 건너뛰기가 30초 동안 차오르고, 다 차면 무응답으로 넘어감
+  function startAsk() {
+    st.hist = []; go('s07'); st.auto = true; st.cd = 30; st.s07p = null; st.f = grid().flat().indexOf('deeper'); clearTimer(cdT)
+    const tick = () => { cdT = setTimer(() => { if (st.s !== 's07' || !st.auto) return; st.cd--; if (st.cd <= 0) act('skip7'); else tick(); emit() }, 1000) }
+    tick()
+  }
+  // 방송 끝 (옛 '방송 끝까지 보기' 단추 · 유튜브 영상 끝): ZONE 방송이면 취향 묻기(07), 아니면 하루표 다음 방송
+  function endShow() {
+    if (st.s !== 's03') return
+    if (st.fromZone) {
+      api = 'GET /api/zones/{senior_id}/{ref}/taste/ask?program_id=…&watched_min=60 → ask'
+      const no = st.askOff ? '‘묻지 않기’를 켜 두셔서 묻지 않아요.' : st.askDone ? '오늘은 이미 고르셔서 그대로 이어 볼게요.' : st.skips >= 2 ? '오늘은 두 번 넘기셔서 더 묻지 않아요.' : ''
+      if (no) nextInZone(no); else startAsk()
+    } else { const i = DAY.findIndex(d => d[1] === st.prog); play(DAY[(i + 1) % DAY.length][1]); say('다음 편성 방송으로 이어서 볼게요.') }
+    emit()
+  }
+  // ZONE 기능 화면 (fx 는 아직 옮기지 않음 → 화면 id 만 옛 화면과 같게)
+  function openFx(zoneKey, items) {
+    const k = String(zoneKey || '').split('+')[0], i = Math.max(0, FX_KEYS.indexOf(k))
+    st.fx = { tab: i, ti: 0, items: items || [], view: null, preview: false, fromProg: ['s03', 's10'].includes(st.s) }; go('fx', i)
+  }
   function onbClear() { st.q = null; st.pTop = 0; onbTok++; st.f = grid()[0].length }
 
   function act(id) {
@@ -190,6 +227,35 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         go('s06'); api = 'GET /api/zones/{senior_id}/{ref}?at=… → ZONE 편성'
       }
     } else if (s === 's05') { play(LIST[id === 'watch' ? 0 : +id.slice(1)][1]) }
+    else if (s === 's06') {
+      const z = zoneOf(st)
+      if (id === 'start') play(z.items[0][0], true)
+      else if (id === 'fork') { go('s07'); st.auto = false; st.s07p = null; st.f = grid().flat().indexOf('deeper'); api = 'GET /api/zones/{senior_id}/{ref}/taste → 고를 수 있는 세부 주제' }
+      else if (id === 'more') openFx(z.key, z.items.map(x => x[0]))
+      else play(z.items[+id.slice(1)][0], true)
+    } else if (s === 's07') {
+      const was = st.auto; st.auto = false; clearTimer(cdT)
+      if (id === 'skip7') {
+        st.skips++; nextInZone(st.skips >= 2 ? '두 번 넘기셔서 오늘은 더 묻지 않을게요.' : '지금 편성 그대로 이어서 볼게요.')
+        api = `POST /api/zones/{senior_id}/{ref}/taste  {direction: "skip"} (무응답 ${st.skips}번)`
+      } else if (id === 'keep') {
+        st.askDone = 'keep'
+        if (was) nextInZone('지금 편성 그대로 볼게요. 오늘은 더 묻지 않아요.'); else { st.s = st.hist.pop() || 's03'; st.f = 0; say('지금 편성 그대로 볼게요.') }
+        api = 'POST /api/zones/{senior_id}/{ref}/taste  {direction: "keep"}'
+      } else if (id === 'p7') s07go()
+      else if (id === 'deeper' || id === 'wider') {
+        st.askDone = id; st.change = id; if (st.zone === 'new') st.zone = null
+        st.applied = { ...st.applied, [st.zi]: id }; st.s07p = id; st.f = 0; clearTimer(s07t)
+        s07t = setTimer(() => { if (st.s === 's07' && st.s07p) { s07go(); emit() } }, 3500)
+        api = `POST /api/zones/{senior_id}/{ref}/taste  {direction: "${id}"} → 편성 + items[].changed + change.why`
+      }
+    } else if (s === 's08') {
+      if (id === 'undo') { st.s = 's06'; st.f = 0; say('되돌렸어요. 원래 편성이에요.'); api = 'POST /api/zones/{senior_id}/{ref}/taste/undo' }
+      else { if (st.zone !== 'new') st.applied = { ...st.applied, [st.zi]: st.change }; st.s = 's06'; st.f = 0; say('편성을 바꿨어요. 전체 편성표에도 반영돼요.') }
+    } else if (s === 's09') {
+      if (id === 'add') { st.added = true; st.zone = 'new'; go('s06'); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); api = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
+      else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
+    }
   }
 
   function back() {
@@ -201,6 +267,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (s === 's01b') st.s = 's01'
     else if (s === 'fx') st.s = st.hist.pop() || 's06'
     else if (s === 's04') st.s = 's03'
+    else if (s === 's06' && ['s03', 's10'].includes(st.hist[st.hist.length - 1])) st.s = st.hist.pop()   // 방송 중 사이드바·My Point 에서 들어온 ZONE
+    else if (s === 's06' || s === 's05' || s === 's09') st.s = 's04'
+    else if (s === 's07') { if (st.auto) { act('skip7'); return } st.s = st.fromZone ? 's03' : 's06' }
+    else if (s === 's08') st.s = 's07'
     else st.s = BACK[s] || 's00'   // 아직 안 옮긴 화면: 옛 화면의 기본 갈 곳 (상황 따라 바뀌는 건 옮길 때 그대로)
     st.f = 0
     if (st.s === 's04') homeFocus()
@@ -303,7 +373,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
 
   return {
-    key, voice, wheel, onbFind,
+    key, voice, wheel, onbFind, endShow,
     video: () => (st.s === 's03' || st.s === 's10' ? pickVideo(st.prog, curTheme(st)) : null),
     say(t) { st.toast = t; emit() },
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
