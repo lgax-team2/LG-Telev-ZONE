@@ -33,6 +33,11 @@ const RUNS = {
   '07 건너뛰기 두 번': ['home', 'down', 'down', 'ok', 'ok', 'end', 'up', 'right', 'ok', 'end', 'back', 'end', 'back', 'back'],
   '07 넓히기 기다리기·기존 편성': ['home', 'down', 'down', 'right', 'ok', 'down', 'ok', 'end', 'right', 'ok', 'wait:3700', 'back', 'right', 'ok', 'up', 'ok', 'back'],
   '하루표 방송 끝 → 다음 방송': ['home', 'back', 'end', 'end', 'back', 'back'],
+  '10 My Point 말로·저장·보내기': ['home', 'back', 'say:저게 뭐야?', 'right', 'ok', 'left', 'ok', 'down', 'back', 'down', 'up', 'back'],
+  '10 My Point → ZONE': ['home', 'back', 'say:저게 뭐야?', 'down', 'ok', 'back', 'back', 'say:담아 줘', 'back', 'say:내 폰으로 보내 줘', 'back', 'back'],
+  // 03 정보 띠는 5초 뒤 저절로 숨으니, 방송이 바뀌지 않는 말은 두 개까지만 잇달아 (두 화면 시각 차이로 흔들리지 않게)
+  '음성 예시 문장': ['home', 'say:뭐라고 말하면 돼?', 'say:전체 편성표 보여줘', 'say:요리 ZONE 열어줘', 'say:추억 ZONE 열어줘', 'say:홈 화면 보여줘', 'back', 'say:다음 방송 틀어줘', 'say:지금 뭐 해?', 'say:이 방송 빼줘',
+    'say:다른 분위기 추천해줘', 'back', 'say:이거 말고 딴 거 볼래', 'say:이거 말고 딴 거 볼래', 'say:이거 말고 딴 거 볼래', 'say:이거 말고 딴 거 볼래', 'say:자막 켜줘', 'say:자막 꺼줘', 'say:담아 줘'],
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
 
@@ -73,9 +78,10 @@ for (const [name, keys] of Object.entries(RUNS)) {
     if (k) {
       // 'voice:말' = 폰 리모컨에서 그 말을 한 셈 (TVRemote.voice)
       // 'wait:ms' = 그만큼 기다림 (저절로 넘어가는 화면)
-      const run = b => b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : window.TVRemote.press(b)
+      // 'say:말' = 음성 예시 문장 (TVRemote.say)
+      const run = b => b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
       if (k.startsWith('wait:')) await neu.page.waitForTimeout(+k.slice(5))
-      else { await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(k.startsWith('voice:') ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
+      else { await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(/^(voice|say):/.test(k) ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
     }
     const a = await stateOf(old.page), b = await stateOf(neu.page)
     // 안 옮긴 화면은 화면 id 만 맞춤 (포커스·안내는 옮길 때 맞춤)

@@ -31,3 +31,10 @@ export function genreOf(n, PG) {
   const a = String((PG[n] || {}).sub || '').split(' · ')[0]
   return PLATC[a] || /Channels|IPTV|YouTube|Wavve/.test(a) ? '' : a
 }
+// 폭 안에서 줄바꿈 (lines 를 넘으면 말줄임). base = 첫 줄 기준선, lh = 줄 간격(px) (옛 FW)
+export function FW({ x, base, wd, px, color = '#fff', w = 400, lines = 2, lh = 0, children }) {
+  lh = lh || Math.round(px * 1.4)
+  return (
+    <div className="absolute overflow-hidden break-keep whitespace-normal" style={{ left: x, top: +(base - px * 0.95 - (lh - px * 1.19) / 2).toFixed(1), width: wd, fontSize: px, lineHeight: `${lh}px`, color, fontWeight: w, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines }}>{children}</div>
+  )
+}

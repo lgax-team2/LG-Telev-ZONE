@@ -25,3 +25,4 @@ export function dvNext(theme, title = '', now = Date.now()) {
 }
 export function curVideo(title, theme) { const k = title + '|' + theme; return by[k] && !by[k].bad ? by[k] : (by[k] = dvNext(theme, title)) }
 export function markBad(id, code) { const v = DV.videos.find(x => x.id === id); if (v) v.bad = code; return v }
+export function setVideo(title, theme, v) { by[title + '|' + theme] = v }

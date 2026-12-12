@@ -1,9 +1,9 @@
 // TV 화면 상태와 리모컨 동작 (옛 확인 화면의 st · GRID · key · act · back · home 을 옮긴 것).
 // React 와 따로 둠 → TVRemote.state() 가 바로(동기로) 답하고, 테스트도 DOM 없이 돎. 화면은 subscribe 로 다시 그림.
 import { BYGEN, EZ_TILES, EZ_ROW2, GEN, HOME_DEF, NAMES, ONB_MAX } from '../data/setup.js'
-import { engShort, enc, jfetch, zapiFrom } from './server.js'
-import { CHANGE, DAY, LIST, NEWZONE, PG, THEME_OF, ZONES } from '../data/demo.js'
-import { curVideo as pickVideo } from './video.js'
+import { engShort, enc, jfetch, makeZf, zapiFrom } from './server.js'
+import { CHANGE, DAY, LIST, NEWZONE, PG, SIDE_ZONE, THEME_OF, ZN, ZONES } from '../data/demo.js'
+import { curVideo as pickVideo, dvNext, setVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
 
 export const ONB_COLS = 4
@@ -19,7 +19,7 @@ const fresh = () => ({
   s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
   prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,
-  auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null,
+  auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null, mp: null, saved: false, other: null,
 })
 
 // 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
@@ -54,6 +54,14 @@ export const FX_KEYS = ['food', 'travel', 'memory', 'culture', 'note', 'animal',
 export const zmore = st => { const k = zoneOf(st).key.split('+')[0]; return k !== 'food' && FX_KEYS.includes(k) }
 export const FX_NAME = { travel: '가고 싶은 곳 지도', memory: '최애·공연 일정', culture: '취미 가이드' }
 export const eul = t => { const c = String(t).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (c - 0xAC00) % 28 ? '을' : '를' }
+// My Point(10) 도움 (옛 mpPlace · mpDish · MP_BARE · mpHead · ida)
+export const ida = w => { const c = (w || ' ').slice(-1); return c >= '가' && c <= '힣' && (c.charCodeAt(0) - 0xAC00) % 28 === 0 ? '예요' : '이에요' }
+export const mpPlace = st => st.mp && st.mp.ep && st.mp.ep.places[0]
+export const mpDish = st => st.mp && st.mp.ep && !mpPlace(st) && (st.mp.ep.dishes || [])[0]
+export const mpBare = (st, zapi) => !!(zapi && st.mp && st.mp.ep && !mpPlace(st) && !mpDish(st))
+export const mpHead = e => e && e.about ? `${e.about.number ? e.about.number + '번 ' : ''}${e.about.channel} ‘${e.title}’${e.about.rerun ? ' 재방송' : e.about.live ? ' 생방송' : ''}` : ''
+// 지금 방송의 ZONE (My Point → ZONE 들어가기)
+export const progZone = st => { const k = curTheme(st); return ZONES.findIndex(z => !z.hidden && z.key === (SIDE_ZONE[k] || k)) }
 export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
 
 // 01-2 후보: 고른 장르의 프로그램을 장르마다 번갈아 섞음 (최대 ONB_MAX). [제목, 사진 열쇠, 장르]
@@ -72,7 +80,7 @@ export const onbWords = t => String(t).toLowerCase().split(/[\s.,!?~“”"‘�
 const squash = t => String(t || '').replace(/[\s.,!?~“”"‘’]/g, '')
 const cardRows = (n, pre) => { const rows = []; for (let r = 0; r * ONB_COLS < n; r++) rows.push([...Array(ONB_COLS).keys()].map(c => r * ONB_COLS + c).filter(i => i < n).map(i => pre + i)); return rows }
 
-export function gridOf(st, bygen = BYGEN) {
+export function gridOf(st, bygen = BYGEN, zapi = null) {
   switch (st.s) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
@@ -84,6 +92,7 @@ export function gridOf(st, bygen = BYGEN) {
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
     case 's08': return [['undo', 'apply']]
     case 's09': return [['later', 'add']]
+    case 's10': return st.mp && st.mp.preview ? [['pclose']] : mpBare(st, zapi) ? [['close'], ['adv']] : [['kakao', 'save'], ['adv']]
     default: return [['noop']]
   }
 }
@@ -116,9 +125,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
 
   let infoWas = '', infoT = 0, okAt = 0, okS = ''
-  const grid = () => gridOf(st, bygen)
+  const grid = () => gridOf(st, bygen, zapi)
+  const zf = makeZf(zapi, fetchJson)
   const foc = () => focusId(grid(), st.f)
-  const say = t => { st.toast = t }
+  let said = 0
+  const say = t => { st.toast = t; said++ }
 
   // 안내 글은 새 글이 뜨고 5초 뒤 저절로 지움. '…' 로 끝나는 진행 중 글은 그대로 (옛 toastArm)
   function toastArm() {
@@ -158,9 +169,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     listeners.forEach(fn => fn(s))
   }
 
-  function go(s, f = s === 's09' ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = '' }
+  function go(s, f = s === 's09' ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad() }
   const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch') }
-  function play(name, fromZone = false) { st.demo = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
+  function play(name, fromZone = false) { st.demo = null; st.other = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
   function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
   function setupDone() { st.hist = []; play('걸어서 세계속으로'); api = `POST /api/schedules/{id}/interests  {genres:[${st.genres.map(i => GEN[i][0]).join(', ')}], series:[${st.picked.length ? st.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
   // ZONE 다음 방송으로 (취향 바꾸기·건너뛰기·방송 끝)
@@ -188,6 +199,107 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function openFx(zoneKey, items) {
     const k = String(zoneKey || '').split('+')[0], i = Math.max(0, FX_KEYS.indexOf(k))
     st.fx = { tab: i, ti: 0, items: items || [], view: null, preview: false, fromProg: ['s03', 's10'].includes(st.s) }; go('fx', i)
+  }
+  // ── My Point(10) "저게 뭐야?": 첫 대답 = 무슨 방송인지, 그다음 방송 속 곳·음식 (출처 있는 회차 정보만, 없으면 없다고) ──
+  let mpAskQ = ''
+  const MP_WANT = ['food', 'travel', 'culture']
+  const mpLocal = t => { const where = ((PG[t] || {}).sub || '').split(' · ')[0]; return `지금 보시는 건 ${where ? where + ' ' : ''}‘${t}’${ida(t)}.` }
+  function mpAsk(mp, t, th) {
+    const u = `ask?q=${enc(mp.ask)}&title=${enc(t)}&theme=${th || 'culture'}`
+    zf(u).then(a => {
+      if (st.mp !== mp) return
+      const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
+      api = `GET …/features/${decodeURIComponent(u)} → ${a.kind} · ${a.status}${(a.names || []).length ? ' · ' + a.names.join(', ') : ''}`
+      mp.ep = ep; emit()
+    }).catch(() => { if (st.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: mpLocal(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit() } })
+  }
+  function mpLoad() {
+    st.mp = { ep: null, share: '', preview: false, q: '', voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false
+    if (!zapi) return
+    const t = st.prog, mp = st.mp, th = THEME_OF[t] || '', k = MP_WANT.includes(th) ? th : ''
+    if (mp.ask) return mpAsk(mp, t, th)
+    const u = `where?title=${enc(t)}&theme=${k || th || 'travel'}`
+    zf(u).then(e => {
+      if (st.mp !== mp) return
+      if (!e.about && e.status !== 'found') e.say = mpLocal(t) + (k ? ' 오늘 나온 곳·음식은 방송 정보에 없어요.' : '')
+      api = `GET …/features/${decodeURIComponent(u)} → ${e.status}${e.about ? ' · about' : ''}`
+      mp.ep = e; emit()
+    }).catch(() => { if (st.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: mpLocal(t) }; emit() } })   // 서버가 못 찾아도 화면이 아는 건 답함
+  }
+  // 내 폰으로 보내기 (LG 버디 자리): 같은 방의 폰 리모컨에 글이 도착. 연결된 폰이 없으면 붙을 때 다시 보냄 (중계는 폰 리모컨 연동 PR 에서)
+  let buddyPost = () => 0
+  function buddySend(title, text) {
+    text = String(text || '').trim(); if (!text) { say('보낼 내용이 아직 없어요.'); return null }
+    const n = buddyPost('buddy.note', { title, text: text.slice(0, 1500), from: 'TV' })
+    say(n ? `‘${title}’${eul(title)} 내 폰으로 보냈어요.` : '지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.')
+    st.buddy = { title, text, sent: n, got: 0 }
+  }
+  async function mpSave(share) {
+    const p = mpPlace(st), e = st.mp && st.mp.ep
+    if (!zapi) {
+      if (share) { Object.assign(st.mp, { share: '[가고 싶은 곳]\n· 포지타노 (이탈리아 남부)\n(서버 없이 연 화면의 고정 예시)', preview: true }); st.f = 0; buddySend('가고 싶은 곳', st.mp.share) }
+      else { st.saved = true; say('저장했어요. (서버 없이 연 화면이라 실제로 저장되지는 않아요)') }
+      return
+    }
+    if (!p) { say(e ? e.say : '방송 정보를 찾는 중이에요.'); return }
+    try {
+      if (!st.saved) { await zf('places', { method: 'POST', body: { name: p.name, program_id: e.program_id } }); st.saved = true }
+      const list = await zf('places')
+      if (share) { Object.assign(st.mp, { share: list.share_text, preview: true }); st.f = 0; buddySend('가고 싶은 곳', st.mp.share) } else say(`‘${p.name}’${eul(p.name)} 가고 싶은 곳 지도에 저장했어요.`)
+      api = `POST …/features/places {name: ${p.name}} → GET …/features/places (저장 ${list.places.length}곳)${share ? ' · share_text 미리 보기' : ''}`
+    } catch (err) { say(`저장하지 못했어요: ${err.message}`) }
+    emit()
+  }
+  function recipeNow() { const t = THEME_OF[st.prog] === 'food' ? st.prog : '한국인의 밥상'; openFx('food', [t]) }
+  function openZone(key) {
+    if (SETUP(st.s)) return false
+    const zi = ZONES.findIndex(z => z.key === key); if (zi < 0) return false
+    st.zone = null; st.zi = zi; go('s06'); api = `GET /api/zones/{senior_id}/theme:${key}?at=… → ZONE 편성`; return true
+  }
+  // "담아 줘" · "내 폰으로 보내 줘": 리모컨과 같은 버튼을 누름 (기능 화면 = fx 를 옮길 때)
+  function voiceKeep(share) {
+    if (SETUP(st.s)) return
+    if (st.s !== 's10') { if (st.s !== 's03') { say('방송을 보다가 말씀하시면 화면에 나온 걸 담아 드려요.'); return } go('s10') }
+    const press = (n = 0) => { if (st.s !== 's10') return; if (!zapi || (st.mp && st.mp.ep)) { act(share ? 'kakao' : 'save'); emit() } else if (n < 20) setTimer(() => press(n + 1), 150) }
+    press()
+  }
+  // 음성 예시 (옛 VOICE). 폰 리모컨의 예시 단추와 TVRemote.say(말) 이 부름. 말 이해는 서버(voice API) 연결 PR 에서
+  const VOICE = [
+    ['홈 화면 보여줘', () => home()],
+    ['전체 편성표 보여줘', () => { if (!SETUP(st.s)) go('s05') }],
+    ['요리 ZONE 열어줘', () => openZone('food')],
+    ['추억 ZONE 열어줘', () => openZone('memory')],
+    ['다음 방송 틀어줘', () => { if (SETUP(st.s)) return; const i = DAY.findIndex(d => d[1] === st.prog); play(DAY[(i + 1) % DAY.length][1], st.fromZone) }],
+    ['다른 분위기 추천해줘', () => { if (SETUP(st.s)) return; st.zone = null; st.zi = 0; st.fromZone = true; st.askDone = 'wider'; st.applied = { ...st.applied, 0: 'wider' }; nextInZone('‘취향 넓히기’를 반영했어요.'); st.info = true }],
+    // 이거 말고 딴 거: 같은 시간 같은 장르의 다른 방송 (실시간 후보 2번 → LG 채널·VOD 1번 → 더 없으면 그대로)
+    ['이거 말고 딴 거 볼래', () => {
+      if (SETUP(st.s) || st.s !== 's03') return
+      const k = curTheme(st), A = 'GET /api/zones/{id}/theme:' + k + '/other?at=<지금>&program_id=<보던 방송>&exclude=<넘긴 방송>'
+      st.other = st.other && st.other.k === k ? st.other : { k, n: 0 }; const n = ++st.other.n
+      if (n > 3) { st.info = true; say(`지금은 바꿔 드릴 다른 ${ZN[k]} 방송이 없어요. 보시던 방송을 그대로 틀어 둘게요.`); api = A + ' → status none'; return }
+      const v = dvNext(k); if (!v) return
+      if (n === 3) { st.demo = k; st.prog = `LG 채널 ${ZN[k]} 방송`; setVideo(st.prog, k, v); st.info = true; say(`지금 하는 다른 방송이 없어서 LG 채널의 ${ZN[k]} 방송을 틀어 드릴게요.`); api = A + ' → status lg (LG 채널·VOD)'; return }
+      const was = st.prog; st.demo = k; st.prog = v.program && !THEME_OF[v.program] ? v.program : `다른 ${ZN[k]} 방송`; setVideo(st.prog, k, v); st.info = true
+      say(`‘${was}’ 대신 지금 하는 다른 ${ZN[k]} 방송으로 바꿨어요.`); api = A + ' → status switch (같은 시각 그 ZONE 의 다음 후보)'
+    }],
+    ['이 방송 빼줘', () => { if (SETUP(st.s)) return; say(`‘${st.prog}’${eul(st.prog)} 오늘 편성에서 뺐어요.`) }],
+    ['이 레시피 정리해줘', () => { if (SETUP(st.s)) return; recipeNow() }],
+    ['저게 뭐야?', () => { if (SETUP(st.s)) return; go('s10'); st.mp.q = st.mp.ask || '저게 뭐야?'; st.mp.voice = true; api = "POST /api/zones/{senior_id}/voice {text:'저게 뭐야?'} → where → My Point(10)" }],
+    ['담아 줘', () => voiceKeep(false)],
+    ['내 폰으로 보내 줘', () => voiceKeep(true)],
+    ['뭐라고 말하면 돼?', () => say('이렇게 말씀해 보세요. “요리 틀어줘”, “저게 뭐야?”, “소리 키워줘”.')],
+    ['지금 뭐 해?', () => { if (SETUP(st.s)) return; say(`지금은 ‘${st.prog}’ 방송이에요.`) }],
+    ['자막 켜줘', () => { capHook(true); say('자막을 켰어요. (자막이 있는 영상만)') }],
+    ['자막 꺼줘', () => { capHook(false); say('자막을 껐어요.') }],
+  ]
+  let capHook = () => {}
+  // 말 하나 (예시 문장 그대로). 그 동작이 아무 말도 안 했으면 reply 를 안내로
+  function sayText(text, replyText) {
+    const v = VOICE.find(([t]) => t === text); if (!v) return false
+    const n = said
+    v[1]()
+    if (said === n && replyText) say(replyText)
+    emit(); return true
   }
   function onbClear() { st.q = null; st.pTop = 0; onbTok++; st.f = grid()[0].length }
 
@@ -252,6 +364,19 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else if (s === 's08') {
       if (id === 'undo') { st.s = 's06'; st.f = 0; say('되돌렸어요. 원래 편성이에요.'); api = 'POST /api/zones/{senior_id}/{ref}/taste/undo' }
       else { if (st.zone !== 'new') st.applied = { ...st.applied, [st.zi]: st.change }; st.s = 's06'; st.f = 0; say('편성을 바꿨어요. 전체 편성표에도 반영돼요.') }
+    } else if (s === 's10') {
+      if (id === 'pclose') { st.mp.preview = false; st.f = 0 }
+      else if ((id === 'save' || id === 'kakao') && mpDish(st)) recipeNow()
+      else if (id === 'save') mpSave(false)
+      else if (id === 'kakao') { st.mp.sentDone = true; mpSave(true) }
+      else if (id === 'close') { st.s = 's03'; st.f = 0 }
+      else if (id === 'adv') {
+        if (progZone(st) >= 0) {   // My Point → 그 방송의 ZONE (안에서 레시피·가고 싶은 곳 등 기능). 포커스는 ZONE 기능 버튼에
+          st.zone = null; st.zi = progZone(st); go('s06'); st.f = Math.max(0, grid().flat().indexOf('more'))
+          api = `My Point → GET /api/zones/{senior_id}/theme:${ZONES[st.zi].key}?at=… → ZONE 화면 (뒤로 = My Point)`
+        } else if (mpDish(st)) openFx('food', [st.prog])
+        else openFx('travel', [st.prog])
+      }
     } else if (s === 's09') {
       if (id === 'add') { st.added = true; st.zone = 'new'; go('s06'); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); api = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
       else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
@@ -271,6 +396,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (s === 's06' || s === 's05' || s === 's09') st.s = 's04'
     else if (s === 's07') { if (st.auto) { act('skip7'); return } st.s = st.fromZone ? 's03' : 's06' }
     else if (s === 's08') st.s = 's07'
+    else if (s === 's10') { if (st.mp && st.mp.preview) { st.mp.preview = false; st.f = 0; return } st.s = 's03' }
     else st.s = BACK[s] || 's00'   // 아직 안 옮긴 화면: 옛 화면의 기본 갈 곳 (상황 따라 바뀌는 건 옮길 때 그대로)
     st.f = 0
     if (st.s === 's04') homeFocus()
@@ -373,9 +499,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
 
   return {
-    key, voice, wheel, onbFind, endShow,
+    key, voice, wheel, onbFind, endShow, say: sayText, VOICE: VOICE.map(v => v[0]),
+    setBuddy(fn) { buddyPost = fn }, setCaptionHook(fn) { capHook = fn },
+    zapiOn: !!zapi,
     video: () => (st.s === 's03' || st.s === 's10' ? pickVideo(st.prog, curTheme(st)) : null),
-    say(t) { st.toast = t; emit() },
+    toast(t) { st.toast = t; emit() },
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) st.f = i; act(id); emit() },
     reset() { st = fresh(); api = ''; emit() },

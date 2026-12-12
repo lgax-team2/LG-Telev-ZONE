@@ -207,3 +207,43 @@ describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
     vi.useRealTimers()
   })
 })
+
+describe('10 My Point · 음성 예시 문장', () => {
+  it('방송 중 "저게 뭐야?" → 10, 서버 없이 = 고정 예시 · 저장 · 내 폰으로 보내기 미리 보기', () => {
+    const tv = createTv({ zapi: null }); press(tv, 'home', 'back')
+    expect(tv.say('저게 뭐야?')).toBe(true)
+    expect(tv.state()).toMatchObject({ screen: 's10', focus: 'kakao' })
+    press(tv, 'right', 'ok')
+    expect(tv.state().toast).toBe('저장했어요. (서버 없이 연 화면이라 실제로 저장되지는 않아요)')
+    press(tv, 'left', 'ok')
+    expect(tv.state()).toMatchObject({ focus: 'pclose', toast: '지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.' })
+    press(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's10', focus: 'kakao' })
+    press(tv, 'back'); expect(tv.state().screen).toBe('s03')
+  })
+
+  it('서버가 있으면 그 방송의 곳을 물어 답함 (who → where), 저장 = POST places', async () => {
+    const calls = []
+    const fetchJson = vi.fn(async (u, opt) => {
+      calls.push([u, opt && opt.method])
+      if (u.endsWith('/features/who')) return { senior_id: 's1' }
+      if (u.includes('/features/where?')) return { status: 'found', title: '걸어서 세계속으로', air_date: '12월 7일', places: [{ name: '포지타노', region: '이탈리아', kind: '마을' }], dishes: [], about: null, say: '' }
+      if (u.endsWith('/features/places')) return opt && opt.method === 'POST' ? {} : { places: [1], share_text: '[가고 싶은 곳]\n· 포지타노' }
+      if (u.includes('/tv/setup')) return { genres: [] }
+      throw new Error(u)
+    })
+    const tv = createTv({ zapi: 'demo1', fetchJson }); press(tv, 'home', 'back'); tv.say('저게 뭐야?')
+    await vi.waitFor(() => expect(tv.view().mp.ep).toBeTruthy())
+    expect(calls.some(([u]) => u === '/api/zones/s1/features/where?title=%EA%B1%B8%EC%96%B4%EC%84%9C%20%EC%84%B8%EA%B3%84%EC%86%8D%EC%9C%BC%EB%A1%9C&theme=travel')).toBe(true)
+    press(tv, 'right', 'ok')
+    await vi.waitFor(() => expect(tv.state().toast).toBe('‘포지타노’를 가고 싶은 곳 지도에 저장했어요.'))
+    expect(calls.some(([u, m]) => u.endsWith('/features/places') && m === 'POST')).toBe(true)
+  })
+
+  it('모르는 문장은 false, 예시 문장은 화면을 바꿈', () => {
+    const tv = createTv({ zapi: null }); press(tv, 'home')
+    expect(tv.say('아무 말')).toBe(false)
+    tv.say('전체 편성표 보여줘'); expect(tv.state().screen).toBe('s05')
+    tv.say('요리 ZONE 열어줘'); expect(tv.state()).toMatchObject({ screen: 's06' })
+    tv.say('홈 화면 보여줘'); expect(tv.state()).toMatchObject({ screen: 's04', focus: 'watch' })
+  })
+})
