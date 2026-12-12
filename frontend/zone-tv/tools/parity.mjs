@@ -41,6 +41,7 @@ const RUNS = {
   'ZONE 기능 (서버 없이) · 레시피 말로': ['home', 'back', 'say:이 레시피 정리해줘', 'down', 'right', 'ok', 'right', 'ok', 'back', 'say:이 레시피 정리해줘', 'ok', 'back'],
   'My Point → ZONE → 기능': ['home', 'back', 'say:저게 뭐야?', 'down', 'ok', 'ok', 'up', 'ok', 'back', 'back', 'back'],
   '11 → 12 → 13 (서버 없이 기본 그림)': ['home', 'goto:s11', 'right', 'left', 'ok', 'right', 'right', 'left', 'ok', 'ok', 'down', 'ok', 'goto:s11', 'right', 'ok'],
+  '08 변경된 편성 (옛 화면도 가는 길 없음)': ['home', 'down', 'down', 'ok', 'up', 'right', 'ok', 'down', 'ok', 'wait:3700', 'goto:s08', 'right', 'left', 'ok', 'goto:s08', 'right', 'ok', 'back'],
   '12 광고 보고 13': ['home', 'goto:s12', 'ok', 'wait:3600', 'down', 'back', 'goto:s12', 'back'],
   '04 전체보기 드로어 · 삭제 · 추천': ['home', 'down', 'ok', 'right', 'right', 'ok', 'ok', 'down', 'down', 'right', 'down', 'down', 'up', 'down', 'ok', 'back', 'down', 'ok', 'back'],
   '드로어 → 새 ZONE 만들기 → 지금 시청': ['home', 'down', 'ok', 'down', 'down', 'down', 'ok', 'down', 'ok', 'wait:1400', 'left', 'right', 'ok', 'wait:4300', 'back', 'back'],
