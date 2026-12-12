@@ -76,8 +76,9 @@ export const TILE_KEY = {love: ["#D9576B", "#6E1528", "heart", "#E07A8A"], drama
 export const LIVE = ["food", "travel", "memory", "culture", "animal"]
 
 // 옛 화면 addHidden + THEME_OF 채우기 (숨은 장르 ZONE · ZONE 편성 · 취향 바꾸기 편성의 장르)
-import COPY from '../../../../backend/app/zone/copy.json'
-export { COPY }
+// 이름만 가져옴 (copy.json 전체를 묶지 않게)
+import { themes } from '../../../../backend/app/zone/copy.json'
+export const COPY = { themes }
 Object.keys(HIDDEN_SUB).forEach(k => {
   const c = COPY.themes[k]; if (!c || ZONES.some(z => z.key === k)) return
   ZONES.push({ name: c.name, tile: c.short, img: PART_IMG[k] || 'village', hero: PART_IMG[k] || 'village', theme: HIDDEN_SUB[k], personal: '자주 보신 방송 · 좋아한다고 말씀하신 것',

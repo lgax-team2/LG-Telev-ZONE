@@ -11,8 +11,8 @@ export const ONB_ROWS = 2
 export const TOAST_MS = 5000
 export const CAP_MS = 8000
 
-// 아직 React 로 옮기지 않은 화면. 들어가면 '옛 화면에서 보기' 안내만 그리고, 포커스 줄은 옛 화면과 같게 둠 (나란히 비교가 어긋나지 않게)
-export const PORTED = ['s00', 's01', 's01b', 's03']
+import { PORTED } from './ported.js'
+export { PORTED }
 export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
 
 const fresh = () => ({
