@@ -1,0 +1,25 @@
+// 사진 열쇠 → 파일 (옛 index.html 의 P: 피그마 그림 + 실제 사진 PHOTO + 바꿔 끼우기 + 예시 그림 GEN_PICS 를 다 적용한 결과)
+const F = {
+  coast: 'new-coast', coast2: 'new-coast2', coastcard: 'new-coast_card', seaside: 'new-seaside', solo: 'new-solo',
+  village: 'fig-village_hd', alley: 'img-alley', homehero: 'fig-hero_hd', sports: 'fig-sports', jog: 'fig-jog', dog: 'fig-dog', table: 'fig-table',
+  amalfi: 'fig-amalfi', hanok: 'fig-hanok', mic74: 'fig-mic74', mic62: 'fig-mic62', easyhome: 'p-easyhome',
+}
+const PHOTO = ['doenjang', 'baekban', 'bibimbap', 'gimjang', 'seorak', 'seorak2', 'palace', 'hwaseong', 'hanok_st', 'oldseoul', 'yeosu', 'seoul', 'baseball', 'baduk', 'lion', 'orchestra', 'vinyl_r']
+PHOTO.forEach(k => { F[k] = k })
+Object.assign(F, { singing: F.mic62, show: F.mic74, stew: F.doenjang, mountain: F.seorak, folk: F.hanok_st, vinyl: F.vinyl_r, vinylcard: F.vinyl_r, food2: F.baekban })
+const GEN_PICS = ['animal_bird', 'animal_cat', 'animal_dog', 'animal_farm', 'animal_sea', 'animal_wild', 'dish_aehobakjeon', 'dish_andong_jjimdak', 'dish_doenjangjjigae',
+  'dish_gamja_ongsimi', 'dish_gatkimchi', 'dish_godeungeo_mujorim', 'dish_gondre_bap', 'dish_jeyuk_baekban', 'dish_mugeunji_jjim', 'dish_siraegi_doenjangguk',
+  'hobby_calligraphy', 'hobby_craft', 'hobby_garden', 'hobby_music', 'love_walk', 'love_bouquet', 'love_teatable']
+GEN_PICS.forEach(k => { F[k] = 'gen-' + k })
+
+// 화면이 실행 중에 더하는 그림 (유튜브 썸네일 'yt_ID' 등): 열쇠 → 주소
+const EXTRA = {}
+export const setPic = (key, url) => { EXTRA[key] = url }
+export const hasPic = key => key in F || key in EXTRA
+
+// 열쇠(또는 이미 주소)를 그림 주소로
+export function pic(key) {
+  if (key in EXTRA) return EXTRA[key]
+  if (key in F) return `${import.meta.env.BASE_URL}img/${F[key]}.webp`
+  return key
+}

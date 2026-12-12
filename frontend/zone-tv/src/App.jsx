@@ -2,21 +2,29 @@ import { useSyncExternalStore } from 'react'
 import { TvContext } from './tv/context.js'
 import TvFrame from './tv/TvFrame.jsx'
 import Toast from './tv/Toast.jsx'
+import Caption from './tv/Caption.jsx'
 import EasyHome from './screens/EasyHome.jsx'
-import GenrePick from './screens/GenrePick.jsx'
+import SetupCards from './screens/SetupCards.jsx'
 import NotPorted from './screens/NotPorted.jsx'
+import Play from './screens/Play.jsx'
+import YtLayer from './tv/YtLayer.jsx'
+import { ytDead, ytStore } from './tv/yt.js'
 
-const SCREENS = { s00: EasyHome, s01: GenrePick }
+const SCREENS = { s00: EasyHome, s01: SetupCards, s01b: SetupCards, s03: Play }
 
 export default function App({ tv }) {
   const st = useSyncExternalStore(tv.subscribe, tv.view)
+  useSyncExternalStore(ytStore.subscribe, ytStore.get)
   const focus = tv.state().focus
   const Screen = SCREENS[st.s] || NotPorted
+  const video = ytDead() ? null : tv.video()
   return (
     <TvContext.Provider value={{ tv, st, focus }}>
       <TvFrame>
-        <Screen />
+        <YtLayer video={video} />
+        <Screen video={video} />
         {st.toast && <Toast text={st.toast} />}
+        {st.cap && st.s !== 's10' && <Caption cap={st.cap} />}
       </TvFrame>
     </TvContext.Provider>
   )
