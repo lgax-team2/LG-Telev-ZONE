@@ -27,3 +27,5 @@
 #tv .notch { width: 44px; height: 44px; border-radius: 50%; background: #08090B }
 @keyframes zfspin { to { transform: rotate(360deg) } }
 #tv .btn.off { opacity: .4 }
+#tv .btn.gs { background: #352D2F }
+#tv .pill { position: absolute; border-radius: 999px; background: #A50034; color: #fff; font-size: 18px; font-weight: 500; display: flex; align-items: center; justify-content: center }

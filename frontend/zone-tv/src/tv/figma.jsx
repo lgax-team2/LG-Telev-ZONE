@@ -33,7 +33,7 @@ export function useFocusable(id) {
 export function FB({ id, x, y, w, h, kind = '', px = 18, off = false, children }) {
   const { on, props } = useFocusable(id)
   // pri = 흰 바탕, g = #352D2F, l = 연파랑(#C5D6F2), 기본 = #282828 + 흰 1px 테두리
-  const look = { pri: 'bg-white text-[#2F2F2F]', g: 'bg-[#352D2F] text-white', l: 'bg-[#C5D6F2] text-[#253043]' }[kind] || 'bg-btn text-white shadow-[inset_0_0_0_1px_#fff]'
+  const look = { pri: 'bg-white text-[#2F2F2F]', g: 'bg-[#352D2F] text-white', l: 'bg-[#C5D6F2] text-[#253043]', gs: 'bg-[#352D2F] text-white shadow-[inset_0_0_0_1px_#fff]' }[kind] || 'bg-btn text-white shadow-[inset_0_0_0_1px_#fff]'
   return (
     <div {...props} className={`absolute flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl font-semibold ${look} ${off ? 'opacity-40' : ''} ${on ? 'tv-focus' : ''}`}
       style={{ left: x, top: y, width: w, height: h, fontSize: px }}>

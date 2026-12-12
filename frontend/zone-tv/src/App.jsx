@@ -15,6 +15,7 @@ import Suggest from './screens/Suggest.jsx'
 import Point from './screens/Point.jsx'
 import Fx from './screens/Fx.jsx'
 import { Ad, S11, S12, S13 } from './screens/Premium.jsx'
+import Panel from './screens/Panel.jsx'
 import YtLayer from './tv/YtLayer.jsx'
 import { ytDead, ytStore } from './tv/yt.js'
 
@@ -31,8 +32,11 @@ export default function App({ tv }) {
       <TvFrame>
         <YtLayer video={video} />
         <Screen video={video} />
-        {st.toast && <Toast text={st.toast} />}
+        {/* 판(드로어·만들기·찾기)이 열려 있으면 안내 글은 왼쪽으로, 판 아래·위에 한 번씩 (옛 화면과 같은 겹침). 완료 화면(04.4)은 위 배지가 알림 */}
+        {st.toast && <Toast text={st.toast} left={!!st.panel} under={!!st.panel} />}
         {st.cap && st.s !== 's10' && <Caption cap={st.cap} />}
+        {st.panel && <Panel />}
+        {st.panel && st.toast && !(st.panel.kind === 'drawer' && st.panel.badge && !st.panel.touched) && <Toast text={st.toast} left />}
       </TvFrame>
     </TvContext.Provider>
   )

@@ -42,12 +42,19 @@ const RUNS = {
   'My Point → ZONE → 기능': ['home', 'back', 'say:저게 뭐야?', 'down', 'ok', 'ok', 'up', 'ok', 'back', 'back', 'back'],
   '11 → 12 → 13 (서버 없이 기본 그림)': ['home', 'goto:s11', 'right', 'left', 'ok', 'right', 'right', 'left', 'ok', 'ok', 'down', 'ok', 'goto:s11', 'right', 'ok'],
   '12 광고 보고 13': ['home', 'goto:s12', 'ok', 'wait:3600', 'down', 'back', 'goto:s12', 'back'],
+  '04 전체보기 드로어 · 삭제 · 추천': ['home', 'down', 'ok', 'right', 'right', 'ok', 'ok', 'down', 'down', 'right', 'down', 'down', 'up', 'down', 'ok', 'back', 'down', 'ok', 'back'],
+  '드로어 → 새 ZONE 만들기 → 지금 시청': ['home', 'down', 'ok', 'down', 'down', 'down', 'ok', 'down', 'ok', 'wait:1400', 'left', 'right', 'ok', 'wait:4300', 'back', 'back'],
+  '새 ZONE 만들기 말로 · 뒤로': ['home', 'say:새 ZONE 만들어 줘', 'ok', 'down', 'right', 'down', 'back', 'say:새 ZONE 만들어 줘', 'voice:동물 방송 보고 싶어', 'wait:1400', 'voice:좋아', 'down', 'back'],
+  '드로어 편집 → 07 · 만든 ZONE 다시 만들기': ['home', 'down', 'ok', 'right', 'ok', 'back', 'say:새 ZONE 만들어 줘', 'down', 'down', 'right', 'ok', 'wait:1400', 'ok', 'right', 'ok', 'back', 'back'],
+  '04 말로 찾기': ['home', 'up', 'ok', 'down', 'ok', 'back', 'up', 'ok', 'voice:동네 찾아 줘', 'ok', 'home', 'say:가요무대 찾아 줘', 'voice:닫아'],
+  '03 확인 두 번 = 드로어': ['home', 'back', 'ok2', 'right', 'down', 'ok', 'back', 'back', 'ok2', 'back', 'say:나의 ZONE 보여줘', 'home'],
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
 
 // 옛 화면의 알려진 버그: 이 순서의 이 단계는 화면 id·안내 글만 맞춤 (포커스는 옛 화면이 틀림)
 //   07 고른 뒤 확인(p7) → 옛 화면은 다시 그리지 않아 포커스가 '되돌리기'에 남음 (다음에 그릴 때 아무것도 안 고름으로 바뀜)
-const KNOWN = { '06 ZONE 방송 → 끝 → 07 더하기': [9] }
+//   새 ZONE 만들기 '살펴보고 있어요'(0.9초 뒤 저절로 넘어감) → 두 화면 그림을 찍는 사이에 한쪽이 넘어갈 수 있어 화면 id·안내 글만 맞춤
+const KNOWN = { '06 ZONE 방송 → 끝 → 07 더하기': [9], '드로어 → 새 ZONE 만들기 → 지금 시청': [9], '새 ZONE 만들기 말로 · 뒤로': [9], '드로어 편집 → 07 · 만든 ZONE 다시 만들기': [11] }
 // 전체보기(04 'all')·마이크는 옛 화면에서 flows.js 판(드로어·찾기)이 열림 → 그 판을 옮길 때 09 순서를 더함
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0 } })
@@ -83,7 +90,8 @@ for (const [name, keys] of Object.entries(RUNS)) {
       // 'voice:말' = 폰 리모컨에서 그 말을 한 셈 (TVRemote.voice)
       // 'wait:ms' = 그만큼 기다림 (저절로 넘어가는 화면)
       // 'say:말' = 음성 예시 문장 (TVRemote.say)
-      const run = b => b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
+      // 'ok2' = 확인 두 번 빠르게 (03 에서 = 나의 ZONE 드로어)
+      const run = b => b === 'ok2' ? (window.TVRemote.press('ok'), window.TVRemote.press('ok')) : b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : b.startsWith('say:') ? window.TVRemote.say(b.slice(4)) : window.TVRemote.press(b)
       // 'goto:화면' = 서버 없이는 못 가는 화면(11~13·광고)을 바로 엶 (옛 화면은 안쪽 st 를 바꾸고 다시 그림)
       if (k.startsWith('wait:')) await neu.page.waitForTimeout(+k.slice(5))
       else if (k.startsWith('goto:')) {
@@ -98,7 +106,7 @@ for (const [name, keys] of Object.entries(RUNS)) {
     const same = PORTED.includes(a.screen) && !loose ? JSON.stringify(a) === JSON.stringify(b) : a.screen === b.screen && (!loose || a.toast === b.toast)
     let px = null
     if (same && PORTED.includes(a.screen) && !loose) {
-      const A = await shot(old.page), B = await shot(neu.page), D = new PNG({ width: A.width, height: A.height })
+      const [A, B] = await Promise.all([shot(old.page), shot(neu.page)]), D = new PNG({ width: A.width, height: A.height })
       px = pixelmatch(A.data, B.data, D.data, A.width, A.height, { threshold: 0.15 }) / (A.width * A.height)
       if (px > MAX_DIFF) {
         const tag = `${name.replace(/\s+/g, '_')}-${String(i).padStart(2, '0')}`

@@ -198,7 +198,10 @@ describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
   })
 
   it('09 추천 ZONE 추가 → 06 새 ZONE, 홈 맨 앞 칸', () => {
-    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok')
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok')   // 전체보기 = 나의 ZONE 드로어
+    expect(tv.view().panel.kind).toBe('drawer')
+    later(tv, 'down', 'down', 'down', 'down'); expect(tv.state().focus).toBe('zf:sug')   // 맨 아래 '이런 ZONE도 좋아하실 것 같아요'
+    later(tv, 'ok')
     expect(tv.state()).toMatchObject({ screen: 's09', focus: 'add' })
     later(tv, 'ok')
     expect(tv.state()).toMatchObject({ screen: 's06', toast: '‘주말에 옛 동네로 떠나는 날’을 나의 ZONE에 추가했어요.' })
@@ -312,5 +315,53 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('adv'); expect(tv.state()).toMatchObject({ screen: 's11', focus: 'make' })
     press(tv, 'right', 'ok'); expect(tv.state()).toMatchObject({ screen: 's10', focus: 'adv' })
     tv.click('adv'); press(tv, 'ok'); expect(tv.state().screen).toBe('s12')
+  })
+})
+
+describe('나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 (옛 flows.js 판)', () => {
+  it('드로어: 편집·삭제 칩, 삭제는 두 번 눌러야, 뒤로 = 닫기', () => {
+    const tv = createTv({ zapi: null }); press(tv, 'home', 'down', 'ok')
+    const first = tv.state().focus
+    expect(first).toMatch(/^zf:z/)
+    press(tv, 'right'); expect(tv.state().focus).toBe(first.replace('zf:z', 'zf:e'))
+    press(tv, 'right', 'ok'); expect(tv.panel.vm().zones[0].badge).toBe('확인을 한 번 더 누르면 빼요')
+    press(tv, 'ok'); expect(tv.state().toast).toMatch(/나의 ZONE에서 뺐어요/)
+    expect(tv.panel.vm().zones.map(z => z.id)).not.toContain(first)
+    press(tv, 'back'); expect(tv.view().panel).toBe(null); expect(tv.state()).toMatchObject({ screen: 's04', focus: 'all' })
+  })
+
+  it('방송 중 확인 두 번 빠르게 = 드로어, 카드 = 그 ZONE', () => {
+    const tv = createTv({ zapi: null }); press(tv, 'home', 'back')
+    tv.key('Enter'); tv.key('Enter')
+    expect(tv.view().panel.kind).toBe('drawer'); expect(tv.view().info).toBe(false)
+    press(tv, 'ok'); expect(tv.state().screen).toBe('s06'); expect(tv.view().panel).toBe(null)
+  })
+
+  it('새 ZONE 만들기 (서버 없이): 예시 문장 → 살펴보는 중 → 미리보기 → 지금 시청하기 → 완료 → 4초 뒤 방송', async () => {
+    vi.useFakeTimers()
+    const tv = createTv({ zapi: null }); press(tv, 'home'); tv.say('새 ZONE 만들어 줘')
+    expect(tv.panel.vm()).toMatchObject({ kind: 'make', step: 1 })
+    press(tv, 'down', 'right', 'ok')   // 해외의 맛있는 음식 … 여행
+    expect(tv.panel.vm()).toMatchObject({ step: 2, heard: '해외의 맛있는 음식 구경하면서 TV 여행 떠나고 싶어.' })
+    await vi.dynamicImportSettled()   // 조합 이름표(copy.json)는 쓸 때 불러옴
+    await vi.advanceTimersByTimeAsync(1000)
+    const vm = tv.panel.vm()
+    expect(vm.step).toBe(3); expect(tv.state().focus).toBe('zf:start')
+    expect(vm.items.map(x => x.title)).toEqual(['동네 한 바퀴', '한국인의 밥상', '걸어서 세계속으로'])
+    press(tv, 'ok')
+    expect(tv.panel.vm()).toMatchObject({ kind: 'drawer', toast: '새 ZONE을 만들었어요!' })
+    expect(tv.state().toast).toMatch(/나의 ZONE에 넣었어요/)
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '동네 한 바퀴', fromZone: true })
+    vi.useRealTimers()
+  })
+
+  it('말로 찾기 (서버 없이): 예시 줄 → 찾은 방송 → 틀기', () => {
+    const tv = createTv({ zapi: null }); press(tv, 'home', 'up', 'ok')
+    expect(tv.panel.vm().results.map(r => r.id)).toEqual(['zf:q0', 'zf:q1'])
+    tv.voice('동네 찾아 줘')
+    expect(tv.panel.vm()).toMatchObject({ q: '동네', loading: false })
+    expect(tv.state().focus).toBe('zf:s0')
+    press(tv, 'ok'); expect(tv.state()).toMatchObject({ screen: 's03', program: '동네 한 바퀴', toast: '‘동네 한 바퀴’를 틀어 드릴게요.' })
   })
 })

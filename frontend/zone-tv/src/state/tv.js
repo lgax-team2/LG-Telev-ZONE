@@ -6,6 +6,7 @@ import { CHANGE, DAY, LIST, NEWZONE, PG, SIDE_ZONE, THEME_OF, ZN, ZONES } from '
 import { curVideo as pickVideo, dvNext, setVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
 import { makeFx } from './fx.js'
+import { dropMade, makePanel } from './panel.js'
 
 export const ONB_COLS = 4
 export const ONB_ROWS = 2
@@ -21,7 +22,7 @@ const fresh = () => ({
   prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,
   auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null, mp: null, saved: false, other: null,
-  pass: { free: 0, sub: false }, gate: null, prem: null, ad: 0, saved13: false, buddy: null,
+  pass: { free: 0, sub: false }, gate: null, panel: null, prem: null, ad: 0, saved13: false, buddy: null,
 })
 
 // 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
@@ -109,6 +110,7 @@ const BACK = { s02: 's01b', s03: 's04', s04: 's03', s05: 's04', s06: 's04', s07:
 const SETUP = s => ['s00', 's01', 's01b', 's02'].includes(s)
 
 export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zapi = zapiFrom(), fetchJson = jfetch } = {}) {
+  dropMade()   // 지난번에 말로 만든 ZONE 은 지움 (옛 ready)
   let st = fresh()
   let api = ''
   const listeners = new Set()
@@ -131,7 +133,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
 
   let infoWas = '', infoT = 0, okAt = 0, okS = ''
-  const grid = () => gridOf(st, bygen, zapi, fx)
+  const grid = () => (st.panel ? panel.panelGrid(st.panel) : gridOf(st, bygen, zapi, fx))
   const zf = makeZf(zapi, fetchJson)
   const foc = () => focusId(grid(), st.f)
   let said = 0
@@ -139,6 +141,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
   const fx = makeFx({ st: () => st, zf, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { api = t }, grid: () => grid(),
     buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), pay: () => ({ ...st.pass, gate: st.gate ? st.gate.label : null }) })
+  // 나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 판 (옛 flows.js)
+  const engReq = () => ({ genres: (st.genres.length ? st.genres : [0]).map(i => GEN[i][0]), series: st.picked.map(t => series[t]).filter(Boolean), show: [...new Set(st.pinned)].map(i => ZONES[i].key),
+    clock: (d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)(new Date()) })
+  const panel = makePanel({ st: () => st, setTimer: (f, ms) => setTimer(f, ms), clearTimer: t => clearTimer(t), zapi, fetchJson, emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), say: t => say(t), api: t => { api = t },
+    grid: () => grid(), setup: () => SETUP(st.s), reply: d => reply(d), engReq, openZone: k => openZone(k),
+    zonePlay: zi => { st.zone = null; st.zi = zi; play(zoneOf(st).items[0][0], true) } })
 
   // 안내 글은 새 글이 뜨고 5초 뒤 저절로 지움. '…' 로 끝나는 진행 중 글은 그대로 (옛 toastArm)
   function toastArm() {
@@ -163,6 +171,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     infoT = setTimer(() => { if (infoOn()) { st.info = false; st.f = -1; emit() } }, st.f < 0 ? INFO_IDLE : INFO_IDLE_FOC)
   }
   function emit() {
+    panel.sync(SETUP(st.s))   // 다른 화면으로 넘어갔으면 판을 닫고, 판 포커스를 맞춤
     const infoNow = infoOn() ? st.prog || ' ' : ''
     if (infoNow && infoNow !== infoWas) { st.f = -1; infoArm() }   // 띠가 막 떴을 때(방송이 바뀌어 새로 떴을 때도)는 아무 버튼도 안 골라져 있음
     infoWas = infoNow
@@ -397,6 +406,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     ['지금 뭐 해?', () => { if (SETUP(st.s)) return; say(`지금은 ‘${st.prog}’ 방송이에요.`) }],
     ['자막 켜줘', () => { capHook(true); say('자막을 켰어요. (자막이 있는 영상만)') }],
     ['자막 꺼줘', () => { capHook(false); say('자막을 껐어요.') }],
+    // 판 여는 말 (옛 flows.js 가 예시 줄에 더한 문장)
+    ['나의 ZONE 보여줘', () => panel.openDrawer()],
+    ['새 ZONE 만들어 줘', () => panel.openMake(null, false)],
+    ['가요무대 찾아 줘', () => panel.openSearch('가요무대', true)],
   ]
   let capHook = () => {}
   // 말 하나 (예시 문장 그대로). 그 동작이 아무 말도 안 했으면 reply 를 안내로
@@ -410,7 +423,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function onbClear() { st.q = null; st.pTop = 0; onbTok++; st.f = grid()[0].length }
 
   function act(id) {
+    if (st.panel) { panel.act(id); return }
     const s = st.s; st.toast = ''
+    if (s === 's04' && id === 'all') { panel.openDrawer(); return }   // 홈 '전체보기' = 나의 ZONE 드로어
+    if (s === 's04' && id === 'nmic') { panel.openSearch(); return }   // 홈 마이크 = 말로 찾기
     if (s === 's10' && id === 'adv' && premOpen()) return
     if (st.gate && s === 's12') { gateAct(id); return }
     if (st.prem && ['s11', 's12', 's13'].includes(s) && premAct(s, id)) return
@@ -521,8 +537,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
 
   function home() {
+    panel.closePanel(); st.prem = null
     if (st.s === 'ad') return
-    const skipped = SETUP(st.s); st.toast = ''; st.prem = null
+    const skipped = SETUP(st.s); st.toast = ''
     if (skipped) { if (!st.genres.length) st.genres = [0]; st.hist = [] }
     homeFocus()
     if (skipped) say('처음 설정은 건너뛰었어요. 새로 고치면 다시 정할 수 있어요.')
@@ -532,9 +549,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // k = 키보드 이름 (ArrowUp … Enter · Escape · Home)
   function key(k) {
     if (!['Escape', 'Home', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return false
-    if (k === 'Enter') {   // 방송 중 확인 두 번 빠르게(0.3초 안) = 이 방송의 ZONE 사이드 드로어 (드로어는 아직 안 옮김 → 정보 띠만)
+    if (st.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
+    if (k === 'Enter') {   // 방송 중 확인 두 번 빠르게(0.3초 안) = 나의 ZONE 사이드 드로어
       const now = Date.now(), quick = now - okAt < OK2 && okS === 's03'; okAt = quick ? 0 : now; okS = st.s
-      if (quick && st.s !== 's03') { emit(); return true }
+      if (quick) {
+        if (st.s === 's03') { st.info = false; panel.openDrawer(); api = '방송 중 ZONE 사이드 드로어 (확인 두 번) = 피그마 04 · 목록 = GET /api/zones/{senior_id}' }
+        emit(); return true
+      }
     }
     if (k === 'Escape') back()
     else if (k === 'Home') home()
@@ -590,6 +611,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 폰 리모컨에서 말한 글자. 지금은 01-2 찾기만 (나머지 음성 명령은 음성 화면을 옮길 때)
   function voice(text) {
     text = String(text || '').trim(); if (!text) return false
+    if (st.panel && panel.voice(text)) { emit(); return true }
     if (st.s === 's01b') { onbVoice(text); return true }
     return false
   }
@@ -619,7 +641,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   return {
     key, voice, wheel, onbFind, endShow, say: sayText, VOICE: VOICE.map(v => v[0]),
-    fx,
+    fx, panel,
     // 확인용: 화면 바로 열기 (옛 화면 비교 도구가 서버 없이 못 가는 화면 11~13·광고를 볼 때)
     goto(s) { st.s = s; st.f = 0; if (s === 'ad') st.ad = 3; emit() },
     setBuddy(fn) { buddyPost = fn }, setCaptionHook(fn) { capHook = fn },
@@ -628,7 +650,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     toast(t) { st.toast = t; emit() },
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) st.f = i; act(id); emit() },
-    reset() { st = fresh(); api = ''; emit() },
+    reset() { dropMade(); st = fresh(); api = ''; emit() },
     onReply(fn) { replyOut = fn },
     state,
     view: () => st,
