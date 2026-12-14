@@ -67,6 +67,9 @@ const SERVER_RUNS = {
 // 옛 화면의 알려진 버그: 이 순서의 이 단계는 화면 id·안내 글만 맞춤 (포커스는 옛 화면이 틀림)
 //   07 고른 뒤 확인(p7) → 옛 화면은 다시 그리지 않아 포커스가 '되돌리기'에 남음 (다음에 그릴 때 아무것도 안 고름으로 바뀜)
 //   새 ZONE 만들기 '살펴보고 있어요'(0.9초 뒤 저절로 넘어감) → 두 화면 그림을 찍는 사이에 한쪽이 넘어갈 수 있어 화면 id·안내 글만 맞춤
+// 피그마 새 화면 (12/14): 07.1 저장한 정보(sv)는 옛 화면에 없고, 13 여행 결과는 07.3 새 틀(버튼 가로·여행 상품 보기)
+//   → 새 화면이 그 화면으로 가면 그 순서는 거기서 비교 끝 (그 화면 동작은 단위 테스트가 봄)
+const NEW_ONLY = ['sv', 's13']
 const KNOWN = { '06 ZONE 방송 → 끝 → 07 더하기': [9], '드로어 → 새 ZONE 만들기 → 지금 시청': [9], '새 ZONE 만들기 말로 · 뒤로': [9], '드로어 편집 → 07 · 만든 ZONE 다시 만들기': [11] }
 // 전체보기(04 'all')·마이크는 옛 화면에서 flows.js 판(드로어·찾기)이 열림 → 그 판을 옮길 때 09 순서를 더함
 
@@ -117,6 +120,7 @@ for (const [name, keys] of Object.entries(SERVER ? SERVER_RUNS : RUNS).filter(([
       else { await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(/^(voice|say):/.test(k) ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
     }
     const a = await stateOf(old.page), b = await stateOf(neu.page)
+    if (NEW_ONLY.includes(b.screen)) { report.push(`· [${name}] ${k} → 새 ${b.screen} (피그마 새 화면, 옛 화면 없음) · 여기서 비교 끝`); break }
     // 안 옮긴 화면은 화면 id 만 맞춤 (포커스·안내는 옮길 때 맞춤)
     const loose = (KNOWN[name] || []).includes(i)
     const same = PORTED.includes(a.screen) && !loose ? JSON.stringify(a) === JSON.stringify(b) : a.screen === b.screen && (!loose || a.toast === b.toast)
