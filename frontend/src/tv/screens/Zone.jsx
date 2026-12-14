@@ -1,5 +1,6 @@
 import { CHANGE } from '../data/demo.js'
 import { pic } from '../data/pics.js'
+import { ALBUM } from '../state/fx.js'
 import { FX_NAME, pgOf, zmore, zoneOf } from '../state/tv.js'
 import { useTv } from '../ui/context.js'
 import { Dotted, FB, FigHead, FT, Pill, VBar } from '../ui/figma.jsx'
@@ -11,12 +12,15 @@ import { FBox } from './Schedule.jsx'
 export default function Zone() {
   const { st } = useTv()
   const z = zoneOf(st), ch = st.zone !== 'new' && st.applied[st.zi], isNew = st.zone === 'new', nm = zname(z)
+  // 12/14: 가족이 보낸 동물 사진은 앨범에서 끝나지 않게 → 동물 ZONE 큰 화면 그림으로 (가장 최근 사진)
+  const family = !isNew && z.key && z.key.split('+')[0] === 'animal' && ALBUM[0]
   return (
     <>
       <div className="absolute inset-0" style={{ background: 'linear-gradient(150.6deg,#0B1120,#111827)' }} />
       <FigHead />
       <div className="absolute left-20 top-[133px] h-[397px] w-[1759px] overflow-hidden rounded-[40px] bg-black">
-        <div className="absolute inset-y-0 left-[640px] right-0 bg-cover bg-center" style={{ backgroundImage: `url('${pic(z.hero || z.img)}')` }} />
+        <div className="absolute inset-y-0 left-[640px] right-0 bg-cover bg-center" style={{ backgroundImage: `url('${family ? String(family.src).replace(/'/g, '%27') : pic(z.hero || z.img)}')` }} />
+        {family && <div className="absolute bottom-6 right-8 rounded-full bg-black/60 px-5 py-2 text-[24px] font-semibold text-white">{`우리 집 식구 · ${family.from}이 보낸 사진`}</div>}
         <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#000 0,#000 36%,rgba(0,0,0,.55) 52%,rgba(0,0,0,0) 72%)' }} />
       </div>
       <Pill x={160} y={175} w={isNew ? 128 : 104}>{isNew ? 'AI 추천 ZONE' : '나의 ZONE'}</Pill>

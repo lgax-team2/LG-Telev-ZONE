@@ -76,6 +76,14 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s06')
   })
 
+  it('폰으로 말하는 동안 TV 아래 자막 바에 들리는 대로 (손 떼면 알아들은 말)', async () => {
+    setup()
+    act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소' } }) })
+    expect(screen.getByText('듣고 있어요…')).toBeTruthy(); expect(screen.getByText('저 장소')).toBeTruthy()
+    act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소 어디야', done: true } }) })
+    expect(screen.getByText('알아들은 말')).toBeTruthy(); expect(screen.getByText('저 장소 어디야')).toBeTruthy()
+  })
+
   it('11 → 12 → 13: 결제 없이 넘어가고 방송으로', () => {
     setup()
     act(() => { window.TVRemote.press('home') }); act(() => { window.TVRemote.goto('s11') })

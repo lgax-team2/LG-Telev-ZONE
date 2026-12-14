@@ -193,7 +193,7 @@ export function makeFx(c) {
   }
   async function fxAnimals() {
     const r = await c.zf('animals' + fxAt()), airs = r.groups.flatMap(g => g.airings.slice(0, 1).map(a => ({ a, g }))).sort((x, y) => new Date(x.a.start) - new Date(y.a.start)).slice(0, 3)
-    const v = { kind: 'album', key: 'animal', r, photos: ALBUM.slice(0, 3), total: ALBUM.length, acts: [],
+    const v = { kind: 'album', key: 'animal', r, photos: ALBUM.slice(0, 6), total: ALBUM.length, acts: [],
       why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 LG 버디로 사진을 보내면 여기에 모여요',
       note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` }
     airs.forEach(({ a }) => v.acts.push([`${onAir(a) ? '지금' : ampm(a.start)} ‘${String(a.title).replace(/^(\[[^\]]*\]\s*)+/, '').slice(0, 9)}’ 보기`, () => fxWatch(a)]))
@@ -238,7 +238,8 @@ export function makeFx(c) {
       return { pic: x.pic, name: x.p.name, sub: [x.p.region, x.p.kind].filter(Boolean).join(' · ') || x.p.note || '', side: [cul ? '문화 탐방 수첩' : '가고 싶은 곳 지도', cul ? '방송 속 유적·전시' : '방송 속 그곳'],
         btns: [...paid, ...v.cards.slice(0, 2).map((y, i) => ({ id: 'c' + i, label: y.saved ? (cul ? `✓ ‘${y.p.name}’ 수첩에 담음` : `♥ ‘${y.p.name}’ 담았어요`) : `‘${y.p.name}’ ${cul ? '수첩에 담기' : '가고 싶은 곳에 담기'}`, icon: 'heart' })).slice(0, paid.length ? 1 : 2), ...lg, ...share, ...free], other }
     }
-    if (v.kind === 'album' && v.photos.length) { const a = v.photos[0]; return { pic: { src: a.src }, name: a.note || '우리 집 식구', sub: `${a.from}이 보낸 사진${v.total > 1 ? ` · 앨범 ${v.total}장` : ''}`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...paid, ...lg, ...share, ...free], other } }
+    // 12/14 사용자: 사진 한 장 크게 말고 사진첩처럼 → 왼쪽에 받은 사진 격자(최대 6장)
+    if (v.kind === 'album' && v.photos.length) { const a = v.photos[0]; return { gallery: v.photos.slice(0, 6), name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...paid, ...lg, ...share, ...free], other } }
     return null
   }
   function fxGrid(s) {

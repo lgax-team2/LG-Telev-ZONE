@@ -168,10 +168,19 @@ export default function App() {
       setTalking(true)
       setHeard('')
       setAnswer('')
-      mic.current = listen(sendVoice, (why) => {
-        setTalking(false)
-        setAnswer(why)
-      })
+      conn.current?.hearing('')
+      mic.current = listen(
+        sendVoice,
+        (why) => {
+          setTalking(false)
+          setAnswer(why)
+          conn.current?.hearing('', true)
+        },
+        (t) => {
+          setHeard(t)
+          conn.current?.hearing(t) // 12/14 사용자: 말하는 동안 TV 화면 아래 자막처럼 실시간으로
+        },
+      )
     },
     onPointerUp: stopTalk,
     onPointerCancel: stopTalk,

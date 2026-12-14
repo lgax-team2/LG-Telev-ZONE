@@ -119,7 +119,9 @@ export function engSync(st) {
   for (const d of ['deeper', 'wider']) {
     const t = e && e[d]
     CHANGE[d] = !e ? clone(ENG_CHANGE0[d]) : t
-      ? { label: ENG_CHANGE0[d].label, why: t.why, items: t.items.slice(0, 3).map((x, i) => [engShort(x.title), x.changed ? '새롭게 추가' : '그대로 유지', engWhen(x, i)]) }
+      ? { label: ENG_CHANGE0[d].label, why: t.why, items: t.items.slice(0, 3).map((x, i) => [engShort(x.title), x.changed ? '새롭게 추가' : '그대로 유지', engWhen(x, i)]),
+        // 반영한 뒤 ZONE 편성 전체 (07·08 화면은 3칸만, 방송 아래 띠·편성은 다 씀 — 12/14 사용자: 넓히기 뒤 2칸만 보임)
+        all: t.items.filter(x => x.source !== 'ad').map((x, i) => [engShort(x.title), x.changed ? '새롭게 추가' : '그대로 유지', engWhen(x, i)]) }
       : { label: ENG_CHANGE0[d].label, why: '오늘은 더 넣을 방송이 없어 지금 편성 그대로예요.', items: z.items.map(([n, w]) => [n, '그대로 유지', w]) }
   }
   const m = ENG.plan.mixes.find(x => x.key === NEWZONE.key)
@@ -130,6 +132,7 @@ export function engSync(st) {
     const t = e && e[d], c = CHANGE[d]; if (!c) continue
     if (t && t.pick) { const n = engShort(t.pick.title); c.items = [[n, '새롭게 추가', engWhen(t.pick, 0)], ...c.items.filter(x => x[0] !== n).map(x => [x[0], '그대로 유지', x[2]])].slice(0, 3) }
     else if (e) { c.items = c.items.map(x => [x[0], '그대로 유지', x[2]]).sort((a, b) => ((I[a[0]] || {}).source === 'youtube') - ((I[b[0]] || {}).source === 'youtube')); if (t) c.why = '오늘은 이 취향으로 더 넣을 방송이 없어 지금 편성 그대로예요.' }
+    if (c.all && c.items[0]) c.all = [c.items[0], ...c.all.filter(x => x[0] !== c.items[0][0])]   // 07 에서 고른 다음 방송이 맨 앞
   }
   const dp = CHANGE.deeper && CHANGE.deeper.items[0], wd = CHANGE.wider && CHANGE.wider.items
   if (dp && wd && wd[0] && wd[0][0] === dp[0]) { const k = wd.findIndex(x => x[0] !== dp[0]); if (k > 0) wd.unshift(...wd.splice(k, 1)) }

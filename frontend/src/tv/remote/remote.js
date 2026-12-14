@@ -49,7 +49,8 @@ export function installRemote(tv, win = window) {
   // 다른 창 · 중계에서 온 것 (옛 fromOutside). id 가 오면 {tvHeard: id} 로 받았다고 알림
   const onMessage = m => {
     if (!m || typeof m !== 'object') return
-    if (m.type === 'voice.text' && m.data) return void tv.voice(m.data.text, m.data.alts || [])
+    if (m.type === 'voice.partial' && m.data) return void tv.hearing(String(m.data.text || ''), !!m.data.done)   // 폰에서 말하는 중 → TV 아래 자막 바
+    if (m.type === 'voice.text' && m.data) { tv.hearing(String(m.data.text || ''), true); return void tv.voice(m.data.text, m.data.alts || []) }
     const reply = (m.tvVoice && m.tvVoice.say) || m.speak || m.tvSpeak || ''
     if (m.tvRemote) remote.press(m.tvRemote)
     if (m.tvChannel) remote.channel(m.tvChannel)

@@ -41,7 +41,11 @@ export function cannotListen(): string | null {
 /** 듣기 시작. 손을 떼면 stop() → 그때까지 들은 말을 onText(첫 후보, 다른 후보들), 아무것도 못 들었으면 onFail(까닭).
  *  12/10 사용자: 꾹 누르고 말하는데 혼자 풀림 → 폰 크롬 받아쓰기는 잠깐 쉬면 저절로 끝나서, 누르고 있는 동안은 다시 켜서 이어 듣고
  *  들은 조각을 모아 둠. 손을 뗄 때만 TV 로 보냄 (잠깐 멈췄다 말해도 됨). */
-export function listen(onText: (text: string, alts: string[]) => void, onFail: (why: string) => void) {
+export function listen(
+  onText: (text: string, alts: string[]) => void,
+  onFail: (why: string) => void,
+  onPartial?: (text: string) => void, // 말하는 동안 들린 데까지 (TV 실시간 자막)
+) {
   const R = recClass()
   if (!R) {
     onFail(cannotListen() ?? '')
@@ -95,6 +99,7 @@ export function listen(onText: (text: string, alts: string[]) => void, onFail: (
       }
       cur = t.trim()
       curAlts = a
+      onPartial?.([...said, cur].join(' ').replace(/\s+/g, ' ').trim())
     }
     x.onerror = (e) => {
       if (e.error === 'aborted' || e.error === 'no-speech') return // 쉬는 동안 끝난 것 → onend 에서 다시 켬

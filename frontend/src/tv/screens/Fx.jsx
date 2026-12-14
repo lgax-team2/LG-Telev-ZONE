@@ -406,14 +406,29 @@ function HeroLink({ id, x, y, children }) {
   const { on, props } = useFocusable(id)
   return <div {...props} className={`el f${on ? ' on' : ''}`} style={{ left: x, top: y, width: 220, height: 60, borderRadius: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 27, fontWeight: 600, color: on ? '#fff' : '#C9CCD2', cursor: 'pointer', outline: 'none', ...(on ? { background: '#3A3B3E', boxShadow: 'inset 0 0 0 3px #E9D3A2' } : {}) }}>{children}</div>
 }
+// 우리 집 동물 앨범: 받은 사진을 사진첩처럼 (1장 = 크게, 2장 = 나란히, 3~4장 = 2×2, 5~6장 = 3×2). 사진 아래 보낸 사람·날짜
+function Gallery({ photos }) {
+  const n = photos.length, cols = n <= 2 ? n : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols)
+  const X0 = 96, Y0 = 290, W = 1040, H = 540, gap = 24, w = (W - gap * (cols - 1)) / cols, h = (H - gap * (rows - 1)) / rows, cap = rows > 1 ? 40 : 48
+  return photos.map((a, i) => {
+    const x = X0 + (i % cols) * (w + gap), y = Y0 + Math.floor(i / cols) * (h + gap), d = new Date(a.at)
+    return (
+      <div key={i} className="el" style={{ left: x, top: y, width: w, height: h, background: '#F4F1EA', borderRadius: 14, padding: 12, boxSizing: 'border-box', boxShadow: '0 10px 30px rgba(0,0,0,.45)', transform: `rotate(${n > 1 ? (i % 2 ? 0.8 : -0.8) : 0}deg)` }}>
+        <div style={{ width: '100%', height: h - 24 - cap, borderRadius: 8, backgroundImage: `url('${String(a.src).replace(/'/g, '%27')}')`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+        <div style={{ height: cap, display: 'flex', alignItems: 'center', fontSize: 24, fontWeight: 600, color: '#3A3A3A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{`${a.note ? a.note + ' · ' : ''}${a.from} · ${d.getMonth() + 1}월 ${d.getDate()}일`}</div>
+      </div>
+    )
+  })
+}
 function Hero({ v, x, t }) {
   const bw = 637, bx = 1197, btns = x.btns.slice(0, 4), bh = 104, gap = 22, y0 = 382
   const ly = y0 + btns.length * (bh + gap) + 30, links = [...(x.other ? [[x.other.id, '다른 방송 보기 ›']] : []), ['close', '↶ 닫기']]
   return (
     <>
-      <div className="img" style={{ left: 0, top: 0, width: 1920, height: 1080, borderRadius: 0, backgroundImage: `url('${String((x.pic && x.pic.src) || '').replace(/'/g, '%27')}')`, backgroundPosition: '30% center' }} />
-      <div className="shade" style={{ background: 'linear-gradient(90deg,rgba(8,9,11,.15) 0%,rgba(8,9,11,.35) 42%,rgba(8,9,11,.93) 60%,#08090B 74%)' }} />
-      <div className="shade" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,.85) 0%,rgba(8,9,11,0) 30%,rgba(8,9,11,0) 66%,rgba(8,9,11,.88) 100%)' }} />
+      {x.gallery ? <><div className="shade" style={{ background: '#101114' }} /><Gallery photos={x.gallery} /></> : <>
+        <div className="img" style={{ left: 0, top: 0, width: 1920, height: 1080, borderRadius: 0, backgroundImage: `url('${String((x.pic && x.pic.src) || '').replace(/'/g, '%27')}')`, backgroundPosition: '30% center' }} />
+        <div className="shade" style={{ background: 'linear-gradient(90deg,rgba(8,9,11,.15) 0%,rgba(8,9,11,.35) 42%,rgba(8,9,11,.93) 60%,#08090B 74%)' }} />
+        <div className="shade" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,.85) 0%,rgba(8,9,11,0) 30%,rgba(8,9,11,0) 66%,rgba(8,9,11,.88) 100%)' }} /></>}
       <FigHead />
       <FT x={96} base={182} px={48} w={700}>{t.name}</FT>
       {v.why && <><div className="el" style={{ left: 96, top: 212, height: 42, padding: '0 18px', borderRadius: 21, background: '#F3D9A4', color: '#3A2A0C', fontSize: 24, fontWeight: 700, lineHeight: '42px' }}>내 취향</div><FE x={220} base={243} wd={1000} px={28} color="#EBCB8B" w={500}>{v.why}</FE></>}

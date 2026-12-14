@@ -117,6 +117,12 @@ export function connect(
       ws.send(envelope('voice.text', { text, alts }))
       return true
     },
+    /** 말하는 중 들린 데까지(중간 결과) → TV 아래 자막 바. done = 손 뗌(자막 바는 대답이 올 때까지 남음) */
+    hearing(text: string, done = false): boolean {
+      if (ws?.readyState !== WebSocket.OPEN) return false
+      ws.send(envelope('voice.partial', { text, done }))
+      return true
+    },
     /** 줄인 사진(data URL) → TV 의 '우리 집 동물 앨범' */
     photo(src: string, note = ''): boolean {
       if (ws?.readyState !== WebSocket.OPEN) return false

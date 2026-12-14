@@ -30,7 +30,7 @@ const fresh = () => ({
 export function zoneOf(st) {
   const z = st.zone === 'new' ? NEWZONE : ZONES[st.zi]
   const ch = st.zone !== 'new' && st.applied[st.zi]
-  return ch ? { ...z, items: CHANGE[ch].items.map(([t, tag, w], i) => [t, w || ['지금 방송 · 10:00', '다음 방송 · 11:00', '이어서 · 12:00'][i], tag === '새롭게 추가']) } : z
+  return ch ? { ...z, items: (CHANGE[ch].all || CHANGE[ch].items).map(([t, tag, w], i) => [t, w || ['지금 방송 · 10:00', '다음 방송 · 11:00', '이어서 · 12:00'][i], tag === '새롭게 추가']) } : z
 }
 // 오늘 취향 더하기·넓히기를 반영한 ZONE 을 보고 있으면 (정보 띠에 바뀐 칸 + 되돌리기)
 export const changed = st => !!(st.fromZone && st.zone !== 'new' && st.applied[st.zi])
@@ -250,7 +250,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   const openFx = (...a) => fx.openFx(...a)
   // ── My Point(10) "저게 뭐야?": 첫 대답 = 무슨 방송인지, 그다음 방송 속 곳·음식 (출처 있는 회차 정보만, 없으면 없다고) ──
-  let mpAskQ = '', mpLookQ = '', mpLookShot = ''
+  let mpAskQ = '', mpLookQ = '', mpLookShot = '', hearT = 0
   const MP_WANT = ['food', 'travel', 'culture']
   // 서버 편성표에 없는 칸(LG 채널·유튜브·예시 방송): 화면에 이미 보이는 정보(어디서 하는지·전체 제목)만으로 한 줄
   const mpLocal = t => { const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() : '') || t, where = ((PG[t] || {}).sub || '').split(' · ')[0]; return `지금 보시는 건 ${where ? where + ' ' : ''}‘${n}’${ida(n)}.` }
@@ -463,7 +463,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }],
     ['이 방송 빼줘', () => { if (SETUP(st.s)) return; say(`‘${st.prog}’${eul(st.prog)} 오늘 편성에서 뺐어요.`) }],
     ['이 레시피 정리해줘', () => { if (SETUP(st.s)) return; recipeNow() }],
-    ['저게 뭐야?', () => { if (SETUP(st.s)) return; go('s10'); st.mp.q = st.mp.ask || '저게 뭐야?'; st.mp.voice = true; api = "POST /api/zones/{senior_id}/voice {text:'저게 뭐야?'} → where → My Point(10)" }],
+    ['저게 뭐야?', () => { if (SETUP(st.s)) return; go('s10'); st.mp.q = st.mp.q || st.mp.ask || '저게 뭐야?'; st.mp.voice = true; api = "POST /api/zones/{senior_id}/voice {text:'저게 뭐야?'} → where → My Point(10)" }],
     ['담아 줘', () => voiceKeep(false)],
     ['내 폰으로 보내 줘', () => voiceKeep(true)],
     ['뭐라고 말하면 돼?', () => say('이렇게 말씀해 보세요. “요리 틀어줘”, “저게 뭐야?”, “소리 키워줘”.')],
@@ -832,6 +832,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     zapiOn: !!zapi,
     video: () => (st.s === 's03' || st.s === 's10' ? pickVideo(st.prog, curTheme(st)) : null),
     toast(t) { st.toast = t; emit() },
+    // 12/14 사용자: 폰으로 말하는 동안 TV 아래 자막 바에 들리는 대로 실시간 (done = 손 뗌 → 4초 뒤 사라짐)
+    hearing(text, done) { clearTimer(hearT); st.hear = text || !done ? { text, done } : null; if (done) hearT = setTimer(() => { st.hear = null; emit() }, 4000); emit() },
     refresh() { emit() },   // 바깥에서 그림이 바뀌었을 때 (유튜브 큰 썸네일 등)
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) st.f = i; act(id); emit() },
