@@ -27,7 +27,7 @@
 `AGENTS.md` 와 다른 점(사용자 결정이 우선): 합칠 땐 squash 대신 merge commit / 글자 최소 28px 대신 피그마 크기 그대로 / 브랜치 이름은 `영역/내용` 대신 아무 이름 가능.
 
 **건드리지 말 것:** 팀 엔진(`backend/app/engine/`, `backend/app/engine_v2/` = 팀원 엔진, 읽기만), 팀원 폴더(`backend/app/data·voice·devices·chat·memory·llm`, `frontend/src/`), `settings.py`, `main.py`, `AGENTS.md`, 루트 `README.md`, `.github/`. `contracts/*.json`·`frontend/src/shared/api/*.ts` 는 손으로 고치지 말고 `pnpm gen`.
-**우리 영역:** `backend/app/zone/`(ZONE 층, 팀 엔진을 읽기만 함), `backend/tests/test_zone_*`, `frontend/preview/zone-flow/`(TV 확인 화면), `frontend/preview/phone/`(폰 리모컨 빌드본), `remote-controller/`. 명세 7절 외부 자료 출처 표는 자료 추가 시 기록.
+**우리 영역:** `backend/app/zone/`(ZONE 층, 팀 엔진을 읽기만 함), `backend/tests/test_zone_*`, `frontend/zone-tv/`(TV 화면 React 판), `frontend/legacy/zone-flow/`(옛 TV 확인 화면, 12/14 부터 비상용), `frontend/preview/zone-flow/`(시험 화면·영상 목록), `frontend/preview/phone/`(폰 리모컨 빌드본), `remote-controller/`. 명세 7절 외부 자료 출처 표는 자료 추가 시 기록.
 
 ## 3. 폴더 구조 (우리가 만지는 곳)
 
@@ -40,9 +40,9 @@
 | `backend/app/zone/features.py` · `features_api.py` | ZONE 기능(My Point `features/point`, 요리법, 나들이 `outing`, 공연, 앨범 등) |
 | `backend/app/zone/voice.py` · `smalltalk.py` · `stt.py` | 음성 뜻 파악(규칙 우선, 못 읽으면 Haiku), 일반 질문 |
 | `backend/app/zone/relay.py` | 폰 리모컨 ↔ TV 중계 WebSocket `/api/zones/relay?room=&role=` |
-| `frontend/preview/zone-flow/index.html` | **모양**(피그마 그대로). 끝에 `window.ZF_SKIN = {drawer, make, search, premium, s11, s13}` 그림 함수 |
-| `frontend/preview/zone-flow/flows.js` | **동작**(드로어·말로 만들기·찾기·AI 맞춤 서비스). `index.html` 맨 끝 `window.ZF.install((__code,__v)=>eval(__code))` 한 줄로 안쪽 이름을 읽어 함수를 감쌈 |
-| `frontend/preview/zone-flow/README.md` | `TVRemote` 입력·`state()`·화면별 키 설명 |
+| `frontend/legacy/zone-flow/index.html` (옛 화면) | **모양**(피그마 그대로). 끝에 `window.ZF_SKIN = {drawer, make, search, premium, s11, s13}` 그림 함수 |
+| `frontend/legacy/zone-flow/flows.js` (옛 화면) | **동작**(드로어·말로 만들기·찾기·AI 맞춤 서비스). `index.html` 맨 끝 `window.ZF.install((__code,__v)=>eval(__code))` 한 줄로 안쪽 이름을 읽어 함수를 감쌈 |
+| `frontend/legacy/zone-flow/README.md` | `TVRemote` 입력·`state()`·화면별 키 설명 |
 | `remote-controller/` | 폰 리모컨 소스. 고치면 `pnpm remote:pages` 로 빌드해 `frontend/preview/phone/` 도 같이 커밋 |
 
 **ZF.install 규칙:** flows.js 가 감싸는 이름(`GRID·render·key·act·home·voiceText·ready·engApply·setupDone·mpLoad·mpAnswer·fxFood·fxRecipe·fxPlaces·fxHobby`)은 index.html 에서 **`function` 선언으로 남아야** 함(화살표·const 로 바꾸면 깨짐). `ZF.install` 줄은 항상 블록 **맨 마지막**. 모양 = index.html, 동작 = flows.js 로 나눠 고친다.
@@ -75,7 +75,7 @@
 
 ## 7. 진행 중이던 일 (우선순위 순, 12/11 12:35 KST)
 
-1~4번(제목과 같은 영상·다음 영상·ZONE 주제 거르기·실제 시각)과 6번(ZONE 기능 화면)은 PR 80·82 로 끝남. 규칙은 프로젝트 메모 `video-match-1211`·`paid-features-1211`, 화면 쪽 `frontend/preview/zone-flow/README.md`.
+1~4번(제목과 같은 영상·다음 영상·ZONE 주제 거르기·실제 시각)과 6번(ZONE 기능 화면)은 PR 80·82 로 끝남. 규칙은 프로젝트 메모 `video-match-1211`·`paid-features-1211`, 화면 쪽 `frontend/legacy/zone-flow/README.md`.
 
 | # | 할 일 | 메모 |
 | --- | --- | --- |
@@ -106,7 +106,7 @@
 보고는 한국어로, 반말로 짧게 표 위주로 해. (모델: 쓸 수 있는 가장 좋은 Codex 모델, 생각 난이도 high)
 
 저장소: github.com/CoSunny-713/LG-Tune (개인 fork). 기준 브랜치 jinhyeok-2.
-먼저 읽어: AGENTS.md, backend/HANDOFF_CODEX.md(이 인계 문서), docs/명세.md, frontend/preview/zone-flow/README.md.
+먼저 읽어: AGENTS.md, backend/HANDOFF_CODEX.md(이 인계 문서), docs/명세.md, frontend/zone-tv/README.md, frontend/legacy/zone-flow/README.md.
 
 절대 규칙
 - main 에 push·merge 금지. 팀 저장소 lgax-team2/LG-Telev-ZONE 은 건드리지 마(사용자가 직접 올림).

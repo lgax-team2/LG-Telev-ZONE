@@ -1,12 +1,15 @@
-import { cpSync, createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// 사진은 옛 확인 화면과 같은 파일을 씀 (preview/zone-flow/img, tools/extract_images.py 가 만든 webp) → 두 벌로 두지 않음.
-// 개발 서버: /img/* 와 /legacy/* (옛 확인 화면, 나란히 비교용 compare.html) 를 그 폴더에서 바로 내줌. 빌드: img/ 만 dist 로 복사.
-const LEGACY = resolve(import.meta.dirname, '../preview/zone-flow')
+// 사진은 public/img (빌드하면 dist/img). 옛 확인 화면(../legacy/zone-flow)도 같은 사진을 씀 → 두 벌로 두지 않음.
+// 개발 서버: /legacy/* = 옛 확인 화면 (나란히 비교 compare.html · pnpm parity). 옛 화면이 부르는 img/ 는 public/img,
+// demo-videos.js(시연용 대체 영상 목록, 백엔드가 만듦)는 ../preview/zone-flow 에서 내줌.
+const LEGACY = resolve(import.meta.dirname, '../legacy/zone-flow')
+const IMG = resolve(import.meta.dirname, 'public/img')
+const VIDEOS = resolve(import.meta.dirname, '../preview/zone-flow')
 const TYPES = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.md': 'text/plain; charset=utf-8' }
 
 function legacyFiles() {
@@ -18,14 +21,12 @@ function legacyFiles() {
     res.setHeader('Content-Type', TYPES[extname(file)] || 'application/octet-stream')
     createReadStream(file).pipe(res)
   }
-  let outDir = ''
-  return {
-    name: 'zone-legacy-files',
-    configResolved(c) { outDir = resolve(c.root, c.build.outDir) },
-    configureServer(s) { s.middlewares.use(serve('/img/', resolve(LEGACY, 'img'))); s.middlewares.use(serve('/legacy/', LEGACY)) },
-    configurePreviewServer(s) { s.middlewares.use(serve('/legacy/', LEGACY)) },
-    closeBundle() { cpSync(resolve(LEGACY, 'img'), resolve(outDir, 'img'), { recursive: true, filter: f => !f.endsWith('.md') }) },
+  const legacy = s => {
+    s.middlewares.use(serve('/legacy/img/', IMG))
+    s.middlewares.use(serve('/legacy/', LEGACY))
+    s.middlewares.use(serve('/legacy/', VIDEOS))   // 옛 폴더에 없는 것(demo-videos.js)만 여기까지 옴
   }
+  return { name: 'zone-legacy-files', configureServer: legacy, configurePreviewServer: legacy }
 }
 
 export default defineConfig({

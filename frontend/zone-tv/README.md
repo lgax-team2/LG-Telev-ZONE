@@ -1,6 +1,6 @@
 # 테레비:ZONE TV 화면 — React + Tailwind + JS
 
-확인 화면 `frontend/preview/zone-flow/index.html`(한 파일, 그리기를 글자로 이어 붙임)을 **React + Tailwind + JavaScript** 로 한 화면씩 옮기는 곳.
+옛 확인 화면 `frontend/legacy/zone-flow/index.html`(한 파일, 그리기를 글자로 이어 붙임)을 **React + Tailwind + JavaScript** 로 옮긴 TV 화면.
 옮긴 화면은 **옛 화면과 같은 키를 눌렀을 때 상태·그림이 같아야** 한다 (CI `pnpm parity` 가 옛 화면과 나란히 비교하므로 옛 `index.html` 은 지우지 않는다).
 
 ## 배포 (12/14 부터 React 판이 기본)
@@ -35,7 +35,7 @@ pnpm dev            # http://localhost:5173/ = 새 화면, /compare.html = 옛 �
 pnpm test           # 상태·리모컨·화면 테스트 (vitest)
 pnpm parity         # 옛 화면과 같은 순서로 눌러 상태·스크린샷 비교 (크롬 필요: CHROME_PATH)
 pnpm parity:server  # 백엔드를 켜고(루트에서 pnpm sample · pnpm dev:be) 엔진 편성으로 비교. 옛 화면 = :8000/api/zones/demo/voice/tv-old, 새 화면 = ?senior=demo
-pnpm build          # dist/ (사진은 preview/zone-flow/img 를 그대로 복사)
+pnpm build          # dist/ (사진 public/img 는 dist/img 로)
 ```
 
 ## 짜임
@@ -45,7 +45,7 @@ pnpm build          # dist/ (사진은 preview/zone-flow/img 를 그대로 복�
 - `src/remote/remote.js` — `window.TVRemote` (press · channel · voice · say · state · subscribe), 키보드(webOS 뒤로 461), `postMessage({tvRemote})`, `BroadcastChannel("tv-remote")`. 옛 화면 README 1절과 같은 약속
 - `src/screens/*.jsx` — 화면 하나 = 파일 하나. 좌표는 피그마 그대로(1920×1080), 모양은 Tailwind
 - `src/tv/figma.jsx` — 피그마 조각 (글자 기준선 `FT`, 머리줄, 버튼 `FB`, 체크, 포커스)
-- 사진은 옛 화면과 같은 `preview/zone-flow/img/*.webp` (두 벌로 두지 않음)
+- 사진은 `public/img/*.webp` (옛 화면도 같은 사진을 씀, 두 벌로 두지 않음. 출처 `public/img/SOURCES.md`)
 
 ## 화면 하나 옮기는 순서
 1. 옛 `index.html` 에서 그 화면의 `GRID` 줄·`render` 블록·`act`/`back` 줄을 찾는다

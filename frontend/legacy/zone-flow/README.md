@@ -1,11 +1,14 @@
-# ZONE 사용자 흐름 확인 화면 (중간본 · 계속 바뀜)
+# (레거시) ZONE 사용자 흐름 확인 화면 — 옛 한 파일 TV 화면
 
-> **12/14: 배포 주소의 TV 화면은 React 판(`frontend/zone-tv`)으로 바뀜.** 이 한 파일 화면은 비상용 주소로만 열림: 백엔드 `/api/zones/{id}/voice/tv-old`, Vercel `/preview/zone-flow/old.html`. 아래 글의 `/voice/tv` 는 이제 React 판(같은 키·같은 상태). 이 파일은 CI 의 React 판 비교(`pnpm parity`) 기준이라 지우지 않는다. 자세히는 `frontend/zone-tv/README.md` 의 '배포'.
+> **레거시 (12/14~).** TV 화면은 React 판 `frontend/zone-tv` 로 바뀌었고, 이 한 파일 화면은 `frontend/preview/zone-flow` 에서 여기로 옮김. 새 기능은 여기 말고 React 판에.
+> 지우지 않는 까닭: CI 의 React 판 비교(`pnpm parity`) 기준 + 비상용 주소 (백엔드 `/api/zones/{id}/voice/tv-old`, Vercel `/preview/zone-flow/old.html`, zone-tv 개발 서버 `/legacy/index.html`).
+> 사진 `img/` 는 `frontend/zone-tv/public/img`, 영상 목록 `demo-videos.js` 는 `frontend/preview/zone-flow` 에 있고 위 세 곳이 같은 폴더처럼 이어 줌. 그래서 `index.html` 을 파일로 바로 열면 사진·영상 목록이 안 나옴.
+> 아래 글의 `/voice/tv` 는 이제 React 판 주소(같은 키·같은 상태), 옛 화면은 `/voice/tv-old`.
 
 > ⚠ 팀원 확인용 중간본. 화면 오른쪽 '바로가기'로 바뀐 장면(취향 카드·30초 건너뛰기·바뀐 칸·ZONE 만들기·장소 공유)에 바로 가고, 아래 표에서 조합 ZONE 이름 35가지(`backend/app/zone/copy.json`)를 화면으로 볼 수 있다. 폰 리모컨 모양은 12/8 리모컨 디자인(390×844: 눌러서 말하기 · 원형 방향키+확인 · 뒤로/홈 · 음량/채널)을 따름. 최종 화면 코드가 아니고 React 화면(`frontend/src/`)과 따로 있다.
 > 방송 제목·사진은 피그마 예시(실제 API 응답 아님). 화면 아래 회색 줄에 "실제로는 이 API를 부름"을 적어 둠.
 
-- 열기: `index.html` 을 브라우저로 바로 연다 (서버 필요 없음). 1920×1080 TV 화면이 창에 맞게 줄어듦
+- 열기: `cd frontend/zone-tv && pnpm dev` → `http://localhost:5173/legacy/index.html` (또는 백엔드 `/api/zones/demo1/voice/tv-old`). 1920×1080 TV 화면이 창에 맞게 줄어듦
 - 사진은 `img/*.webp` 파일로 따로 둠 (12/11: 예전엔 data URI 로 박혀 index.html 6MB + pics.js 4.6MB → 지금 둘 합쳐 0.43MB). 새 사진을 data URI 로 넣었으면 `python3 tools/extract_images.py` 를 한 번 돌려 파일로 빼고 커밋 (CI 가 `--check` 로 확인)
 
 ## 1. 리모컨 입력은 한 곳: `window.TVRemote`

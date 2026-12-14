@@ -1,4 +1,4 @@
-// 옛 확인 화면(preview/zone-flow)과 React 화면(zone-tv)을 같은 리모컨 순서로 눌러 비교.
+// 옛 확인 화면(legacy/zone-flow)과 React 화면(zone-tv)을 같은 리모컨 순서로 눌러 비교.
 //   1) 상태: 화면 id · 포커스 칸 · 안내 글이 매 단계 같아야 함 (다르면 실패)
 //   2) 그림: 옮긴 화면(PORTED)은 1920×1080 스크린샷 픽셀 차이가 MAX_DIFF 이하여야 함 (다르면 실패, tools/parity-out/ 에 그림)
 // 쓰는 법: pnpm parity   (크롬 경로는 CHROME_PATH, 기본 /usr/bin/google-chrome · CI ubuntu-latest 에 있음)

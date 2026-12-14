@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "테레비:ZONE TV 화면 (확인 화면 preview/zone-flow 를 React + Tailwind + JS 로 옮기는 중)",
+  "description": "테레비:ZONE TV 화면 (옛 확인 화면 legacy/zone-flow 를 React + Tailwind + JS 로 옮김)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

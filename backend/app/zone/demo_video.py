@@ -164,7 +164,7 @@ def pick(
 
 
 def export_js(path: Path) -> int:
-    """확인 화면(frontend/preview/zone-flow)이 서버 없이 쓰게 목록을 JS 파일로. 확인 못 한 줄도 넣되 checked=null."""
+    """TV 화면(영상 점검 frontend/preview/zone-flow/video-check.html · 옛 frontend/legacy/zone-flow)이 서버 없이 쓰게 목록을 JS 파일로. 확인 못 한 줄도 넣되 checked=null."""
     rows = json.loads(FILE.read_text(encoding="utf-8"))["videos"]
     keep = ("zone", "id", "title", "channel", "program", "start", "duration_sec", "checked")
     doc = {"notice": NOTICE, "videos": [{k: r.get(k) for k in keep} for r in rows]}

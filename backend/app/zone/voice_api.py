@@ -64,7 +64,7 @@ PRESS = {
     ("screen_back", None): "back",
 }
 
-# 뜻 → 확인 화면에서 갈 곳 (frontend/preview/zone-flow README 의 화면 id). None = 지금 화면 그대로
+# 뜻 → 확인 화면에서 갈 곳 (frontend/legacy/zone-flow/README.md 의 화면 id). None = 지금 화면 그대로
 SCREEN = {
     "zone_on": "s03",
     "more_like": "s08",
@@ -348,7 +348,12 @@ async def voice_audio(
 
 # ── 시험 화면 (개발용, 명세에 안 실음) ──
 # 같은 주소(localhost:8000)에서 두 화면을 열면 브라우저끼리 바로 이어진다 (BroadcastChannel "tv-remote").
-_PREVIEW = Path(__file__).parents[3] / "frontend" / "preview" / "zone-flow"
+_FRONT = Path(__file__).parents[3] / "frontend"
+_PREVIEW = _FRONT / "preview" / "zone-flow"  # 시험 화면들 + 시연용 대체 영상 목록(demo-videos.js)
+_LEGACY = (
+    _FRONT / "legacy" / "zone-flow"
+)  # 옛 한 파일 TV 화면 (12/14 React 판으로 바뀌어 비상용·비교 기준으로만)
+_IMG = _FRONT / "zone-tv" / "public" / "img"  # TV 사진 (React 판·옛 화면이 같이 씀)
 
 
 @router.get("/{senior_id}/voice/test", response_class=HTMLResponse, include_in_schema=False)
@@ -359,7 +364,7 @@ def voice_test_page(senior_id: str) -> HTMLResponse:
 
 
 # TV 화면 React 판 빌드본 (frontend/zone-tv 에서 pnpm build → dist/). 배포 때 GitHub Actions 가 빌드해서 EC2 에 올림
-_ZONE_TV = Path(__file__).parents[3] / "frontend" / "zone-tv" / "dist"
+_ZONE_TV = _FRONT / "zone-tv" / "dist"
 
 
 @router.get("/{senior_id}/voice/tv", response_class=HTMLResponse, include_in_schema=False)
@@ -370,13 +375,13 @@ def voice_tv_page(senior_id: str) -> HTMLResponse:
     page = _ZONE_TV / "index.html"
     if page.is_file():
         return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
-    return HTMLResponse(_with_videos("index.html"))
+    return HTMLResponse(_with_videos(_LEGACY / "index.html"))
 
 
 @router.get("/{senior_id}/voice/tv-old", response_class=HTMLResponse, include_in_schema=False)
 def voice_tv_old_page(senior_id: str) -> HTMLResponse:
-    """옛 TV 확인 화면(frontend/preview/zone-flow/index.html, 한 파일). React 판에 문제가 있을 때 비상용."""
-    return HTMLResponse(_with_videos("index.html"))
+    """옛 TV 확인 화면(frontend/legacy/zone-flow/index.html, 한 파일). React 판에 문제가 있을 때 비상용."""
+    return HTMLResponse(_with_videos(_LEGACY / "index.html"))
 
 
 _ASSET_NAME = re.compile(r"[\w-]+\.(js|css|png|jpg|svg|webp|woff2)")
@@ -411,8 +416,8 @@ _IMG_TYPE = {"jpg": "image/jpeg", "webp": "image/webp"}
 
 @router.get("/{senior_id}/voice/img/{name}", include_in_schema=False)
 def voice_tv_image(senior_id: str, name: str) -> FileResponse:
-    """확인 화면 사진(frontend/preview/zone-flow/img/*.webp, tools/extract_images.py 가 만듦). 화면이 'img/이름.webp' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
-    path = _PREVIEW / "img" / name
+    """TV 사진(frontend/zone-tv/public/img/*.webp). React 판·옛 화면이 'img/이름.webp' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
+    path = _IMG / name
     m = _IMG_NAME.fullmatch(name)
     if not m or not path.is_file():
         raise HTTPException(status_code=404, detail="no image")
@@ -421,20 +426,23 @@ def voice_tv_image(senior_id: str, name: str) -> FileResponse:
     )
 
 
-def _with_videos(name: str) -> str:
-    """확인 화면이 옆 파일(demo-videos.js = 시연용 대체 영상 목록, pics.js = 예시 그림, flows.js = 새 화면 동작)을 부르는 줄을 파일 내용으로 바꿔 한 장으로 내줌."""
-    page = (_PREVIEW / name).read_text(encoding="utf-8")
+def _with_videos(path: Path) -> str:
+    """화면이 옆 파일(demo-videos.js = 시연용 대체 영상 목록, pics.js = 예시 그림, flows.js = 옛 화면 동작)을 부르는 줄을 파일 내용으로 바꿔 한 장으로 내줌.
+
+    옆 파일은 그 화면 폴더에서 먼저 찾고, 없으면 preview/zone-flow (demo-videos.js 는 거기 하나만 둠)."""
+    page = path.read_text(encoding="utf-8")
     for side in ("demo-videos.js", "pics.js", "flows.js"):
         tag = f'<script src="{side}"></script>'
         if tag in page:
-            page = page.replace(tag, f"<script>\n{(_PREVIEW / side).read_text(encoding='utf-8')}</script>")
+            src = path.parent / side if (path.parent / side).is_file() else _PREVIEW / side
+            page = page.replace(tag, f"<script>\n{src.read_text(encoding='utf-8')}</script>")
     return page
 
 
 @router.get("/{senior_id}/voice/video-check", response_class=HTMLResponse, include_in_schema=False)
 def video_check_page(senior_id: str) -> HTMLResponse:
     """시연용 대체 영상 점검 화면: 목록의 영상을 유튜브에서 하나씩 틀어 보고 막힌 영상을 찾음 (localhost 라 재생됨)."""
-    return HTMLResponse(_with_videos("video-check.html"))
+    return HTMLResponse(_with_videos(_PREVIEW / "video-check.html"))
 
 
 _PHONE = _PREVIEW.parent / "phone"

@@ -1,4 +1,4 @@
-// 옛 확인 화면(preview/zone-flow/index.html)의 고정 데이터 중 옮긴 화면이 쓰는 것. 값은 그 파일 그대로 (바꾸면 둘 다).
+// 옛 확인 화면(legacy/zone-flow/index.html)의 고정 데이터 중 옮긴 화면이 쓰는 것. 값은 그 파일 그대로 (바꾸면 둘 다).
 
 // 화면 이름 (TVRemote.state().screenName)
 export const NAMES = {

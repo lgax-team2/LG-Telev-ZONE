@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
-IMG = HERE / "img"
+IMG = HERE.parents[1] / "zone-tv" / "public" / "img"  # 12/14: 사진은 React 판(zone-tv/public/img)으로 옮김. 옛 화면도 서버가 img/ 를 여기로 이음
 FILES = ["index.html", "pics.js"]
 MAX_W = 1920
 MIN_W = 1280
