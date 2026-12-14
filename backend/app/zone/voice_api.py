@@ -265,9 +265,12 @@ async def _answer(
         gate.cancel()  # "소리 줄여" 같은 짧은 리모컨 말은 Clef 를 기다리지 않고 그대로
         return out
     v = await gate or clef.fallback(req.text)
-    if v.respond:
+    if v.respond and not clef.musing(
+        req.text
+    ):  # 남 얘기 꼴("~켜 달라고 하더라고")은 Clef 가 '대답'이라 해도 가만히 (12/14 실측 0.785)
         return out
-    return VoiceResponse(heard=req.text, status="ignore", actions=[], say="", via=v.via, stt_ms=stt_ms)
+    via = v.via if not v.respond else "rule"  # Clef 는 '대답'인데 남 얘기 규칙이 막았으면 rule
+    return VoiceResponse(heard=req.text, status="ignore", actions=[], say="", via=via, stt_ms=stt_ms)
 
 
 async def _decide(

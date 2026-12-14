@@ -135,7 +135,7 @@ def test_api_clef_yes_overrides_rule(client, monkeypatch):
         return clef.Verdict(True, 0.9, "clef")
 
     monkeypatch.setattr(clef, "ask", yes)
-    assert say(client, "이 채널은 어제도 봤었어")["status"] != "ignore"
+    assert say(client, "채널 이야기 좀 해 줄래")["status"] != "ignore"
 
 
 def test_api_confirm_answer_never_gated(client, monkeypatch):
@@ -201,3 +201,14 @@ def test_speak_ready_made_wav(tmp_path):
     assert asyncio.run(speak.wav("여행 존을 틀어 드릴게요", env=e, transport=t)) == b"RIFFxxxxWAVE"
     assert asyncio.run(speak.wav("밖", env=e, transport=t)) is None
     assert speak.ready_made("없는 말", str(tmp_path)) is None
+
+
+def test_api_clef_yes_but_quoted_speech_stays_quiet(client, monkeypatch):
+    """12/14 실측: Clef 2 가 "우리 엄마가 자막 켜 달라고 하더라고" 를 0.785 로 '대답' → 규칙이 막음."""
+
+    async def yes(text, **kw):
+        return clef.Verdict(True, 0.785, "clef")
+
+    monkeypatch.setattr(clef, "ask", yes)
+    assert say(client, "우리 엄마가 자막 켜 달라고 하더라고")["status"] == "ignore"
+    assert say(client, "여행 존 틀어줘")["status"] == "do"
