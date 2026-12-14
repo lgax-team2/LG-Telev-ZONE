@@ -304,8 +304,16 @@ export function makeEngine(c) {
     }).catch(() => {})
   }
   // 그릴 때마다 (옛 render 감싸기): 처음 설정을 막 끝냈으면 엔진 하루표로 · 2단계에 들어오면 미리 부르기 · 띠·카드를 지금 상태에 맞춤
+  // 12/14 사용자: 처음 설정 뒤 편성 대기 최대 5초 → 장르·프로그램을 고르는 동안 미리 받아 둠 (같은 취향이면 fetchPlan 이 한 번만 부름)
+  let preT = 0, preK = ''
+  function prefetch() {
+    const s = st(); if (!c.zapi || !['s01', 's01b'].includes(s.s) || !s.genres.length) return
+    const r = req(), k = JSON.stringify([r.genres, r.series, r.show]); if (k === preK) return
+    preK = k; c.clearTimer(preT); preT = c.setTimer(() => { fetchPlan(r).catch(() => {}) }, 400)
+  }
   function beforeDraw() {
     const s = st(), setup = c.setup()
+    prefetch()
     if (c.zapi) {
       if (wasSetup && !setup) start(last === 's01b' || last === 's02')   // 바로가기로 건너뛴 땐 방송을 안 바꿈
       else if (setup && s.s === 's01b' && last !== 's01b') fetchPlan(req()).catch(() => {})
