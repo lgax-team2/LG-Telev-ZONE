@@ -121,3 +121,39 @@ describe('01-2 최근 본 프로그램', () => {
     expect(tv.cards()).toEqual([['가요무대', 'https://i.ytimg.com/vi/abc/mqdefault.jpg', '출연 · 나훈아']])
   })
 })
+
+describe('03 자동 재생', () => {
+  // 확인 두 번 빠르게(0.3초) = 사이드바라, 시계를 가짜로 두고 확인 사이를 띄움
+  const toS03 = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); press(tv, 'home', 'back'); return tv }
+  const later = (tv, ...bs) => bs.map(b => { vi.advanceTimersByTime(400); return press(tv, b)[0] })
+
+  it('홈 → 뒤로 = 03, 정보 띠가 보이고 고른 칸 없음', () => {
+    const tv = toS03()
+    expect(tv.state()).toMatchObject({ screen: 's03', focus: null, infoShown: true, program: '걸어서 세계속으로' })
+    vi.useRealTimers()
+  })
+
+  it('확인 = 정보 띠 숨기기 · 다시 확인 = 보이기 · 뒤로 두 번 = 04 홈 · 뒤로 = 다시 03', () => {
+    const tv = toS03()
+    later(tv, 'ok'); expect(tv.state().infoShown).toBe(false)
+    later(tv, 'ok'); expect(tv.state().infoShown).toBe(true)
+    later(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's03', infoShown: false })
+    later(tv, 'back'); expect(tv.state().screen).toBe('s04')
+    later(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's03', focus: 'noop' })   // 옛 화면과 같음 (parity '03 정보 띠 숨기기·보이기')
+    vi.useRealTimers()
+  })
+
+  it('가만히 두면 5초 뒤 정보 띠가 저절로 숨음', () => {
+    const tv = toS03()
+    vi.advanceTimersByTime(5100)
+    expect(tv.state().infoShown).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('대체 영상: 지금 방송 장르(여행)의 영상을 고름', () => {
+    const tv = toS03()
+    const v = tv.video()
+    expect(v && v.zone).toBe('travel')
+    vi.useRealTimers()
+  })
+})
