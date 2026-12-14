@@ -157,7 +157,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   const zf = makeZf(zapi, fetchJson)
   const foc = () => focusId(grid(), st.f)
   let said = 0
-  const say = t => { st.toast = t; said++ }
+  // 말로 물은 뒤 5초(처음 설정 찾기는 8초) 안의 화면 대답은 TV 가 소리로도 읽음 (리모컨 버튼을 누르면 닫음). 소리 = ui/speech.js
+  let speech = { out: () => false, drop: () => {}, set: () => false, on: () => false }, voiceUntil = 0
+  const say = t => { st.toast = t; said++; if (t && Date.now() < voiceUntil) speech.out(t) }
   // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
   const fx = makeFx({ st: () => st, zf, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { api = t }, grid: () => grid(),
     buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), pay: () => ({ ...st.pass, gate: st.gate ? st.gate.label : null }) })
@@ -261,6 +263,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (!v || !(y.playing && y.cur === v.id)) return ''
     return String(v.title || '').replace(/^(\s*\[[^\]]*\])+\s*/, '').replace(/\s*[A-Za-z가-힣]+\s*\d{6}\s*방송\s*$/, '').replace(/[“”"]/g, '').trim()
   }
+  // 말로 물었을 때만: 서버의 짧은 대답('찾아 드릴게요')이 먼저 나간 뒤에 진짜 답으로 바꿔 읽음 (0초 뒤 = 그 대답 다음 차례)
+  const mpSpeakText = e => !e ? '' : e.status === 'found' ? (e.about ? `${mpHead(e)}${ida(e.about.rerun || e.about.live ? '방송' : e.title)}. ` : '') + e.say : e.say
+  function mpSpeak(mp) {
+    if (!mp.voice) return
+    setTimer(() => { if (st.mp !== mp || !mp.ep) return; speech.out(mpSpeakText(mp.ep)); if (st.s === 's10') { st.toast = ''; emit() } }, 0)
+  }
   function mpAsk(mp, t, th) {
     const it = mpItem(t), where = it && engSrc(it) === 'live' && it.program_id ? `program_id=${enc(it.program_id)}` : `title=${enc(t)}&theme=${th || 'culture'}`
     const u = `ask?q=${enc(mp.ask)}&${where}`
@@ -269,8 +277,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
       if (ep.status === 'none') { const v = mpVideo(); if (v) ep.say += ` 지금 화면엔 ‘${v}’ 영상이 나와요.` }
       api = `GET …/features/${decodeURIComponent(u)} → ${a.kind} · ${a.status}${(a.names || []).length ? ' · ' + a.names.join(', ') : ''}`
-      mp.ep = ep; emit()
-    }).catch(() => { if (st.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: mpLocal(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit() } })
+      mp.ep = ep; emit(); mpSpeak(mp)
+    }).catch(() => { if (st.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: mpLocal(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit(); mpSpeak(mp) } })
   }
   // 영상(유튜브)이 나오는 중에 말로 물은 화면 질문 → 화면 한 장을 보고 답함 (서버 scene.py). 언제·채널·모름은 서버가 /ask 와 같은 답으로
   function mpLook(mp, t, th, q) {
@@ -280,7 +288,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (st.mp !== mp) return
       const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general', 'seen'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
       api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from + (a.sure === 'maybe' ? ' · 확실치 않음' : '') : ''}`
-      mp.ep = ep; emit()
+      mp.ep = ep; emit(); mpSpeak(mp)
     }).catch(() => { if (st.mp === mp) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
   }
   function mpLoad() {
@@ -293,7 +301,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // LG 채널·유튜브 칸은 방송 회차가 아니라 서버에 묻지 않음 (회차 정보로 곳·음식을 찾는 건 편성표 방송만)
     const u = it && engSrc(it) === 'live' && it.program_id ? `where?program_id=${enc(it.program_id)}` : !it ? `where?title=${enc(t)}&theme=${k || th || 'travel'}` : ''
     // 시연용 대체 영상이 나오는 중이면 화면에 보이는 건 그 영상 → 곳·음식을 못 찾았을 때 영상 제목(사실)으로 덧붙임
-    const done = e => { const v = mpVideo(); if (v && !(e.places || []).length && !(e.dishes || []).length) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; mp.ep = e; emit() }
+    const done = e => { const v = mpVideo(); if (v && !(e.places || []).length && !(e.dishes || []).length) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; mp.ep = e; emit(); mpSpeak(mp) }
     if (!u) { api = `My Point: ${t} = ${engSrcName(it) || '편성표 밖'} 칸 → 화면 정보로 답 (서버 안 부름)`; done({ status: 'not_topic', places: [], dishes: [], about: null, say: mpLocal(t) }); return }
     zf(u).then(e => {
       if (st.mp !== mp) return
@@ -463,7 +471,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }],
     ['이 방송 빼줘', () => { if (SETUP(st.s)) return; say(`‘${st.prog}’${eul(st.prog)} 오늘 편성에서 뺐어요.`) }],
     ['이 레시피 정리해줘', () => { if (SETUP(st.s)) return; recipeNow() }],
-    ['저게 뭐야?', () => { if (SETUP(st.s)) return; go('s10'); st.mp.q = st.mp.ask || '저게 뭐야?'; st.mp.voice = true; api = "POST /api/zones/{senior_id}/voice {text:'저게 뭐야?'} → where → My Point(10)" }],
+    ['저게 뭐야?', () => { if (SETUP(st.s)) return; go('s10'); st.mp.q = st.mp.ask || '저게 뭐야?'; st.mp.voice = true; if (st.mp.ep) mpSpeak(st.mp); api = "POST /api/zones/{senior_id}/voice {text:'저게 뭐야?'} → where → My Point(10)" }],
     ['담아 줘', () => voiceKeep(false)],
     ['내 폰으로 보내 줘', () => voiceKeep(true)],
     ['뭐라고 말하면 돼?', () => say('이렇게 말씀해 보세요. “요리 틀어줘”, “저게 뭐야?”, “소리 키워줘”.')],
@@ -530,7 +538,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     return true
   }
   // 대답을 화면 안내로: fn 이 아무 말도 안 했을 때만 (옛 asVoice)
-  function asVoice(fn, text) { const n = said; const r = fn ? fn() : undefined; if (said === n && text) say(text); return r }
+  function asVoice(fn, text) { voiceUntil = Date.now() + 5000; const n = said; const r = fn ? fn() : undefined; if (said === n && text) say(text); return r }
   // 음성 API 응답의 ZONE 동작 (옛 fromVoice): 'ZONE 틀어줘'(zone_on) · '좋아해'(zone_like)
   function zoneVoice(r) {
     const a0 = (r.actions || [])[0], k = a0 && a0.intent === 'zone_on' && /^theme:(\w+)$/.exec(a0.zone_ref || '')
@@ -552,6 +560,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       } catch { r = { heard: text, status: 'retry', actions: [], say: '지금은 대답을 가져오지 못했어요. 잠시 뒤에 다시 말씀해 주세요.' } }
     }
     voicePending = r.status === 'confirm' ? r.actions[0] : null   // 되물음이면 다음 말에 같이 보냄
+    if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
+      speech.drop(); api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`; emit()
+      reply({ heard: r.heard || text, status: r.status, say: '' }); return r
+    }
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
     if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(st.s)) { mpLookQ = r.heard || text; mpLookShot = look.shot() }   // 영상이 나오면 화면 보고 답하기
     if (r.status !== 'do') asVoice(null, speak)
@@ -719,6 +731,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // k = 키보드 이름 (ArrowUp … Enter · Escape · Home)
   function key(k) {
     if (!['Escape', 'Home', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return false
+    voiceUntil = 0; speech.drop()   // 버튼을 누르면 말 대답 차례 끝 (버튼 결과는 읽지 않음, 늦게 온 대답 소리도 버림)
     if (st.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
     if (st.ff) { eng.ffKey(k); return true }                 // 빨리 감기 전/후 판: 확인 = 바뀐 편성으로, 뒤로·홈 = 닫기
     if (k === 'Enter') {   // 방송 중 확인 두 번 빠르게(0.3초 안) = 나의 ZONE 사이드 드로어
@@ -768,10 +781,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (jump || fromVoice) st.f = list.length ? grid()[0].length : 0   // 말로 찾았거나 Enter 면 첫 카드로
     st.toast = ''
     emit()
-    if (fromVoice) reply({ heard: text, status: 'do', say: answer })
+    if (fromVoice) { if (Date.now() < voiceUntil) speech.out(answer); reply({ heard: text, status: 'do', say: answer }) }
   }
   // 처음 설정 2단계에서 한 말: 건너뛰기 · 다 골랐어 · 전체 목록 · 그 밖엔 모두 찾기
   function onbVoice(text) {
+    voiceUntil = Date.now() + 8000
     const t = squash(text)
     const done = r => { emit(); reply({ heard: text, status: 'do', say: st.toast || r }) }
     if (/^(건너뛰|넘어가|없어)/.test(t)) { act('skip'); return done() }
@@ -827,6 +841,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     speak(text) { asVoice(null, text); emit() },                          // 대답만 ({speak} · {tvSpeak})
     // 확인용: 화면 바로 열기 (옛 화면 비교 도구가 서버 없이 못 가는 화면 11~13·광고를 볼 때)
     goto(s) { st.s = s; st.f = 0; if (s === 'ad') st.ad = 3; emit() },
+    setSpeakHook(h) { speech = h }, speech: on => (on == null ? speech.on() : speech.set(on)),
     setBuddy(fn) { buddyPost = fn }, setCaptionHook(fn) { capHook = fn }, setLookHook(h) { look = { ...look, ...h } },
     canLook: () => st.s === 's03' && !!mpVideo(),   // 영상만 보이는 순간 (화면 보기가 한 장 그려 둠)
     log(t) { api = t; emit() },

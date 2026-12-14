@@ -403,3 +403,32 @@ describe('TVRemote.state() 는 옛 화면과 같은 칸을 돌려줌', () => {
     expect(tv.state().video.id).toBe(v.id)  // 다시 물어도 같은 영상 (새로 고르지 않음)
   })
 })
+
+describe('TV 말소리 (말로 물었을 때만 읽음) · Clef 무시', () => {
+  const make = res => {
+    const fetchJson = async u => (u.endsWith('/voice') ? res : { genres: [] })
+    const tv = createTv({ zapi: 'demo1', fetchJson }), said = []
+    tv.setSpeakHook({ out: t => { said.push(t); return true }, drop: () => said.push('drop'), set: () => true, on: () => true })
+    return { tv, said }
+  }
+  it('말로 물은 대답은 화면 글 + 소리로 읽음', async () => {
+    const { tv, said } = make({ heard: '안녕', status: 'do', actions: [], say: '반가워요.' })
+    await tv.voice('안녕')
+    await vi.waitFor(() => expect(said).toContain('반가워요.'))
+    expect(tv.view().cap).toMatchObject({ heard: '안녕', say: '반가워요.' })   // 대답 글은 자막 줄로
+  })
+  it('TV 에게 한 말이 아니면(ignore) 실행도 대답도 안 함', async () => {
+    const { tv, said } = make({ heard: '내일 병원 가야지', status: 'ignore', actions: [], say: '', via: 'clef' })
+    const replies = []; tv.onReply(d => replies.push(d))
+    tv.voice('내일 병원 가야지')
+    await vi.waitFor(() => expect(replies.length).toBe(1))
+    expect(said).toEqual(['drop'])
+    expect(replies[0]).toMatchObject({ status: 'ignore', say: '' })
+    expect(tv.state().toast).toBe(null)
+  })
+  it('리모컨 버튼 결과는 읽지 않음', () => {
+    const { tv, said } = make({})
+    press(tv, 'ok')
+    expect(said.filter(x => x !== 'drop')).toEqual([])
+  })
+})
