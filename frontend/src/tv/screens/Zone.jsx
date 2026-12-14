@@ -28,8 +28,7 @@ export default function Zone() {
       <FE x={160} base={331} wd={1000} px={nm.length > 16 ? 44 : 53} w={700}>{nm}</FE>
       <FE x={160} base={390} wd={1000} px={28} color="#BFBFBF">{z.line}</FE>
       <FB id="start" x={160} y={433} w={210} h={56} kind="pri"><svg width="11" height="14" viewBox="1698 361 11 14"><path d="M1698 361V375L1709 368L1698 361Z" fill="#2F2F2F" /></svg>ZONE 방송 시작</FB>
-      <FB id="fork" x={394} y={433} w={236} h={56} kind="g">✦ 취향 더하기 · 넓히기</FB>
-      {zmore(st) && <FB id="more" x={654} y={433} w={200} h={56} kind="g">{FX_NAME[z.key.split('+')[0]] || '이 ZONE 기능'}</FB>}
+      {zmore(st) && <FB id="more" x={394} y={433} w={200} h={56} kind="g">{FX_NAME[z.key.split('+')[0]] || '이 ZONE 기능'}</FB>}
       <FT x={80} base={592} px={28} color="#D6DBE8" w={700}>이 ZONE의 편성</FT>
       <VBar x={282} y={575.5} />
       <FE x={299} base={592} wd={1300} px={28} color="#ABB0BC" w={500}>{ch ? `✦ ${CHANGE[ch].label}를 반영했어요` : `맞춤 기준: ${z.personal}`}</FE>

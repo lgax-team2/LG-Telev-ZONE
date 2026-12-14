@@ -99,7 +99,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
     case 's04': return [['nmic'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['resume']]
     case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
-    case 's06': return [['start', 'fork', ...(zmore(st) ? ['more'] : [])], zoneOf(st).items.map((_, i) => 'c' + i)]
+    case 's06': return [['start', ...(zmore(st) ? ['more'] : [])], zoneOf(st).items.map((_, i) => 'c' + i)]   // 12/14 사용자: 취향 확인(07)은 버튼 X, 방송이 끝나면 조건 맞을 때 저절로 (endShow)
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
     case 's08': return [['undo', 'apply']]
     case 's09': return [['later', 'add']]
