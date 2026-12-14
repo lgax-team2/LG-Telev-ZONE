@@ -3,7 +3,8 @@
 //   TVRemote.state() · TVRemote.subscribe(fn) (돌려받은 함수를 부르면 해제)
 //   window.postMessage({tvRemote: "ok"}) · new BroadcastChannel("tv-remote").postMessage({tvRemote: "down"})
 //   TVRemote.voice("동물농장") · {type:"voice.text",data:{text}} = 폰에서 말한 글자 (지금은 01-2 찾기만)
-// 아직 옮기지 않은 것: say · channel · mic · end · 음량/채널
+//   TVRemote.press("end") = 지금 방송을 끝까지 본 셈
+// 아직 옮기지 않은 것: say · channel · mic · 음량/채널
 
 export const KEYMAP = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', home: 'Home' }
 const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'Home']
@@ -18,6 +19,7 @@ export function keyOf(e) {
 export function installRemote(tv, win = window) {
   const remote = {
     press(b) {
+      if (b === 'end') { tv.endShow(); return true }   // 방송 끝까지 보기 (옛 화면 '방송 끝까지 보기' 단추)
       const k = KEYMAP[b] || b
       if (!KEYS.includes(k)) return false
       return tv.key(k)

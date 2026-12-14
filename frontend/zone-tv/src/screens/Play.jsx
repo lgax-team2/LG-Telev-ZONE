@@ -12,7 +12,7 @@ const progOf = () => [60, 24]   // [총 분, 남은 분] (엔진 연결 전 시�
 const Bar = ({ x, y, w, h, r, bg }) => <div className="absolute" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: bg }} />
 const Dot = ({ m }) => <i className="inline-block rounded-full bg-[#D9D9D9] align-middle" style={{ width: 6, height: 6, margin: m }} />
 
-function PlayPanel({ st }) {
+export function PlayPanel({ st }) {
   const pg = pgOf(st.prog), [tot, left] = progOf(st.prog), sp = spanOf(st.prog).replace(/ – /, '–')
   return (
     <>

@@ -8,7 +8,7 @@ import { ytHooks } from './tv/yt.js'
 
 const tv = createTv()
 installRemote(tv)
-ytHooks({ say: t => tv.say(t), vol: () => tv.view().vol })
+ytHooks({ say: t => tv.say(t), vol: () => tv.view().vol, onEnd: () => tv.endShow() })
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -86,3 +86,6 @@ Object.keys(HIDDEN_SUB).forEach(k => {
 })
 ZONES.forEach(z => z.items.forEach(([t]) => { THEME_OF[t] ??= z.key }))
 Object.values(CHANGE).forEach(c => c.items.forEach(([t]) => { THEME_OF[t] ??= 'memory' }))
+// 두 카드(더하기·넓히기)의 첫 칸이 같은 방송이면 넓히기는 다른 칸을 앞으로 (12/11 사용자, 옛 화면 flows.js engSync 가 누를 때마다 하던 것)
+{ const dp = CHANGE.deeper.items[0], wd = CHANGE.wider.items
+  if (dp && wd[0] && wd[0][0] === dp[0]) { const k = wd.findIndex(x => x[0] !== dp[0]); if (k > 0) wd.unshift(...wd.splice(k, 1)) } }

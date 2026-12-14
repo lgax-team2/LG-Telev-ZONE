@@ -157,3 +157,53 @@ describe('03 자동 재생', () => {
     vi.useRealTimers()
   })
 })
+
+describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
+  const later = (tv, ...bs) => bs.map(b => { vi.advanceTimersByTime(400); return press(tv, b)[0] })
+  const toZone = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'down', 'ok'); return tv }
+
+  it('홈 첫 ZONE 칸 → 06 음식 ZONE, 방송 시작 → ZONE 방송', () => {
+    const tv = toZone()
+    expect(tv.state()).toMatchObject({ screen: 's06', focus: 'start' })
+    later(tv, 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '요리 대결 서바이벌', fromZone: true })
+    vi.useRealTimers()
+  })
+
+  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 3.5초 뒤 바뀐 편성 다음 방송', () => {
+    const tv = toZone(); later(tv, 'ok'); tv.endShow()
+    expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper' })
+    expect(tv.view().auto).toBe(true)
+    later(tv, 'right', 'ok')
+    expect(tv.state().focus).toBe('p7')
+    vi.advanceTimersByTime(3600)
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '그때 그 거리', toast: '‘취향 넓히기’를 반영했어요. 바뀐 방송에 ‘바뀜’ 표시를 했어요.' })
+    vi.useRealTimers()
+  })
+
+  it('07 을 두 번 넘기면 그날은 더 묻지 않음', () => {
+    const tv = toZone(); later(tv, 'ok')
+    tv.endShow(); later(tv, 'back')
+    tv.endShow(); later(tv, 'back')
+    expect(tv.view().skips).toBe(2)
+    tv.endShow()
+    expect(tv.state()).toMatchObject({ screen: 's03', toast: '오늘은 두 번 넘기셔서 더 묻지 않아요.' })
+    vi.useRealTimers()
+  })
+
+  it('하루표 방송 끝 → 다음 방송', () => {
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'back'); tv.endShow()
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', toast: '다음 편성 방송으로 이어서 볼게요.' })
+    vi.useRealTimers()
+  })
+
+  it('09 추천 ZONE 추가 → 06 새 ZONE, 홈 맨 앞 칸', () => {
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's09', focus: 'add' })
+    later(tv, 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's06', toast: '‘주말에 옛 동네로 떠나는 날’을 나의 ZONE에 추가했어요.' })
+    later(tv, 'back', 'down', 'down')
+    expect(tv.state().focus).toBe('znew')
+    vi.useRealTimers()
+  })
+})

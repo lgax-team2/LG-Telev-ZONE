@@ -68,11 +68,12 @@ describe('TV 화면 (React)', () => {
   it('아직 안 옮긴 화면은 안내 + 뒤로 됨', () => {
     setup()
     act(() => { window.TVRemote.press('home') })
-    for (const b of ['down', 'down', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → ZONE 칸 → 06 (아직)
+    for (const b of ['down', 'down', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 여행 ZONE(06) → 기능(fx, 아직)
+    expect(window.TVRemote.state().screen).toBe('fx')
     expect(screen.getByText(/아직 React 로 옮기지 않았어요/)).toBeTruthy()
     expect(window.TVRemote.state().ported).toBe(false)
     act(() => { window.TVRemote.press('back') })
-    expect(window.TVRemote.state().screen).toBe('s04')
+    expect(window.TVRemote.state().screen).toBe('s06')
   })
 
   it('04 홈: 나의 ZONE 칸과 편성표 보기 → 05', () => {
