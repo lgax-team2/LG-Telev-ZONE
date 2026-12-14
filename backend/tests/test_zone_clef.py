@@ -11,6 +11,15 @@ from app.api.schedules import get_session, open_session
 from app.main import app
 from app.zone import clef, smalltalk
 
+
+@pytest.fixture(autouse=True)
+def _test_profile(monkeypatch):
+    """CI·로컬 .env 와 상관없이 test 프로필 = 진짜 Clef·VoiceStudio·WAV 폴더를 안 씀."""
+    from app.settings import settings
+
+    monkeypatch.setattr(settings, "profile", "test")
+
+
 RESPOND = ["여행 존 틀어줘", "지금 몇 시야", "배경에 깔리는 음악이 궁금해"]
 QUIET = [
     "내일은 여행 존이나 틀어 볼까 생각 중이야",
