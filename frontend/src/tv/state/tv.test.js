@@ -171,14 +171,16 @@ describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
     vi.useRealTimers()
   })
 
-  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 3.5초 뒤 바뀐 편성 다음 방송', () => {
+  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 8초 뒤 바뀐 편성 다음 방송', () => {
     const tv = toZone(); later(tv, 'ok'); tv.endShow()
     expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper' })
     expect(tv.view().auto).toBe(true)
     later(tv, 'right', 'ok')
     expect(tv.state().focus).toBe('p7')
     vi.advanceTimersByTime(3600)
-    expect(tv.state()).toMatchObject({ screen: 's03', program: '그때 그 거리', toast: '‘취향 넓히기’를 반영했어요. 바뀐 방송에 ‘바뀜’ 표시를 했어요.' })
+    expect(tv.state().screen).toBe('s07')
+    vi.advanceTimersByTime(4500)
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '그때 그 거리', toast: '‘취향 넓히기’를 반영했어요. 추억의 음악을 좋아하셔서 그 시절 거리와 문화를 다룬 방송을 더했어요.' })
     vi.useRealTimers()
   })
 

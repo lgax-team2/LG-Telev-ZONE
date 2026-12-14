@@ -4,16 +4,15 @@
 import { ENG, ffView } from '../state/eng.js'
 import { T } from './draw.jsx'
 
-const BG = '#0c0e12'
-
 function ChannelBand({ o }) {
   return (
     <>
-      <div className="panel" style={{ left: 72, top: 56, width: 820, height: 196, background: BG }} />
+      <div className="shade top" />
+      <div className="glass" style={{ left: 72, top: 56, width: 820, height: 196 }} />
       <T x={104} y={70} px={72} cls="b">{o.head || (o.n ? `CH ${o.n}` : o.name)}</T>
       <T x={104} y={166} px={34} cls="b">{o.title}</T>
-      <T x={104} y={210} px={28} cls="d">{`${o.time}${o.next ? ' · 다음 ' + o.next : ''}`}</T>
-      <div className="panel" style={{ right: 72, top: 56, width: 'auto', minWidth: 240, height: 110, padding: '0 36px', background: BG, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, fontWeight: 700 }}>{o.lg ? '무료 · 광고' : o.name}</div>
+      <T x={104} y={210} px={28} cls="gsub">{`${o.time}${o.next ? ' · 다음 ' + o.next : ''}`}</T>
+      <div className="el glass" style={{ right: 72, top: 56, width: 'auto', minWidth: 240, height: 110, padding: '0 36px', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, fontWeight: 700 }}>{o.lg ? '무료 · 광고' : o.name}</div>
     </>
   )
 }

@@ -43,7 +43,7 @@ export function curTheme(st) {
 }
 // 정보 띠 다음 3칸: ZONE 에서 틀었으면 그 ZONE 편성, 아니면 하루표 [이름, 시각, 바뀜]
 export function nextItems(st) {
-  const band = st.fromZone && engBand(st); if (band) return band.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch])
+  const band = st.fromZone && engBand(st); if (band) return band.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch, was]) => [n, when.split(' · ')[1] || '', ch, was])
   return st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch])
     : DAY.filter(([, n]) => n !== st.prog).slice(0, 3).map(([t, n]) => [n, t, false])
 }
@@ -228,9 +228,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // ZONE 다음 방송으로 (취향 바꾸기·건너뛰기·방송 끝)
   function nextInZone(msg) { const z = zoneOf(st), i = z.items.findIndex(x => x[0] === st.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
-  // 05.1: 고른 뒤 3.5초(또는 확인) 바뀐 편성을 보여 주고 다음 방송으로
+  // 05.1: 고른 뒤 8초(또는 확인) 바뀐 편성을 보여 주고 다음 방송으로
   let s07t = 0, cdT = 0
-  function s07go() { clearTimer(s07t); const id = st.s07p; st.s07p = null; nextInZone(`‘${CHANGE[id].label}’를 반영했어요. 바뀐 방송에 ‘바뀜’ 표시를 했어요.`); st.info = true }
+  function s07go() { clearTimer(s07t); const id = st.s07p; st.s07p = null; nextInZone(`‘${CHANGE[id].label}’를 반영했어요. ${CHANGE[id].why || ''}`.trim()); st.info = true }
   // 07 이 저절로 뜰 때: 건너뛰기가 30초 동안 차오르고, 다 차면 무응답으로 넘어감
   function startAsk() {
     st.hist = []; go('s07'); st.auto = true; st.cd = 30; st.s07p = null; st.f = grid().flat().indexOf('deeper'); clearTimer(cdT)
@@ -631,7 +631,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'deeper' || id === 'wider') {
         st.askDone = id; st.change = id; if (st.zone === 'new') st.zone = null
         st.applied = { ...st.applied, [st.zi]: id }; st.s07p = id; st.f = 0; clearTimer(s07t)
-        s07t = setTimer(() => { if (st.s === 's07' && st.s07p) { s07go(); emit() } }, 3500)
+        s07t = setTimer(() => { if (st.s === 's07' && st.s07p) { s07go(); emit() } }, 8000)   // 12/14: 3.5초는 읽기 전에 넘어감
         api = `POST /api/zones/{senior_id}/{ref}/taste  {direction: "${id}"} → 편성 + items[].changed + change.why`
       }
     } else if (s === 's08') {

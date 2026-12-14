@@ -58,6 +58,11 @@ export default function Ask() {
       {st.auto && <SkipBtn cd={st.cd} />}
       {st.s07p && (
         <>
+          {/* 12/14: 무엇을 왜 바꿨는지 한 줄 + 아래 띠에 바뀐 칸·원래 방송 */}
+          <div className="absolute inset-0 bg-[#08090B]" />
+          <FigHead />
+          <FH1 a={`‘${CHANGE[st.s07p].label}’로 다음 편성을 바꿨어요`} b={CHANGE[st.s07p].why || ''} />
+          <FT x={80} base={330} px={28} color="#C7CBD3">‘바뀜’ 칸에 원래 방송을 같이 적었어요. 확인을 누르면 바로 이어서 봐요.</FT>
           <P7 />
           <div className="absolute left-0 top-[-16px] h-[1080px] w-[1920px]"><PlayPanel st={st} /></div>
         </>

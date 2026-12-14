@@ -89,7 +89,9 @@ export const engItems = all => {
 // 방송 시각 'HH:MM – HH:MM' (ZONE 에서 보는 중이면 그 ZONE 편성 칸 시각 먼저). 모르면 ''
 export function engSpan(n, st) {
   if (!ENG.plan) return ''
-  const z = st && st.fromZone && ZONES[st.zi] && ZONES[st.zi].eng, zx = z && z.items.find(y => y.source !== 'ad' && engShort(y.title) === n)
+  // 취향 더하기·넓히기 뒤엔 다시 짠 편성 시각 먼저
+  const z = st && st.fromZone && ZONES[st.zi] && ZONES[st.zi].eng, c = z && st.zone !== 'new' && st.applied[st.zi]
+  const pool = z ? [...(c && z[c] ? z[c].items : []), ...z.items] : [], zx = pool.find(y => y.source !== 'ad' && engShort(y.title) === n)
   if (zx) return `${engHm(zx.start)} – ${engHm(zx.end)}`
   const x = (ENG.day || []).find(y => engShort(y.title) === n); return x ? `${engHm(x.start)} – ${engHm(x.end)}` : ''
 }
@@ -106,11 +108,20 @@ export function engWindow(n) {
   DAY.splice(0, DAY.length, ...ENG.day.slice(i, i + 4).map(x => [engHm(x.start), engShort(x.title)]))
 }
 // ZONE 에서 틀면 아래 편성 띠도 그 ZONE 편성: 지금 방송 다음 칸 4개 (광고 칸 빼고). 엔진 편성이 없으면 null
+// 12/14: 취향 더하기·넓히기 뒤엔 엔진이 다시 짠 그 ZONE 편성 전체에서 이어 씀. 바뀐 칸엔 같은 시각의 원래 방송 이름을 4번째 값으로
 export function engBand(st) {
-  const e = st.fromZone && st.zone !== 'new' && !st.applied[st.zi] && ZONES[st.zi] && ZONES[st.zi].eng; if (!e) return null
-  const xs = e.items.filter(x => x.source !== 'ad'), names = xs.map(x => engShort(x.title)), i = names.indexOf(st.prog)
+  const e = st.fromZone && st.zone !== 'new' && ZONES[st.zi] && ZONES[st.zi].eng; if (!e) return null
+  const ch = st.applied[st.zi], t = ch && e[ch]
+  if (ch && !(t && t.items && t.items.length)) return null
+  const orig = e.items.filter(x => x.source !== 'ad'), xs = t ? t.items.filter(x => x.source !== 'ad') : orig
+  const names = xs.map(x => engShort(x.title)), i = names.indexOf(st.prog)
   const at = engAt(), from = i >= 0 ? i : Math.max(0, xs.findIndex(x => String(x.end) > at))
-  return xs.slice(from, from + 4).map((x, k) => [names[from + k], engWhen(x, k), !!x.changed])
+  const wasOf = x => {
+    if (!t || !x.changed) return ''
+    const o = orig.find(y => String(y.start) < String(x.end) && String(y.end) > String(x.start)), n = o && engShort(o.title)
+    return n && n !== engShort(x.title) ? n : ''
+  }
+  return xs.slice(from, from + 4).map((x, k) => [names[from + k], engWhen(x, k), !!x.changed, wasOf(x)])
 }
 // 지금 ZONE 의 취향 더하기·넓히기 = 엔진이 그 ZONE 에 세부 주제를 더해 다시 짠 편성 (07·08·오프닝 '바뀜')
 export function engSync(st) {
