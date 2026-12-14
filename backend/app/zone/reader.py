@@ -62,8 +62,11 @@ def read_day(session: Session, senior_id: str, day: date) -> DayView:
 
 def with_manual(session: Session, x: Inputs, day: date) -> Inputs:
     """직접 본 방송(watch.manual_logs, 팀 watch_logs 엔 안 씀)을 그날 전 기록에 더해 취향을 다시 계산 (DB 저장 없음)."""
+    from .env import env
     from .watch import manual_logs
 
+    if env.watch_logs:  # 이미 팀 watch_logs 에 써서 load_inputs 가 읽음 → 두 번 세지 않음
+        return x
     extra = manual_logs(session, x.senior.id, datetime.combine(day, datetime.min.time()))
     if not extra:
         return x

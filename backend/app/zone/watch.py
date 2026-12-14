@@ -6,8 +6,8 @@
   "아니요"면 그 채널 다음 방송이 끝날 때까지 다시 묻지 않는다.
 - 채널을 BROWSE_WINDOW_SEC 안에 BROWSE_HOPS 번 이상 넘기면 '볼 거 찾는 중' → 우리 편성 한 줄 제안
   (BROWSE_COOLDOWN_MIN 안엔 다시 안 함). 오래 본 것 자체는 만족 신호라 끼어들지 않는다.
-- 직접 본 방송은 시청 기록 모양(how_started=chosen)으로 바꿔 ZONE 취향 계산에 더한다(manual_logs).
-  팀 watch_logs 표에는 쓰지 않는다 (ZONE 층 규칙: 팀 표는 읽기만).
+- 직접 본 방송은 시청 기록(how_started=chosen)으로 남긴다. ZONE_WATCH_LOGS=true(기본, 12/14 사용자)면 구간이 끝날 때
+  팀 watch_logs 에 써서 팀 하루표도 배움 (ZONE 층의 유일한 팀 표 쓰기). false 면 쓰지 않고 ZONE 취향 계산에만 더함(manual_logs).
 
 상태는 따로 저장하지 않고 그날 이벤트(zone_events)를 처음부터 다시 훑어 계산한다 → 서버를 여러 대 띄워도 같음.
 """
@@ -21,7 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..engine.genres import genres_of
-from ..models.db import Channel, PlanItem, Program, WatchLog
+from ..models.db import Channel, PlanItem, Program, Senior, WatchLog
+from .env import env
 from .models import ZoneEvent
 
 # 임시값 (12/14 코디네이터 제안·사용자 승인). 시범 데이터로 다시 정할 것
@@ -254,29 +255,50 @@ def manual_logs(session: Session, senior_id: str, before: datetime, days: int = 
     for evs in by_day.values():
         r = replay(session, evs)
         _close(r, min(r.hold.until, before) if r.hold else before)  # 마지막 구간은 그 방송 끝까지 본 것으로
-        for ch, s, e in r.segments:
-            for p in session.scalars(
-                select(Program).where(Program.channel_id == ch, Program.start < e, Program.end > s)
-            ):
-                mins = (min(e, p.end) - max(s, p.start)).total_seconds() / 60
-                if mins <= 0:
-                    continue
-                out.append(
-                    WatchLog(
-                        senior_id=senior_id,
-                        channel_id=ch,
-                        series_key=p.series_key,
-                        genre=p.genre,
-                        genres=genres_of(p),
-                        cast=list(p.cast or []),
-                        started_at=max(s, p.start),
-                        watched_min=round(mins, 1),
-                        feedback="none",
-                        how_started="chosen",
-                        cancelled=False,
-                    )
-                )
+        out += segment_logs(session, senior_id, r.segments)
     return out
+
+
+def segment_logs(
+    session: Session, senior_id: str, segments: list[tuple[str, datetime, datetime]]
+) -> list[WatchLog]:
+    """직접 본 구간 → 방송마다 나눈 WatchLog (세션에 넣지 않음)."""
+    out: list[WatchLog] = []
+    for ch, s, e in segments:
+        for p in session.scalars(
+            select(Program).where(Program.channel_id == ch, Program.start < e, Program.end > s)
+        ):
+            mins = (min(e, p.end) - max(s, p.start)).total_seconds() / 60
+            if mins <= 0:
+                continue
+            out.append(
+                WatchLog(
+                    senior_id=senior_id,
+                    channel_id=ch,
+                    series_key=p.series_key,
+                    genre=p.genre,
+                    genres=genres_of(p),
+                    cast=list(p.cast or []),
+                    started_at=max(s, p.start),
+                    watched_min=round(mins, 1),
+                    feedback="none",
+                    how_started="chosen",
+                    cancelled=False,
+                )
+            )
+    return out
+
+
+def write_closed(session: Session, senior_id: str, before: list[ZoneEvent], after: list[ZoneEvent]) -> int:
+    """새 이벤트로 막 끝난 직접 시청 구간을 팀 watch_logs 에 씀 (env.watch_logs, 그 어르신이 seniors 에 있을 때만).
+    5분 미만도 그대로 남김 (팀 엔진이 MIN_WATCH_MIN 으로 거름). 돌려주는 값 = 쓴 줄 수."""
+    if not env.watch_logs or session.get(Senior, senior_id) is None:
+        return 0
+    done = len(replay(session, before).segments)
+    new = replay(session, after).segments[done:]
+    rows = segment_logs(session, senior_id, new)
+    session.add_all(rows)
+    return len(rows)
 
 
 # ── KPI ──

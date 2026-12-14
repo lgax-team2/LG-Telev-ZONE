@@ -93,17 +93,19 @@ def _out(s: watch.State) -> WatchStateOut:
 @router.post("/{senior_id}/watch/event", response_model=WatchStateOut)
 def post_event(senior_id: str, body: WatchEventIn, session: DB) -> WatchStateOut:
     ch = watch.channel_of(session, body.channel_id, body.channel_number)
-    session.add(
-        ZoneEvent(
-            senior_id=senior_id,
-            kind=body.kind,
-            at=body.at.replace(tzinfo=None),
-            channel_id=ch,
-            program_id=body.program_id,
-            ref=body.ref,
-            value=body.value,
-        )
+    at = body.at.replace(tzinfo=None)
+    before = watch.day_events(session, senior_id, at.date(), until=at)
+    e = ZoneEvent(
+        senior_id=senior_id,
+        kind=body.kind,
+        at=at,
+        channel_id=ch,
+        program_id=body.program_id,
+        ref=body.ref,
+        value=body.value,
     )
+    session.add(e)
+    watch.write_closed(session, senior_id, before, [*before, e])
     session.commit()
     return _out(watch.state_at(session, senior_id, body.at.replace(tzinfo=None)))
 

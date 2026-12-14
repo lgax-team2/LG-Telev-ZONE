@@ -102,16 +102,49 @@ def test_browse_suggestion_names_saved_plan_slot(client):
     assert slot and slot["title"] in s["suggest"]["text"]
 
 
-def test_manual_watch_becomes_zone_history_not_team_table(client, db):
+def _team_rows(db):
+    s = next(open_session(db))
+    rows = [
+        (lg.channel_id, lg.watched_min, lg.how_started)
+        for lg in s.scalars(
+            select(WatchLog).where(WatchLog.senior_id == SID, WatchLog.started_at >= datetime(2026, 12, 1))
+        )
+    ]
+    s.close()
+    return rows
+
+
+def test_manual_watch_written_to_team_watch_logs(client, db):
+    ev(client, "channel", "09:40", channel_id="KBS1")  # 건강 백세 09:30~10:30
+    assert _team_rows(db) == []  # 보는 중엔 아직 안 씀
+    ev(client, "auto_play", "10:31", channel_id="MBC")  # 보호 끝난 뒤 첫 이벤트에서 구간이 닫힘
+    assert _team_rows(db) == [("KBS1", 50.0, "chosen")]
+    ev(client, "channel", "10:40", channel_id="SBS")
+    ev(client, "channel", "10:42", channel_id="KBS1")  # 2분 본 SBS 도 남김 (5분 미만은 팀 엔진이 거름)
+    assert ("SBS", 2.0, "chosen") in _team_rows(db)
+
+
+def test_watch_logs_off_keeps_team_table_and_feeds_zone_only(client, db, monkeypatch):
+    from app.zone.env import env
+
+    monkeypatch.setattr(env, "watch_logs", False)
     ev(client, "channel", "09:40", channel_id="KBS1")
     ev(client, "auto_play", "10:31", channel_id="MBC")
+    assert _team_rows(db) == []
     s = next(open_session(db))
-    team_before = s.scalar(select(func.count()).select_from(WatchLog))
     logs = watch.manual_logs(s, SID, datetime(2026, 12, 2))
-    assert [(lg.series_key, lg.watched_min, lg.how_started) for lg in logs] == [
-        (logs[0].series_key, 50.0, "chosen")
-    ]
-    assert s.scalar(select(func.count()).select_from(WatchLog)) == team_before  # 팀 표엔 안 씀
+    assert [(lg.watched_min, lg.how_started) for lg in logs] == [(50.0, "chosen")]
+    s.close()
+
+
+def test_unknown_viewer_never_writes_team_table(client, db):
+    for kind, at in (("channel", "09:40"), ("auto_play", "10:31")):
+        r = client.post(
+            "/api/zones/viewer-x/watch/event", json={"kind": kind, "at": T(at), "channel_id": "KBS1"}
+        )
+        assert r.status_code == 200
+    s = next(open_session(db))
+    assert s.scalar(select(func.count()).select_from(WatchLog).where(WatchLog.senior_id == "viewer-x")) == 0
     s.close()
 
 
