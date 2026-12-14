@@ -245,9 +245,10 @@ class FeatureAnswer(BaseModel):
     kind: Literal["when", "channel", "who", "song", "food", "place", "animal", "story", "other"] = Field(
         description="질문 종류: 언제·채널·사람·노래·음식·장소·동물·줄거리·그 밖"
     )
-    status: Literal["found", "schedule", "none", "error", "general"] = Field(
+    status: Literal["found", "schedule", "none", "error", "general", "seen"] = Field(
         description="found 회차 정보·웹 검색 근거로 답함 · schedule 편성표 사실로 답함 · none 못 찾음 · error 찾다 실패 · "
-        "general 방송 정보엔 없어 AI 가 일반 상식으로 답함 (화면 속 대상은 단정 안 함)"
+        "general 방송 정보엔 없어 AI 가 일반 상식으로 답함 (화면 속 대상은 단정 안 함) · "
+        "seen 화면 한 장을 이미지 AI 가 보고 답함 (scene.py)"
     )
     say: str = Field(description="TV 가 읽어 줄 대답")
     names: list[str] = Field(default_factory=list, description="답에 나온 이름 (출처 문장에 나온 것만)")
@@ -257,6 +258,28 @@ class FeatureAnswer(BaseModel):
         default=None, description="음식·장소 질문이면 회차 정보 (지도·레시피 버튼에 씀)"
     )
     sample: bool = False
+    seen_from: Literal["screen", "thumbnail"] | None = Field(
+        default=None, description="seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면"
+    )
+    sure: Literal["yes", "maybe"] | None = Field(
+        default=None, description="seen 일 때 확신 (maybe 면 '~처럼 보여요')"
+    )
+
+
+class LookRequest(BaseModel):
+    """화면 보고 답하기 (POST …/features/look). 화면 한 장 = image(지금 화면 JPEG) 또는 video_id(+t·duration, 유튜브 장면)."""
+
+    q: str = Field(min_length=1, max_length=200, description="어르신이 한 질문 (받아쓴 글자 그대로)")
+    image: str | None = Field(
+        default=None, max_length=2_100_000, description="지금 화면 JPEG·PNG base64 (data: 앞머리 있어도 됨)"
+    )
+    video_id: str | None = Field(default=None, max_length=11, description="지금 재생 중인 유튜브 영상 id")
+    t: float | None = Field(default=None, ge=0, description="재생 위치(초)")
+    duration: float | None = Field(default=None, ge=0, description="영상 길이(초)")
+    video_title: str = Field(default="", max_length=300)
+    program_id: str | None = None
+    title: str | None = Field(default=None, max_length=300)
+    theme: str = ""
 
 
 class FeaturePrefs(BaseModel):

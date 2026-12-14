@@ -1865,6 +1865,77 @@
         }
       }
     },
+    "/api/zones/{senior_id}/features/look": {
+      "post": {
+        "tags": [
+          "zones",
+          "zone-features"
+        ],
+        "summary": "Look",
+        "description": "화면 보고 답하기: 지금 화면 한 장(image) 또는 유튜브 영상 장면(video_id·t)을 이미지 AI 가 보고 답함.\n언제·채널 질문, 화면 없음, 보고도 모름 → /ask 와 같은 답 (scene.py).",
+        "operationId": "look_api_zones__senior_id__features_look_post",
+        "parameters": [
+          {
+            "name": "senior_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Senior Id"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/zones/{senior_id}/features/culture-note": {
       "get": {
         "tags": [
@@ -3482,10 +3553,11 @@
               "schedule",
               "none",
               "error",
-              "general"
+              "general",
+              "seen"
             ],
             "title": "Status",
-            "description": "found 회차 정보·웹 검색 근거로 답함 · schedule 편성표 사실로 답함 · none 못 찾음 · error 찾다 실패 · general 방송 정보엔 없어 AI 가 일반 상식으로 답함 (화면 속 대상은 단정 안 함)"
+            "description": "found 회차 정보·웹 검색 근거로 답함 · schedule 편성표 사실로 답함 · none 못 찾음 · error 찾다 실패 · general 방송 정보엔 없어 AI 가 일반 상식으로 답함 (화면 속 대상은 단정 안 함) · seen 화면 한 장을 이미지 AI 가 보고 답함 (scene.py)"
           },
           "say": {
             "type": "string",
@@ -3532,6 +3604,38 @@
             "type": "boolean",
             "title": "Sample",
             "default": false
+          },
+          "seen_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "screen",
+                  "thumbnail"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen From",
+            "description": "seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면"
+          },
+          "sure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "maybe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sure",
+            "description": "seen 일 때 확신 (maybe 면 '~처럼 보여요')"
           }
         },
         "type": "object",
@@ -4015,6 +4119,109 @@
           "amount"
         ],
         "title": "Ingredient"
+      },
+      "LookRequest": {
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Q",
+            "description": "어르신이 한 질문 (받아쓴 글자 그대로)"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image",
+            "description": "지금 화면 JPEG·PNG base64 (data: 앞머리 있어도 됨)"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 11
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id",
+            "description": "지금 재생 중인 유튜브 영상 id"
+          },
+          "t": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T",
+            "description": "재생 위치(초)"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration",
+            "description": "영상 길이(초)"
+          },
+          "video_title": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Video Title",
+            "default": ""
+          },
+          "program_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "theme": {
+            "type": "string",
+            "title": "Theme",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "title": "LookRequest",
+        "description": "화면 보고 답하기 (POST …/features/look). 화면 한 장 = image(지금 화면 JPEG) 또는 video_id(+t·duration, 유튜브 장면)."
       },
       "OutingEat": {
         "properties": {

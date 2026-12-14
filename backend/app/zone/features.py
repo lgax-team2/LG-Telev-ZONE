@@ -244,6 +244,21 @@ def ask_of(session: Session, sid: str, pid: str, question: str) -> FeatureAnswer
     return ask.answer(session, _program(session, pid), question)
 
 
+def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
+    """화면 보고 답하기 (scene.py · ask.look). 방송 = program_id 또는 title(확인 화면 예시 방송)."""
+    from . import ask, scene
+
+    _senior(session, sid)
+    if req.program_id:
+        p = _program(session, req.program_id)
+    elif req.title:
+        p = program_by_title(session, req.title, req.theme if req.theme in BY_KEY else "culture", day)
+    else:
+        raise ValueError("program_id 나 title 중 하나는 있어야 해요")
+    frame = scene.frame_of(req.image, req.video_id, req.t, req.duration)
+    return ask.look(session, p, req.q, frame, req.video_title)
+
+
 def ask_by_title(
     session: Session, sid: str, title: str, theme: str, day: date, question: str
 ) -> FeatureAnswer:
