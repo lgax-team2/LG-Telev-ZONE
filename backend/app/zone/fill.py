@@ -13,8 +13,9 @@
 
 import hashlib
 import json
+import threading
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
 from math import ceil
@@ -304,6 +305,13 @@ def arrange(combo, scores: dict) -> tuple[Video, ...]:
     return tuple(out)
 
 
+def _over(spent: dict, room: dict, ks, m: float) -> bool:
+    for k in ks:
+        if spent.get(k, 0.0) + m > room[k]:
+            return True
+    return False
+
+
 def best_combo(
     pool: list[Video], scores: dict, minutes: float, lg_left: float, left=None
 ) -> tuple[Video, ...]:
@@ -342,16 +350,19 @@ def best_combo(
     seen: set[frozenset[int]] = set()
     for n in range(1, limit + 1):
         buckets: dict[int, list] = defaultdict(list)
+        cap = minutes - (n - 1) * pad  # 이번 개수에서 쓸 수 있는 분 (후보마다 다시 계산하지 않음)
         for chosen, used, lg_used, total, sources, spent in frontier:
             start = chosen[-1] + 1 if exhaustive and chosen else 0  # 전부 따질 때는 순서만 다른 것을 건너뜀
             for j in range(start, len(top)):
-                if used + mins[j] > minutes - (n - 1) * pad or lg_used + lg[j] > lg_left:
+                m = mins[j]
+                if used + m > cap or lg_used + lg[j] > lg_left:
                     continue
                 if not exhaustive:
                     if j in chosen or (key := frozenset((*chosen, j))) in seen:
                         continue
                     seen.add(key)
-                if any(spent.get(k, 0.0) + mins[j] > room[k] for k in keys[j]):
+                kj = keys[j]
+                if kj and _over(spent, room, kj, m):  # 묶음 한도 (없으면 건너뜀: 가장 자주 도는 줄)
                     continue
                 srcs = sources | {top[j].source}
                 value = total + gain[j]
@@ -391,14 +402,72 @@ def compose(
     signals: list[Signal] = (),
     recent: frozenset[str] | set[str] = frozenset(),
 ) -> list[Slot | Block]:
-    """하루 전체 편성 = 실시간 칸 + 영상 칸 + 광고 칸 (시작 순)."""
+    """하루 전체 편성 = 실시간 칸 + 영상 칸 + 광고 칸 (시작 순).
+    같은 입력이면 답이 같아서 잠깐 기억해 둠 (12/14 사용자: 편성 기다림 최소). 지금 시각은 입력이 아니라
+    5분 뒤·다른 장르를 고른 분도 같은 ZONE 실시간 칸이면 다시 계산하지 않음."""
+    pool = candidates(parts, lg_rows)
+    key = _compose_key(view, parts, live, lg_rows, signals, recent, pool)
+    with _memo_lock:
+        hit = _memo.get(key)
+    if hit is None:
+        hit = tuple(_compose(view, parts, live, lg_rows, signals, recent, pool))
+        with _memo_lock:
+            if len(_memo) >= MEMO_MAX:
+                _memo.clear()
+            _memo[key] = hit
+    blocks = [replace(b) for b in hit]  # 칸마다 새 사본 (기억한 것을 밖에서 못 바꾸게)
+    return sorted([*live, *blocks], key=lambda x: x.program.start if isinstance(x, Slot) else x.start)
+
+
+MEMO_MAX = 2048
+_memo: dict[tuple, tuple] = {}
+_memo_lock = threading.Lock()
+
+
+def _compose_key(view, parts, live, lg_rows, signals, recent, pool) -> tuple:
+    conf = tuple((k, repr(v)) for k, v in sorted(vars(config).items()) if k.isupper())
+    return (
+        conf,
+        view.senior.id,
+        view.day,
+        view.wake,
+        view.sleep,
+        tuple(
+            (
+                lg.series_key,
+                lg.title,
+                lg.started_at,
+                lg.watched_min,
+                tuple(lg.genres),
+                lg.how_started,
+                lg.cancelled,
+            )
+            for lg in view.logs
+        ),
+        tuple(t.key for t in parts),
+        tuple((x.program.id, x.program.start, x.program.end, tuple(keys_of_slot(x))) for x in live),
+        tuple(getattr(r, "id", None) for r in lg_rows),
+        tuple((g.facet, g.direction, g.day) for g in signals),
+        frozenset(recent),
+        tuple(v.id for v in pool),
+    )
+
+
+def _compose(
+    view: DayView,
+    parts: list[Theme],
+    live: list[Slot],
+    lg_rows: list,
+    signals,
+    recent,
+    pool: list[Video],
+) -> list[Block]:
     keys = [t.key for t in parts]
     free = [
         g
         for g in gaps(live, view.wake, view.sleep)
         if (g[1] - g[0]).total_seconds() / 60 >= config.GAP_MIN_MIN
     ]
-    pool = candidates(parts, lg_rows)
     score = scorer(view, parts, list(signals), set(recent))
     scores = {v.id: score(v) for v in pool}
     lg_left = config.LG_SHARE_MAX * sum((b - a).total_seconds() / 60 for a, b, _ in free)
@@ -452,4 +521,4 @@ def compose(
                     for x in got:
                         x.start, x.end = x.start + shift, x.end + shift
                 blocks += got
-    return sorted([*live, *blocks], key=lambda x: x.program.start if isinstance(x, Slot) else x.start)
+    return blocks
