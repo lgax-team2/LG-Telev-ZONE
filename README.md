@@ -35,7 +35,6 @@ pnpm setup              # 백엔드 + 프론트 의존성 설치
 | 명령 | 언제 |
 | --- | --- |
 | `pnpm dev` | 백엔드 + 화면 같이 (http://localhost:5173) |
-| `pnpm dev:mock` | 백엔드 없이 가짜 서버 + 화면 (옛 시나리오 재생, 하루표 기준 아님) |
 | `pnpm gen` | 계약(스키마)이 바뀌었을 때 → 프론트 타입 다시 생성 |
 | `pnpm test` | 올리기 전에 검사 |
 | `pnpm sample` | 공통 샘플을 개발 DB(`backend/data/mymode.db`)에 새로 넣기 |

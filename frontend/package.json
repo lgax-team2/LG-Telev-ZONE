@@ -5,29 +5,38 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && pnpm run build:tv",
-    "build:tv": "pnpm --dir zone-tv install --frozen-lockfile && pnpm --dir zone-tv build && node -e \"require('fs').cpSync('zone-tv/dist','dist/tv',{recursive:true})\"",
-    "lint": "oxlint",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint src tools",
     "preview": "vite preview",
-    "mock": "node mock/ws-replay.mjs",
     "gen:types": "openapi-typescript ../contracts/openapi.json -o src/shared/api/rest.ts && json2ts -i ../contracts/ws-events.schema.json -o src/shared/api/ws.ts --additionalProperties false",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "parity": "node tools/parity.mjs",
+    "parity:server": "PARITY_SERVER=http://127.0.0.1:8000 node tools/parity.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.2.0",
     "json-schema-to-typescript": "^16.0.0",
     "openapi-typescript": "^7.13.0",
-    "oxlint": "^1.90.0",
+    "oxlint": "^1.97.0",
+    "pixelmatch": "^7.2.0",
+    "playwright-core": "^1.66.0",
+    "pngjs": "^7.0.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
-    "vite": "^8.3.6",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
     "ws": "^8.23.0"
   },
   "packageManager": "pnpm@10.28.0"

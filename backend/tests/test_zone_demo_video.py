@@ -84,7 +84,7 @@ def test_preview_js_is_in_sync_with_json(tmp_path):
 
 def test_preview_pages_served_with_video_list_inlined():
     c = TestClient(app)
-    for path in ("tv", "video-check"):
+    for path in ("tv-old", "video-check"):  # 옛 확인 화면 (/voice/tv 는 React 판 빌드본이 있으면 그것)
         html = c.get(f"/api/zones/demo1/voice/{path}").text
         assert "window.DEMO_VIDEOS = " in html and 'src="demo-videos.js"' not in html
         assert dv.NOTICE in html

@@ -65,7 +65,7 @@ PRESS = {
     ("screen_back", None): "back",
 }
 
-# 뜻 → 확인 화면에서 갈 곳 (frontend/preview/zone-flow README 의 화면 id). None = 지금 화면 그대로
+# 뜻 → 확인 화면에서 갈 곳 (frontend/legacy/zone-flow/README.md 의 화면 id). None = 지금 화면 그대로
 SCREEN = {
     "zone_on": "s03",
     "more_like": "s08",
@@ -391,7 +391,12 @@ async def voice_speak(senior_id: str, req: SpeakRequest) -> Response:
 
 # ── 시험 화면 (개발용, 명세에 안 실음) ──
 # 같은 주소(localhost:8000)에서 두 화면을 열면 브라우저끼리 바로 이어진다 (BroadcastChannel "tv-remote").
-_PREVIEW = Path(__file__).parents[3] / "frontend" / "preview" / "zone-flow"
+_FRONT = Path(__file__).parents[3] / "frontend"
+_PREVIEW = _FRONT / "preview" / "zone-flow"  # 시험 화면들 + 시연용 대체 영상 목록(demo-videos.js)
+_LEGACY = (
+    _FRONT / "legacy" / "zone-flow"
+)  # 옛 한 파일 TV 화면 (12/14 React 판으로 바뀌어 비상용·비교 기준으로만)
+_IMG = _FRONT / "public" / "img"  # TV 사진 (새 화면·옛 화면이 같이 씀)
 
 
 @router.get("/{senior_id}/voice/test", response_class=HTMLResponse, include_in_schema=False)
@@ -401,10 +406,57 @@ def voice_test_page(senior_id: str) -> HTMLResponse:
     return HTMLResponse(page.replace("__SENIOR__", senior_id))
 
 
+# TV 화면 빌드본 (frontend 에서 pnpm build → dist/, 화면 코드는 frontend/src/tv). 배포 때 GitHub Actions 가 빌드해서 EC2 에 올림
+_ZONE_TV = _FRONT / "dist"
+
+
 @router.get("/{senior_id}/voice/tv", response_class=HTMLResponse, include_in_schema=False)
 def voice_tv_page(senior_id: str) -> HTMLResponse:
-    """TV 확인 화면(frontend/preview/zone-flow/index.html)을 같은 주소로 내줌 → 시험 화면의 말이 여기로 감."""
-    return HTMLResponse(_with_videos("index.html"))
+    """TV 화면. React 판 빌드본(frontend/dist)이 있으면 그것, 없으면 옛 확인 화면(/voice/tv-old 와 같음).
+
+    React 판은 이 주소(/api/zones/{id}/voice/tv)로 열렸을 때만 진짜 서버를 부른다 (frontend/src/tv/state/server.js)."""
+    page = _ZONE_TV / "index.html"
+    if page.is_file():
+        return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(_with_videos(_LEGACY / "index.html"))
+
+
+@router.get("/{senior_id}/voice/tv-old", response_class=HTMLResponse, include_in_schema=False)
+def voice_tv_old_page(senior_id: str) -> HTMLResponse:
+    """옛 TV 확인 화면(frontend/legacy/zone-flow/index.html, 한 파일). React 판에 문제가 있을 때 비상용."""
+    return HTMLResponse(_with_videos(_LEGACY / "index.html"))
+
+
+_ASSET_NAME = re.compile(r"[\w-]+\.(js|css|png|jpg|svg|webp|woff2)")
+_ASSET_TYPE = {
+    "js": "text/javascript; charset=utf-8",
+    "css": "text/css; charset=utf-8",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "svg": "image/svg+xml",
+    "webp": "image/webp",
+    "woff2": "font/woff2",
+}
+
+
+@router.get("/{senior_id}/voice/assets/{name}", include_in_schema=False)
+def voice_tv_asset(senior_id: str, name: str) -> FileResponse:
+    """React 판이 './assets/이름' 으로 부르는 파일(코드·스타일·그림). 이름에 해시가 붙어 있어 오래 캐시해도 됨."""
+    m = _ASSET_NAME.fullmatch(name)
+    path = _ZONE_TV / "assets" / name
+    if not m or not path.is_file():
+        raise HTTPException(status_code=404, detail="no asset")
+    return FileResponse(
+        path,
+        media_type=_ASSET_TYPE[m.group(1)],
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
+@router.get("/{senior_id}/voice/favicon.svg", include_in_schema=False)
+def voice_tv_favicon(senior_id: str) -> FileResponse:
+    """TV 화면 탭 아이콘 (frontend/public/favicon.svg)."""
+    return FileResponse(_FRONT / "public" / "favicon.svg", media_type="image/svg+xml")
 
 
 _IMG_NAME = re.compile(r"[a-z0-9_-]+\.(jpg|webp)")
@@ -413,8 +465,8 @@ _IMG_TYPE = {"jpg": "image/jpeg", "webp": "image/webp"}
 
 @router.get("/{senior_id}/voice/img/{name}", include_in_schema=False)
 def voice_tv_image(senior_id: str, name: str) -> FileResponse:
-    """확인 화면 사진(frontend/preview/zone-flow/img/*.webp, tools/extract_images.py 가 만듦). 화면이 'img/이름.webp' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
-    path = _PREVIEW / "img" / name
+    """TV 사진(frontend/public/img/*.webp). React 판·옛 화면이 'img/이름.webp' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
+    path = _IMG / name
     m = _IMG_NAME.fullmatch(name)
     if not m or not path.is_file():
         raise HTTPException(status_code=404, detail="no image")
@@ -423,24 +475,26 @@ def voice_tv_image(senior_id: str, name: str) -> FileResponse:
     )
 
 
-def _with_videos(name: str) -> str:
-    """확인 화면이 옆 파일(demo-videos.js = 시연용 대체 영상 목록, pics.js = 예시 그림, flows.js = 새 화면 동작)을 부르는 줄을 파일 내용으로 바꿔 한 장으로 내줌."""
-    page = (_PREVIEW / name).read_text(encoding="utf-8")
+def _with_videos(path: Path) -> str:
+    """화면이 옆 파일(demo-videos.js = 시연용 대체 영상 목록, pics.js = 예시 그림, flows.js = 옛 화면 동작)을 부르는 줄을 파일 내용으로 바꿔 한 장으로 내줌.
+
+    옆 파일은 그 화면 폴더에서 먼저 찾고, 없으면 preview/zone-flow (demo-videos.js 는 거기 하나만 둠)."""
+    page = path.read_text(encoding="utf-8")
     for side in ("demo-videos.js", "pics.js", "flows.js"):
         tag = f'<script src="{side}"></script>'
         if tag in page:
-            page = page.replace(tag, f"<script>\n{(_PREVIEW / side).read_text(encoding='utf-8')}</script>")
+            src = path.parent / side if (path.parent / side).is_file() else _PREVIEW / side
+            page = page.replace(tag, f"<script>\n{src.read_text(encoding='utf-8')}</script>")
     return page
 
 
 @router.get("/{senior_id}/voice/video-check", response_class=HTMLResponse, include_in_schema=False)
 def video_check_page(senior_id: str) -> HTMLResponse:
     """시연용 대체 영상 점검 화면: 목록의 영상을 유튜브에서 하나씩 틀어 보고 막힌 영상을 찾음 (localhost 라 재생됨)."""
-    return HTMLResponse(_with_videos("video-check.html"))
+    return HTMLResponse(_with_videos(_PREVIEW / "video-check.html"))
 
 
-_PHONE = _PREVIEW.parent / "phone"
-# 폰 리모컨이 이 서버의 중계에 붙게 주소에 ?server= 를 채움 (빌드본 기본값은 배포 주소라서)
+# 폰 리모컨 화면(코드 frontend/src/remote)은 TV 화면과 같은 빌드본 frontend/dist 의 remote.html. 옆 파일은 /voice/assets/
 _PHONE_HERE = """<script>(function(){var q=new URLSearchParams(location.search);if(q.get("server"))return;
 q.set("server",(location.protocol==="https:"?"wss://":"ws://")+location.host+"/api/zones/relay");
 history.replaceState(null,"",location.pathname+"?"+q.toString());})();</script>"""
@@ -448,20 +502,16 @@ history.replaceState(null,"",location.pathname+"?"+q.toString());})();</script>"
 
 @router.get("/{senior_id}/voice/phone", response_class=HTMLResponse, include_in_schema=False)
 def voice_phone_page(senior_id: str) -> HTMLResponse:
-    """말하기·받은 글·사진 보내기가 되는 폰 리모컨(frontend/preview/phone, remote-controller 빌드본)을 한 장으로 내줌.
+    """말하기·받은 글·사진 보내기가 되는 폰 리모컨 (frontend 빌드본 dist/remote.html, 코드 frontend/src/remote).
 
     TV 화면(/voice/tv)과 같은 ?room= 으로 열면 같은 방. 이 서버의 중계(/api/zones/relay)에 붙는다."""
-    page = (_PHONE / "index.html").read_text(encoding="utf-8")
-
-    def inline(m: re.Match) -> str:
-        body = (_PHONE / m.group(2)).read_text(encoding="utf-8").replace("</script", "<\\/script")
-        return (
-            f'<script type="module">{body}</script>' if m.group(1) == "script" else f"<style>{body}</style>"
-        )
-
-    page = re.sub(r'<(script)[^>]*src="\./(assets/[\w.-]+\.js)"[^>]*></script>', inline, page)
-    page = re.sub(r'<(link)[^>]*href="\./(assets/[\w.-]+\.css)"[^>]*>', inline, page)
-    return HTMLResponse(page.replace("<head>", "<head>\n    " + _PHONE_HERE, 1))
+    page = _ZONE_TV / "remote.html"
+    if not page.is_file():
+        raise HTTPException(status_code=404, detail="폰 리모컨 빌드본 없음: frontend 에서 pnpm build")
+    html = page.read_text(encoding="utf-8")
+    return HTMLResponse(
+        html.replace("<head>", "<head>\n    " + _PHONE_HERE, 1), headers={"Cache-Control": "no-cache"}
+    )
 
 
 @router.get("/{senior_id}/voice/remote", response_class=HTMLResponse, include_in_schema=False)
