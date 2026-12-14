@@ -325,7 +325,8 @@ describe('나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 (옛 flow
     const tv = createTv({ zapi: null }); press(tv, 'home', 'down', 'ok')
     const first = tv.state().focus
     expect(first).toMatch(/^zf:z/)
-    press(tv, 'right'); expect(tv.state().focus).toBe(first.replace('zf:z', 'zf:e'))
+    press(tv, 'right'); expect(tv.state().focus).toMatch(/^zf:(z|new)/); expect(tv.state().focus).not.toBe(first)   // 오른쪽 = 옆 카드 (편집·삭제 안 거침)
+    press(tv, 'left', 'up'); expect(tv.state().focus).toBe(first.replace('zf:z', 'zf:e'))   // 위 = 그 카드의 편집
     press(tv, 'right', 'ok'); expect(tv.panel.vm().zones[0].badge).toBe('확인을 한 번 더 누르면 빼요')
     press(tv, 'ok'); expect(tv.state().toast).toMatch(/나의 ZONE에서 뺐어요/)
     expect(tv.panel.vm().zones.map(z => z.id)).not.toContain(first)
@@ -355,6 +356,19 @@ describe('나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 (옛 flow
     expect(tv.state().toast).toMatch(/나의 ZONE에 넣었어요/)
     await vi.advanceTimersByTimeAsync(4100)
     expect(tv.state()).toMatchObject({ screen: 's03', program: '동네 한 바퀴', fromZone: true })
+    vi.useRealTimers()
+  })
+
+  it('같은 ZONE 을 두 번 만들어도 나의 ZONE 에 이름이 한 번만 (12/14)', async () => {
+    vi.useFakeTimers()
+    const tv = createTv({ zapi: null }); press(tv, 'home')
+    for (let n = 0; n < 2; n++) {
+      press(tv, 'back'); tv.say('새 ZONE 만들어 줘'); press(tv, 'down', 'right', 'ok')
+      await vi.dynamicImportSettled(); await vi.advanceTimersByTimeAsync(1000); press(tv, 'ok')
+    }
+    expect(tv.panel.vm().toast).toBe('이미 있는 ZONE이에요')
+    const names = tv.panel.vm().zones.map(z => z.name)
+    expect(new Set(names).size).toBe(names.length)
     vi.useRealTimers()
   })
 

@@ -30,7 +30,7 @@ export default function Zone() {
       <VBar x={282} y={575.5} />
       <FE x={299} base={592} wd={1300} px={28} color="#ABB0BC" w={500}>{ch ? `✦ ${CHANGE[ch].label}를 반영했어요` : `맞춤 기준: ${z.personal}`}</FE>
       {z.items.slice(0, 3).map(([n, when, chg], i) => (
-        <FBox key={n} id={'c' + i} x={80 + i * 595} y={623} w={571} h={409} r={28} bg={`#2A2D34 url('${pic(pgOf(n).img)}') center/cover`}>
+        <FBox key={i} id={'c' + i} x={80 + i * 595} y={623} w={571} h={409} r={28} bg={`#2A2D34 url('${pic(pgOf(n).img)}') center/cover`}>
           <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(6,7,10,.12),rgba(8,10,13,.02) 40%,rgba(8,10,13,.82) 72%,rgba(8,10,13,.98))' }} />
           <div className="absolute left-9 w-[500px] overflow-hidden text-ellipsis whitespace-nowrap text-[32px] font-semibold leading-[1.19] text-white" style={{ top: 336 - 32 * 0.95 }}>{n}</div>
           <div className="absolute left-9 whitespace-nowrap text-[24px] leading-[1.19] text-[#DADADA]" style={{ top: 376 - 24 * 0.95 }}>{when}</div>

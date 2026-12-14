@@ -81,11 +81,21 @@ export function makePanel(c) {
     const p = open(), rows = drawerRows(); p.confirm = null
     if (p.f === 'zf:sug') { if (k === 'ArrowUp') p.f = slotIds(rows[rows.length - 1][0])[0]; return }
     const r = rows.findIndex(row => row.some(x => slotIds(x).includes(p.f))); if (r < 0) { p.f = slotIds(rows[0][0])[0]; return }
-    const line = rows[r].flatMap(slotIds), i = line.indexOf(p.f), col = rows[r].findIndex(x => slotIds(x).includes(p.f))
-    if (k === 'ArrowLeft') p.f = line[Math.max(0, i - 1)]
-    if (k === 'ArrowRight') p.f = line[Math.min(line.length - 1, i + 1)]
-    if (k === 'ArrowUp' && r > 0) p.f = slotIds(rows[r - 1][Math.min(col, rows[r - 1].length - 1)])[0]
-    if (k === 'ArrowDown') { if (r < rows.length - 1) p.f = slotIds(rows[r + 1][Math.min(col, rows[r + 1].length - 1)])[0]; else if (hasSuggest()) p.f = 'zf:sug' }
+    // 12/14 사용자: 오른쪽을 누르면 편집·삭제를 거치지 않고 옆 카드(새 ZONE 만들기)로 감.
+    // 편집·삭제 = 카드에서 위(칩이 카드 위쪽에 있음), 칩에서 아래 = 그 카드, 칩에서 위 = 윗줄 카드
+    const col = rows[r].findIndex(x => slotIds(x).includes(p.f)), ids = slotIds(rows[r][col]), part = ids.indexOf(p.f)
+    const card = (rr, cc) => slotIds(rows[rr][Math.max(0, Math.min(cc, rows[rr].length - 1))])[0]
+    if (part === 0) {
+      if (k === 'ArrowLeft') p.f = card(r, col - 1)
+      if (k === 'ArrowRight') p.f = card(r, col + 1)
+      if (k === 'ArrowUp') p.f = ids.length > 1 ? ids[1] : r > 0 ? card(r - 1, col) : p.f
+    } else {
+      if (k === 'ArrowLeft') p.f = part === 2 ? ids[1] : col > 0 ? card(r, col - 1) : p.f
+      if (k === 'ArrowRight') p.f = part === 1 ? ids[2] : col < rows[r].length - 1 ? card(r, col + 1) : p.f
+      if (k === 'ArrowUp' && r > 0) p.f = card(r - 1, col)
+      if (k === 'ArrowDown') { p.f = ids[0]; return }
+    }
+    if (k === 'ArrowDown') { if (r < rows.length - 1) p.f = card(r + 1, col); else if (hasSuggest()) p.f = 'zf:sug' }
   }
   function drawerAct(id) {
     const p = open(), s = st(), kind = id.slice(3, 4), raw = id.slice(4), k = raw === 'new' ? 'new' : +raw
@@ -156,6 +166,14 @@ export function makePanel(c) {
       if (ZONES[zi].hidden && !(s.called || []).includes(zi)) { s.called = [...(s.called || []), zi]; c.engStart() }
       return zi
     }
+    // 12/14 사용자: 같은 이름 ZONE 이 여러 개 생기면 안 됨 → 이미 있는 ZONE(같은 조합이나 같은 이름)이면 새로 안 만들고 그 ZONE 을 맨 앞으로
+    const same = ZONES.findIndex(z => !z.gone && (z.made && z.key === r.key || zname(z) === zname(r)))
+    if (same >= 0) {
+      const z = ZONES[same]
+      if (z.made && !r.local && r.items.length) { const e = { key: r.key, items: r.items, deeper: null, wider: null }; z.items = engItems(r.items); z.eng = z.madeEng = e; delete z.sample }
+      s.dropped = s.dropped.filter(i => i !== same); s.pinned = [same, ...s.pinned.filter(i => i !== same)]; r.dup = true
+      return same
+    }
     const order = [r.main, ...r.parts.filter(k => k !== r.main)], eng = r.local ? null : { key: r.key, items: r.items, deeper: null, wider: null }
     const items = r.local ? r.titles.map(([t], i) => [t, ['지금 방송 · 10:00', '다음 방송 · 11:00', '이어서 · 12:00'][i] || '이어서']) : engItems(r.items)
     ZONES.push({ name: r.name, tile: r.part_names.join(' + '), img: PART_IMG[order[0]] || 'village', hero: PART_IMG[order[1] || order[0]] || 'village', theme: r.part_names.join(' · '),
@@ -169,8 +187,8 @@ export function makePanel(c) {
     if (old != null && ZONES[old] && ZONES[old].made) { ZONES[old].gone = true; s.pinned = s.pinned.filter(i => i !== old) }
     const zi = addMade(r); if (zi < 0) { c.say('지금은 그 ZONE을 열지 못했어요.'); return }
     const nm = zname(ZONES[zi])
-    openDrawer('새 ZONE을 만들었어요!', 'zf:z' + zi)
-    c.say(`‘${nm}’${eul(nm)} 나의 ZONE에 넣었어요. 곧 방송을 틀어 드려요.`)
+    openDrawer(r.dup ? '이미 있는 ZONE이에요' : '새 ZONE을 만들었어요!', 'zf:z' + zi)
+    c.say(r.dup ? `‘${nm}’${eul(nm)} 이미 나의 ZONE에 있어서 맨 앞으로 올렸어요. 곧 방송을 틀어 드려요.` : `‘${nm}’${eul(nm)} 나의 ZONE에 넣었어요. 곧 방송을 틀어 드려요.`)
     c.api(r.kind === 'mix' ? `새 ZONE ‘${r.name}’ (${r.key}, 주 ${r.main}) → 나의 ZONE 맨 앞 · 실제 앱은 POST /api/zones/{senior_id}/mix {key:'${r.main}>${r.parts.filter(k => k !== r.main).join('+')}'}`
       : `주제 하나 → ‘${nm}’ ZONE 을 나의 ZONE 맨 앞으로 · POST /api/zones/{senior_id}/theme:${r.key}/show`)
     const panel = open()   // '지금 시청하기' = 완료 화면(04.4)을 잠깐 보여 주고 바로 방송. 그 사이 리모컨을 누르면 드로어에 머묾

@@ -43,14 +43,15 @@ const RUNS = {
   '11 → 12 → 13 (서버 없이 기본 그림)': ['home', 'goto:s11', 'right', 'left', 'ok', 'right', 'right', 'left', 'ok', 'ok', 'down', 'ok', 'goto:s11', 'right', 'ok'],
   '08 변경된 편성 (옛 화면도 가는 길 없음)': ['home', 'down', 'down', 'ok', 'up', 'right', 'ok', 'down', 'ok', 'wait:3700', 'goto:s08', 'right', 'left', 'ok', 'goto:s08', 'right', 'ok', 'back'],
   '12 광고 보고 13': ['home', 'goto:s12', 'ok', 'wait:3600', 'down', 'back', 'goto:s12', 'back'],
-  '04 전체보기 드로어 · 삭제 · 추천': ['home', 'down', 'ok', 'right', 'right', 'ok', 'ok', 'down', 'down', 'right', 'down', 'down', 'up', 'down', 'ok', 'back', 'down', 'ok', 'back'],
+  // 'a|b' = 옛 화면은 a, 새 화면은 b ('b+c' = 차례로 둘) (12/14 사용자: 드로어에서 편집·삭제 = 카드에서 위, 오른쪽 = 옆 카드)
+  '04 전체보기 드로어 · 삭제 · 추천': ['home', 'down', 'ok', 'right|up', 'right', 'ok', 'ok', 'down', 'down', 'down', 'down', 'up', 'down', 'ok', 'back', 'down', 'ok', 'back'],
   '드로어 → 새 ZONE 만들기 → 지금 시청': ['home', 'down', 'ok', 'down', 'down', 'down', 'ok', 'down', 'ok', 'wait:1400', 'left', 'right', 'ok', 'wait:4300', 'back', 'back'],
   '새 ZONE 만들기 말로 · 뒤로': ['home', 'say:새 ZONE 만들어 줘', 'ok', 'down', 'right', 'down', 'back', 'say:새 ZONE 만들어 줘', 'voice:동물 방송 보고 싶어', 'wait:1400', 'voice:좋아', 'down', 'back'],
-  '드로어 편집 → 07 · 만든 ZONE 다시 만들기': ['home', 'down', 'ok', 'right', 'ok', 'back', 'say:새 ZONE 만들어 줘', 'down', 'down', 'right', 'ok', 'wait:1400', 'ok', 'right', 'ok', 'back', 'back'],
+  '드로어 편집 → 07 · 만든 ZONE 다시 만들기': ['home', 'down', 'ok', 'right|up', 'ok', 'back', 'say:새 ZONE 만들어 줘', 'down', 'down', 'right', 'ok', 'wait:1400', 'ok', 'right|up', 'ok', 'back', 'back'],
   '04 말로 찾기': ['home', 'up', 'ok', 'down', 'ok', 'back', 'up', 'ok', 'voice:동네 찾아 줘', 'ok', 'home', 'say:가요무대 찾아 줘', 'voice:닫아'],
   '음량·채널 옆 단추 · 번호로': ['home', 'back', 'volUp', 'volUp', 'volDown', 'chUp', 'chUp', 'chDown', 'wait:2700', 'ch:7', 'ch:250', 'home', 'volDown', 'chUp', 'back', 'ch:19'],
   '말 한 마디 (서버 없이)': ['home', 'back', 'voice:아무 말이나', 'voice:자막켜줘', 'voice:전체 편성표 보여줘', 'back', 'voice:요리 ZONE 열어줘', 'wait:8200'],
-  '03 확인 두 번 = 드로어': ['home', 'back', 'ok2', 'right', 'down', 'ok', 'back', 'back', 'ok2', 'back', 'say:나의 ZONE 보여줘', 'home'],
+  '03 확인 두 번 = 드로어': ['home', 'back', 'ok2', 'right|up', 'down|down+down', 'ok', 'back', 'back', 'ok2', 'back', 'say:나의 ZONE 보여줘', 'home'],
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
 
@@ -117,7 +118,7 @@ for (const [name, keys] of Object.entries(SERVER ? SERVER_RUNS : RUNS).filter(([
         const s = k.slice(5)
         await old.page.evaluate(s => window.ZF.X(`st.s = '${s}'; st.f = 0; st.ad = 3; render()`), s); await neu.page.evaluate(s => window.TVRemote.goto(s), s); await neu.page.waitForTimeout(150)
       }
-      else { await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(/^(voice|say):/.test(k) ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
+      else { const [ka, kb = ka] = k.split('|'); await old.page.evaluate(run, ka); for (const x of kb.split('+')) await neu.page.evaluate(run, x); await neu.page.waitForTimeout(/^(voice|say):/.test(k) ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
     }
     const a = await stateOf(old.page), b = await stateOf(neu.page)
     if (NEW_ONLY.includes(b.screen)) { report.push(`· [${name}] ${k} → 새 ${b.screen} (피그마 새 화면, 옛 화면 없음) · 여기서 비교 끝`); break }

@@ -31,6 +31,8 @@ function legacyFiles() {
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss(), legacyFiles()],
+  // 개발 서버에서 ?senior=demo1 로 열면 /api 를 로컬 백엔드(8000)로 넘김 (없으면 고정 예시 그대로)
+  server: { proxy: { '/api': { target: process.env.ZONE_API || 'http://localhost:8000', changeOrigin: true } } },
   build: { rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), compare: resolve(import.meta.dirname, 'compare.html') } } },
   test: { environment: 'jsdom', globals: false, include: ['src/**/*.test.{js,jsx}'] },
 })
