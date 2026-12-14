@@ -488,6 +488,15 @@
     let i = chs.findIndex(c => c.number === cur);
     i = i >= 0 ? (i + d + n) % n : d > 0 ? Math.max(0, chs.findIndex(c => c.number > (cur || 0))) : (chs.findLastIndex(c => c.number < (cur || 1e9)) + n) % n;
     h.engTune(chs[i], `채널 ${d > 0 ? "▲" : "▼"} · 셋톱 번호순${SURF_ALL ? "" : ` (${n}개 채널)`}`);
+    watchEv("channel", {channel_number: chs[i].number});
+  }
+  // 12/14 직접 튼 방송 보호·볼 거 찾는 중 감지·KPI (서버 watch.py). 확인 화면은 최소 연결: 채널 ▲▼ 를 알리고 서버 판단을 API 줄에만 보임.
+  // 제안 띠 그림·자동 전환 막기는 React 화면이 auto_ok·suggest 로 붙임 (backend/app/zone/watch_api.py 맨 위 설명)
+  function watchEv(kind, extra) {
+    const E = h.ENG; if (!h.ZAPI || !E.plan) return;
+    h.jfetch(`${zoneApi()}/watch/event`, {method: "POST", body: {kind, at: `${E.plan.date}T${kst().hm}:00`, ...extra}}).then(s => {
+      h.api(`POST /api/zones/${h.ZAPI}/watch/event ${kind} → ${s.mode === "manual" ? `직접 시청 보호 (${String(s.hold_until).slice(11, 16)}까지 자동 전환 안 함)` : "편성대로"}${s.suggest ? ` · 제안 “${s.suggest.text}”` : ""}`);
+    }).catch(() => {});
   }
   function nextProgram(base) {   // "다음 방송 틀어줘": 보던 편성표의 다음 칸 (ZONE 에서 보던 중이면 그 ZONE 편성, 아니면 하루표)
     const st = h.st, E = h.ENG; if (h.SETUP()) return;

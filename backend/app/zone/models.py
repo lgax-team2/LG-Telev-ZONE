@@ -124,3 +124,23 @@ class ZonePref(Base):
     senior_id: Mapped[str] = mapped_column(ForeignKey("seniors.id"), index=True)
     key: Mapped[str] = mapped_column(String)  # teams | artists | servings
     value: Mapped[list[str]] = mapped_column(default=list)
+
+
+class ZoneEvent(Base):
+    """TV 화면에서 일어난 일 한 줄 (12/14). 직접 시청 보호·제안(watch.py)과 KPI 계산의 원본.
+
+    kind: shown(편성 칸·제안 노출) · auto_play(편성대로 자동 재생) · channel(어르신이 직접 채널 바꿈)
+          · suggest_shown(제안 띠를 띄움, ref=제안 id) · answer(제안에 답함, ref=제안 id, value=yes|no) · off(TV 끔)
+    팀 watch_logs 에는 쓰지 않는다. 직접 본 방송은 이 표에서 시청 기록 모양으로 바꿔 ZONE 쪽 취향 계산에만 더한다.
+    """
+
+    __tablename__ = "zone_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    senior_id: Mapped[str] = mapped_column(String, index=True)
+    kind: Mapped[str] = mapped_column(String)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)  # 가상 시각 (시연 시계)
+    channel_id: Mapped[str] = mapped_column(String, default="")
+    program_id: Mapped[str] = mapped_column(String, default="")
+    ref: Mapped[str] = mapped_column(String, default="")
+    value: Mapped[str] = mapped_column(String, default="")

@@ -6,6 +6,7 @@ ZONE_SEARCH_CAP_USD            한 번 실행에 쓸 최대 금액 (달러)
 ZONE_GEOCODER=fake|nominatim   장소 → 좌표 (OpenStreetMap Nominatim, 키 없음, 1초에 1번)
 ZONE_CONCERTS=fake|kopis       공연 일정·예매처 (KOPIS 공연예술통합전산망, ZONE_KOPIS_API_KEY)
 ZONE_EATS=fake|real             나들이 계획 근처 밥집 (국내 TourAPI ZONE_TOURAPI_KEY · 해외 Google Places ZONE_GOOGLE_PLACES_KEY, eats.py)
+ZONE_WATCH_LOGS=true|false     직접 튼 방송을 팀 watch_logs 에도 씀 (끄면 ZONE 취향에만, watch.py)
 ZONE_YOUTUBE=fake|api          편성 칸과 같은 프로그램 영상 찾기 (YouTube Data API v3, ZONE_YOUTUBE_API_KEY, ytsearch.py)
 test 프로필이면 전부 가짜 (네트워크 금지 규칙).
 """
@@ -34,6 +35,8 @@ class ZoneEnv(BaseSettings):
     tourapi_url: str = "https://apis.data.go.kr/B551011/KorService2/locationBasedList2"
     google_places_key: SecretStr = SecretStr("")
     youtube_api_key: SecretStr = SecretStr("")
+    # 12/14 사용자: 직접 튼 방송을 팀 watch_logs 에도 남겨 팀 하루표 학습에 씀 (ZONE 층의 유일한 팀 표 쓰기). false 면 ZONE 취향에만
+    watch_logs: bool = True
 
     def real(self, which: str) -> bool:
         """그 어댑터를 진짜로 쓸지. test 프로필이면 늘 False."""

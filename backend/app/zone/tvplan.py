@@ -44,6 +44,7 @@ from .planner import Signal, Slot, build
 from .reader import DayView, view_of
 from .service import Ref, block_item, change_of, options_of, recent_videos
 from .themes import BY_KEY, THEMES, in_theme, themes_of
+from .why import senior_why
 
 # 처음 설정 1단계 장르 12개 (확인 화면 GEN 과 같은 이름·순서) → (팀 편성표 장르 칸, ZONE 주제)
 # 장르 칸은 seed_prefs.genres 로 팀 엔진에 들어감. 편성표 장르 칸에 없는 취향(여행·기행 등)은 ZONE 주제로만 잡히므로,
@@ -103,6 +104,14 @@ class TvItem(BaseModel):
     end: datetime
     kind: str = Field(description="pick | fill | lg (팀 v2 하루표 · ZONE 은 ZoneItem.kind 그대로)")
     reason: str = ""
+    why: str = Field(
+        default="",
+        description="어르신께 보일 고른 이유 한 줄 (실제 근거가 있을 때만, 없으면 빈 문자열 → 이유 줄 안 그림. why.py)",
+    )
+    why_basis: str = Field(
+        default="",
+        description="근거 종류: history(본 기록) · setup(처음 설정) · channel · rule · family · zone · ''",
+    )
     genres: list[str] = []
     themes: list[str] = Field(default=[], description="이 방송이 드는 ZONE 주제 (theme key)")
     changed: bool = Field(default=False, description="취향 더하기·넓히기로 새로 들어온 칸")
@@ -414,7 +423,14 @@ def _item(
 
 
 def _slot_item(s: Slot, changed: bool = False) -> TvItem:
-    return _item(s.program, s.cand.channel_number, "pick", s.why, changed)
+    it = _item(s.program, s.cand.channel_number, "pick", s.why, changed)
+    return it.model_copy(update={"why": s.why, "why_basis": "zone" if s.why else ""})
+
+
+def _day_item(e: Any, x: Any) -> TvItem:
+    why, basis = senior_why(e)
+    it = _item(e.source, x.numbers.get(e.channel_id), e.kind, make_reason(e, x.profile), row=e)
+    return it.model_copy(update={"why": why, "why_basis": basis})
 
 
 def _no_overlap(items: list[TvItem]) -> list[TvItem]:
@@ -980,10 +996,7 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest) -> TvPlanResponse
         # 12/11 사용자: 빨리 감기 뒤 어린이·학습 방송이 '새로' 들어감 → 하루표 후보에서만 뺌 (채널 ▲▼ 편성표는 그대로)
         progs = [p for p in x.programs if not _kids(p)]
         entries = build_plan(progs, x.lg, x.senior, x.profile, x.rules, day, x.extra)
-        day_items = [
-            _item(e.source, x.numbers.get(e.channel_id), e.kind, make_reason(e, x.profile), row=e)
-            for e in entries
-        ]
+        day_items = [_day_item(e, x) for e in entries]
         day_items = _no_overlap(day_items)
         order = themes + [t.key for t in THEMES if t.featured and t.key not in themes]
         screen = Screen(day, themes)
