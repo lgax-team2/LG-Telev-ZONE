@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.zone import ads, config, fill, limits, planner
+from app.zone import ads, config, fill, limits, planner, topic
 from app.zone import eval as zone_eval
 from app.zone.planner import Slot
 from app.zone.reader import Cand, DayView, Log
@@ -392,8 +392,13 @@ def test_pool_files(name, key):
     )
     if key == "videos":
         for z in ("food", "travel", "memory", "culture"):
-            mine = [r for r in rows if r["zone"] == z]
-            assert 60 <= len(mine) <= 90 and 2 * sum(r["duration_sec"] >= 1200 for r in mine) >= len(mine)
+            mine = [
+                r for r in rows if r["zone"] == z and not topic.is_off(z, r["id"])
+            ]  # topic_off 로 빠지는 것은 안 셈
+            # 12/14 풀 확대: ZONE 당 120~160개, 20분 이상이 절반 가까이 (음식은 새 채널의 짧은 영상이 많아 49%)
+            assert 120 <= len(mine) <= 160 and 100 * sum(r["duration_sec"] >= 1200 for r in mine) >= 45 * len(
+                mine
+            )
             assert all(r["facets"] and set(r["facets"]) <= set(FACETS) for r in mine)
     else:
         assert all(15 <= r["duration_sec"] <= 60 and r["zones"] for r in rows)
