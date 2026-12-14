@@ -2,7 +2,7 @@
 // React 와 따로 둠 → TVRemote.state() 가 바로(동기로) 답하고, 테스트도 DOM 없이 돎. 화면은 subscribe 로 다시 그림.
 import { BYGEN, EZ_TILES, EZ_ROW2, GEN, HOME_DEF, NAMES, ONB_MAX } from '../data/setup.js'
 import { engShort, enc, jfetch, zapiFrom } from './server.js'
-import { CHANGE, DAY, NEWZONE, PG, THEME_OF, ZONES } from '../data/demo.js'
+import { CHANGE, DAY, LIST, NEWZONE, PG, THEME_OF, ZONES } from '../data/demo.js'
 import { curVideo as pickVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
 
@@ -18,6 +18,7 @@ export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
 const fresh = () => ({
   s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
   prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
+  pinned: [], dropped: [], added: false, homeOff: 0,
 })
 
 // 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
@@ -40,6 +41,12 @@ export function nextItems(st) {
   return st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch])
     : DAY.filter(([, n]) => n !== st.prog).slice(0, 3).map(([t, n]) => [n, t, false])
 }
+// 04 홈 '나의 ZONE' 줄: 고정한 ZONE 먼저, 숨은·뺀 ZONE 빼고 6개 (새로 만든 ZONE 이 있으면 맨 앞)
+export function homeOrder(st, order = HOME_DEF) {
+  const base = order.filter(i => !ZONES[i].hidden && !st.pinned.includes(i) && !st.dropped.includes(i))
+  const o = [...st.pinned, ...base]; return st.added ? ['new', ...o.slice(0, 5)] : o.slice(0, 6)
+}
+export const HOME_HERO = { title: '요리 대결의 맛있고 짜릿한 순간', line: '즐겨 보신 요리 서바이벌 취향을 담았어요', prog: '요리 대결 서바이벌' }
 export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
 
 // 01-2 후보: 고른 장르의 프로그램을 장르마다 번갈아 섞음 (최대 ONB_MAX). [제목, 사진 열쇠, 장르]
@@ -64,7 +71,8 @@ export function gridOf(st, bygen = BYGEN) {
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
     case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
-    case 's04': return [['nmic'], ['watch', 'sched'], ['all'], HOME_DEF.map(k => 'z' + k), ['resume']]
+    case 's04': return [['nmic'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['resume']]
+    case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
     default: return [['noop']]
   }
 }
@@ -129,6 +137,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     infoWas = infoNow
     if (st.s === 's01') scrollCards('g', 'gTop', GEN.length)
     if (st.s === 's01b') scrollCards('p', 'pTop', onbList(st, bygen).length)
+    if (st.s === 's04') {   // ZONE 칸은 4칸이 보이고, 포커스가 넘어가면 줄이 옆으로 밀림 (TV 가로 줄처럼)
+      const HO = homeOrder(st), fi = HO.findIndex(k => 'z' + k === String(foc() || ''))
+      if (fi >= 0) st.homeOff = Math.min(Math.max(0, HO.length - 4), Math.max(fi - 3, Math.min(st.homeOff || 0, fi)))
+    }
     toastArm()
     st = { ...st }   // 새 객체 → React 가 바뀐 걸 앎
     const s = state()
@@ -165,7 +177,19 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else if (s === 's03') {
       if (id === 'undo3') { st.applied = { ...st.applied, [st.zi]: null }; st.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); api = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 바뀜 표시 사라짐' }
       else st.info = !st.info
-    }
+    } else if (s === 's04') {
+      if (id === 'watch') { play(HOME_HERO.prog); api = '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
+      else if (id === 'sched') go('s05')
+      else if (id === 'resume') play(st.prog)
+      else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “요리 ZONE 열어줘”')
+      else if (id === 'all') {
+        if (!st.added) { go('s09'); api = 'GET /api/zones/{senior_id} → mix_suggestion (취향 조합 ZONE)' }
+        else say(`나의 ZONE: ${NEWZONE.name} · ${homeOrder(st).filter(k => k !== 'new').map(k => ZONES[k].name.replace(/\s*ZONE$/, '')).join(' · ')}`)
+      } else if (/^z/.test(id)) {
+        const k = id.slice(1); if (k === 'new') st.zone = 'new'; else { st.zone = null; st.zi = +k }
+        go('s06'); api = 'GET /api/zones/{senior_id}/{ref}?at=… → ZONE 편성'
+      }
+    } else if (s === 's05') { play(LIST[id === 'watch' ? 0 : +id.slice(1)][1]) }
   }
 
   function back() {

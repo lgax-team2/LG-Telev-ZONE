@@ -32,7 +32,8 @@ export function useFocusable(id) {
 // 버튼: pri = 흰 바탕(#2F2F2F 글자), 기본 = #282828 + 흰 1px 테두리. off = 흐리게 (아직 못 누름)
 export function FB({ id, x, y, w, h, kind = '', px = 18, off = false, children }) {
   const { on, props } = useFocusable(id)
-  const look = kind === 'pri' ? 'bg-white text-[#2F2F2F]' : 'bg-btn text-white shadow-[inset_0_0_0_1px_#fff]'
+  // pri = 흰 바탕, g = #352D2F, l = 연파랑(#C5D6F2), 기본 = #282828 + 흰 1px 테두리
+  const look = { pri: 'bg-white text-[#2F2F2F]', g: 'bg-[#352D2F] text-white', l: 'bg-[#C5D6F2] text-[#253043]' }[kind] || 'bg-btn text-white shadow-[inset_0_0_0_1px_#fff]'
   return (
     <div {...props} className={`absolute flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl font-semibold ${look} ${off ? 'opacity-40' : ''} ${on ? 'tv-focus' : ''}`}
       style={{ left: x, top: y, width: w, height: h, fontSize: px }}>
@@ -57,3 +58,10 @@ export function Dotted({ text }) {
     <span key={i}>{i > 0 && <i className="mr-2 ml-[7px] inline-block h-1.5 w-1.5 rounded-full bg-current align-middle" />}{p}</span>
   ))
 }
+
+// 세로 줄 (제목 | 설명 사이)
+export const VBar = ({ x, y, h = 14 }) => <div className="absolute w-px bg-[#787878]" style={{ left: x, top: y, height: h }} />
+// 빨간 알약 배지 (옛 .pill)
+export const Pill = ({ x, y, w, h = 37, children }) => (
+  <div className="absolute flex items-center justify-center rounded-full bg-[#A50034] text-[18px] font-medium text-white" style={{ left: x, top: y, width: w, height: h }}>{children}</div>
+)

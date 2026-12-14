@@ -25,6 +25,9 @@ const RUNS = {
   '01-2 말로 찾기': ['ok', 'ok', 'right', 'right', 'ok', 'up', 'ok', 'voice:동물농장 찾아줘', 'ok', 'back', 'voice:없는거', 'back', 'voice:다 골랐어'],
   '03 정보 띠 숨기기·보이기': ['home', 'back', 'ok', 'ok', 'right', 'down', 'ok', 'left', 'back', 'back', 'back'],
   '03 정보 띠 뒤로': ['home', 'back', 'back', 'up', 'ok', 'back', 'back'],
+  '04 홈 둘러보기': ['home', 'up', 'up', 'down', 'right', 'down', 'down', 'right', 'right', 'right', 'right', 'right', 'left', 'down', 'up', 'up', 'up', 'left'],
+  '04 홈 → 05 편성표 → 재생': ['home', 'right', 'ok', 'down', 'down', 'down', 'down', 'down', 'up', 'back', 'right', 'ok', 'down', 'ok', 'back', 'back'],
+  '04 홈 바로 보기·지금 시청': ['home', 'down', 'down', 'down', 'ok', 'back', 'back', 'ok', 'back', 'back', 'down', 'down', 'right', 'right', 'ok', 'back'],
   '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
 

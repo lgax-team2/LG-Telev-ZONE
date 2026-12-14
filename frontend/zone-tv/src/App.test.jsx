@@ -68,7 +68,20 @@ describe('TV 화면 (React)', () => {
   it('아직 안 옮긴 화면은 안내 + 뒤로 됨', () => {
     setup()
     act(() => { window.TVRemote.press('home') })
+    for (const b of ['down', 'down', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → ZONE 칸 → 06 (아직)
     expect(screen.getByText(/아직 React 로 옮기지 않았어요/)).toBeTruthy()
     expect(window.TVRemote.state().ported).toBe(false)
+    act(() => { window.TVRemote.press('back') })
+    expect(window.TVRemote.state().screen).toBe('s04')
+  })
+
+  it('04 홈: 나의 ZONE 칸과 편성표 보기 → 05', () => {
+    setup()
+    act(() => { window.TVRemote.press('home') })
+    expect(screen.getByText('나의 ZONE')).toBeTruthy()
+    expect(screen.getByText('편성표 보기')).toBeTruthy()
+    act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s05')
+    expect(screen.getByText('오늘의 편성표')).toBeTruthy()
   })
 })

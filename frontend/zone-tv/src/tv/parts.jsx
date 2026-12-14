@@ -1,0 +1,33 @@
+import { DAY } from '../data/demo.js'
+import { pic } from '../data/pics.js'
+
+// 방송 칸 조각 (옛 PLATC · platOf · spanOf · FE · RI · PROW)
+export const PLATC = { 'LG Channels': 'rgba(12,35,212,.6)', YouTube: 'rgba(255,0,0,.62)', Wavve: 'rgba(221,0,255,.65)', IPTV: 'rgba(75,161,0,.6)', '실시간': 'rgba(75,161,0,.6)' }
+export const platOf = n => (n === '걸어서 세계속으로' || n === '동네 한 바퀴' ? 'IPTV' : 'LG Channels')
+export function spanOf(n, t) {
+  let i = DAY.findIndex(d => d[1] === n); if (t && i >= 0 && DAY[i][0] !== t) i = -1
+  const a = t || (DAY[i] || [])[0] || ''
+  const b = (i >= 0 && DAY[i + 1] || [])[0] || (a ? String(+a.slice(0, 2) + 1).padStart(2, '0') + a.slice(2) : '')
+  return a && b ? `${a} – ${b}` : a
+}
+
+// 기준선 글자 (옛 FE): 폭을 넘으면 … 로 줄임
+export function FE({ x, base, wd, px, color = '#fff', w = 400, children }) {
+  return <div className="absolute overflow-hidden text-ellipsis whitespace-nowrap leading-[1.19]" style={{ left: x, top: +(base - px * 0.95).toFixed(1), width: wd, fontSize: px, color, fontWeight: w }}>{children}</div>
+}
+export function Img({ x, y, w, h, r = 18, k, style }) {
+  return <div className="absolute overflow-hidden bg-[#2a2d34] bg-cover bg-center bg-no-repeat" style={{ left: x, top: y, width: w, height: h, borderRadius: r, backgroundImage: `url('${String(pic(k)).replace(/'/g, '%27')}')`, ...style }} />
+}
+export function PRow({ x, y, name, time, px = 12, h = 28, tpx = 20 }) {
+  return (
+    <div className="absolute flex items-center gap-4 whitespace-nowrap" style={{ left: x, top: y, height: h }}>
+      <span className="flex items-center text-white" style={{ height: h, padding: `0 ${Math.round(h * 0.43)}px`, borderRadius: h / 2, background: PLATC[name] || 'rgba(255,255,255,.2)', fontSize: px, fontWeight: px >= 14 ? 500 : 400 }}>{name}</span>
+      <span className="text-white" style={{ fontSize: tpx }}>{time}</span>
+    </div>
+  )
+}
+// 방송 장르 (엔진이 없으면 설명 첫 칸. 플랫폼 이름이면 비움)
+export function genreOf(n, PG) {
+  const a = String((PG[n] || {}).sub || '').split(' · ')[0]
+  return PLATC[a] || /Channels|IPTV|YouTube|Wavve/.test(a) ? '' : a
+}
