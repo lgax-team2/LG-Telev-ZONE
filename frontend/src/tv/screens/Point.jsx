@@ -1,8 +1,8 @@
 import { ZONES } from '../data/demo.js'
 import { mpBare, mpDish, mpHead, mpPlace, pgOf, progZone } from '../state/tv.js'
-import { useTv } from '../tv/context.js'
-import { FB, FT, useFocusable } from '../tv/figma.jsx'
-import { FE, FW, Img } from '../tv/parts.jsx'
+import { useTv } from '../ui/context.js'
+import { FB, FT, useFocusable } from '../ui/figma.jsx'
+import { FE, FW, Img } from '../ui/parts.jsx'
 import { zname } from './Home.jsx'
 import { PlayBg } from './Play.jsx'
 

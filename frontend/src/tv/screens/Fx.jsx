@@ -3,10 +3,10 @@
 import { CULTURE, WD, ampm, fxNow, hm, md } from '../state/fx.js'
 import { ENG } from '../state/eng.js'
 import { ART, picOf } from '../data/art.js'
-import { useTv } from '../tv/context.js'
-import { FigHead, FT, useFocusable } from '../tv/figma.jsx'
-import { FE } from '../tv/parts.jsx'
-import { B, BOX, Chips, F, FC, PH, T, TX } from '../tv/draw.jsx'
+import { useTv } from '../ui/context.js'
+import { FigHead, FT, useFocusable } from '../ui/figma.jsx'
+import { FE } from '../ui/parts.jsx'
+import { B, BOX, Chips, F, FC, PH, T, TX } from '../ui/draw.jsx'
 import { Head } from './Schedule.jsx'
 
 const Y = 340

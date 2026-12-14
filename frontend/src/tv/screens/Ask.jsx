@@ -1,8 +1,8 @@
 import { CHANGE, PG } from '../data/demo.js'
 import { pgOf } from '../state/tv.js'
-import { useTv } from '../tv/context.js'
-import { Dotted, FB, FigHead, FT, useFocusable } from '../tv/figma.jsx'
-import { FE, Img, PLATC, genreOf, platOf, spanOf } from '../tv/parts.jsx'
+import { useTv } from '../ui/context.js'
+import { Dotted, FB, FigHead, FT, useFocusable } from '../ui/figma.jsx'
+import { FE, Img, PLATC, genreOf, platOf, spanOf } from '../ui/parts.jsx'
 import { PlayPanel } from './Play.jsx'
 import { FH1 } from './Schedule.jsx'
 

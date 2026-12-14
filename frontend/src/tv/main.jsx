@@ -2,11 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
-import './tv/legacy.css'
+import './ui/legacy.css'
 import { installRemote } from './remote/remote.js'
 import { installRelay } from './remote/relay.js'
 import { createTv } from './state/tv.js'
-import { setCaption, ytHooks, ytStore, ytVolume } from './tv/yt.js'
+import { setCaption, ytHooks, ytStore, ytVolume } from './ui/yt.js'
 import { onPic } from './state/eng.js'
 
 const tv = createTv()

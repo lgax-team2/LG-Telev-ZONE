@@ -3,9 +3,9 @@ import { NEWZONE, TILE, TILE_KEY, ZONES } from '../data/demo.js'
 import { pic } from '../data/pics.js'
 import { HOME_HERO, homeOrder } from '../state/tv.js'
 import { ENG } from '../state/eng.js'
-import { useTv } from '../tv/context.js'
-import { Dotted, FB, FigHead, FT, Pill, VBar, useFocusable } from '../tv/figma.jsx'
-import { FE } from '../tv/parts.jsx'
+import { useTv } from '../ui/context.js'
+import { Dotted, FB, FigHead, FT, Pill, VBar, useFocusable } from '../ui/figma.jsx'
+import { FE } from '../ui/parts.jsx'
 
 // 04 서비스 메인 홈 (피그마 03 LG 테레비 ZONE 메인홈, 좌표·색·글자 그대로)
 export const tileOf = k => (k === 'new' ? TILE.new : TILE[k] || TILE_KEY[ZONES[k].key] || TILE.new)

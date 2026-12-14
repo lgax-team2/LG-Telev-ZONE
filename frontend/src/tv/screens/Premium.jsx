@@ -2,10 +2,10 @@
 // 옛 확인 화면 index.html 의 skinS11 · s12 그림 · skinS13 · ad 그림과 flows.js premVm 을 옮긴 것 (동작은 state/tv.js 의 gate · prem*)
 import { PG } from '../data/demo.js'
 import { eul } from '../state/tv.js'
-import { useTv } from '../tv/context.js'
-import { FigHead, FT, useFocusable } from '../tv/figma.jsx'
-import { FE, Img } from '../tv/parts.jsx'
-import { LB, T } from '../tv/draw.jsx'
+import { useTv } from '../ui/context.js'
+import { FigHead, FT, useFocusable } from '../ui/figma.jsx'
+import { FE, Img } from '../ui/parts.jsx'
+import { LB, T } from '../ui/draw.jsx'
 import { Head } from './Schedule.jsx'
 import { buddyLine } from './Fx.jsx'
 

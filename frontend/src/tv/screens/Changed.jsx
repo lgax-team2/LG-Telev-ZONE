@@ -1,8 +1,8 @@
 // 08 변경된 편성 확인 (옛 확인 화면 index.html 의 s08 그림. 옛 화면에서도 가는 길은 없고 화면만 남아 있음)
 import { CHANGE, PG } from '../data/demo.js'
 import { pic } from '../data/pics.js'
-import { useTv } from '../tv/context.js'
-import { B, T } from '../tv/draw.jsx'
+import { useTv } from '../ui/context.js'
+import { B, T } from '../ui/draw.jsx'
 import { FH1, Head } from './Schedule.jsx'
 
 export default function Changed() {

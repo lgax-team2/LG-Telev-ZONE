@@ -353,7 +353,7 @@ _PREVIEW = _FRONT / "preview" / "zone-flow"  # 시험 화면들 + 시연용 대�
 _LEGACY = (
     _FRONT / "legacy" / "zone-flow"
 )  # 옛 한 파일 TV 화면 (12/14 React 판으로 바뀌어 비상용·비교 기준으로만)
-_IMG = _FRONT / "zone-tv" / "public" / "img"  # TV 사진 (React 판·옛 화면이 같이 씀)
+_IMG = _FRONT / "public" / "img"  # TV 사진 (새 화면·옛 화면이 같이 씀)
 
 
 @router.get("/{senior_id}/voice/test", response_class=HTMLResponse, include_in_schema=False)
@@ -363,15 +363,15 @@ def voice_test_page(senior_id: str) -> HTMLResponse:
     return HTMLResponse(page.replace("__SENIOR__", senior_id))
 
 
-# TV 화면 React 판 빌드본 (frontend/zone-tv 에서 pnpm build → dist/). 배포 때 GitHub Actions 가 빌드해서 EC2 에 올림
-_ZONE_TV = _FRONT / "zone-tv" / "dist"
+# TV 화면 빌드본 (frontend 에서 pnpm build → dist/, 화면 코드는 frontend/src/tv). 배포 때 GitHub Actions 가 빌드해서 EC2 에 올림
+_ZONE_TV = _FRONT / "dist"
 
 
 @router.get("/{senior_id}/voice/tv", response_class=HTMLResponse, include_in_schema=False)
 def voice_tv_page(senior_id: str) -> HTMLResponse:
-    """TV 화면. React 판 빌드본(frontend/zone-tv/dist)이 있으면 그것, 없으면 옛 확인 화면(/voice/tv-old 와 같음).
+    """TV 화면. React 판 빌드본(frontend/dist)이 있으면 그것, 없으면 옛 확인 화면(/voice/tv-old 와 같음).
 
-    React 판은 이 주소(/api/zones/{id}/voice/tv)로 열렸을 때만 진짜 서버를 부른다 (zone-tv/src/state/server.js)."""
+    React 판은 이 주소(/api/zones/{id}/voice/tv)로 열렸을 때만 진짜 서버를 부른다 (frontend/src/tv/state/server.js)."""
     page = _ZONE_TV / "index.html"
     if page.is_file():
         return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
@@ -410,13 +410,19 @@ def voice_tv_asset(senior_id: str, name: str) -> FileResponse:
     )
 
 
+@router.get("/{senior_id}/voice/favicon.svg", include_in_schema=False)
+def voice_tv_favicon(senior_id: str) -> FileResponse:
+    """TV 화면 탭 아이콘 (frontend/public/favicon.svg)."""
+    return FileResponse(_FRONT / "public" / "favicon.svg", media_type="image/svg+xml")
+
+
 _IMG_NAME = re.compile(r"[a-z0-9_-]+\.(jpg|webp)")
 _IMG_TYPE = {"jpg": "image/jpeg", "webp": "image/webp"}
 
 
 @router.get("/{senior_id}/voice/img/{name}", include_in_schema=False)
 def voice_tv_image(senior_id: str, name: str) -> FileResponse:
-    """TV 사진(frontend/zone-tv/public/img/*.webp). React 판·옛 화면이 'img/이름.webp' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
+    """TV 사진(frontend/public/img/*.webp). React 판·옛 화면이 'img/이름.webp' 로 부르면 이 주소가 됨 (Vercel 은 같은 폴더에서 바로 내줌)."""
     path = _IMG / name
     m = _IMG_NAME.fullmatch(name)
     if not m or not path.is_file():

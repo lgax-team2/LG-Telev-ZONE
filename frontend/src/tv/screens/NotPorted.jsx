@@ -1,6 +1,6 @@
 import { NAMES } from '../data/setup.js'
-import { useTv } from '../tv/context.js'
-import { FigHead, FT } from '../tv/figma.jsx'
+import { useTv } from '../ui/context.js'
+import { FigHead, FT } from '../ui/figma.jsx'
 
 // 아직 React 로 옮기지 않은 화면: 이름과 '옛 확인 화면에서 보기' 안내만. 뒤로·홈은 그대로 됨
 export default function NotPorted() {

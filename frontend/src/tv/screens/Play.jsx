@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { engProg } from '../state/eng.js'
 import { ZN } from '../data/demo.js'
-import { FE, Img, PRow, platOf, spanOf } from '../tv/parts.jsx'
+import { FE, Img, PRow, platOf, spanOf } from '../ui/parts.jsx'
 import { changed, nextItems, pgOf } from '../state/tv.js'
-import { useTv } from '../tv/context.js'
-import { FB } from '../tv/figma.jsx'
-import { YT_WAIT, ytStore } from '../tv/yt.js'
+import { useTv } from '../ui/context.js'
+import { FB } from '../ui/figma.jsx'
+import { YT_WAIT, ytStore } from '../ui/yt.js'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
 const progOf = n => engProg(n) || [60, 24]   // [총 분, 남은 분] (엔진 하루표 시각, 없으면 시연 값)

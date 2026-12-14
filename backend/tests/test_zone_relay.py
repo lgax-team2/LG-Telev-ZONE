@@ -102,7 +102,7 @@ def test_tv_page_has_no_inline_photos():
 
 
 def test_tv_page_serves_react_build(tmp_path, monkeypatch):
-    """React 판 빌드본(zone-tv/dist)이 있으면 /voice/tv 는 그것, 옆 파일은 /voice/assets/. 없으면 옛 화면."""
+    """React 판 빌드본(frontend/dist)이 있으면 /voice/tv 는 그것, 옆 파일은 /voice/assets/. 없으면 옛 화면."""
     from app.zone import voice_api
 
     monkeypatch.setattr(voice_api, "_ZONE_TV", tmp_path / "없음")
@@ -121,3 +121,4 @@ def test_tv_page_serves_react_build(tmp_path, monkeypatch):
         assert c.get("/api/zones/demo1/voice/assets/nope.js").status_code == 404
         assert c.get("/api/zones/demo1/voice/assets/..%2Findex.html").status_code == 404
         assert c.get("/api/zones/demo1/voice/tv-old").text == old  # 옛 화면은 계속 따로 열림
+        assert c.get("/api/zones/demo1/voice/favicon.svg").status_code == 200

@@ -1,9 +1,9 @@
 import { LIST, PG } from '../data/demo.js'
 import { pgOf } from '../state/tv.js'
 import { ENG } from '../state/eng.js'
-import { useTv } from '../tv/context.js'
-import { FB, FigHead, FT, Pill, useFocusable } from '../tv/figma.jsx'
-import { FE, Img, PRow, genreOf, platOf, spanOf } from '../tv/parts.jsx'
+import { useTv } from '../ui/context.js'
+import { FB, FigHead, FT, Pill, useFocusable } from '../ui/figma.jsx'
+import { FE, Img, PRow, genreOf, platOf, spanOf } from '../ui/parts.jsx'
 
 // 피그마에 없는 화면 머리: 피그마 바탕(#08090B) + 머리줄 + 오른쪽 작은 이름 (옛 head)
 export function Head({ right }) {

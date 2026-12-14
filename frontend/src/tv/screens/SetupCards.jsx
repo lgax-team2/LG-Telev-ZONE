@@ -3,8 +3,8 @@
 import { GLAB } from '../data/setup.js'
 import { pic } from '../data/pics.js'
 import { ONB_COLS, ONB_ROWS } from '../state/tv.js'
-import { useTv } from '../tv/context.js'
-import { Dotted, FB, FCHK, FigHead, FT, useFocusable } from '../tv/figma.jsx'
+import { useTv } from '../ui/context.js'
+import { Dotted, FB, FCHK, FigHead, FT, useFocusable } from '../ui/figma.jsx'
 
 const ONB_PITCH = 298, ONB_TOP = 287
 const COL_X = [80, 526, 974, 1420]

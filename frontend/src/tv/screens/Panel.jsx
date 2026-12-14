@@ -2,10 +2,10 @@
 // 옛 확인 화면 index.html 의 skinDrawer · skinMake · skinSearch 를 옮긴 것 (동작은 state/panel.js)
 import { pic } from '../data/pics.js'
 import { BACK, IC } from '../data/panelIcons.js'
-import { useTv } from '../tv/context.js'
-import { FB, FT } from '../tv/figma.jsx'
-import { FE, FW, Img } from '../tv/parts.jsx'
-import { FC } from '../tv/draw.jsx'
+import { useTv } from '../ui/context.js'
+import { FB, FT } from '../ui/figma.jsx'
+import { FE, FW, Img } from '../ui/parts.jsx'
+import { FC } from '../ui/draw.jsx'
 
 // 아이콘 (피그마 좌표 viewBox 그대로)
 const SVA = ({ x, y, w, h, inner, dx = 0, dy = 0, style }) => (

@@ -27,7 +27,7 @@
 `AGENTS.md` 와 다른 점(사용자 결정이 우선): 합칠 땐 squash 대신 merge commit / 글자 최소 28px 대신 피그마 크기 그대로 / 브랜치 이름은 `영역/내용` 대신 아무 이름 가능.
 
 **건드리지 말 것:** 팀 엔진(`backend/app/engine/`, `backend/app/engine_v2/` = 팀원 엔진, 읽기만), 팀원 폴더(`backend/app/data·voice·devices·chat·memory·llm`, `frontend/src/`), `settings.py`, `main.py`, `AGENTS.md`, 루트 `README.md`, `.github/`. `contracts/*.json`·`frontend/src/shared/api/*.ts` 는 손으로 고치지 말고 `pnpm gen`.
-**우리 영역:** `backend/app/zone/`(ZONE 층, 팀 엔진을 읽기만 함), `backend/tests/test_zone_*`, `frontend/zone-tv/`(TV 화면 React 판), `frontend/legacy/zone-flow/`(옛 TV 확인 화면, 12/14 부터 비상용), `frontend/preview/zone-flow/`(시험 화면·영상 목록), `frontend/preview/phone/`(폰 리모컨 빌드본), `remote-controller/`. 명세 7절 외부 자료 출처 표는 자료 추가 시 기록.
+**우리 영역:** `backend/app/zone/`(ZONE 층, 팀 엔진을 읽기만 함), `backend/tests/test_zone_*`, `frontend/src/tv/`(TV 화면 React 판), `frontend/legacy/zone-flow/`(옛 TV 확인 화면, 12/14 부터 비상용), `frontend/preview/zone-flow/`(시험 화면·영상 목록), `frontend/preview/phone/`(폰 리모컨 빌드본), `remote-controller/`. 명세 7절 외부 자료 출처 표는 자료 추가 시 기록.
 
 ## 3. 폴더 구조 (우리가 만지는 곳)
 
@@ -106,7 +106,7 @@
 보고는 한국어로, 반말로 짧게 표 위주로 해. (모델: 쓸 수 있는 가장 좋은 Codex 모델, 생각 난이도 high)
 
 저장소: github.com/CoSunny-713/LG-Tune (개인 fork). 기준 브랜치 jinhyeok-2.
-먼저 읽어: AGENTS.md, backend/HANDOFF_CODEX.md(이 인계 문서), docs/명세.md, frontend/zone-tv/README.md, frontend/legacy/zone-flow/README.md.
+먼저 읽어: AGENTS.md, backend/HANDOFF_CODEX.md(이 인계 문서), docs/명세.md, frontend/src/tv/README.md, frontend/legacy/zone-flow/README.md.
 
 절대 규칙
 - main 에 push·merge 금지. 팀 저장소 lgax-team2/LG-Telev-ZONE 은 건드리지 마(사용자가 직접 올림).

@@ -1,4 +1,4 @@
-"""TV 화면(frontend/zone-tv · 옛 frontend/legacy/zone-flow) 전용: 처음 설정에서 고른 취향 → 팀 엔진 하루표 + ZONE 편성을 한 번에.
+"""TV 화면(frontend/src/tv · 옛 frontend/legacy/zone-flow) 전용: 처음 설정에서 고른 취향 → 팀 엔진 하루표 + ZONE 편성을 한 번에.
 
 GET  /api/zones/{viewer}/tv/setup?date=&per=    처음 설정 2단계 '최근 재미있게 본 프로그램' 후보 (고른 장르마다, 그날 편성표에 있는 것)
 GET  /api/zones/{viewer}/tv/setup/search?q=     같은 화면 '말로 찾기' (제목·출연자·장르, 시연일 앞뒤 1주 편성표, setup_search.py)

@@ -1,7 +1,7 @@
 import { NEWZONE, PG } from '../data/demo.js'
-import { useTv } from '../tv/context.js'
-import { FB, FigHead, FT } from '../tv/figma.jsx'
-import { FE, Img, genreOf } from '../tv/parts.jsx'
+import { useTv } from '../ui/context.js'
+import { FB, FigHead, FT } from '../ui/figma.jsx'
+import { FE, Img, genreOf } from '../ui/parts.jsx'
 import { FH1 } from './Schedule.jsx'
 
 // 09 AI 추천 ZONE 만들기 (피그마 06)

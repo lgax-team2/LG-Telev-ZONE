@@ -1,9 +1,9 @@
 import { CHANGE } from '../data/demo.js'
 import { pic } from '../data/pics.js'
 import { FX_NAME, pgOf, zmore, zoneOf } from '../state/tv.js'
-import { useTv } from '../tv/context.js'
-import { Dotted, FB, FigHead, FT, Pill, VBar } from '../tv/figma.jsx'
-import { FE } from '../tv/parts.jsx'
+import { useTv } from '../ui/context.js'
+import { Dotted, FB, FigHead, FT, Pill, VBar } from '../ui/figma.jsx'
+import { FE } from '../ui/parts.jsx'
 import { zname } from './Home.jsx'
 import { FBox } from './Schedule.jsx'
 

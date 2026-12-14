@@ -4,7 +4,7 @@ import profile from '../assets/profile.jpg'
 import youtube from '../assets/youtube.svg'
 import { EZ_ROW2, EZ_TILES } from '../data/setup.js'
 import { pic } from '../data/pics.js'
-import { useFocusable } from '../tv/figma.jsx'
+import { useFocusable } from '../ui/figma.jsx'
 
 const TX = [57, 420, 784, 1147, 1510]
 
