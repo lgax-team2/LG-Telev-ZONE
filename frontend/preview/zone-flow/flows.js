@@ -654,13 +654,22 @@
     // 12/11 오후 사용자: 셋톱에 없는 번호는 지어내서 틀지 않음 → 없는 채널이라고 말하고 가까운 채널을 알려 줌 (LG 채널 101~ 은 그대로)
     // 12/11 사용자: ZONE 에서 틀면 아래 편성 띠도 그 ZONE 편성 → 지금 방송 다음 칸 3개를 ZONE 편성 순서·시각 그대로 (광고 칸 빼고)
     wrap("zoneOf", base => function () { const z = base.apply(this, arguments), e = BAND.on && h.ZONES[h.st.zi] && h.ZONES[h.st.zi].eng;
-      if (!e || h.st.zone === "new" || h.CHANGED()) return z;
-      const xs = e.items.filter(x => x.source !== "ad"), names = xs.map(x => h.engShort(x.title)), i = names.indexOf(h.st.prog);
+      if (!e || h.st.zone === "new") return z;
+      // 12/14 사용자: 취향 더하기·넓히기 뒤 띠가 3칸→2칸으로 줄던 것 = 07 카드용 3칸 미리 보기(CHANGE.items)를 띠에 그대로 써서
+      //   (지금 방송을 빼면 2칸). → 띠는 엔진이 다시 짠 그 ZONE 편성 전체(taste.items)에서 지금 방송 다음 칸을 이어 씀.
+      //   바뀐 칸엔 같은 시각의 원래 방송 이름을 4번째 값으로 (화면 '원래: …', 지어내지 않고 고르기 전 편성에서만)
+      const ch = h.CHANGED(), t = ch && e[ch];
+      if (ch && !(t && t.items && t.items.length)) return z;
+      const orig = e.items.filter(x => x.source !== "ad"), xs = t ? t.items.filter(x => x.source !== "ad") : orig;
+      const names = xs.map(x => h.engShort(x.title)), i = names.indexOf(h.st.prog);
       const at = h.ENG.plan && h.ENG.plan.at || "", from = i >= 0 ? i : Math.max(0, xs.findIndex(x => String(x.end) > at));
-      return {...z, items: xs.slice(from, from + 4).map((x, k) => [names[from + k], h.engWhen(x, k), !!x.changed])}; });
+      const wasOf = x => { if (!t || !x.changed) return ""; const o = orig.find(y => String(y.start) < String(x.end) && String(y.end) > String(x.start));
+        const n = o && h.engShort(o.title); return n && n !== h.engShort(x.title) ? n : ""; };
+      return {...z, items: xs.slice(from, from + 4).map((x, k) => [names[from + k], h.engWhen(x, k), !!x.changed, wasOf(x)])}; });
     wrap("playPanel", base => function () { BAND.on = h.st.fromZone; try { return base.apply(this, arguments); } finally { BAND.on = false; } });
     { const span = h.ENG.span; h.ENG.span = n => { const z = h.st.fromZone && h.ZONES[h.st.zi] && h.ZONES[h.st.zi].eng;
-      const x = z && z.items.find(y => y.source !== "ad" && h.engShort(y.title) === n);
+      const c = z && h.CHANGED(), pool = z ? [...(c && z[c] ? z[c].items : []), ...z.items] : [];   // 취향 반영 뒤엔 다시 짠 편성 시각 먼저
+      const x = pool.find(y => y.source !== "ad" && h.engShort(y.title) === n);
       return x ? `${hm(x.start)} – ${hm(x.end)}` : span ? span(n) : ""; }; }
     wrap("tune", base => function (num) { const E = h.ENG, n = Number(num), chs = E.plan ? E.plan.channels.filter(c => c.now) : [];
       if (!chs.length || h.SETUP() || chs.some(c => c.number === n) || (h.CH.find(c => c[0] === n) || [])[1] === "LG Channels") return base.apply(this, arguments);

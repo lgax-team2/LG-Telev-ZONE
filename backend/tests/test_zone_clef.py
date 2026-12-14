@@ -11,6 +11,15 @@ from app.api.schedules import get_session, open_session
 from app.main import app
 from app.zone import clef, smalltalk
 
+
+@pytest.fixture(autouse=True)
+def _test_profile(monkeypatch):
+    """CI·로컬 .env 와 상관없이 test 프로필 = 진짜 Clef·VoiceStudio·WAV 폴더를 안 씀."""
+    from app.settings import settings
+
+    monkeypatch.setattr(settings, "profile", "test")
+
+
 RESPOND = ["여행 존 틀어줘", "지금 몇 시야", "배경에 깔리는 음악이 궁금해"]
 QUIET = [
     "내일은 여행 존이나 틀어 볼까 생각 중이야",
@@ -212,3 +221,53 @@ def test_api_clef_yes_but_quoted_speech_stays_quiet(client, monkeypatch):
     monkeypatch.setattr(clef, "ask", yes)
     assert say(client, "우리 엄마가 자막 켜 달라고 하더라고")["status"] == "ignore"
     assert say(client, "여행 존 틀어줘")["status"] == "do"
+
+
+def _wav(n=100):
+    import io
+    import wave
+
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(24000)
+        w.writeframes(b"\x01\x00" * n)
+    return b.getvalue()
+
+
+def test_sentences_keep_zone_names_and_quotes():
+    assert speak.sentences("밤새 별일 없었나? ZONE을 틀어 드릴게요. 자막을 켰어요.") == [
+        "밤새 별일 없었나? ZONE을 틀어 드릴게요.",
+        "자막을 켰어요.",
+    ]
+    assert (
+        speak.sentences("이렇게 말씀해 보세요. “저게 뭐야?”, “소리 키워줘”.")[1]
+        == "“저게 뭐야?”, “소리 키워줘”."
+    )
+
+
+def test_ready_made_joins_sentences_or_none(tmp_path):
+    (tmp_path / "a.wav").write_bytes(_wav(100))
+    (tmp_path / "b.wav").write_bytes(_wav(50))
+    (tmp_path / "manifest.json").write_text(
+        json.dumps({"자막을 켰어요.": "a.wav", "다음 채널로 넘겼어요.": "b.wav"}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    joined = speak.ready_made("자막을 켰어요. 다음 채널로 넘겼어요.", str(tmp_path))
+    import io
+    import wave
+
+    with wave.open(io.BytesIO(joined)) as w:
+        assert w.getnframes() == 150 + 6000  # 0.25초 쉼
+    assert (
+        speak.ready_made("자막을 켰어요. 처음 듣는 말이에요.", str(tmp_path)) is None
+    )  # 한 대답 안에서 목소리 안 바뀜
+
+
+def test_remember_queues_new_sentences_once(tmp_path):
+    assert speak.remember("처음 듣는 말이에요.", str(tmp_path))
+    assert not speak.remember("처음 듣는 말이에요", str(tmp_path))  # 같은 말
+    assert not speak.remember("지금은 오전 9시예요.", str(tmp_path))  # 숫자 = 매번 바뀌는 말
+    lines = (tmp_path / "queue.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(x)["text"] for x in lines] == ["처음 듣는 말이에요."]
