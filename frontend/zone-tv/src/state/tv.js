@@ -50,7 +50,9 @@ export function nextItems(st) {
 // 04 홈 '나의 ZONE' 줄: 고정한 ZONE 먼저, 숨은·뺀 ZONE 빼고 6개 (새로 만든 ZONE 이 있으면 맨 앞)
 export function homeOrder(st, order = ENG.order || HOME_DEF) {
   const base = order.filter(i => !ZONES[i].hidden && !st.pinned.includes(i) && !st.dropped.includes(i))
-  const o = [...st.pinned, ...base]; return st.added ? ['new', ...o.slice(0, 5)] : o.slice(0, 6)
+  // 12/14 사용자: 홈 앞줄에 같은 이름 ZONE 이 두 번 나오면 안 됨 → 이름(ZONE 뗀 것)이 같으면 앞의 것만
+  const seen = new Set(), uniq = k => { const z = k === 'new' ? NEWZONE : ZONES[k]; const n = z && z.name.replace(/\s*ZONE$/, ''); if (!z || seen.has(n)) return false; seen.add(n); return true }
+  const o = [...(st.added ? ['new'] : []), ...new Set([...st.pinned, ...base])].filter(k => k === 'new' || !ZONES[k].gone).filter(uniq); return o.slice(0, 6)
 }
 export const HOME_HERO = { title: '요리 대결의 맛있고 짜릿한 순간', line: '즐겨 보신 요리 서바이벌 취향을 담았어요', prog: '요리 대결 서바이벌' }
 // ZONE 기능 열쇠 (state/fx.js 의 FX 와 같은 순서)

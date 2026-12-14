@@ -64,7 +64,7 @@ export function makePanel(c) {
 
   // ── 나의 ZONE 목록: 추천으로 더한 ZONE · 말로 올리거나 만든 ZONE · 기본 ZONE (홈 앞줄과 같은 순서) ──
   const zoneAt = k => (k === 'new' ? NEWZONE : ZONES[k])
-  const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => !ZONES[i].hidden && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone) }
+  const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => !ZONES[i].hidden && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone).filter((x, i, a) => a.findIndex(y => zname(y.z) === zname(x.z)) === i) }   // 같은 이름은 한 번만
   const drawerRows = () => { const slots = [...mine().map(x => String(x.k)), '+'], rows = []; for (let i = 0; i < slots.length; i += 2) rows.push(slots.slice(i, i + 2)); return rows }
   const slotIds = s => (s === '+' ? ['zf:new'] : ['zf:z' + s, 'zf:e' + s, 'zf:d' + s])
   const hasSuggest = () => !st().added && !!NEWZONE

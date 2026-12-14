@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createTv, TOAST_MS } from './tv.js'
+import { createTv, homeOrder, TOAST_MS } from './tv.js'
+import { ZONES } from '../data/demo.js'
 import { KEYMAP } from '../remote/remote.js'
 
 const press = (tv, ...bs) => bs.map(b => { tv.key(KEYMAP[b]); const s = tv.state(); return `${b} ${s.screen} ${s.focus}` })
@@ -370,6 +371,13 @@ describe('나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 (옛 flow
     const names = tv.panel.vm().zones.map(z => z.name)
     expect(new Set(names).size).toBe(names.length)
     vi.useRealTimers()
+  })
+
+  it('홈 앞줄: 같은 이름 ZONE 은 한 번만 (12/14)', () => {
+    ZONES.push({ ...ZONES[2], made: true, hidden: true }); const dup = ZONES.length - 1
+    const o = homeOrder({ pinned: [dup], dropped: [], added: false }, [2, 1, 0])
+    expect(o.filter(k => ZONES[k].name === ZONES[2].name)).toHaveLength(1)
+    ZONES.pop()
   })
 
   it('말로 찾기 (서버 없이): 예시 줄 → 찾은 방송 → 틀기', () => {
