@@ -1133,7 +1133,9 @@ def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     if bad:
         raise HTTPException(422, f"모르는 장르예요: {', '.join(bad)}")
     key = req.model_dump_json(exclude={"clock"})
-    return _memoized(session, f"plan|{viewer}|{key}|{_clock_slot(req.clock)}", lambda: tv_plan(session, viewer, req))
+    return _memoized(
+        session, f"plan|{viewer}|{key}|{_clock_slot(req.clock)}", lambda: tv_plan(session, viewer, req)
+    )
 
 
 class TvFindResponse(BaseModel):
