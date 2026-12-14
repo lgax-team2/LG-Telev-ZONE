@@ -314,3 +314,31 @@ def test_ebs_cartoons_are_kids_but_vj_special_forces_is_not(db):
     a = tvplan.tv_plan(s, "demo1", req)
     s.close()
     assert not any("어린이" in i.title for i in a.day)
+
+
+def test_lite_first_then_full_is_the_same_plan(client):
+    """12/14 기다림 줄이기: lite = 취향 더하기·넓히기만 빠진 같은 편성, 뒤에서 마저 짠 답을 lite 없이 다시 부르면 받음."""
+    body = {"genres": ["트로트·가요"], "clock": "10:00"}
+    lite = client.post("/api/zones/demo1/tv/plan", json={**body, "lite": True}).json()
+    full = client.post("/api/zones/demo1/tv/plan", json=body).json()
+    assert lite["lite"] is True and full["lite"] is False
+    assert all(z["deeper"] is None and z["wider"] is None for z in lite["zones"])
+    assert any(z["deeper"] or z["wider"] for z in full["zones"])
+    for k in ("day", "channels", "mixes", "themes"):
+        assert lite[k] == full[k]
+    assert [z["items"] for z in lite["zones"]] == [z["items"] for z in full["zones"]]
+
+
+def test_compose_memo_gives_same_answer(db):
+    """ZONE 편성 기억(fill.compose): 기억을 비우고 다시 계산해도 같은 답."""
+    from app.zone import fill
+
+    s = next(open_session(db))
+    req = tvplan.TvPlanRequest(genres=["요리·음식"], clock="12:00")
+    a = tvplan.tv_plan(s, "demo1", req).model_dump()
+    fill._memo.clear()
+    b = tvplan.tv_plan(s, "demo1", req).model_dump()
+    c = tvplan.tv_plan(s, "demo1", req.model_copy(update={"clock": "15:00"})).model_dump()
+    s.close()
+    assert a == b
+    assert [z["key"] for z in c["zones"]] == [z["key"] for z in a["zones"]]

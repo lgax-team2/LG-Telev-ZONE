@@ -44,6 +44,20 @@ describe('하루표 엔진 (POST …/tv/plan)', () => {
     expect(homeOrder(tv.view())[0]).toBe(ZONES.findIndex(z => z.key === 'travel'))
   })
 
+  it('먼저 lite 로 빨리 받고, 서버가 마저 짠 취향 더하기·넓히기를 이어 받아 채움', async () => {
+    const calls = []
+    const deeper = { why: '더 넣었어요', items: [item('최고의 요리비결', 15, KBS1)], pick: null }
+    const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => {
+      calls.push([u, o && o.body]); if (u.includes('/tv/setup')) return { genres: [] }
+      const p = structuredClone(PLAN); if (o.body.lite) return { ...p, lite: true }
+      p.zones[0].deeper = deeper; return p } })
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
+    for (let i = 0; i < 6; i++) await flush()
+    const plans = calls.filter(([u]) => u.includes('/tv/plan'))
+    expect(plans.map(([, b]) => !!b.lite)).toEqual([true, false])
+    expect(ZONES[ZONES.findIndex(z => z.key === 'food')].eng.deeper.why).toBe('더 넣었어요')
+  })
+
   it('채널 ▲▼ = 셋톱 번호순, 없는 번호는 가까운 채널 안내', async () => {
     const { tv } = setup()
     press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
