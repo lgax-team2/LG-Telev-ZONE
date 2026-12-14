@@ -305,4 +305,4 @@ ANTHROPIC_API_KEY=sk-ant-...
 | 일반 질문 | "지금 몇 시야"·"넌 누구야" = 바로 대답, 건강·약·돈 = 의사·약사·가족 안내, 뉴스 = 뉴스 ZONE 되묻기, 상식 = AI 한두 문장(키 없으면 기존 안내), 날씨는 안 함. 주소에 `?clock=` 이 있으면 그 시각으로 답함 |
 | 그림 | `pics.js` = 팀이 생성 도구로 만든 AI 생성 그림 23장(실제 방송 장면·실제 그 요리 사진 아님). 백엔드가 화면을 내줄 때 한 장으로 합쳐 줌 |
 
-폰 리모컨을 같은 서버에서 열기: `/api/zones/{id}/voice/phone?room=방이름` (빌드본 `frontend/preview/phone` 을 한 장으로 내주고, 이 서버의 중계에 붙게 함). TV 는 `/api/zones/{id}/voice/tv?room=방이름`.
+폰 리모컨을 같은 서버에서 열기: `/api/zones/{id}/voice/phone?room=방이름` (빌드본 `remote-controller/pages` 를 한 장으로 내주고, 이 서버의 중계에 붙게 함). TV 는 `/api/zones/{id}/voice/tv?room=방이름`.

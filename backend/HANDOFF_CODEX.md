@@ -43,7 +43,7 @@
 | `frontend/legacy/zone-flow/index.html` (옛 화면) | **모양**(피그마 그대로). 끝에 `window.ZF_SKIN = {drawer, make, search, premium, s11, s13}` 그림 함수 |
 | `frontend/legacy/zone-flow/flows.js` (옛 화면) | **동작**(드로어·말로 만들기·찾기·AI 맞춤 서비스). `index.html` 맨 끝 `window.ZF.install((__code,__v)=>eval(__code))` 한 줄로 안쪽 이름을 읽어 함수를 감쌈 |
 | `frontend/legacy/zone-flow/README.md` | `TVRemote` 입력·`state()`·화면별 키 설명 |
-| `remote-controller/` | 폰 리모컨 소스. 고치면 `pnpm remote:pages` 로 빌드해 `frontend/preview/phone/` 도 같이 커밋 |
+| `remote-controller/` | 폰 리모컨 소스. 고치면 `pnpm remote:pages` 로 빌드해 `remote-controller/pages/` 도 같이 커밋 (Vercel 은 frontend 빌드 때 /preview/phone/ 으로 복사) |
 
 **ZF.install 규칙:** flows.js 가 감싸는 이름(`GRID·render·key·act·home·voiceText·ready·engApply·setupDone·mpLoad·mpAnswer·fxFood·fxRecipe·fxPlaces·fxHobby`)은 index.html 에서 **`function` 선언으로 남아야** 함(화살표·const 로 바꾸면 깨짐). `ZF.install` 줄은 항상 블록 **맨 마지막**. 모양 = index.html, 동작 = flows.js 로 나눠 고친다.
 

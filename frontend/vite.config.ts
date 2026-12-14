@@ -13,6 +13,7 @@ const ROOT = import.meta.dirname
 const LEGACY = resolve(ROOT, 'legacy/zone-flow') // 옛 한 파일 TV 화면 (비상용 · pnpm parity 비교 기준)
 const IMG = resolve(ROOT, 'public/img') // TV 사진 (새 화면·옛 화면이 같이 씀)
 const VIDEOS = resolve(ROOT, 'preview/zone-flow') // demo-videos.js (시연용 대체 영상 목록, 백엔드가 만듦)
+const PHONE = resolve(ROOT, '../remote-controller/pages') // 폰 리모컨 빌드본 (remote-controller 에서 pnpm build:pages) → 주소 /preview/phone/
 const TYPES: Record<string, string> = {
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
@@ -23,7 +24,7 @@ const TYPES: Record<string, string> = {
   '.md': 'text/plain; charset=utf-8',
 }
 
-// 개발 서버: /legacy/* = 옛 확인 화면 (나란히 비교 compare.html · pnpm parity). 옛 화면이 부르는 img/ 는 public/img,
+// 개발 서버: /preview/phone/* = 폰 리모컨 빌드본, /legacy/* = 옛 확인 화면 (나란히 비교 compare.html · pnpm parity). 옛 화면이 부르는 img/ 는 public/img,
 // demo-videos.js 는 preview/zone-flow 에서 내줌.
 function legacyFiles(): Plugin {
   const serve = (prefix: string, dir: string) => (req: IncomingMessage, res: ServerResponse, next: () => void) => {
@@ -38,6 +39,7 @@ function legacyFiles(): Plugin {
     s.middlewares.use(serve('/legacy/img/', IMG))
     s.middlewares.use(serve('/legacy/', LEGACY))
     s.middlewares.use(serve('/legacy/', VIDEOS)) // 옛 폴더에 없는 것(demo-videos.js)만 여기까지 옴
+    s.middlewares.use(serve('/preview/phone/', PHONE))
   }
   return { name: 'zone-legacy-files', configureServer: legacy, configurePreviewServer: legacy }
 }
@@ -56,6 +58,7 @@ function copyPreview(): Plugin {
     },
     closeBundle() {
       cpSync(resolve(ROOT, 'preview'), resolve(outDir, 'preview'), { recursive: true })
+      cpSync(PHONE, resolve(outDir, 'preview/phone'), { recursive: true }) // Vercel 'root 밖 파일 포함' 켜져 있어야 함
       const flow = resolve(outDir, 'preview/zone-flow')
       for (const f of ['index.html', 'assets', 'img', 'favicon.svg']) cpSync(resolve(outDir, f), resolve(flow, f), { recursive: true })
       cpSync(resolve(LEGACY, 'index.html'), resolve(flow, 'old.html'))

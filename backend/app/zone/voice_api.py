@@ -451,7 +451,9 @@ def video_check_page(senior_id: str) -> HTMLResponse:
     return HTMLResponse(_with_videos(_PREVIEW / "video-check.html"))
 
 
-_PHONE = _PREVIEW.parent / "phone"
+_PHONE = (
+    _FRONT.parent / "remote-controller" / "pages"
+)  # 폰 리모컨 빌드본 (remote-controller 에서 pnpm build:pages)
 # 폰 리모컨이 이 서버의 중계에 붙게 주소에 ?server= 를 채움 (빌드본 기본값은 배포 주소라서)
 _PHONE_HERE = """<script>(function(){var q=new URLSearchParams(location.search);if(q.get("server"))return;
 q.set("server",(location.protocol==="https:"?"wss://":"ws://")+location.host+"/api/zones/relay");
@@ -460,7 +462,7 @@ history.replaceState(null,"",location.pathname+"?"+q.toString());})();</script>"
 
 @router.get("/{senior_id}/voice/phone", response_class=HTMLResponse, include_in_schema=False)
 def voice_phone_page(senior_id: str) -> HTMLResponse:
-    """말하기·받은 글·사진 보내기가 되는 폰 리모컨(frontend/preview/phone, remote-controller 빌드본)을 한 장으로 내줌.
+    """말하기·받은 글·사진 보내기가 되는 폰 리모컨(remote-controller/pages, remote-controller 빌드본)을 한 장으로 내줌.
 
     TV 화면(/voice/tv)과 같은 ?room= 으로 열면 같은 방. 이 서버의 중계(/api/zones/relay)에 붙는다."""
     page = (_PHONE / "index.html").read_text(encoding="utf-8")
