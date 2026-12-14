@@ -295,11 +295,17 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'down', 'ok'); expect(tv.state().toast).toBe('지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.')
   })
 
-  it('여행 ZONE 기능 = 07.1 저장한 정보 → 여행 계획 카드 = 12 이용권 (12/14)', () => {
-    const calls = [], tv = createTv({ zapi: 'demo1', fetchJson: server(calls) })
+  it('여행 ZONE 기능 = 07.1 저장한 정보 → 여행 계획 카드 = 12 이용권, 곳 = 마지막 저장한 곳 (12/14)', async () => {
+    const calls = [], base = server(calls)
+    const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home', 'down', 'down', 'right', 'ok')   // 여행 ZONE
     tv.click('more'); expect(tv.state().screen).toBe('sv')
-    tv.click('plan'); expect(tv.state().screen).toBe('s12')
+    press(tv, 'down'); expect(tv.state().focus).toBe('sort')   // 최신순 필터도 리모컨으로
+    press(tv, 'down', 'down', 'right'); expect(tv.state().focus).toBe('plan')
+    press(tv, 'left'); expect(tv.state().focus).toBe('i1')
+    tv.click('plan')
+    await vi.waitFor(() => expect(tv.state().screen).toBe('s12'))
+    expect(tv.view().prem.place.name).toBe('전남 고흥')
   })
 
   it('My Point AI 맞춤 서비스: 곳이 있으면 11 (이용권 없으면 12)', async () => {

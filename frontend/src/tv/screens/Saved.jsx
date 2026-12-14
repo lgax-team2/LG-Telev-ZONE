@@ -33,7 +33,8 @@ function items(st) {
 
 export default function Saved() {
   const { st, focus } = useTv()
-  const list = items(st), cur = list[focus === 'i1' ? 1 : 0]
+  const all = items(st), list = st.svOld ? [...all].reverse() : all
+  const cur = list[/^i\d$/.test(focus) ? +focus.slice(1) : st.svi || 0] || list[0]
   return (
     <>
       <div className="absolute inset-0 bg-[#08090B]" />
@@ -41,8 +42,9 @@ export default function Saved() {
       <FT x={81} base={200} px={53} w={600}>저장한 정보</FT>
       <FB id="more" x={495} y={150} w={311} h={61} kind="pri" px={24}>저장 한도 늘리기</FB>
       <FT x={81} base={291} px={31} w={600}>총 {list.length}개</FT>
-      <FT x={688} base={291} px={31} w={600}>최신순</FT>
-      <Ico src={icChev} x={783} y={273} />
+      <FBox id="sort" x={672} y={258} w={st.svOld ? 175 : 140} h={46} r={12} />
+      <FT x={688} base={291} px={31} w={600}>{st.svOld ? '오래된순' : '최신순'}</FT>
+      <Ico src={icChev} x={st.svOld ? 815 : 783} y={273} />
       {list.map((it, i) => {
         const y = 326 + i * 256
         return (

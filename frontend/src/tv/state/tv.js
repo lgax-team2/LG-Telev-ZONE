@@ -108,7 +108,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
-    case 'sv': return [['more'], ['i0', 'plan'], ['i1']]
+    case 'sv': return [['more'], ['sort'], ['i0', 'plan'], ['i1']]
     default: return [['noop']]
   }
 }
@@ -279,6 +279,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     zf('look', { method: 'POST', body }).then(a => {
       if (st.mp !== mp) return
       const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general', 'seen'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
+      // 12/14 사용자: 화면 보고 찾은 곳도 저장·여행 계획이 그곳으로 (이미지 AI 가 말한 이름 그대로, 지역은 서버가 좌표로 찾음)
+      const seenAt = a.status === 'seen' && a.kind === 'place' && (a.names || [])[0]
+      if (seenAt && !ep.places.length) ep.places = [{ name: seenAt, region: '', kind: '', note: '', sources: [], sights: [] }]
+      if (!ep.program_id && a.program_id) ep.program_id = a.program_id
       api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from : ''}`
       mp.ep = ep; emit()
     }).catch(() => { if (st.mp === mp) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
@@ -676,13 +680,32 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'trip') say('여행 상품은 LG Travel+ 연결 자리예요. (시연)')
       else if (id === 'thinq') { st.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { st.s = 's03'; st.f = 0; st.info = true }
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
-      if (id === 'plan') { if (premOpen()) st.s = 's12'; else go('s12'); st.f = 0 }
+      if (id === 'plan') { if (premOpen()) { st.s = 's12'; st.f = 0 } else if (zapi) svPlan(); else { go('s12'); st.f = 0 } }
+      else if (id === 'sort') st.svOld = !st.svOld
       else if (id === 'more') go('s12')
       else { st.s = 's10'; st.f = 0 }
     } else if (s === 's09') {
       if (id === 'add') { st.added = true; st.zone = 'new'; go('s06'); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); api = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
       else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
     }
+  }
+
+  // 07.1 에서 계획: 지금 본 곳이 없으면 서버에 마지막으로 저장한 곳으로 (아말피 예시 X)
+  function svPlan() {
+    const none = () => say('계획에 넣을 곳이 아직 없어요. 방송 보다가 “저기 어디야?” 하고 정보 저장해 주세요.')
+    zf('places').then(l => {
+      const pl = ((l && l.places) || []).slice(-1)[0]; if (st.s !== 'sv') return
+      if (!pl) { none(); emit(); return }
+      st.prem = { kind: 'travel', place: pl, dish: null, ep: { places: [pl] }, result: null, loading: false, sent: null }; go('s12'); emit()
+    }).catch(() => { none(); emit() })
+  }
+  // 07.1 저장한 정보: 왼쪽 어느 칸에서든 → = 오른쪽 계획 카드, 계획에서 ← = 마지막에 고른 칸 (보던 정보로 계획)
+  function svKey(k) {
+    const g = grid(), id = foc(), at = x => g.flat().indexOf(x)
+    if (k === 'ArrowRight' && id !== 'plan') st.f = at('plan')
+    else if (k === 'ArrowLeft' && id === 'plan') st.f = at('i' + (st.svi || 0))
+    else st.f = moveFocus(g, st.f, k)
+    const now = foc(); if (/^i\d$/.test(now)) st.svi = +now.slice(1)
   }
 
   function back() {
@@ -735,6 +758,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (infoOn() && st.f < 0) { if (k === 'Enter') st.info = false; else st.f = Math.max(0, grid().flat().indexOf('more3')) }
     else if (k === 'Enter') { if (st.s === 's03' && !st.info) st.info = true; else act(foc()) }
     else if (st.s === 's03' && !st.info) st.info = true
+    else if (st.s === 'sv') svKey(k)
     else st.f = moveFocus(grid(), st.f, k)
     emit()
     infoArm()   // 키를 누를 때마다 정보 띠 숨김 시간을 다시 잼

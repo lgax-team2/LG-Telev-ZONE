@@ -124,7 +124,7 @@ function S13Travel() {
   const { st } = useTv()
   const m = st.prem, vm = premVm(st, 's13'), r = m && m.result
   const live = !!vm && !(r && r.error)
-  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, xs: [359.5, 637.5, 927.5], stops: (d.items || []).slice(0, 3).map(t => ({ title: t })) })) : T13.days
+  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, xs: [359.5, 637.5, 927.5], stops: (d.items || []).slice(0, 3).map(t => ({ title: t })) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
   const place = m && m.place ? m.place.name : T13.place
   const bg = !m || /포지타노|아말피/.test(place)
   return (
@@ -133,7 +133,7 @@ function S13Travel() {
       {bg ? <img src={s13Bg} alt="" className="absolute select-none" style={{ left: 248, top: 0, width: 1672, height: 941 }} draggable={false} />
         : <><Img x={248} y={0} w={1672} h={941} r={0} k={photoOf(m.place) || (PG[st.prog] || {}).img || 'cinque'} /><div className="absolute" style={{ left: 248, top: 0, width: 1672, height: 941, background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.55) 45%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 40%)' }} /></>}
       <FigHead narrow right="AI 여행 플래너" />
-      <FE x={83} base={200} wd={1180} px={53} w={600}>{live ? vm.name || vm.title : T13.title}</FE>
+      <FE x={83} base={200} wd={1180} px={53} w={600}>{live ? vm.name || vm.title : m ? `나만의 ${place} 여행 계획` : T13.title}</FE>
       <FE x={82} base={255} wd={1180} px={26} color="#C7CBD3">{live ? vm.note || '' : m && m.loading ? '방송 속 장소로 계획을 만들고 있어요…' : r && r.error ? r.error : T13.sub}</FE>
       <FB id="tv" x={1293} y={151} w={263} h={62} px={24}>방송으로 돌아가기</FB>
       <FB id="thinq" x={1576} y={150} w={264} h={63} kind="pri" px={24}>{m && m.sent ? '보냈어요' : st.saved13 ? '저장했어요' : 'ThinQ에 저장하기'}</FB>

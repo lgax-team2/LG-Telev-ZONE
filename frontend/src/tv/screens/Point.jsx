@@ -76,7 +76,7 @@ export default function Point({ video }) {
         : (
           <>
             <FB id="kakao" x={1036.5} y={754.5} w={332} h={54}>{st.mp && st.mp.sentDone ? '발송 완료' : '나에게 보내기'}</FB>
-            <FB id="save" x={1389} y={754} w={331} h={55} kind="pri" off={!!(st.mp && st.mp.ep && !place && !dish)}>{dish ? '레시피 정리' : st.saved ? '저장했어요' : '정보 저장하기'}</FB>
+            <FB id="save" x={1389} y={754} w={331} h={55} kind="pri">{dish ? '레시피 정리' : st.saved ? '저장했어요' : '정보 저장하기'}</FB>
           </>
         )}
       <FE x={1036} base={855} wd={540} px={20} color="#C8C8C8">{zi >= 0 ? `‘${zname(ZONES[zi])}’에서 이 방송과 이어지는 기능을 만나요.` : dish ? 'AI로 레시피와 장보기 목록을 정리해드려요.' : 'AI로 손쉽게 나만의 여행 일정을 만들어드려요.'}</FE>

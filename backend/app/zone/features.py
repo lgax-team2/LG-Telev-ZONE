@@ -562,7 +562,8 @@ def outing(session: Session, sid: str, region: str | None = None) -> OutingRespo
             say="가고 싶은 곳을 먼저 담아 주세요. 여행 방송을 보다가 “담아 줘”라고 하시면 돼요.",
         )
     pick = region if region in regions else rows[-1].region
-    left = [r for r in rows if r.region == pick]
+    # 지역 모르는 곳(화면 보고 찾은 곳 등)은 서로 묶을 근거가 없어 방금 담은 그곳 하나로 (예전에 담은 다른 곳이 끼지 않게)
+    left = [r for r in rows if r.region == pick] if pick else [rows[-1]]
     route = [left.pop(0)]  # 먼저 담은 곳에서 출발, 다음은 가장 가까운 곳 (좌표 없는 곳은 담은 순서로 뒤에)
     while left and len(route) < OUTING_MAX:
         far = [(d, i) for i, r in enumerate(left) if (d := _km(route[-1], r)) is not None]

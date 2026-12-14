@@ -780,3 +780,12 @@ def test_ask_unrelated_price_question_gets_one_polite_sentence(client):
     ask._CACHE.clear()
     g = client.get(url("ask"), params={"program_id": NEWS, "q": "구구콘 가격이 얼마야"}).json()
     assert g["status"] == "general" and g["say"] == smalltalk.SAY_PRICE
+
+
+def test_outing_unknown_region_plans_the_place_just_saved(client, session):
+    """12/14 사용자: 화면 보고 찾은 곳(지역 모름)으로 계획하면 그곳이 나와야 함 (옛날에 담은 지역 모르는 곳 X)."""
+    for name in ("예전에 담은 곳", "전남 고흥"):
+        session.add(ZonePlace(senior_id="s1", name=name, region=""))
+        session.commit()
+    r = client.get(url("outing")).json()
+    assert [s["name"] for s in r["stops"]] == ["전남 고흥"]
