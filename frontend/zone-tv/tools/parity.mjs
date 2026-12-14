@@ -55,7 +55,7 @@ const RUNS = {
 }
 
 // 서버를 켜고 비교 (PARITY_SERVER=http://127.0.0.1:8000, 백엔드 pnpm dev:be + pnpm sample): 하루표 엔진(POST …/tv/plan) 편성으로 두 화면이 같은지.
-//   옛 화면 = 백엔드가 내주는 /api/zones/demo/voice/tv, 새 화면 = ?senior=demo (vite 가 /api 를 백엔드로 넘김). 시각은 둘 다 ?clock=10:00
+//   옛 화면 = 백엔드가 내주는 /api/zones/demo/voice/tv-old, 새 화면 = ?senior=demo (vite 가 /api 를 백엔드로 넘김). 시각은 둘 다 ?clock=10:00
 const SERVER = process.env.PARITY_SERVER || ''
 const SERVER_RUNS = {
   '엔진: 처음 설정 → 하루표 · 홈 · 편성표': ['ok', 'ok', 'right', 'ok', 'up', 'ok', 'wait:1500', 'ok', 'up', 'right', 'ok', 'wait:3000', 'ok', 'home', 'wait:300', 'down', 'right', 'ok', 'down', 'down', 'ok', 'home', 'ok'],
@@ -96,7 +96,7 @@ let failed = 0
 const report = []
 for (const [name, keys] of Object.entries(SERVER ? SERVER_RUNS : RUNS).filter(([n]) => !process.env.PARITY_ONLY || n.includes(process.env.PARITY_ONLY))) {   // PARITY_ONLY=말 = 이름에 그 말이 든 것만
   // ?speech=off: 옛 화면의 TV 말소리 끔. ?zrelay=off: 옛 화면이 중계에 안 붙음
-  const old = await open(SERVER ? `${SERVER}/api/zones/demo/voice/tv?speech=off&zrelay=off&clock=10:00` : `${base}legacy/index.html?speech=off&zrelay=off&clock=10:00`)
+  const old = await open(SERVER ? `${SERVER}/api/zones/demo/voice/tv-old?speech=off&zrelay=off&clock=10:00` : `${base}legacy/index.html?speech=off&zrelay=off&clock=10:00`)
   const neu = await open(`${base}index.html?zrelay=off${SERVER ? '&senior=demo&clock=10:00' : ''}`)
   for (let i = 0; i <= keys.length; i++) {
     const k = keys[i - 1]

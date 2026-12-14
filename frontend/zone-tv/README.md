@@ -34,7 +34,7 @@ pnpm install
 pnpm dev            # http://localhost:5173/ = 새 화면, /compare.html = 옛 화면과 나란히 (키 하나로 둘 다 누름)
 pnpm test           # 상태·리모컨·화면 테스트 (vitest)
 pnpm parity         # 옛 화면과 같은 순서로 눌러 상태·스크린샷 비교 (크롬 필요: CHROME_PATH)
-pnpm parity:server  # 백엔드를 켜고(루트에서 pnpm sample · pnpm dev:be) 엔진 편성으로 비교. 옛 화면 = :8000/api/zones/demo/voice/tv, 새 화면 = ?senior=demo
+pnpm parity:server  # 백엔드를 켜고(루트에서 pnpm sample · pnpm dev:be) 엔진 편성으로 비교. 옛 화면 = :8000/api/zones/demo/voice/tv-old, 새 화면 = ?senior=demo
 pnpm build          # dist/ (사진은 preview/zone-flow/img 를 그대로 복사)
 ```
 
