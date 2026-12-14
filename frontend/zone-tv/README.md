@@ -1,7 +1,15 @@
-# 테레비:ZONE TV 화면 — React + Tailwind + JS (옮기는 중)
+# 테레비:ZONE TV 화면 — React + Tailwind + JS
 
 확인 화면 `frontend/preview/zone-flow/index.html`(한 파일, 그리기를 글자로 이어 붙임)을 **React + Tailwind + JavaScript** 로 한 화면씩 옮기는 곳.
-다 옮길 때까지 옛 화면이 기준이고, 옮긴 화면은 **옛 화면과 같은 키를 눌렀을 때 상태·그림이 같아야** 한다.
+옮긴 화면은 **옛 화면과 같은 키를 눌렀을 때 상태·그림이 같아야** 한다 (CI `pnpm parity` 가 옛 화면과 나란히 비교하므로 옛 `index.html` 은 지우지 않는다).
+
+## 배포 (12/14 부터 React 판이 기본)
+| 어디 | React 판 | 옛 한 파일 화면 (비상용) |
+| --- | --- | --- |
+| 백엔드 EC2 (release 에 올리면 `deploy-backend` 가 여기서 빌드해 `dist/` 를 올림) | `/api/zones/{id}/voice/tv` (옆 파일 `…/voice/assets/*`, 사진 `…/voice/img/*`) | `/api/zones/{id}/voice/tv-old` |
+| Vercel (`frontend` 의 `pnpm build` 가 이 폴더도 빌드해서 넣음) | `/preview/zone-flow/index.html` | `/preview/zone-flow/old.html` |
+
+백엔드는 `frontend/zone-tv/dist/index.html` 이 있을 때만 React 판을 내주고, 없으면(빌드 안 한 로컬) 옛 화면을 내준다. 서버와 진짜로 이어지는 건 EC2 주소로 열었을 때뿐(Vercel 은 고정 예시).
 
 | 화면 | 상태 |
 | --- | --- |

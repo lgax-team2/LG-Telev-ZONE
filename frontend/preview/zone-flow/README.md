@@ -1,5 +1,7 @@
 # ZONE 사용자 흐름 확인 화면 (중간본 · 계속 바뀜)
 
+> **12/14: 배포 주소의 TV 화면은 React 판(`frontend/zone-tv`)으로 바뀜.** 이 한 파일 화면은 비상용 주소로만 열림: 백엔드 `/api/zones/{id}/voice/tv-old`, Vercel `/preview/zone-flow/old.html`. 아래 글의 `/voice/tv` 는 이제 React 판(같은 키·같은 상태). 이 파일은 CI 의 React 판 비교(`pnpm parity`) 기준이라 지우지 않는다. 자세히는 `frontend/zone-tv/README.md` 의 '배포'.
+
 > ⚠ 팀원 확인용 중간본. 화면 오른쪽 '바로가기'로 바뀐 장면(취향 카드·30초 건너뛰기·바뀐 칸·ZONE 만들기·장소 공유)에 바로 가고, 아래 표에서 조합 ZONE 이름 35가지(`backend/app/zone/copy.json`)를 화면으로 볼 수 있다. 폰 리모컨 모양은 12/8 리모컨 디자인(390×844: 눌러서 말하기 · 원형 방향키+확인 · 뒤로/홈 · 음량/채널)을 따름. 최종 화면 코드가 아니고 React 화면(`frontend/src/`)과 따로 있다.
 > 방송 제목·사진은 피그마 예시(실제 API 응답 아님). 화면 아래 회색 줄에 "실제로는 이 API를 부름"을 적어 둠.
 

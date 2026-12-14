@@ -358,10 +358,51 @@ def voice_test_page(senior_id: str) -> HTMLResponse:
     return HTMLResponse(page.replace("__SENIOR__", senior_id))
 
 
+# TV 화면 React 판 빌드본 (frontend/zone-tv 에서 pnpm build → dist/). 배포 때 GitHub Actions 가 빌드해서 EC2 에 올림
+_ZONE_TV = Path(__file__).parents[3] / "frontend" / "zone-tv" / "dist"
+
+
 @router.get("/{senior_id}/voice/tv", response_class=HTMLResponse, include_in_schema=False)
 def voice_tv_page(senior_id: str) -> HTMLResponse:
-    """TV 확인 화면(frontend/preview/zone-flow/index.html)을 같은 주소로 내줌 → 시험 화면의 말이 여기로 감."""
+    """TV 화면. React 판 빌드본(frontend/zone-tv/dist)이 있으면 그것, 없으면 옛 확인 화면(/voice/tv-old 와 같음).
+
+    React 판은 이 주소(/api/zones/{id}/voice/tv)로 열렸을 때만 진짜 서버를 부른다 (zone-tv/src/state/server.js)."""
+    page = _ZONE_TV / "index.html"
+    if page.is_file():
+        return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
     return HTMLResponse(_with_videos("index.html"))
+
+
+@router.get("/{senior_id}/voice/tv-old", response_class=HTMLResponse, include_in_schema=False)
+def voice_tv_old_page(senior_id: str) -> HTMLResponse:
+    """옛 TV 확인 화면(frontend/preview/zone-flow/index.html, 한 파일). React 판에 문제가 있을 때 비상용."""
+    return HTMLResponse(_with_videos("index.html"))
+
+
+_ASSET_NAME = re.compile(r"[\w-]+\.(js|css|png|jpg|svg|webp|woff2)")
+_ASSET_TYPE = {
+    "js": "text/javascript; charset=utf-8",
+    "css": "text/css; charset=utf-8",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "svg": "image/svg+xml",
+    "webp": "image/webp",
+    "woff2": "font/woff2",
+}
+
+
+@router.get("/{senior_id}/voice/assets/{name}", include_in_schema=False)
+def voice_tv_asset(senior_id: str, name: str) -> FileResponse:
+    """React 판이 './assets/이름' 으로 부르는 파일(코드·스타일·그림). 이름에 해시가 붙어 있어 오래 캐시해도 됨."""
+    m = _ASSET_NAME.fullmatch(name)
+    path = _ZONE_TV / "assets" / name
+    if not m or not path.is_file():
+        raise HTTPException(status_code=404, detail="no asset")
+    return FileResponse(
+        path,
+        media_type=_ASSET_TYPE[m.group(1)],
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
 
 
 _IMG_NAME = re.compile(r"[a-z0-9_-]+\.(jpg|webp)")

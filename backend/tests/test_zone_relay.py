@@ -71,7 +71,9 @@ def test_remote_page_served():
         r = c.get("/api/zones/demo1/voice/remote")
         assert r.status_code == 200
         assert "/api/zones/relay" in r.text
-        assert "/api/zones/relay" in c.get("/api/zones/demo1/voice/tv").text  # TV 화면도 같은 중계에 붙음
+        assert (
+            "/api/zones/relay" in c.get("/api/zones/demo1/voice/tv-old").text
+        )  # 옛 TV 화면도 같은 중계에 붙음
         phone = c.get(
             "/api/zones/demo1/voice/phone"
         )  # 말하기·받은 글·사진 보내기 폰 리모컨 (빌드본을 한 장으로)
@@ -93,7 +95,29 @@ def test_tv_photos_served():
 def test_tv_page_has_no_inline_photos():
     """TV 화면은 사진을 글자(base64)로 품지 않음 → 한 장이 1MB 를 넘지 않음 (tools/extract_images.py)."""
     with TestClient(app) as c:
-        page = c.get("/api/zones/demo1/voice/tv").text
+        page = c.get("/api/zones/demo1/voice/tv-old").text
         blobs = re.findall(r";base64,([A-Za-z0-9+/=]+)", page)
         assert max(map(len, blobs), default=0) < 20_000  # 작은 아이콘(로고·프로필)만 남음
         assert len(page.encode()) < 1_000_000
+
+
+def test_tv_page_serves_react_build(tmp_path, monkeypatch):
+    """React 판 빌드본(zone-tv/dist)이 있으면 /voice/tv 는 그것, 옆 파일은 /voice/assets/. 없으면 옛 화면."""
+    from app.zone import voice_api
+
+    monkeypatch.setattr(voice_api, "_ZONE_TV", tmp_path / "없음")
+    with TestClient(app) as c:
+        old = c.get("/api/zones/demo1/voice/tv").text
+        assert old == c.get("/api/zones/demo1/voice/tv-old").text  # 빌드본 없으면 옛 화면 그대로
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text('<div id="root"></div><script src="./assets/main-ab12.js"></script>')
+    (tmp_path / "assets" / "main-ab12.js").write_text("console.log(1)")
+    monkeypatch.setattr(voice_api, "_ZONE_TV", tmp_path)
+    with TestClient(app) as c:
+        assert '<div id="root">' in c.get("/api/zones/demo1/voice/tv").text
+        js = c.get("/api/zones/demo1/voice/assets/main-ab12.js")
+        assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
+        assert c.get("/api/zones/demo1/voice/assets/nope.js").status_code == 404
+        assert c.get("/api/zones/demo1/voice/assets/..%2Findex.html").status_code == 404
+        assert c.get("/api/zones/demo1/voice/tv-old").text == old  # 옛 화면은 계속 따로 열림

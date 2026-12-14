@@ -5,7 +5,8 @@ on:
   push:
     branches: [release]
     # 백엔드·리모컨 중계 + 백엔드가 그대로 내주는 TV·폰 화면(frontend/preview) + 이 파일이 바뀔 때 (12/11 사용자 승인)
-    paths: ["backend/**", "remote-controller/**", "frontend/preview/**", ".github/workflows/deploy-backend.yml"]
+    # 12/14: TV 화면 React 판(frontend/zone-tv)도 → 여기서 빌드해 EC2 에 올림 (/voice/tv = React 판, /voice/tv-old = 옛 화면)
+    paths: ["backend/**", "remote-controller/**", "frontend/preview/**", "frontend/zone-tv/**", ".github/workflows/deploy-backend.yml"]
   workflow_dispatch:        # Actions 화면에서 실행 가능 (중계만 다시 켜고 싶을 때도 이 버튼)
 
 # 연달아 올려도 배포가 겹치지 않게 하나씩 차례로
@@ -15,6 +16,17 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      # TV 화면 React 판 빌드 (EC2 에는 pnpm 이 없어서 여기서 빌드하고 dist 만 올림)
+      - uses: actions/checkout@v4
+        with: { ref: release }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/zone-tv/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/zone-tv/pnpm-lock.yaml }
+      - name: TV 화면 React 판 빌드
+        working-directory: frontend/zone-tv
+        run: pnpm install --frozen-lockfile && pnpm build
+
       - name: EC2 열쇠 준비
         env:
           KEY: ${{ secrets.EC2_SSH_KEY }}
@@ -74,6 +86,23 @@ jobs:
             # 서버가 뜰 때까지 최대 30초 기다림 (12/10: 3초로는 못 켜져 실패로 보였음)
             for i in $(seq 1 30); do curl -sf http://localhost:8000/docs > /dev/null && break; sleep 1; done
             curl -sf http://localhost:8000/docs > /dev/null && echo "배포 완료"
+          '
+
+      # git pull 뒤에 올림 (dist 는 .gitignore 라 pull 과 안 부딪힘). 백엔드는 요청 때마다 파일을 읽어서 다시 켤 필요 없음
+      - name: TV 화면 React 판 올리기 (frontend/zone-tv/dist)
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          tar czf - -C frontend/zone-tv dist | ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST" '
+            set -e
+            mkdir -p ~/app/frontend/zone-tv
+            rm -rf ~/app/frontend/zone-tv/dist.new && mkdir ~/app/frontend/zone-tv/dist.new
+            tar xzf - -C ~/app/frontend/zone-tv/dist.new --strip-components=1
+            rm -rf ~/app/frontend/zone-tv/dist.old
+            [ -d ~/app/frontend/zone-tv/dist ] && mv ~/app/frontend/zone-tv/dist ~/app/frontend/zone-tv/dist.old
+            mv ~/app/frontend/zone-tv/dist.new ~/app/frontend/zone-tv/dist
+            ls ~/app/frontend/zone-tv/dist/assets
+            curl -sf http://localhost:8000/api/zones/demo/voice/tv | grep -q "id=\"root\"" && echo "TV 화면 = React 판"
           '
 
       # 폰 리모컨 중계 (remote-controller/server/relay.mjs, 포트 8787 → CloudFront /relay)

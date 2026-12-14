@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && pnpm build:zone-tv && vite build",
+    "build:zone-tv": "pnpm --dir zone-tv install --frozen-lockfile && pnpm --dir zone-tv build",
     "lint": "oxlint",
     "preview": "vite preview",
     "mock": "node mock/ws-replay.mjs",
