@@ -250,7 +250,13 @@ export function makeEngine(c) {
         c.api(`POST /api/zones/${c.zapi}/tv/plan  {genres:[${r.genres.join(', ')}], series:[${r.series.join(', ') || '건너뜀'}], clock:${r.clock}} → 팀 엔진 하루표 ${p.day.length}칸 · ZONE ${p.zones.length}개 · 채널 ${p.channels.length}개 (${((Date.now() - t0) / 1000).toFixed(1)}초, 저장 없음)`)
       }
       c.emit()
-      if (p.lite) whole(r).then(f => { if (f && !f.lite && my === tok) { apply(f); c.emit() } })   // 취향 더하기·넓히기가 오면 채움 (같은 하루표·ZONE)
+      // 취향 더하기·넓히기가 오면 채움. stand_in(서버가 막 켜져 장르 하나짜리 대신 편성) 이면 고른 대로 짠 편성으로 바꿔 끼움 — 그대로 보고 있으면 지금 방송도
+      if (p.lite) whole(r).then(f => {
+        if (!f || f.lite || my !== tok) return
+        const s1 = st(), was = ENG.hero && ENG.hero.title; apply(f)
+        if (p.stand_in && s1.s === 's03' && !s1.fromZone && s1.prog === was && ENG.hero) { s1.prog = ENG.hero.title; s1.info = true }
+        c.emit()
+      })
     }).catch(e => {
       if (my !== tok) return; ENG.waiting = false; st().fresh = false
       if (fromSetup) { c.say('편성 서버에 연결하지 못해 예시 편성으로 보여 드려요.'); c.api(`POST …/tv/plan 실패: ${e.message} → 고정 예시`) }

@@ -18,12 +18,14 @@ import json
 import os
 import random
 import re
+import sys
 import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from itertools import combinations
+from pathlib import Path
 from time import monotonic
 from types import SimpleNamespace
 from typing import Annotated, Any
@@ -209,6 +211,10 @@ class TvPlanResponse(BaseModel):
     date: str
     lite: bool = Field(
         default=False, description="true 면 ZONE deeper·wider 가 아직 없음 (lite 없이 다시 부르면 채운 답)"
+    )
+    stand_in: bool = Field(
+        default=False,
+        description="true 면 고른 장르 하나짜리 미리 짠 대신 편성 (lite 없이 다시 부르면 고른 대로 짠 답)",
     )
     at: datetime | None
     seed: dict[str, list[str]] = Field(description="팀 엔진에 넣은 첫날 정보 (seed_prefs)")
@@ -1085,35 +1091,93 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest) -> TvPlanResponse
     )
 
 
+# 12/14 사용자: 첫 진입 기다림은 몇 초 안. 서버가 막 켜졌어도 → 장르 하나짜리 편성을 '대신 편성'으로 바로 주고
+# 고른 취향 편성은 뒤에서 짜 바꿔 끼움. 대신 편성은 파일로 남겨 다음에 켤 때 바로 씀 (5분 열쇠와 상관없이 날짜·데이터가 같으면).
+WARM_ORDER = [  # 많이 고를 순서 (처음 설정 화면 순 = 앞줄 기본 ZONE 먼저, 실제 고른 횟수 자료는 아직 없음)
+    "요리·음식", "여행·기행", "트로트·가요", "옛 드라마·추억", "동물·반려", "자연·풍경", "예능",
+    "동네·사람 이야기", "맛집·기행", "전통·민속", "운동·건강", "스포츠", "로맨스·인연",
+]  # fmt: skip
+_stand: dict[str, TvPlanResponse] = {}  # 장르 하나 → 그 장르만 고른 편성 (시각 상관없이 대신 편성으로)
+_busy = [0]  # 지금 처리 중인 편성 요청 수 (미리 계산은 이게 0일 때만 → 사람 요청이 먼저)
+
+
+def _warm_file() -> Path:
+    return Path(os.environ.get("ZONE_WARM_FILE") or Path.home() / ".cache" / "telev-zone" / "warm.pkl")
+
+
+def _warm_sig(session: Session) -> str:
+    """파일을 다시 써도 되는가: DB 주소·시연일·ZONE 코드·영상 목록이 같아야 함."""
+    h = hashlib.sha256(f"{session.get_bind().url}|{DEMO_DATE}|{SETUP_PER_GENRE}".encode())
+    here = Path(__file__).parent
+    for f in sorted([*here.glob("*.py"), *here.glob("*.json")]):
+        h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+def _warm_load(session: Session, sig: str) -> bool:
+    import pickle
+
+    f = _warm_file()
+    try:
+        got = pickle.loads(f.read_bytes())
+    except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ImportError, TypeError):
+        return False
+    if got.get("sig") != sig:
+        return False
+    _stand.update(got.get("stand", {}))
+    if got.get("setup") is not None:
+        with _memo_lock:
+            _memo[_memo_key(session, f"setup|{DEMO_DATE}|{SETUP_PER_GENRE}")] = (monotonic(), got["setup"])
+    return True
+
+
+def _warm_save(session: Session, sig: str) -> None:
+    import pickle
+
+    f = _warm_file()
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        setup = _peek(session, f"setup|{DEMO_DATE}|{SETUP_PER_GENRE}")
+        tmp = f.with_suffix(".tmp")
+        tmp.write_bytes(pickle.dumps({"sig": sig, "stand": dict(_stand), "setup": setup}))
+        tmp.replace(f)
+    except OSError as e:
+        print(f"미리 계산 파일 저장 못 함 ({e})", flush=True)
+
+
 def warm(open_db=get_session, genres: list[str] | None = None) -> None:
-    """서버 켤 때 뒤에서 미리 계산 (12/14 사용자: 오래 걸리는 건 미리): 처음 설정 후보 + 장르 하나씩 고른 편성.
-    편성은 5분마다 열쇠가 바뀌어도 ZONE 편성 계산(fill.compose)은 기억이 남아 그 장르는 다시 1초 남짓."""
+    """서버 켤 때 뒤에서 미리 계산: 파일이 있으면 그걸 먼저 올림(바로 씀) → 처음 설정 후보 → 장르 하나짜리 편성(WARM_ORDER 순).
+    사람 요청이 처리 중이면 기다렸다가 계산 (CPU 를 뺏지 않게). 하나 끝날 때마다 파일에 남김."""
     from zoneinfo import ZoneInfo
 
     t0 = monotonic()
     gen = open_db()
     try:
         session = next(gen)
+        sig = _warm_sig(session)
+        if _warm_load(session, sig):
+            print(f"미리 계산 파일 올림: 대신 편성 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
         _memoized(
             session, f"setup|{DEMO_DATE}|{SETUP_PER_GENRE}", lambda: setup_candidates(session, DEMO_DATE)
         )
-        now = datetime.now(ZoneInfo("Asia/Seoul"))
-        clock = f"{now.hour:02d}:{now.minute:02d}"
-        for g in SETUP_GENRES if genres is None else genres:
+        _warm_save(session, sig)
+        for g in WARM_ORDER if genres is None else genres:
+            while _busy[0]:
+                threading.Event().wait(0.2)
+            now = datetime.now(ZoneInfo("Asia/Seoul"))
+            clock = f"{now.hour:02d}:{now.minute:02d}"
             req = TvPlanRequest(genres=[g], clock=clock)
             key = f"plan|demo1|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(clock)}"
-            _memoized(session, key, lambda r=req: tv_plan(session, "demo1", r))
+            _stand[g] = _memoized(session, key, lambda r=req: tv_plan(session, "demo1", r))
+            _warm_save(session, sig)
     finally:
         gen.close()
-    print(
-        f"미리 계산 끝: 처음 설정 후보 + 장르 {len(SETUP_GENRES if genres is None else genres)}개 ({monotonic() - t0:.1f}초)",
-        flush=True,
-    )
+    print(f"미리 계산 끝: 처음 설정 후보 + 장르 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
 
 
 @asynccontextmanager
 async def _lifespan(_app: object) -> AsyncIterator[None]:
-    if settings.profile != "test" and os.environ.get("ZONE_WARM", "1") != "0":
+    if settings.profile != "test" and "pytest" not in sys.modules and os.environ.get("ZONE_WARM", "1") != "0":
 
         def run() -> None:
             try:
@@ -1268,13 +1332,30 @@ def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     if bad:
         raise HTTPException(422, f"모르는 장르예요: {', '.join(bad)}")
     key = f"plan|{viewer}|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(req.clock)}"
+    with _memo_lock:
+        _busy[0] += 1
+    try:
+        return _plan(viewer, req, session, key)
+    finally:
+        with _memo_lock:
+            _busy[0] -= 1
+
+
+def _plan(viewer: str, req: TvPlanRequest, session: Session, key: str) -> TvPlanResponse:
     if not req.lite:
         return _memoized(session, key, lambda: tv_plan(session, viewer, req))
     full = _peek(session, key)
     if full is not None:  # 다 짠 답이 이미 있으면 그걸
         return full
-    out = _memoized(session, "lite" + key, lambda: tv_plan(session, viewer, req))
     whole = req.model_copy(update={"lite": False})
+    if _peek(session, "lite" + key) is None:
+        stand = next((_stand[g] for g in req.genres if g in _stand), None)
+        if (
+            stand is not None
+        ):  # 아직 안 짠 취향 → 고른 장르 하나짜리 편성을 바로 주고, 고른 대로 짠 편성은 뒤에서 (화면이 이어 받아 바꿈)
+            _later(session, key, lambda s: tv_plan(s, viewer, whole))
+            return stand.model_copy(update={"lite": True, "stand_in": True})
+    out = _memoized(session, "lite" + key, lambda: tv_plan(session, viewer, req))
     _later(session, key, lambda s: tv_plan(s, viewer, whole))
     return out
 
