@@ -295,20 +295,11 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'down', 'ok'); expect(tv.state().toast).toBe('지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.')
   })
 
-  it('여행 계획 짜기 = 유료: 구독하면 13 에서 담기 → 가까운 순서 계획', async () => {
+  it('여행 ZONE 기능 = 07.1 저장한 정보 → 여행 계획 카드 = 12 이용권 (12/14)', () => {
     const calls = [], tv = createTv({ zapi: 'demo1', fetchJson: server(calls) })
     press(tv, 'home', 'down', 'down', 'right', 'ok')   // 여행 ZONE
-    tv.click('more')
-    await vi.waitFor(() => expect(tv.view().fx.view.kind).toBe('places'))
-    expect(tv.view().fx.view.acts[0][0]).toBe('여행 계획 짜기 ✦')
-    tv.click('a0'); expect(tv.state().screen).toBe('s12')
-    press(tv, 'right', 'right', 'ok')
-    expect(tv.view().pass.sub).toBe(true)
-    await vi.waitFor(() => expect(tv.view().prem.result).toBeTruthy())
-    expect(tv.state().screen).toBe('s13')
-    expect(tv.view().prem.result).toMatchObject({ title: '나들이 계획이 준비됐어요.', name: '이탈리아 나들이 하루 계획' })
-    press(tv, 'ok'); expect(tv.state().toast).toBe('지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.')
-    expect(tv.view().prem.sent).toBe('나들이 계획')
+    tv.click('more'); expect(tv.state().screen).toBe('sv')
+    tv.click('plan'); expect(tv.state().screen).toBe('s12')
   })
 
   it('My Point AI 맞춤 서비스: 곳이 있으면 11 (이용권 없으면 12)', async () => {

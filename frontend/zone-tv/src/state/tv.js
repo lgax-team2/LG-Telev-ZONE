@@ -65,7 +65,8 @@ export const eul = t => { const c = String(t).replace(/[^가-힣]+$/, '').slice(
 export const ida = w => { const c = (w || ' ').slice(-1); return c >= '가' && c <= '힣' && (c.charCodeAt(0) - 0xAC00) % 28 === 0 ? '예요' : '이에요' }
 export const mpPlace = st => st.mp && st.mp.ep && st.mp.ep.places[0]
 export const mpDish = st => st.mp && st.mp.ep && !mpPlace(st) && (st.mp.ep.dishes || [])[0]
-export const mpBare = (st, zapi) => !!(zapi && st.mp && st.mp.ep && !mpPlace(st) && !mpDish(st))
+// 답을 못 찾았을 때만 '닫기' 하나 (12/14 사용자: 답이 있으면 피그마 07 처럼 나에게 보내기·정보 저장하기)
+export const mpBare = (st, zapi) => !!(zapi && st.mp && st.mp.ep && !mpPlace(st) && !mpDish(st) && ['none', 'error', 'not_topic'].includes(st.mp.ep.status))
 export const mpHead = e => e && e.about ? `${e.about.number ? e.about.number + '번 ' : ''}${e.about.channel} ‘${e.title}’${e.about.rerun ? ' 재방송' : e.about.live ? ' 생방송' : ''}` : ''
 // 지금 방송의 ZONE (My Point → ZONE 들어가기)
 export const progZone = st => { const k = curTheme(st); return ZONES.findIndex(z => !z.hidden && z.key === (SIDE_ZONE[k] || k)) }
@@ -249,7 +250,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   const openFx = (...a) => fx.openFx(...a)
   // ── My Point(10) "저게 뭐야?": 첫 대답 = 무슨 방송인지, 그다음 방송 속 곳·음식 (출처 있는 회차 정보만, 없으면 없다고) ──
-  let mpAskQ = ''
+  let mpAskQ = '', mpLookQ = '', mpLookShot = ''
   const MP_WANT = ['food', 'travel', 'culture']
   // 서버 편성표에 없는 칸(LG 채널·유튜브·예시 방송): 화면에 이미 보이는 정보(어디서 하는지·전체 제목)만으로 한 줄
   const mpLocal = t => { const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() : '') || t, where = ((PG[t] || {}).sub || '').split(' · ')[0]; return `지금 보시는 건 ${where ? where + ' ' : ''}‘${n}’${ida(n)}.` }
@@ -271,10 +272,23 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       mp.ep = ep; emit()
     }).catch(() => { if (st.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: mpLocal(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit() } })
   }
+  // 영상(유튜브)이 나오는 중에 말로 물은 화면 질문 → 화면 한 장(없으면 유튜브 장면)을 보고 답함 (서버 scene.py, 옛 mpLook)
+  function mpLook(mp, t, th, q) {
+    const y = ytNow() || {}, v = pickVideo(st.prog, curTheme(st)), it = mpItem(t), live = it && engSrc(it) === 'live' && it.program_id, shot = mpLookShot; mpLookShot = ''
+    const p = y.pos ? y.pos() : {}, body = { q, image: shot || null, video_id: v.id, t: p.t ?? null, duration: p.dur || v.duration_sec || null, video_title: mpVideo(), ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }) }
+    zf('look', { method: 'POST', body }).then(a => {
+      if (st.mp !== mp) return
+      const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general', 'seen'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
+      api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from : ''}`
+      mp.ep = ep; emit()
+    }).catch(() => { if (st.mp === mp) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
+  }
   function mpLoad() {
-    st.mp = { ep: null, share: '', preview: false, q: '', voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false
+    st.mp = { ep: null, share: '', preview: false, q: mpLookQ || mpAskQ, voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false   // q = 말한 그대로 보임
     if (!zapi) return
     const t = st.prog, mp = st.mp, it = mpItem(t), th = THEME_OF[t] || '', k = MP_WANT.includes(th) ? th : ''
+    const lq = mpLookQ || mp.ask; mpLookQ = ''
+    if (lq && mpVideo()) return mpLook(mp, t, th, lq)
     if (mp.ask) return mpAsk(mp, t, th)
     // LG 채널·유튜브 칸은 방송 회차가 아니라 서버에 묻지 않음 (회차 정보로 곳·음식을 찾는 건 편성표 방송만)
     const u = it && engSrc(it) === 'live' && it.program_id ? `where?program_id=${enc(it.program_id)}` : !it ? `where?title=${enc(t)}&theme=${k || th || 'travel'}` : ''
@@ -304,7 +318,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else { st.saved = true; say('저장했어요. (서버 없이 연 화면이라 실제로 저장되지는 않아요)') }
       return
     }
-    if (!p) { say(e ? e.say : '방송 정보를 찾는 중이에요.'); return }
+    if (!p) { if (e && !share) { st.saved = true; say('저장한 정보에 담았어요.') } else say(e ? e.say : '방송 정보를 찾는 중이에요.'); return }
     try {
       if (!st.saved) { await zf('places', { method: 'POST', body: { name: p.name, program_id: e.program_id } }); st.saved = true }
       const list = await zf('places')
@@ -539,6 +553,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }
     voicePending = r.status === 'confirm' ? r.actions[0] : null   // 되물음이면 다음 말에 같이 보냄
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
+    if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(st.s)) { mpLookQ = r.heard || text; const y = ytNow(); mpLookShot = y && y.shot ? y.shot() : '' }   // 영상이 나오면 화면 보고 답하기
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(st.s)) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
@@ -616,6 +631,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const z = zoneOf(st)
       if (id === 'start') play(z.items[0][0], true)
       else if (id === 'fork') { go('s07'); st.auto = false; st.s07p = null; st.f = grid().flat().indexOf('deeper'); api = 'GET /api/zones/{senior_id}/{ref}/taste → 고를 수 있는 세부 주제' }
+      else if (id === 'more' && z.key.split('+')[0] === 'travel') go('sv')   // 12/14 사용자: 여행 기능 = 피그마 07.1 저장한 정보 (옛 '가고 싶은 곳 지도' 판 안 씀)
       else if (id === 'more') openFx(z.key, z.items.map(x => x[0]))
       else play(z.items[+id.slice(1)][0], true)
     } else if (s === 's07') {

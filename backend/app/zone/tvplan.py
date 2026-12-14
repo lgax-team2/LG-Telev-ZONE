@@ -1054,6 +1054,37 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest) -> TvPlanResponse
 router = APIRouter()
 DB = Annotated[Session, Depends(get_session)]
 
+# 12/14 사용자: 서버를 쓰는 화면은 상용 서비스처럼 기다림이 없어야 함 → 같은 요청은 잠깐 기억해 둔 답을 바로 줌.
+# 처음 설정 후보(하루 고정)·하루표(같은 취향·같은 5분)는 저장 없이 계산만 하는 답이라 다시 계산할 필요가 없다. DB 주소도 열쇠에 넣음(시험 DB 끼리 안 섞임)
+CACHE_SEC = 600
+_memo: dict[str, tuple[float, Any]] = {}
+_memo_lock = threading.Lock()
+
+
+def _memoized(session: Session, key: str, make):
+    import time as _t
+
+    k = f"{session.get_bind().url}|{key}"
+    with _memo_lock:
+        hit = _memo.get(k)
+        if hit and _t.monotonic() - hit[0] < CACHE_SEC:
+            return hit[1]
+    out = make()
+    with _memo_lock:
+        if len(_memo) > 256:
+            _memo.clear()
+        _memo[k] = (_t.monotonic(), out)
+    return out
+
+
+def _clock_slot(clock: str | None) -> str:
+    """하루표 열쇠의 시각: 5분 단위 (같은 5분 안이면 같은 편성)."""
+    if not clock:
+        now = datetime.now()
+        clock = f"{now.hour:02d}:{now.minute:02d}"
+    h, m = clock.split(":")
+    return f"{h}:{int(m) // 5 * 5:02d}"
+
 
 @router.get("/{viewer}/tv/setup", response_model=TvSetupResponse, include_in_schema=False)
 def get_setup(
@@ -1062,7 +1093,8 @@ def get_setup(
     day: Annotated[date | None, Query(alias="date")] = None,
     per: Annotated[int, Query(ge=1, le=SETUP_PER_MAX)] = SETUP_PER_GENRE,
 ) -> TvSetupResponse:
-    return setup_candidates(session, day or DEMO_DATE, per)
+    d = day or DEMO_DATE
+    return _memoized(session, f"setup|{d}|{per}", lambda: setup_candidates(session, d, per))
 
 
 def search_setup(session: Session, q: str, day: date) -> TvSearchResponse:
@@ -1113,7 +1145,8 @@ def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     bad = [g for g in req.genres if g not in SETUP_GENRES]
     if bad:
         raise HTTPException(422, f"모르는 장르예요: {', '.join(bad)}")
-    return tv_plan(session, viewer, req)
+    key = req.model_dump_json(exclude={"clock"})
+    return _memoized(session, f"plan|{viewer}|{key}|{_clock_slot(req.clock)}", lambda: tv_plan(session, viewer, req))
 
 
 class TvFindResponse(BaseModel):
