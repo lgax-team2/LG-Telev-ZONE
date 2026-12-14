@@ -295,7 +295,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (lq && mpVideo()) return mpLook(mp, t, th, lq)
     if (mp.ask) return mpAsk(mp, t, th)
     // LG 채널·유튜브 칸은 방송 회차가 아니라 서버에 묻지 않음 (회차 정보로 곳·음식을 찾는 건 편성표 방송만)
-    const u = it && engSrc(it) === 'live' && it.program_id ? `where?program_id=${enc(it.program_id)}` : !it ? `where?title=${enc(t)}&theme=${k || th || 'travel'}` : ''
+    // 영상이 나오는 중이면 그 영상 제목도 같이 (…/point: 회차 정보 → 제목에 쓰인 지명·음식, 사전에 없는 지명도 뽑음)
+    const vt = mpVideo(), q0 = it && engSrc(it) === 'live' && it.program_id ? `program_id=${enc(it.program_id)}` : !it || vt ? `title=${enc(t)}&theme=${k || th || 'travel'}` : ''
+    const u = !q0 ? '' : vt ? `point?${q0}&video=${enc(vt.slice(0, 300))}${q0.includes('theme=') ? '' : '&theme=' + (k || th || 'travel')}` : `where?${q0}`
     // 시연용 대체 영상이 나오는 중이면 화면에 보이는 건 그 영상 → 곳·음식을 못 찾았을 때 영상 제목(사실)으로 덧붙임
     const done = e => { const v = mpVideo(); if (v && !(e.places || []).length && !(e.dishes || []).length) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; mp.ep = e; emit() }
     if (!u) { api = `My Point: ${t} = ${engSrcName(it) || '편성표 밖'} 칸 → 화면 정보로 답 (서버 안 부름)`; done({ status: 'not_topic', places: [], dishes: [], about: null, say: mpLocal(t) }); return }

@@ -141,6 +141,10 @@ def find(video: str, title: str, theme: str, sample_ok: bool = False) -> Point |
         else:
             rows = [p for p in book["places"] if theme in p.get("themes", THEMES)]
             places = [_place(p, SRC_TITLE) for p in _hits(rows, text)]
+            if not places:  # 사전에 없는 곳도 제목에 쓰여 있으면 (12/14 사용자: 특정 곳만 X, 어디든)
+                from .placename import from_title
+
+                places = [_place(place_named(n) or {"name": n}, SRC_TITLE) for n in from_title(text)]
             if places:
                 return Point(places=places[:2])
     if not sample_ok or not title:
