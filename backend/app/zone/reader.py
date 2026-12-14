@@ -4,7 +4,7 @@
 (점수, 빠진 이유)를 얻는다. 팀 엔진이 바뀌어도 이 파일만 맞추면 된다. 아무것도 저장하지 않는다.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from sqlalchemy import select
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from ..engine.planner import wake_and_sleep
 from ..engine.service import SeniorNotFound  # noqa: F401  (API 가 같은 예외를 잡음)
 from ..engine_v2.planner import judge
+from ..engine_v2.profile import build_profile
 from ..engine_v2.service import Inputs, load_inputs
 from ..models.db import Program, Senior, WatchLog
 from . import config
@@ -55,8 +56,20 @@ def hard_out(why: str | None) -> bool:
 
 
 def read_day(session: Session, senior_id: str, day: date) -> DayView:
-    """없는 어르신이면 SeniorNotFound (팀 엔진 것)."""
-    return view_of(session, load_inputs(session, senior_id, day), day)
+    """없는 어르신이면 SeniorNotFound (팀 엔진 것). 직접 튼 방송 기록(zone_events)도 취향에 더한다."""
+    return view_of(session, with_manual(session, load_inputs(session, senior_id, day), day), day)
+
+
+def with_manual(session: Session, x: Inputs, day: date) -> Inputs:
+    """직접 본 방송(watch.manual_logs, 팀 watch_logs 엔 안 씀)을 그날 전 기록에 더해 취향을 다시 계산 (DB 저장 없음)."""
+    from .watch import manual_logs
+
+    extra = manual_logs(session, x.senior.id, datetime.combine(day, datetime.min.time()))
+    if not extra:
+        return x
+    logs = sorted([*x.logs, *extra], key=lambda lg: lg.started_at)
+    profile = build_profile(logs, x.senior, day, x.extra.channels, x.extra.links)
+    return replace(x, logs=logs, profile=profile)
 
 
 def view_of(session: Session, x: Inputs, day: date) -> DayView:
