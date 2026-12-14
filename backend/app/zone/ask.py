@@ -194,3 +194,45 @@ def general(question: str, title: str, about=None) -> str | None:
         log.warning("일반 답 못 받음: %s", title)
         return None
     return clean(got)
+
+
+def look(
+    session: Session, p: Program, question: str, frame, video_title: str = "", eye=None
+) -> FeatureAnswer:
+    """화면 한 장을 보고 답하기 (12/14 사용자: "저 장소 어디야" "저 동물 뭐야" 처럼 편성표에 없는 것).
+
+    언제·채널은 편성표가 정답 → answer(). 그 밖은 이미지 AI 가 화면을 봄.
+    보고도 모르면(sure=no·오류·이상한 답) 원래 answer() 길 (편성표·회차 정보·일반 상식) 그대로.
+    """
+    from . import scene
+
+    kind = kind_of(question)
+    if frame is None or kind not in scene.LOOK_KINDS:
+        return answer(session, p, question)
+    eye = eye or scene.make_eye()
+    try:
+        seen = eye.look(frame, question, episode.base_title(p.title), video_title)
+    except (CostCap, PaidLlmDisabled, RuntimeError, SourceError) as e:
+        log.warning("화면 보기 안 함 %s: %s", p.title, e)
+        seen = None
+    say = scene.tidy(seen.answer) if seen and seen.sure in ("yes", "maybe") else ""
+    if not say:
+        return answer(session, p, question)
+    if frame.source == "thumbnail":  # 지금 장면이 아니라 영상 대표 장면 → 그렇다고 밝힘
+        say = f"이 영상 장면으로 보면, {say}"
+    from .features import _about
+
+    return FeatureAnswer(
+        program_id=p.id,
+        title=episode.base_title(p.title),
+        air_date=p.start.date().isoformat(),
+        question=question,
+        kind=kind,
+        about=_about(session, p),
+        status="seen",
+        say=say,
+        names=[seen.what] if seen.what else [],
+        sample=seen.model == "fake",
+        seen_from=frame.source,
+        sure=seen.sure,
+    )

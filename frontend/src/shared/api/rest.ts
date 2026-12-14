@@ -371,6 +371,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/zones/{senior_id}/features/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look
+         * @description 화면 보고 답하기: 지금 화면 한 장(image) 또는 유튜브 영상 장면(video_id·t)을 이미지 AI 가 보고 답함.
+         *     언제·채널 질문, 화면 없음, 보고도 모름 → /ask 와 같은 답 (scene.py).
+         */
+        post: operations["look_api_zones__senior_id__features_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/zones/{senior_id}/features/culture-note": {
         parameters: {
             query?: never;
@@ -1032,10 +1053,10 @@ export interface components {
             kind: "when" | "channel" | "who" | "song" | "food" | "place" | "animal" | "story" | "other";
             /**
              * Status
-             * @description found 회차 정보·웹 검색 근거로 답함 · schedule 편성표 사실로 답함 · none 못 찾음 · error 찾다 실패 · general 방송 정보엔 없어 AI 가 일반 상식으로 답함 (화면 속 대상은 단정 안 함)
+             * @description found 회차 정보·웹 검색 근거로 답함 · schedule 편성표 사실로 답함 · none 못 찾음 · error 찾다 실패 · general 방송 정보엔 없어 AI 가 일반 상식으로 답함 (화면 속 대상은 단정 안 함) · seen 화면 한 장을 이미지 AI 가 보고 답함 (scene.py)
              * @enum {string}
              */
-            status: "found" | "schedule" | "none" | "error" | "general";
+            status: "found" | "schedule" | "none" | "error" | "general" | "seen";
             /**
              * Say
              * @description TV 가 읽어 줄 대답
@@ -1056,6 +1077,16 @@ export interface components {
              * @default false
              */
             sample: boolean;
+            /**
+             * Seen From
+             * @description seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면
+             */
+            seen_from?: ("screen" | "thumbnail") | null;
+            /**
+             * Sure
+             * @description seen 일 때 확신 (maybe 면 '~처럼 보여요')
+             */
+            sure?: ("yes" | "maybe") | null;
         };
         /** FeatureDish */
         FeatureDish: {
@@ -1315,6 +1346,51 @@ export interface components {
             name: string;
             /** Amount */
             amount: string;
+        };
+        /**
+         * LookRequest
+         * @description 화면 보고 답하기 (POST …/features/look). 화면 한 장 = image(지금 화면 JPEG) 또는 video_id(+t·duration, 유튜브 장면).
+         */
+        LookRequest: {
+            /**
+             * Q
+             * @description 어르신이 한 질문 (받아쓴 글자 그대로)
+             */
+            q: string;
+            /**
+             * Image
+             * @description 지금 화면 JPEG·PNG base64 (data: 앞머리 있어도 됨)
+             */
+            image?: string | null;
+            /**
+             * Video Id
+             * @description 지금 재생 중인 유튜브 영상 id
+             */
+            video_id?: string | null;
+            /**
+             * T
+             * @description 재생 위치(초)
+             */
+            t?: number | null;
+            /**
+             * Duration
+             * @description 영상 길이(초)
+             */
+            duration?: number | null;
+            /**
+             * Video Title
+             * @default
+             */
+            video_title: string;
+            /** Program Id */
+            program_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Theme
+             * @default
+             */
+            theme: string;
         };
         /** OutingEat */
         OutingEat: {
@@ -3248,6 +3324,43 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_api_zones__senior_id__features_look_post: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path: {
+                senior_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

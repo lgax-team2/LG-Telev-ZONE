@@ -633,6 +633,35 @@ function mpLocal(t) {   // 서버 편성표에 없는 칸(LG 채널·유튜브·
   const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, "").trim() : "") || t, where = ((PG[t] || {}).sub || "").split(" · ")[0];
   return `지금 보시는 건 ${where ? where + " " : ""}‘${n}’${ida(n)}.`;
 }
+// ── 화면 보고 답하기 (12/14 사용자: "저 장소 어디야" "저 동물 뭐야" 처럼 편성표에 없는 걸 물으면 화면을 보고 답) ──
+// 실제 TV 는 자기 출력 화면을 찍는 자리. 브라우저는 유튜브 iframe(다른 출처)을 못 찍어서 '이 탭 공유'로 찍음.
+// 기본으로 켬(?eye=off 면 끔): 서버가 낸 TV 화면이면 열자마자 한 번 시도 → 안 되면 첫 키·클릭에 한 번 더. 거절하면 다시 안 물음.
+// 부스 PC 는 크롬을 --auto-accept-this-tab-capture 로 실행하면 허락 창 없이 바로 켜짐 (README 6절).
+// 영상만 나올 때(메뉴·말하기 창 없을 때) 1초마다 한 장 그려 두고, 질문이 오면 그 한 장(말하기 직전 장면)을 …/features/look 에 보냄.
+// 탭 공유가 없으면 서버가 유튜브 영상 장면 그림으로 봄
+const EYE = {stream: null, video: null, cv: null, at: 0, busy: false, no: false, want: new URLSearchParams(location.search).get("eye") !== "off"};
+async function eyeOn(why) {
+  if (EYE.stream || EYE.busy || EYE.no || !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) return;
+  EYE.busy = true;
+  try {
+    EYE.stream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: 2}, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude"});
+    const v = EYE.video = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = EYE.stream; await v.play();
+    EYE.stream.getVideoTracks()[0].onended = () => { EYE.stream = null; EYE.at = 0; EYE.no = true; api("화면 보기 꺼짐 (탭 공유 끝)"); };
+    api(`화면 보기 켬(${why}): 질문할 때만 지금 장면 한 장을 서버로 보냄 (저장 안 함)`);
+  } catch (e) { EYE.stream = null; if (e.name === "NotAllowedError" && why === "키") EYE.no = true;   // 사람이 거절함 → 다시 안 물음
+    if (why === "키") api(`화면 보기 안 켬 (${e.name}) → 유튜브 영상 장면 그림으로 답함`); }
+  EYE.busy = false;
+}
+if (EYE.want) { const go = () => { removeEventListener("keydown", go, true); removeEventListener("pointerdown", go, true); eyeOn("키"); };
+  addEventListener("keydown", go, true); addEventListener("pointerdown", go, true);
+  if (ZAPI) setTimeout(() => eyeOn("시작"), 0); }   // 허용 플래그·정책이 있으면 여기서 바로 켜짐 (없으면 조용히 실패 → 첫 키)
+setInterval(() => {   // 영상만 보이는 순간을 그려 둠 (그리기만, 보내지 않음)
+  const v = EYE.video; if (!EYE.stream || !v || !v.videoWidth || st.s !== "s03" || !mpVideo()) return;
+  if (typeof sheet !== "undefined" && sheet.classList.contains("open")) return;
+  const c = EYE.cv || (EYE.cv = document.createElement("canvas")); c.width = 960; c.height = Math.round(v.videoHeight * 960 / v.videoWidth);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); EYE.at = Date.now();
+}, 1000);
+const eyeShot = () => EYE.cv && EYE.at && Date.now() - EYE.at < 20000 ? EYE.cv.toDataURL("image/jpeg", 0.8) : "";
 // 지금 재생 중인 시연용 대체 영상 제목 (앞 [..] 꼬리표·끝 '방송사 날짜 방송' 뗌). 안 나오는 중이면 ""
 function mpVideo() {
   const v = !yt.dead && curVideo(); if (!v || !(yt.playing && yt.cur === v.id)) return "";
@@ -640,7 +669,18 @@ function mpVideo() {
 }
 // 12/10 사용자: 음식뿐 아니라 화면 속 질문 다 받기 → 말로 물은 질문(누구·노래·동물·줄거리·언제·채널…)은 그대로 …/features/ask 에.
 // 답 근거 = 편성표 사실 → 회차 정보 → 회차 웹 검색(근거 있는 이름만). 못 찾으면 그렇다고 답함 (서버 ask.py)
-let mpAskQ = "";
+let mpAskQ = "", mpLookQ = "", mpLookShot = "";
+// 영상(유튜브)이 나오는 중에 말로 물은 화면 질문 → 화면 한 장을 보고 답함 (서버 scene.py). 언제·채널·모름은 서버가 /ask 와 같은 답으로
+function mpLook(mp, t, it, th, q) {
+  const v = curVideo(), live = it && engSrc(it) === "live" && it.program_id, shot = mpLookShot; mpLookShot = "";
+  let pos = null, dur = v.duration_sec || null; try { pos = yt.player.getCurrentTime(); dur = yt.player.getDuration() || dur; } catch {}
+  const body = {q, image: shot || null, video_id: v.id, t: pos, duration: dur, video_title: mpVideo(), ...(live ? {program_id: it.program_id} : {title: t, theme: th || "culture"})};
+  zf("look", {method: "POST", body}).then(a => { if (st.mp !== mp) return;
+    const ep = a.episode && a.episode.status === "found" ? {...a.episode, say: a.say} : {status: ["found", "schedule", "general", "seen"].includes(a.status) ? "answer" : "none", places: [], dishes: [], about: a.about, title: a.title, say: a.say};
+    api(`POST …/features/look {q:'${q}', ${shot ? "지금 화면 한 장" : "유튜브 장면 " + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? " · " + a.seen_from + (a.sure === "maybe" ? " · 확실치 않음" : "") : ""}${sampleOf(a)}`);
+    mp.ep = ep; render(); mpSpeak(mp); })
+    .catch(() => { if (st.mp === mp) { mp.ask = q; mpAsk(mp, t, it, th); } });   // 서버가 못 보면 원래 질문 길
+}
 function mpAsk(mp, t, it, th) {
   const q = mp.ask, where = it && engSrc(it) === "live" && it.program_id ? `program_id=${enc(it.program_id)}` : `title=${enc(t)}&theme=${th || "culture"}`;
   const u = `ask?q=${enc(q)}&${where}`;
@@ -654,6 +694,8 @@ function mpAsk(mp, t, it, th) {
 function mpLoad() {
   st.mp = {ep: null, share: "", preview: false, q: "", voice: false, ask: mpAskQ}; mpAskQ = ""; st.saved = false; if (!ZAPI) return;
   const t = st.prog, mp = st.mp, it = mpItem(t), th = THEME_OF[t] || "", k = MP_WANT.includes(th) ? th : "";
+  const lq = mpLookQ || mp.ask; mpLookQ = "";
+  if (lq && mpVideo()) return mpLook(mp, t, it, th, lq);
   if (mp.ask) return mpAsk(mp, t, it, th);
   // LG 채널·유튜브 칸은 방송 회차가 아니라 서버에 묻지 않음 (회차 정보로 곳·음식을 찾는 건 편성표 방송만)
   const u = it && engSrc(it) === "live" && it.program_id ? `where?program_id=${enc(it.program_id)}`
@@ -2304,6 +2346,7 @@ async function voiceText(text, alts = []) {
   }
   sheet.classList.remove("open");
   const speak = r.say || "", keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number);
+  if (r.status === "do" && r.actions[0] && r.actions[0].intent === "where" && !SETUP()) { mpLookQ = r.heard || text; mpLookShot = eyeShot(); }   // 영상이 나오면 화면 보고 답하기
   if (r.status !== "do") fromOutside({tvSpeak: speak});
   else if (r.actions[0] && r.actions[0].intent === "where" && r.actions[0].topic === "ask" && !SETUP()) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === "저게 뭐야?")[1], speak); }
   else if (r.actions[0] && r.actions[0].intent === "caption") { const on = r.actions[0].value !== "off"; asVoice(() => setCaption(on), on ? "자막을 켰어요." : "자막을 껐어요."); }
