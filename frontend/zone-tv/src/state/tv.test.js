@@ -365,3 +365,15 @@ describe('나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 (옛 flow
     press(tv, 'ok'); expect(tv.state()).toMatchObject({ screen: 's03', program: '동네 한 바퀴', toast: '‘동네 한 바퀴’를 틀어 드릴게요.' })
   })
 })
+
+describe('TVRemote.state() 는 옛 화면과 같은 칸을 돌려줌', () => {
+  it('말 예시 목록(voice)과 03 에서 나오는 대체 영상(video)', () => {
+    const tv = createTv()
+    expect(tv.state().voice).toContain('이거 말고 딴 거 볼래')
+    expect(tv.state().video).toBeNull()   // 00 = 방송 화면 아님
+    press(tv, 'home', 'back')               // 홈 → 03 지금 방송
+    const v = tv.state().video
+    expect(v).toMatchObject({ id: expect.any(String), playing: false, notice: '시연용 대체 영상 · 실제 방송 아님' })
+    expect(tv.state().video.id).toBe(v.id)  // 다시 물어도 같은 영상 (새로 고르지 않음)
+  })
+})

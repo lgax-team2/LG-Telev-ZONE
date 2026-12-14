@@ -3,7 +3,7 @@
 import { BYGEN, EZ_TILES, EZ_ROW2, GEN, HOME_DEF, NAMES, ONB_MAX } from '../data/setup.js'
 import { engShort, enc, jfetch, makeZf, zapiFrom } from './server.js'
 import { CHANGE, DAY, LIST, NEWZONE, PG, SIDE_ZONE, THEME_OF, ZN, ZONES } from '../data/demo.js'
-import { curVideo as pickVideo, dvNext, setVideo } from './video.js'
+import { curVideo as pickVideo, DV, dvNext, setVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
 import { ALBUM, makeFx } from './fx.js'
 import { dropMade, makePanel } from './panel.js'
@@ -779,7 +779,15 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   function state() {
     return { screen: st.s, screenName: NAMES[st.s] || st.s, focus: foc() || null, focusIndex: st.f, grid: grid(), program: st.prog, fromZone: st.fromZone, infoShown: st.info,
-      volume: st.vol, channel: st.tuned && st.tuned[1] === st.prog ? st.tuned[0] : (CH.find(c => c[2] === st.prog) || [null])[0], toast: st.toast || null, lastApi: api || null, ported: PORTED.includes(st.s) }
+      volume: st.vol, channel: st.tuned && st.tuned[1] === st.prog ? st.tuned[0] : (CH.find(c => c[2] === st.prog) || [null])[0], toast: st.toast || null, lastApi: api || null, ported: PORTED.includes(st.s),
+      // 옛 state() 와 같은 칸: 말 예시 목록 · 지금 나오는 시연용 대체 영상 (03 에서만. 옛 화면처럼 이때 영상을 골라 둠 → 영상 순서가 옛 화면과 같음)
+      voice: VOICE.map(v => v[0]), video: videoState() }
+  }
+  function videoState() {
+    const v = st.s === 's03' ? pickVideo(st.prog, curTheme(st)) : null
+    if (!v) return null
+    const y = ytNow()
+    return { id: v.id, zone: v.zone, title: v.title, playing: !!(y && y.playing), notice: DV.notice }
   }
 
   return {
