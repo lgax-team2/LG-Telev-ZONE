@@ -1929,10 +1929,10 @@ export interface components {
             heard: string;
             /**
              * Status
-             * @description do 바로 실행 · confirm 되물음(say 를 들려주고 답을 pending 과 함께 다시 보냄) · guide 할 수 없는 말(예시 안내) · retry 못 들음 · cancel 되물음에 '아니' · answer 명령이 아닌 일반 질문에 대답(할 일 없음, say 만 읽음. smalltalk.py)
+             * @description do 바로 실행 · confirm 되물음(say 를 들려주고 답을 pending 과 함께 다시 보냄) · guide 할 수 없는 말(예시 안내) · retry 못 들음 · cancel 되물음에 '아니' · answer 명령이 아닌 일반 질문에 대답(할 일 없음, say 만 읽음. smalltalk.py) · ignore TV 에게 한 말이 아님(혼잣말·계획·남 얘기, clef.py) → 아무것도 안 하고 안 읽음
              * @enum {string}
              */
-            status: "do" | "confirm" | "guide" | "retry" | "cancel" | "answer";
+            status: "do" | "confirm" | "guide" | "retry" | "cancel" | "answer" | "ignore";
             /**
              * Actions
              * @description 할 일 (두 명령이면 2개, 말한 순서)
@@ -1948,7 +1948,7 @@ export interface components {
              * @description 어떻게 알았나 (점검용)
              * @enum {string}
              */
-            via: "rule" | "repair" | "fuzzy" | "llm" | "answer" | "none";
+            via: "rule" | "repair" | "fuzzy" | "llm" | "answer" | "none" | "clef";
             /**
              * Match
              * @description candidates 중 같은 뜻인 문장 → TVRemote.say(match)

@@ -50,6 +50,9 @@ R_MONEY = (
 # 12/11 사용자 "구구콘 가격이 얼마야 같은 질문에 대답을 못 하는데": 값은 지어내지 않되 꼭 한 문장으로 답함
 R_PRICE = r"가격|얼마(야|예요|에요|요|여|냐|니|지|해|하|짜리|정도|쯤|인|$)|값(이|은|좀)?(얼마|어떻게|비싸|싸)|몇원|시세"
 R_PRICE_NOT = r"시간|남았|남은|걸려|걸리|오래|거리|멀어|몇분|나이|무게|방송"
+# 12/14: 음원 찾기 기능이 없음 → 곡 이름을 지어내지 않고 모른다고 (Clef 는 '대답할 말인지'만 정함)
+R_MUSIC = r"(배경|깔리는|깔린|흐르는|흘러나오는|나오는|지금)(음악|노래|곡|브금|bgm)|(음악|노래|곡)(제목|이름)"
+R_MUSIC_ASK = r"궁금|뭐|뭔|무슨|제목|이름|알려|알아"
 R_NEWS = r"뉴스|소식|속보|(무슨|먼|뭔)일(이)?(있|났|생)|별일(없|있)|세상(이)?(어떻게)?돌아가|시끄럽던데"
 R_COMMANDISH = (
     voice.STRONG_VERB + r"|꺼|끄|바꿔|바까|돌려|넘겨|올려|내려|줄여|키워|빼줘|담아|보내|저장|취소|그만"
@@ -65,6 +68,7 @@ SAY_MONEY = "돈과 계약 문제는 제가 답해 드리기 어려워요. 가�
 SAY_PRICE = (
     "가격은 파는 곳과 때마다 달라서 제가 정확히 알려 드리기 어려워요. 가까운 가게나 가족에게 한번 여쭤보세요."
 )
+SAY_MUSIC = "지금 나오는 배경 음악은 제가 곡 이름을 알아낼 수 없어요. 방송 끝 자막에 나오는 경우가 많아요."
 SAY_NEWS = "오늘 소식은 제가 지어내지 않고 뉴스 방송으로 보여 드릴게요. 뉴스 방송을 틀어 드릴까요?"
 SAY_NEWS_PLAIN = "오늘 소식은 뉴스 방송에서 보실 수 있어요. “뉴스 틀어줘”라고 말씀해 보세요."
 SAY_UNSURE = "그건 제가 잘 모르겠어요. 방송이나 채널에 대해 물어봐 주세요."
@@ -100,6 +104,8 @@ def quick(text: str, now: datetime) -> str | None:
         return SAY_HEALTH
     if has(R_MONEY, c):
         return SAY_MONEY
+    if has(R_MUSIC, c.lower()) and has(R_MUSIC_ASK, c):
+        return SAY_MUSIC
     if has(R_PRICE, c) and not has(R_PRICE_NOT, c):
         return SAY_PRICE
     if has(R_WHO, c) and not has(R_WHO_NOT, c):

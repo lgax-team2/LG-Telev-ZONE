@@ -6,6 +6,7 @@ POST /api/zones/{senior_id}/voice/audio    녹음 그대로 (본문 = 소리 파
 이 API 는 '무슨 뜻인지'만 답한다. 실제 동작은 화면이 버튼을 눌렀을 때와 같은 길로 한다 (말·버튼이 같은 결과).
 """
 
+import asyncio
 import re
 import time
 from datetime import date, datetime
@@ -13,7 +14,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,7 +25,7 @@ from ..llm import make_llm
 from ..models.db import Channel
 from ..settings import settings
 from . import channels as chtable
-from . import flowtalk, service, smalltalk, stt, voice
+from . import clef, flowtalk, service, smalltalk, speak, stt, voice
 
 router = APIRouter(tags=["zones"])
 DB = Annotated[Session, Depends(get_session)]
@@ -136,14 +137,15 @@ class VoiceRequest(BaseModel):
 
 class VoiceResponse(BaseModel):
     heard: str = Field(description="들은 말")
-    status: Literal["do", "confirm", "guide", "retry", "cancel", "answer"] = Field(
+    status: Literal["do", "confirm", "guide", "retry", "cancel", "answer", "ignore"] = Field(
         description="do 바로 실행 · confirm 되물음(say 를 들려주고 답을 pending 과 함께 다시 보냄) · "
         "guide 할 수 없는 말(예시 안내) · retry 못 들음 · cancel 되물음에 '아니' · "
-        "answer 명령이 아닌 일반 질문에 대답(할 일 없음, say 만 읽음. smalltalk.py)"
+        "answer 명령이 아닌 일반 질문에 대답(할 일 없음, say 만 읽음. smalltalk.py) · "
+        "ignore TV 에게 한 말이 아님(혼잣말·계획·남 얘기, clef.py) → 아무것도 안 하고 안 읽음"
     )
     actions: list[VoiceAction] = Field(description="할 일 (두 명령이면 2개, 말한 순서)")
     say: str = Field(description="어르신께 보여 주고 읽어 줄 한 줄 (TTS 에 그대로)")
-    via: Literal["rule", "repair", "fuzzy", "llm", "answer", "none"] = Field(
+    via: Literal["rule", "repair", "fuzzy", "llm", "answer", "none", "clef"] = Field(
         description="어떻게 알았나 (점검용)"
     )
     match: str | None = Field(default=None, description="candidates 중 같은 뜻인 문장 → TVRemote.say(match)")
@@ -249,6 +251,28 @@ def no_channel(p: voice.Parsed, real: dict[int, str]) -> voice.Parsed:
 async def _answer(
     session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None
 ) -> VoiceResponse:
+    """12/14 Clef 2: TV 에게 한 말이 아니면(혼잣말·계획·남 얘기) 실행도 대답도 안 함 (status=ignore).
+    되물음에 대한 답("응")은 늘 받음. Clef 는 원래 판단과 함께 돌려서 기다리는 시간을 늘리지 않음."""
+    if req.pending is not None:
+        return await _decide(session, senior_id, req, stt_ms)
+    gate = asyncio.create_task(clef.ask(req.text, screen=req.screen, program=req.program))
+    try:
+        out = await _decide(session, senior_id, req, stt_ms)
+    except BaseException:
+        gate.cancel()
+        raise
+    if out.status == "do" and out.via == "rule" and len(voice.compact(req.text)) <= 8:
+        gate.cancel()  # "소리 줄여" 같은 짧은 리모컨 말은 Clef 를 기다리지 않고 그대로
+        return out
+    v = await gate or clef.fallback(req.text)
+    if v.respond:
+        return out
+    return VoiceResponse(heard=req.text, status="ignore", actions=[], say="", via=v.via, stt_ms=stt_ms)
+
+
+async def _decide(
+    session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None
+) -> VoiceResponse:
     zones = _zones(session, senior_id)
     pending = None
     if req.pending:
@@ -344,6 +368,22 @@ async def voice_audio(
         date=day.isoformat() if day else None,
     )
     return await _answer(session, senior_id, req, ms)
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(max_length=500, description="TV 가 읽을 대답 한 줄")
+
+
+@router.post("/{senior_id}/voice/speak", include_in_schema=False)
+async def voice_speak(senior_id: str, req: SpeakRequest) -> Response:
+    """12/14: TV 대답을 저장한 목소리(VoiceStudio)로 읽은 WAV. 꺼져 있거나 실패하면 204 → TV 는 브라우저 TTS (speak.py)."""
+    env = speak.SpeakEnv()
+    data = await speak.wav(req.text, env)
+    if (
+        data is None
+    ):  # x-tts: off = 이 서버는 목소리 합성을 안 함 → TV 는 이후 묻지 않음 (그냥 204 = 이 문장만 없음)
+        return Response(status_code=204, headers={} if env.on() or env.ready() else {"x-tts": "off"})
+    return Response(content=data, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 # ── 시험 화면 (개발용, 명세에 안 실음) ──
