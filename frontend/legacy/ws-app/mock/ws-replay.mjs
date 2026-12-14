@@ -1,8 +1,9 @@
 // 백엔드 없이 화면을 개발하기 위한 가짜 WebSocket 서버.
 // contracts/scenarios/*.jsonl 의 "server" 이벤트를 시간 순서대로 화면에 보낸다.
 //
-// 실행: pnpm mock            (기본: day1_evening, 60배속)
-//       pnpm mock -- day1_evening 10
+// (레거시 12/14: 옛 WebSocket 뼈대 legacy/ws-app 전용. 지금 TV 화면은 안 씀)
+// 실행: cd frontend && node legacy/ws-app/mock/ws-replay.mjs   (기본: day1_evening, 60배속)
+//       node legacy/ws-app/mock/ws-replay.mjs day1_evening 10
 // 화면은 ws://localhost:8000/ws 로 접속 (진짜 백엔드와 같은 주소)
 
 import { readFileSync } from 'node:fs'
@@ -10,7 +11,7 @@ import { WebSocketServer } from 'ws'
 
 const scenario = process.argv[2] ?? 'day1_evening'
 const speed = Number(process.argv[3] ?? 60)
-const path = new URL(`../../contracts/scenarios/${scenario}.jsonl`, import.meta.url)
+const path = new URL(`../../../../contracts/scenarios/${scenario}.jsonl`, import.meta.url)
 
 const rows = readFileSync(path, 'utf-8')
   .split('\n')

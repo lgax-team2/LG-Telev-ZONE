@@ -48,8 +48,8 @@
 - 기본은 **리모컨 조작 TV 화면**. 모든 주요 기능은 방향키·확인·뒤로만으로 닿아야 한다
 - 시니어 화면 원칙: 글자 최소 28px, 고대비, 한 번에 메시지 하나, 애니메이션 최소, 색만으로 의미 전달 금지
 - `src/shared/api/*.ts` 는 자동 생성 파일 → 직접 수정 금지. 모양이 바뀌어야 하면 사용자에게 "공통 PR로 `contracts/` 변경 요청(이슈에 `contract` 라벨)" 하라고 안내
-- 하루표 화면은 `docs/명세.md` 5절 `ScheduleItem` 과 `data/sample/schedule_example.json` 모양 기준. `pnpm dev:mock` 의 가짜 서버는 옛 WebSocket 시나리오라 하루표 기준으로 쓰지 않는다
-- PR 전 확인: `pnpm typecheck && pnpm build`
+- 하루표 화면은 `docs/명세.md` 5절 `ScheduleItem` 과 `data/sample/schedule_example.json` 모양 기준. 옛 가짜 WebSocket 서버(`frontend/legacy/ws-app/mock`)는 이전 범위 시나리오라 쓰지 않는다
+- PR 전 확인: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`
 
 ### ml (`ml/`) — 보류
 - 새 작업 없음. 다시 시작하면 `ml/README.md` 참고. 데이터·체크포인트·녹음 파일은 Git에 올리지 않는다

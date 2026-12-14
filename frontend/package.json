@@ -8,7 +8,6 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint src tools",
     "preview": "vite preview",
-    "mock": "node mock/ws-replay.mjs",
     "gen:types": "openapi-typescript ../contracts/openapi.json -o src/shared/api/rest.ts && json2ts -i ../contracts/ws-events.schema.json -o src/shared/api/ws.ts --additionalProperties false",
     "typecheck": "tsc -b",
     "test": "vitest run",
