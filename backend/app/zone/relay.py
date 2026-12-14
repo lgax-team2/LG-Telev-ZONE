@@ -1,4 +1,4 @@
-"""폰 리모컨 예비 중계 (WebSocket /api/zones/relay) — 팀원 중계 서버가 꺼졌을 때 쓰는 대비책.
+"""폰 리모컨 ↔ TV 중계 (WebSocket /api/zones/relay). 12/14 부터 하나뿐인 중계 (따로 돌던 EC2 8787 중계는 없앰).
 
 같은 방(room)에 붙은 화면끼리 받은 글을 그대로 넘긴다. 뜻은 안 따지고 모양만 본다.
   TV 확인 화면  : ws://<주소>/api/zones/relay?room=demo&role=tv

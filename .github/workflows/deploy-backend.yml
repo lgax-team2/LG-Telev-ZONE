@@ -4,8 +4,9 @@ name: deploy-backend
 on:
   push:
     branches: [release]
-    # 백엔드·리모컨 중계 + 백엔드가 그대로 내주는 TV·폰 화면(frontend/preview) + 이 파일이 바뀔 때 (12/11 사용자 승인)
-    paths: ["backend/**", "remote-controller/**", "frontend/preview/**", ".github/workflows/deploy-backend.yml"]
+    # 백엔드 + 백엔드가 내주는 TV·폰 화면(frontend) + 이 파일이 바뀔 때 (12/11 사용자 승인)
+    # 12/14: TV 화면(frontend, 코드는 frontend/src/tv)도 → 여기서 빌드해 EC2 에 올림 (/voice/tv = TV 화면, /voice/tv-old = 옛 화면 frontend/legacy)
+    paths: ["backend/**", "frontend/**", ".github/workflows/deploy-backend.yml"]
   workflow_dispatch:        # Actions 화면에서 실행 가능 (중계만 다시 켜고 싶을 때도 이 버튼)
 
 # 연달아 올려도 배포가 겹치지 않게 하나씩 차례로
@@ -15,6 +16,17 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      # TV 화면 빌드 (EC2 에는 pnpm 이 없어서 여기서 빌드하고 frontend/dist 만 올림)
+      - uses: actions/checkout@v4
+        with: { ref: release }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - name: TV 화면 빌드
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm build
+
       - name: EC2 열쇠 준비
         env:
           KEY: ${{ secrets.EC2_SSH_KEY }}
@@ -76,29 +88,21 @@ jobs:
             curl -sf http://localhost:8000/docs > /dev/null && echo "배포 완료"
           '
 
-      # 폰 리모컨 중계 (remote-controller/server/relay.mjs, 포트 8787 → CloudFront /relay)
-      # 예전 중계를 끄고 release 의 중계(버튼 + 말 voice.text·대답 voice.reply)로 다시 켬
-      - name: 리모컨 중계 다시 켜기
+      # git pull 뒤에 올림 (dist 는 .gitignore 라 pull 과 안 부딪힘). 백엔드는 요청 때마다 파일을 읽어서 다시 켤 필요 없음
+      - name: TV 화면 올리기 (frontend/dist)
         env:
           HOST: ${{ secrets.EC2_HOST }}
         run: |
-          ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST" '
+          tar czf - -C frontend dist | ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST" '
             set -e
-            command -v node > /dev/null || { echo "EC2 에 node 가 없어요"; exit 1; }
-            cd ~/app/remote-controller
-            npm ci --omit=dev --no-audit --no-fund
-            # 8787 을 이미 쓰는 게 있으면: 누가 쓰는지 보여 주고, 우리 중계(~/app/remote-controller)가 아니면 끄고 바꿈
-            owner=$(sudo ss -ltnpH "sport = :8787" | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2 || true)
-            if [ -n "$owner" ]; then
-              echo "8787 사용 중: pid $owner"; ps -o pid,user,cmd -p "$owner" || true
-              echo "작업 폴더: $(sudo readlink /proc/$owner/cwd || true)"
-              systemctl list-units --type=service --all --no-pager | grep -iE "relay|remote" || echo "(중계 서비스 없음)"
-              unit=$(systemctl status "$owner" --no-pager 2> /dev/null | head -1 | grep -o "[A-Za-z0-9@._-]*\.service" || true)
-              if [ -n "$unit" ]; then echo "서비스 $unit 로 도는 중 → 그 서비스를 그대로 다시 시작"; sudo systemctl restart "$unit"; sleep 2; sudo ss -ltn | grep -q ":8787 " && echo "중계 켜짐 ($unit)"; exit 0; fi
-              sudo kill "$owner"; sleep 1
-            fi
-            setsid nohup node server/relay.mjs > ~/relay.log 2>&1 < /dev/null &
-            pid=$!
-            sleep 3
-            if kill -0 "$pid" 2> /dev/null; then echo "중계 켜짐 (pid $pid)"; tail -3 ~/relay.log; else echo "중계가 바로 꺼짐:"; tail -20 ~/relay.log; exit 1; fi
+            mkdir -p ~/app/frontend
+            rm -rf ~/app/frontend/dist.new && mkdir ~/app/frontend/dist.new
+            tar xzf - -C ~/app/frontend/dist.new --strip-components=1
+            rm -rf ~/app/frontend/dist.old
+            [ -d ~/app/frontend/dist ] && mv ~/app/frontend/dist ~/app/frontend/dist.old
+            mv ~/app/frontend/dist.new ~/app/frontend/dist
+            ls ~/app/frontend/dist/assets
+            curl -sf http://localhost:8000/api/zones/demo/voice/tv | grep -q "id=\"root\"" && echo "TV 화면 = React 판"
           '
+      # 12/14: 따로 돌던 리모컨 중계(remote-controller/server/relay.mjs, 8787 → CloudFront /relay)는 없앰.
+      # 폰 리모컨·TV 는 백엔드 안 중계(/api/zones/relay)만 씀. EC2 에 남은 옛 중계 프로세스는 다음에 서버를 다시 켤 때 없어짐
