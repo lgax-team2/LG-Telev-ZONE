@@ -2,11 +2,11 @@
 // 12/10: TV 가 'LG 버디로 내 폰에 보내기'로 보낸 글(buddy.note)을 받아 보여 주고 받았다고 알린다(buddy.ack).
 //        폰에서 고른 사진은 buddy.photo 로 TV 의 '우리 집 동물 앨범'에 보낸다. (실제 LG 버디 연동 자리, 시연은 이 중계로)
 // 서버 주소 고르는 순서:
-//   ① 주소창 ?server=  (예: ?server=192.168.0.10:8787 → ws://192.168.0.10:8787/ws, 또는 전체 주소 ?server=wss://…/relay)
-//   ② 빌드 환경변수 VITE_RELAY_URL  (frontend 의 pnpm build = .env.production 의 우리 백엔드 중계 wss://…/api/zones/relay
-//      → 버튼 + 말하기, ?room= 으로 방. 백엔드 /voice/phone 은 ①로 그 서버 중계를 채워 줌)
-//   ③ 둘 다 없으면 ws://(페이지를 연 컴퓨터):8787/ws  (로컬 개발: pnpm dev 의 server/relay.mjs)
-//      https 로 열었으면(cloudflared 터널 등) wss://(같은 주소)/ws → vite 가 8787 로 넘김
+//   ① 주소창 ?server=  (전체 주소 ?server=ws://192.168.0.10:8000/api/zones/relay, 또는 "호스트:포트" 만 → 그 백엔드 중계)
+//      백엔드 /voice/phone 은 ①로 그 서버 중계를 채워 줌 (TV /voice/tv 와 같은 서버·같은 방)
+//   ② 빌드 환경변수 VITE_RELAY_URL (있으면)
+//   ③ 둘 다 없으면 배포 백엔드 중계 wss://d3gg6c84ek76tu.cloudfront.net/api/zones/relay (TV 화면 기본값과 같은 곳). ?room= 으로 방
+// (12/14: 따로 있던 중계 서버 remote-controller/server/relay.mjs(8787)는 없앰. 백엔드 중계 backend/app/zone/relay.py 하나)
 // 메시지 모양은 LG-Tune contracts/ws.py 의 RemotePress·UiReady 와 같게 맞춰 둠.
 
 export type RemoteButton =
@@ -31,14 +31,12 @@ function pickUrl(): string {
   const fromQuery = new URLSearchParams(location.search).get('server')
   if (fromQuery) {
     if (/^wss?:\/\//.test(fromQuery)) return fromQuery
-    // "호스트:포트" 만 주면 앞뒤를 채운다. https 페이지에서는 ws:// 가 막히므로 wss://
-    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${fromQuery}/ws`
+    // "호스트:포트" 만 주면 그 백엔드 중계로 채운다. https 페이지에서는 ws:// 가 막히므로 wss://
+    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${fromQuery}/api/zones/relay`
   }
   const fromEnv = import.meta.env.VITE_RELAY_URL
   if (fromEnv) return fromEnv
-  // https(터널 등)로 열었으면 같은 주소의 /ws (vite 가 중계로 넘김). https 페이지에서 ws:// 는 막혀서
-  if (location.protocol === 'https:') return `wss://${location.host}/ws`
-  return `ws://${location.hostname}:8787/ws`
+  return 'wss://d3gg6c84ek76tu.cloudfront.net/api/zones/relay'
 }
 
 // crypto.randomUUID 는 https·localhost 에서만 있다. 폰에서 http://노트북IP 로 열면 없어서 대신 만든다.

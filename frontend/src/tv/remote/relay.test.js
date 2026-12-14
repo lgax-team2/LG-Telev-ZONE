@@ -16,11 +16,11 @@ let offs = []
 afterEach(() => { offs.forEach(f => f()); offs = []; FakeWs.all = [] })
 
 describe('폰 리모컨 중계', () => {
-  it('주소: 기본은 두 중계, ?zrelay=off 면 팀 중계만, 백엔드가 내준 화면이면 같은 주소', () => {
+  it('주소: 백엔드 중계 하나, ?zrelay=off 면 안 붙음, 백엔드가 내준 화면이면 같은 주소', () => {
     expect(relayList({ search: '', pathname: '/', protocol: 'https:', host: 'x' }).list.map(r => r.url))
-      .toEqual(['wss://d3gg6c84ek76tu.cloudfront.net/relay', 'wss://d3gg6c84ek76tu.cloudfront.net/api/zones/relay?room=demo&role=tv'])
-    expect(relayList({ search: '?zrelay=off', pathname: '/', protocol: 'https:', host: 'x' }).list).toHaveLength(1)
-    expect(relayList({ search: '?room=booth-2', pathname: '/api/zones/tv/', protocol: 'http:', host: 'h:8000' }).list[1].url)
+      .toEqual(['wss://d3gg6c84ek76tu.cloudfront.net/api/zones/relay?room=demo&role=tv'])
+    expect(relayList({ search: '?zrelay=off', pathname: '/', protocol: 'https:', host: 'x' }).list).toHaveLength(0)
+    expect(relayList({ search: '?room=booth-2', pathname: '/api/zones/tv/', protocol: 'http:', host: 'h:8000' }).list[0].url)
       .toBe('ws://h:8000/api/zones/relay?room=booth-2&role=tv')
   })
 
@@ -31,7 +31,7 @@ describe('폰 리모컨 중계', () => {
     offs.push(installRelay(tv, window.TVRemote))
     vi.unstubAllGlobals()
     expect(document.querySelector('.zfrelay').textContent).toContain('리모컨 중계')
-    const [, room] = FakeWs.all
+    const [room] = FakeWs.all
     room.up()
     expect(room.sent[0].type).toBe('ui.ready')
     room.got({ type: 'relay.peers', data: { remote: 2 } })

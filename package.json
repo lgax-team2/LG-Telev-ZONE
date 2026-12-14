@@ -9,9 +9,7 @@
     "gen": "cd backend && uv run python scripts/gen_contracts.py && cd ../frontend && pnpm gen:types",
     "test": "cd backend && uv run pytest -q && cd ../frontend && pnpm typecheck",
     "setup": "cd backend && uv sync && cd ../frontend && pnpm install",
-    "sample": "cd backend && uv run python scripts/load_sample.py",
-    "remote:setup": "pnpm --dir remote-controller install",
-    "relay": "pnpm --dir remote-controller relay"
+    "sample": "cd backend && uv run python scripts/load_sample.py"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

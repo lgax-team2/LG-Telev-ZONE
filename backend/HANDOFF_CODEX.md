@@ -27,7 +27,7 @@
 `AGENTS.md` 와 다른 점(사용자 결정이 우선): 합칠 땐 squash 대신 merge commit / 글자 최소 28px 대신 피그마 크기 그대로 / 브랜치 이름은 `영역/내용` 대신 아무 이름 가능.
 
 **건드리지 말 것:** 팀 엔진(`backend/app/engine/`, `backend/app/engine_v2/` = 팀원 엔진, 읽기만), 팀원 폴더(`backend/app/data·voice·devices·chat·memory·llm`, `frontend/src/`), `settings.py`, `main.py`, `AGENTS.md`, 루트 `README.md`, `.github/`. `contracts/*.json`·`frontend/src/shared/api/*.ts` 는 손으로 고치지 말고 `pnpm gen`.
-**우리 영역:** `backend/app/zone/`(ZONE 층, 팀 엔진을 읽기만 함), `backend/tests/test_zone_*`, `frontend/src/tv/`(TV 화면 React 판), `frontend/legacy/zone-flow/`(옛 TV 확인 화면, 12/14 부터 비상용), `frontend/preview/zone-flow/`(시험 화면·영상 목록), `frontend/preview/phone/`(폰 리모컨 빌드본), `remote-controller/`. 명세 7절 외부 자료 출처 표는 자료 추가 시 기록.
+**우리 영역:** `backend/app/zone/`(ZONE 층, 팀 엔진을 읽기만 함), `backend/tests/test_zone_*`, `frontend/src/tv/`(TV 화면 React 판), `frontend/legacy/zone-flow/`(옛 TV 확인 화면, 12/14 부터 비상용), `frontend/preview/zone-flow/`(시험 화면·영상 목록), `frontend/src/remote/`(폰 리모컨). 명세 7절 외부 자료 출처 표는 자료 추가 시 기록.
 
 ## 3. 폴더 구조 (우리가 만지는 곳)
 
@@ -44,7 +44,6 @@
 | `frontend/legacy/zone-flow/flows.js` (옛 화면) | **동작**(드로어·말로 만들기·찾기·AI 맞춤 서비스). `index.html` 맨 끝 `window.ZF.install((__code,__v)=>eval(__code))` 한 줄로 안쪽 이름을 읽어 함수를 감쌈 |
 | `frontend/legacy/zone-flow/README.md` | `TVRemote` 입력·`state()`·화면별 키 설명 |
 | `frontend/src/remote/` | 폰 리모컨 화면 (frontend 빌드의 remote.html. 빌드본 커밋 안 함. Vercel 은 /preview/phone/ 으로도 복사) |
-| `remote-controller/` | 폰 리모컨 ↔ TV 중계 서버(`server/relay.mjs`, EC2 8787)만 |
 
 **ZF.install 규칙:** flows.js 가 감싸는 이름(`GRID·render·key·act·home·voiceText·ready·engApply·setupDone·mpLoad·mpAnswer·fxFood·fxRecipe·fxPlaces·fxHobby`)은 index.html 에서 **`function` 선언으로 남아야** 함(화살표·const 로 바꾸면 깨짐). `ZF.install` 줄은 항상 블록 **맨 마지막**. 모양 = index.html, 동작 = flows.js 로 나눠 고친다.
 
@@ -68,7 +67,6 @@
 | 본 시연 TV (AWS 백엔드가 화면까지) | https://d3gg6c84ek76tu.cloudfront.net/api/zones/demo1/voice/tv (API 문서 `/docs`) |
 | 말하기 되는 폰 리모컨 | https://lg-telev-zone.vercel.app/preview/phone/index.html?room=demo (부스마다 TV·폰 같은 `?room=`) |
 | 팀원 미리보기 TV (Vercel) | https://lg-telev-zone.vercel.app/preview/zone-flow/index.html |
-| 팀원 폰 리모컨(버튼만) | https://remote-controller-chi.vercel.app |
 
 ## 6. 열린 PR (fork, 12/11 12:35 KST 확인)
 

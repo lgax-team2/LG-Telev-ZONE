@@ -2,10 +2,9 @@
 // 받는 것 {"type":"remote.press","data":{"button": ...}} → TVRemote.press, {"type":"voice.text","data":{text, alts}} → 말한 글자,
 //         {tvRemote}·{tvSay}·{tvVoice}·{tvChannel} → remote.fromOutside (BroadcastChannel 과 같은 모양)
 // 보내는 것 ui.ready · voice.reply {heard, status, say} · buddy.note (방이 있는 우리 중계로만)
-// 중계 두 개를 같이 들음:
-//   팀   = 팀원 리모컨 저장소 중계, 기본 wss://d3gg6c84ek76tu.cloudfront.net/relay (버튼만). ?relay=ws://localhost:8787 로 바꿈
-//   말하기 = 우리 백엔드 안 중계 /api/zones/relay?room=…&role=tv (버튼 + 말하기). 백엔드가 이 화면을 내줬으면 같은 주소, 아니면 cloudfront.
-//          방은 ?room= (기본 demo). ?zrelay=off 면 안 붙음, ?zrelay=ws://… 로 주소 바꿈
+// 중계 = 우리 백엔드 안 중계 /api/zones/relay?room=…&role=tv (버튼 + 말하기 + 보낸 글·사진). 백엔드가 이 화면을 내줬으면 같은 주소,
+//        아니면 배포 백엔드(cloudfront). 방은 ?room= (기본 demo). ?zrelay=off 면 안 붙음, ?zrelay=ws://… 로 주소 바꿈
+// (12/14: 팀원 리모컨 저장소의 따로 있던 중계(EC2 8787, cloudfront /relay, 버튼만)는 없앰. 백엔드 중계가 같은 일을 다 함)
 // 끊기면 2초 뒤 다시 접속
 export const RELAY_NAME = { vol_up: 'volUp', vol_down: 'volDown', ch_up: 'chUp', ch_down: 'chDown', ai: 'mic' }
 const CF = 'wss://d3gg6c84ek76tu.cloudfront.net'
@@ -15,8 +14,7 @@ export function relayList(loc) {
   const room = (q.get('room') || 'demo').replace(/[^\w-]/g, '').slice(0, 32) || 'demo'
   const home = /\/api\/zones\//.test(loc.pathname) ? `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}` : CF
   const list = [
-    { name: '팀', url: q.get('relay') || CF + '/relay' },
-    { name: '말하기', url: q.get('zrelay') === 'off' ? '' : `${q.get('zrelay') || home + '/api/zones/relay'}?room=${room}&role=tv`, room: true },
+    { name: '연결', url: q.get('zrelay') === 'off' ? '' : `${q.get('zrelay') || home + '/api/zones/relay'}?room=${room}&role=tv`, room: true },
   ].filter(r => r.url).map(r => ({ ...r, ok: false, ws: null, phones: r.room ? null : undefined }))
   return { room, list }
 }

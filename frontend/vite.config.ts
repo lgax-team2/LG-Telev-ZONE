@@ -82,11 +82,7 @@ export default defineConfig({
     },
   },
   // 폰 리모컨을 같은 와이파이의 폰에서 열 수 있게 (http://노트북IP:5173/remote.html).
-  // 폰 마이크는 https 에서만 켜짐 → cloudflared 터널(https://….trycloudflare.com)로 열고, 같은 주소의 /ws 를 중계(8787)로 넘김
-  server: {
-    host: true,
-    allowedHosts: ['.trycloudflare.com'],
-    proxy: { '/ws': { target: 'ws://localhost:8787', ws: true } },
-  },
+  // 폰 마이크는 https 에서만 켜짐 → cloudflared 터널(https://….trycloudflare.com)로도 열 수 있게 허용
+  server: { host: true, allowedHosts: ['.trycloudflare.com'] },
   test: { environment: 'jsdom', globals: false, include: ['src/**/*.test.{js,jsx}'] },
 })

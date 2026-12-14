@@ -35,6 +35,8 @@ new BroadcastChannel("tv-remote").postMessage({ tvRemote: "down" });  // 같은 
 ```
 진짜 휴대폰은 다른 기기라서 **폰 → (서버 중계: WebSocket) → TV 페이지에서 `TVRemote.press()`** 순서가 필요하다. **12/10 사용자: 중계 두 개를 TV 가 같이 들음** (화면 왼쪽 아래 배지 `리모컨 중계: 팀 ● · 말하기 ● 폰 n대 · 방 demo`).
 
+> 12/14: 아래 '팀' 중계(EC2 8787)는 없앰. 옛 화면은 아직 거기에도 붙으려 하지만, 버튼·말하기는 '말하기'(백엔드) 중계로 다 됨.
+
 | | 중계 | 폰 리모컨 | 되는 것 |
 |---|---|---|---|
 | 팀 | 팀원 저장소 [lgax-team2/remote-controller](https://github.com/lgax-team2/remote-controller) 중계 `wss://d3gg6c84ek76tu.cloudfront.net/relay` (로컬 `pnpm relay` 면 TV 주소에 `?relay=ws://localhost:8787`) | https://remote-controller-chi.vercel.app | 버튼만 |
@@ -249,7 +251,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 | 밖에서 보낼 때 | `{tvSay, speak, id}` · `{tvChannel, speak, id}` · `{tvSpeak, id}` · `{tvVoice: 응답, id}`. `id` 가 있으면 TV 가 `{tvHeard: id}` 로 답함 → 말하기 시험 화면은 TV 탭이 없을 때만 직접 읽음 |
 | 갈아 끼우기 | 팀원 TTS(`app/voice` 어댑터)로 바꿀 땐 `speakOut(text)` 안만 바꿈 (서버 wav 를 `new Audio` 로 재생 등) |
 
-폰 리모컨(화면 `frontend/src/remote/`, 중계 `remote-controller/`. 맨 위에서 `pnpm relay`·`pnpm dev:fe` → `/remote.html`): 누른 채 말하면 폰 브라우저가 받아쓴 글자를 `{"type":"voice.text","data":{text, alts}}` 로 중계에 보냄 → TV 가 `POST /api/zones/{id}/voice` 에 지금 화면·방송·문장 목록·되물음과 같이 묻고 → 실행·대답 읽기 → `{"type":"voice.reply","data":{heard, status, say}}` 를 폰에 돌려줌(폰 화면에 들은 말·대답). 서버 없이 연 화면(Vercel)은 목록 문장과 똑같이 말한 것만 알아들음. 중계 서버도 이 두 신호를 넘기게 바뀌어야 함(옛 중계는 `remote.press` 만 넘김).
+폰 리모컨(화면 `frontend/src/remote/`, 중계 백엔드 `/api/zones/relay`. `pnpm dev:fe` → `/remote.html`): 누른 채 말하면 폰 브라우저가 받아쓴 글자를 `{"type":"voice.text","data":{text, alts}}` 로 중계에 보냄 → TV 가 `POST /api/zones/{id}/voice` 에 지금 화면·방송·문장 목록·되물음과 같이 묻고 → 실행·대답 읽기 → `{"type":"voice.reply","data":{heard, status, say}}` 를 폰에 돌려줌(폰 화면에 들은 말·대답). 서버 없이 연 화면(Vercel)은 목록 문장과 똑같이 말한 것만 알아들음. 중계 서버도 이 두 신호를 넘기게 바뀌어야 함(옛 중계는 `remote.press` 만 넘김).
 
 혼자 시험: 서버를 켜고(`pnpm dev:be`) 같은 브라우저에서 두 탭을 연다.
 - `http://localhost:8000/api/zones/demo1/voice/tv` : 이 확인 화면
