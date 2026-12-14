@@ -1,4 +1,4 @@
-"""확인 화면(frontend/preview/zone-flow) 전용, 피그마 새 화면의 동작 (12/10 밤). tv/plan 과 같은 어르신·같은 읽기 한 번.
+"""TV 화면(frontend/src/tv · 옛 frontend/legacy/zone-flow) 전용, 피그마 새 화면의 동작 (12/10 밤). tv/plan 과 같은 어르신·같은 읽기 한 번.
 
 POST /api/zones/{viewer}/tv/make    {text, genres, series, clock, …}  말로 새 ZONE 만들기 (피그마 04.1~04.4)
                                     → 알아들은 주제 · 이름·소개(copy.json) · 그날 편성(실시간 → LG채널·유튜브 채우기)
