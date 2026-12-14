@@ -120,9 +120,17 @@ def _best(slots: list[Slot]) -> list[Slot]:
     return sorted(out, key=lambda x: (x.program.start, x.program.id))
 
 
-def fits(x: Slot) -> bool:
-    """ZONE 편성의 실시간 칸으로 넣을 만한가 (테마는 rank 가 이미 거름)."""
-    return x.score >= config.FIT_MIN_SCORE and x.minutes >= config.FIT_MIN_MIN
+def fit_min_score(parts: list[Theme]) -> float:
+    """실시간 칸으로 넣을 최소 점수. ZONE 하나만 열었고 따로 정해 둔 값이 있으면 그것, 아니면(조합 ZONE 포함) 기본."""
+    if len(parts) == 1:
+        return config.FIT_MIN_SCORE_BY_ZONE.get(parts[0].key, config.FIT_MIN_SCORE)
+    return config.FIT_MIN_SCORE
+
+
+def fits(x: Slot, min_score: float | None = None) -> bool:
+    """ZONE 편성의 실시간 칸으로 넣을 만한가 (테마는 rank 가 이미 거름). min_score 를 안 주면 기본 기준선."""
+    floor = config.FIT_MIN_SCORE if min_score is None else min_score
+    return x.score >= floor and x.minutes >= config.FIT_MIN_MIN
 
 
 def keys_of_slot(x: Slot) -> list[tuple[str, str]]:
@@ -156,7 +164,8 @@ def build(
     """실시간 칸만. fit=True 면 적합 기준선을 넘는 방송만 (ZONE 편성표. 조합 ZONE 제안은 기본값 그대로)."""
     pool = rank(view, parts, signals, now)
     if fit:
-        pool = [x for x in pool if fits(x)]
+        floor = fit_min_score(parts)
+        pool = [x for x in pool if fits(x, floor)]
     while True:
         chosen = _best(pool)
         seen: dict[str, Slot] = {}
