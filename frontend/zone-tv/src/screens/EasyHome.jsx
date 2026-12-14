@@ -3,7 +3,7 @@ import netflix from '../assets/netflix.svg'
 import profile from '../assets/profile.jpg'
 import youtube from '../assets/youtube.svg'
 import { EZ_ROW2, EZ_TILES } from '../data/setup.js'
-import { img } from '../tv/context.js'
+import { pic } from '../data/pics.js'
 import { useFocusable } from '../tv/figma.jsx'
 
 const TX = [57, 420, 784, 1147, 1510]
@@ -36,7 +36,7 @@ const RAYS = [0, 45, 90, 135, 180, 225, 270, 315]
 export default function EasyHome() {
   return (
     <>
-      <div className="absolute inset-0 bg-card bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('${img('p-easyhome.webp')}')` }} />
+      <div className="absolute inset-0 bg-card bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('${pic('easyhome')}')` }} />
       {EZ_TILES.map(([a, b, bg], i) => (
         <Tile key={i} id={'ez' + i} x={TX[i]} y={713} bg={bg}>
           <div className="text-[34px] font-medium leading-[1.19] text-white">{a}</div>

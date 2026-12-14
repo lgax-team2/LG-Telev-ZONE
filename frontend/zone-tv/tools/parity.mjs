@@ -20,6 +20,10 @@ const RUNS = {
   '장르 없이 다음 · 뒤로': ['ok', 'up', 'ok', 'back', 'right', 'right', 'ok', 'down', 'ok'],
   '카드 줄 끝까지 내리기': ['ok', 'down', 'down', 'down', 'right', 'ok', 'up', 'up', 'left', 'left', 'ok', 'up', 'ok'],
   '홈 버튼 바로': ['home', 'back'],
+  '01-2 고르기·건너뛰기': ['ok', 'ok', 'right', 'ok', 'up', 'ok', 'right', 'ok', 'down', 'down', 'down', 'ok', 'up', 'up', 'up', 'up', 'left', 'ok'],
+  '01-2 다음 없이·뒤로': ['ok', 'ok', 'up', 'ok', 'up', 'right', 'ok', 'back', 'right', 'ok', 'up', 'ok', 'ok'],
+  '01-2 말로 찾기': ['ok', 'ok', 'right', 'right', 'ok', 'up', 'ok', 'voice:동물농장 찾아줘', 'ok', 'back', 'voice:없는거', 'back', 'voice:다 골랐어'],
+  '01-2 끝까지 내리기': ['ok', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'down', 'ok', 'up', 'ok', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok', 'home'],
 }
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0 } })
@@ -51,7 +55,11 @@ for (const [name, keys] of Object.entries(RUNS)) {
   const neu = await open(`${base}index.html`)
   for (let i = 0; i <= keys.length; i++) {
     const k = keys[i - 1]
-    if (k) { await old.page.evaluate(b => window.TVRemote.press(b), k); await neu.page.evaluate(b => window.TVRemote.press(b), k); await neu.page.waitForTimeout(120) }
+    if (k) {
+      // 'voice:말' = 폰 리모컨에서 그 말을 한 셈 (TVRemote.voice)
+      const run = b => b.startsWith('voice:') ? window.TVRemote.voice(b.slice(6)) : window.TVRemote.press(b)
+      await old.page.evaluate(run, k); await neu.page.evaluate(run, k); await neu.page.waitForTimeout(k.startsWith('voice:') ? 300 : 120)
+    }
     const a = await stateOf(old.page), b = await stateOf(neu.page)
     // 안 옮긴 화면은 화면 id 만 맞춤 (포커스·안내는 옮길 때 맞춤)
     const same = PORTED.includes(a.screen) ? JSON.stringify(a) === JSON.stringify(b) : a.screen === b.screen
