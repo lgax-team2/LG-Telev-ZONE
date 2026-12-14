@@ -9,7 +9,15 @@
 | s03 자동 재생 (정보 띠 · 5초 뒤 숨김 · 되돌리기 · 유튜브 대체 영상) | 옮김 (그림 차이 0%). 확인 두 번 = 사이드바, 방송 끝 = 07 은 그 화면을 옮길 때 |
 | s04 서비스 메인 홈 · s05 전체 편성표 | 옮김 (그림 차이 0~0.05%). 홈 마이크 버튼의 말하기 판은 flows.js 판을 옮길 때 |
 | s06 ZONE 화면 · s07 취향 묻기(방송 끝 · 30초 건너뛰기 · 더하기/넓히기) · s09 추천 ZONE | 옮김 (그림 차이 0~0.05%). 09 는 옛 화면에서 드로어로만 열려서 비교 순서는 드로어를 옮길 때 |
-| 나머지 (s08 · s10 · fx · s11~13 · flows.js 판) | 아직. 들어가면 '옛 화면에서 보세요' 안내, 뒤로·홈은 됨 |
+| s10 My Point (저게 뭐야? · 저장 · 내 폰으로 보내기 미리 보기 · ZONE 들어가기) · 음성 예시 문장(TVRemote.say) | 옮김 (그림 차이 0~0.22%). 서버가 있으면 …/features/where·ask·places 를 부름 |
+| fx ZONE 기능 (레시피 · 방송 속 곳·지도 · 취미 · 동물 앨범 · 최애·공연 · 팬 캘린더 · 운동 · 보내기·LG 연동 창 · 인분 ◀▶) | 옮김. 서버 없이 = 안내 글 (그림 차이 0%), 서버가 있으면 …/features/* (단위 테스트로 확인) |
+| s11 · s12 · 광고 · s13 (AI 맞춤 서비스 · 유료 기능 문: 광고 1편 = 1번 · 1회 이용권 · 구독) | 옮김 (그림 차이 0%). 서버 없이 못 가는 화면이라 비교는 `goto:` 로 바로 엶 |
+| 나의 ZONE 드로어(홈 전체보기 · 방송 중 확인 두 번 · "나의 ZONE 보여줘") · 새 ZONE 만들기(예시 문장·말) · 홈 말로 찾기 | 옮김 (그림 차이 0%). 서버가 있으면 …/tv/make · …/tv/search |
+| s08 변경된 편성 확인 (옛 화면에도 가는 길은 없고 그림만 있음) | 옮김 (그림 차이 0%, 비교는 `goto:`) |
+| 음량·채널 옆 단추 · 번호로 채널(TVRemote.channel) · 음량/채널 알림 | 옮김 (그림 차이 0%) |
+| 말 한 마디(TVRemote.voice · 폰 voice.text): 서버 없이 = 예시 문장만, 서버가 있으면 …/voice | 옮김 (서버 없이 그림 차이 0%, 서버 쪽은 단위 테스트) |
+| 폰 리모컨 중계 (팀 중계 + 우리 백엔드 /api/zones/relay, `?room=` · `?relay=` · `?zrelay=off`) | 옮김 (`src/remote/relay.js`, 가짜 WebSocket 테스트) |
+| 하루표 엔진 (POST …/tv/plan: 하루표 · ZONE 편성 · 셋톱 채널표 ▲▼ · 채널 띠 · 07 더하기/넓히기 · 09 추천 조합 · 영상 고르기 · 30분마다 다시 받기 · 진행자 빨리 감기 Shift+F/R · `?remember=1`) | 옮김 (`src/state/eng.js`). 서버를 켜고 비교 `pnpm parity:server` 5가지 순서 그림 차이 0% |
 
 ## 실행
 ```bash
@@ -18,12 +26,15 @@ pnpm install
 pnpm dev            # http://localhost:5173/ = 새 화면, /compare.html = 옛 화면과 나란히 (키 하나로 둘 다 누름)
 pnpm test           # 상태·리모컨·화면 테스트 (vitest)
 pnpm parity         # 옛 화면과 같은 순서로 눌러 상태·스크린샷 비교 (크롬 필요: CHROME_PATH)
+pnpm parity:server  # 백엔드를 켜고(루트에서 pnpm sample · pnpm dev:be) 엔진 편성으로 비교. 옛 화면 = :8000/api/zones/demo/voice/tv, 새 화면 = ?senior=demo
 pnpm build          # dist/ (사진은 preview/zone-flow/img 를 그대로 복사)
 ```
 
 ## 짜임
 - `src/state/tv.js` — 상태와 리모컨 동작 (옛 `st` · `GRID` · `key` · `act` · `back` · `home`). React 와 따로라 `TVRemote.state()` 가 바로 답함
-- `src/remote/remote.js` — `window.TVRemote` (press · state · subscribe), 키보드(webOS 뒤로 461), `postMessage({tvRemote})`, `BroadcastChannel("tv-remote")`. 옛 화면 README 1절과 같은 약속
+- `src/state/eng.js` — 하루표 엔진 연결 (옛 `ENG` · `eng*`). 받은 편성으로 화면 표(PG · DAY · LIST · ZONES · CHANGE)를 바꿈, 서버 없으면 아무것도 안 함
+- `src/remote/relay.js` — 폰 리모컨 중계 두 곳 연결 (버튼 · 말 · 대답 · 버디 글/사진), 왼쪽 아래 배지
+- `src/remote/remote.js` — `window.TVRemote` (press · channel · voice · say · state · subscribe), 키보드(webOS 뒤로 461), `postMessage({tvRemote})`, `BroadcastChannel("tv-remote")`. 옛 화면 README 1절과 같은 약속
 - `src/screens/*.jsx` — 화면 하나 = 파일 하나. 좌표는 피그마 그대로(1920×1080), 모양은 Tailwind
 - `src/tv/figma.jsx` — 피그마 조각 (글자 기준선 `FT`, 머리줄, 버튼 `FB`, 체크, 포커스)
 - 사진은 옛 화면과 같은 `preview/zone-flow/img/*.webp` (두 벌로 두지 않음)

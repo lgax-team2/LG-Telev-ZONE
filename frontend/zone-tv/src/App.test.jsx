@@ -65,15 +65,30 @@ describe('TV 화면 (React)', () => {
     expect(focused(container)).toEqual(['ez2'])
   })
 
-  it('아직 안 옮긴 화면은 안내 + 뒤로 됨', () => {
+  it('ZONE 기능(fx): 서버 없이 열면 안내 글 + 뒤로 = ZONE', async () => {
     setup()
     act(() => { window.TVRemote.press('home') })
-    for (const b of ['down', 'down', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 여행 ZONE(06) → 기능(fx, 아직)
+    for (const b of ['down', 'down', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 여행 ZONE(06) → 기능(fx)
     expect(window.TVRemote.state().screen).toBe('fx')
-    expect(screen.getByText(/아직 React 로 옮기지 않았어요/)).toBeTruthy()
-    expect(window.TVRemote.state().ported).toBe(false)
+    expect(window.TVRemote.state().ported).toBe(true)
+    expect(await screen.findByText(/서버 없이 연 화면이라 기능 결과를 못 불러와요/)).toBeTruthy()
     act(() => { window.TVRemote.press('back') })
     expect(window.TVRemote.state().screen).toBe('s06')
+  })
+
+  it('11 → 12 → 13: 결제 없이 넘어가고 방송으로', () => {
+    setup()
+    act(() => { window.TVRemote.press('home') }); act(() => { window.TVRemote.goto('s11') })
+    expect(screen.getByText('여행 일정 만들기')).toBeTruthy()
+    act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s12')
+    act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s13')
+    expect(screen.getByRole('status').textContent).toBe('시연: 결제 없이 넘어가요.')
+    act(() => { window.TVRemote.press('ok') })
+    expect(screen.getByText('저장했어요')).toBeTruthy()
+    act(() => { window.TVRemote.press('down') }); act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s03')
   })
 
   it('04 홈: 나의 ZONE 칸과 편성표 보기 → 05', () => {
@@ -84,5 +99,27 @@ describe('TV 화면 (React)', () => {
     act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
     expect(window.TVRemote.state().screen).toBe('s05')
     expect(screen.getByText('오늘의 편성표')).toBeTruthy()
+  })
+
+  it('음량·채널 옆 단추: 알림이 뜨고 번호로 바로 틂', () => {
+    const { container } = setup()
+    act(() => { window.TVRemote.goto('s03') })
+    const v = window.TVRemote.state().volume
+    act(() => { expect(window.TVRemote.press('volUp')).toBe(true) })
+    expect(window.TVRemote.state().volume).toBe(v + 1)
+    expect(screen.getByText('음량')).toBeTruthy()
+    act(() => { expect(window.TVRemote.channel(7)).toBe(true) })
+    expect(window.TVRemote.state().channel).toBe(7)
+    expect(screen.getByText('CH 7')).toBeTruthy()
+    expect(container.textContent).toContain('불후의 명곡')
+    act(() => { window.TVRemote.fromOutside({ tvChannel: 11 }) })
+    expect(window.TVRemote.state().channel).toBe(11)
+  })
+
+  it('말 한 마디 (서버 없이): 예시 문장이면 그대로, 아니면 안내', async () => {
+    const { tv } = setup()
+    await act(async () => { await window.TVRemote.voice('아무 말이나') })
+    expect(tv.view().cap).toEqual({ heard: '아무 말이나', say: expect.stringContaining('목록에 있는 문장만') })
+    expect(screen.getByText(/목록에 있는 문장만/)).toBeTruthy()
   })
 })

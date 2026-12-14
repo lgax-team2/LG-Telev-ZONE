@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { engProg } from '../state/eng.js'
 import { ZN } from '../data/demo.js'
 import { FE, Img, PRow, platOf, spanOf } from '../tv/parts.jsx'
 import { changed, nextItems, pgOf } from '../state/tv.js'
@@ -7,7 +8,7 @@ import { FB } from '../tv/figma.jsx'
 import { YT_WAIT, ytStore } from '../tv/yt.js'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
-const progOf = () => [60, 24]   // [총 분, 남은 분] (엔진 연결 전 시연 값)
+const progOf = n => engProg(n) || [60, 24]   // [총 분, 남은 분] (엔진 하루표 시각, 없으면 시연 값)
 
 const Bar = ({ x, y, w, h, r, bg }) => <div className="absolute" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: bg }} />
 const Dot = ({ m }) => <i className="inline-block rounded-full bg-[#D9D9D9] align-middle" style={{ width: 6, height: 6, margin: m }} />
@@ -42,18 +43,23 @@ export function PlayPanel({ st }) {
   )
 }
 
-export default function Play({ video }) {
-  const { st } = useTv()
+// 방송 바탕: 대체 영상이 돌면 비워 둠(아래 #yt 가 비침), 영상을 기다리는 동안 검정, 못 틀면 방송 그림 (03 · 10 같이 씀)
+export function PlayBg({ video, k }) {
   const y = useSyncExternalStore(ytStore.subscribe, ytStore.get)
-  const pg = pgOf(st.prog), dv = y.dead ? null : video
+  const dv = y.dead ? null : video
   // 12/10 사용자: 채널을 바꿀 때 그림이 먼저 뜨지 않게, 영상이 나올 때까지 검은 화면. 그림은 영상을 못 틀 때만
   const live = dv && y.playing && y.cur === dv.id
   // 기다린 지 YT_WAIT 가 지나면 yt.js 가 다시 알려 줌 → 그때 그림으로
   // eslint-disable-next-line react/purity
   const wait = dv && !live && (y.cur !== dv.id || Date.now() - y.t0 < YT_WAIT)
+  return live ? null : wait ? <div className="absolute inset-0 bg-black" /> : <Img x={0} y={0} w={1920} h={1080} r={0} k={k} />
+}
+
+export default function Play({ video }) {
+  const { st } = useTv()
   return (
     <>
-      {live ? null : wait ? <div className="absolute inset-0 bg-black" /> : <Img x={0} y={0} w={1920} h={1080} r={0} k={pg.img} />}
+      <PlayBg video={video} k={pgOf(st.prog).img} />
       {st.info && (
         <>
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />

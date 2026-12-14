@@ -1,5 +1,6 @@
 import { LIST, PG } from '../data/demo.js'
 import { pgOf } from '../state/tv.js'
+import { ENG } from '../state/eng.js'
 import { useTv } from '../tv/context.js'
 import { FB, FigHead, FT, Pill, useFocusable } from '../tv/figma.jsx'
 import { FE, Img, PRow, genreOf, platOf, spanOf } from '../tv/parts.jsx'
@@ -38,7 +39,7 @@ export default function Schedule() {
   const n0 = LIST[0][1], pg = pgOf(n0)
   return (
     <>
-      <Head right="오늘 · 12월 8일" />
+      <Head right={ENG.plan ? ENG.today : '오늘 · 12월 8일'} />
       <FH1 a="오늘의 편성표" b="지금 보고 있는 방송과 이어서 볼 방송을 확인하세요." />
       <FB id="watch" x={1657} y={134} w={183} h={55} kind="pri"><svg width="11" height="14" viewBox="1698 361 11 14"><path d="M1698 361V375L1709 368L1698 361Z" fill="#2F2F2F" /></svg>지금 시청하기</FB>
       <div className="absolute left-[80.75px] top-[290.75px] h-[710.5px] w-[850.5px] rounded-[23.25px] bg-[#313131] shadow-[inset_0_0_0_1.5px_#818181]" />

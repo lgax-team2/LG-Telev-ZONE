@@ -17,3 +17,14 @@ export async function jfetch(u, opt) {
 
 // 제목을 화면 칸에 들어가게 ([머리말] 빼고 13자) — 이 짧은 제목이 화면 안에서 방송 이름(열쇠)
 export const engShort = t => { const c = String(t).replace(/^(\[[^\]]*\]\s*)+/, '').trim() || String(t); return c.length > 13 ? c.slice(0, 12) + '…' : c }
+
+// ZONE 기능 API (backend/app/zone/features_api.py). 어르신 id 는 …/features/who 로 받음 (DB 에 없는 id 면 DB 첫 어르신)
+export const OFFLINE = '서버 없이 연 화면이라 기능 결과를 못 불러와요. 백엔드를 켜고 http://localhost:8000/api/zones/demo1/voice/tv 로 열어 주세요.'
+export function makeZf(zapi, fetchJson = jfetch) {
+  let who = null
+  return async (path, opt) => {
+    if (!zapi) throw new Error(OFFLINE)
+    if (!who) who = (await fetchJson(`/api/zones/${enc(zapi)}/features/who`)).senior_id
+    return fetchJson(`/api/zones/${enc(who)}/features/${path}`, opt)
+  }
+}
