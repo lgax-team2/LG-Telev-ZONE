@@ -92,22 +92,22 @@ function MemoryBody({ v }) {
       })}
     </>
   )
-  if (!c) return <>{left}<BOX x={X} y={Y} w={W} h={472} cls="dash" /><TX x={X + 40} y={Y + 60} w={W - 80} px={32} cls="b" lines={4}>{v.con.say}</TX><TX x={X + 40} y={Y + 250} w={W - 80} px={28} cls="d" lines={2}>{v.con.sample ? '' : '공연 일정은 KOPIS(공연예술통합전산망)에서 찾아요'}</TX></>
+  if (!c) return <>{left}<BOX x={X} y={Y} w={W} h={472} cls="dash" /><TX x={X + 40} y={Y + 60} w={W - 80} px={32} cls="b" lines={4}>{v.con.say}</TX><TX x={X + 40} y={Y + 250} w={W - 80} px={28} cls="d" lines={2}>{v.con.credit || ''}</TX></>
   // eslint-disable-next-line react/purity -- 공연까지 남은 날 = 지금 시각 기준 (옛 화면과 같음)
-  const s = new Date(c.start.replace(/\./g, '-') + 'T00:00'), e = new Date(c.end.replace(/\./g, '-') + 'T23:59'), now = new Date(), dd = Math.ceil((s - new Date(now.toDateString())) / 864e5)
-  const dtag = now >= s && now <= e ? '공연 중' : dd > 0 ? `D-${dd}` : '끝남'
+  const s = new Date(c.start.replace(/\./g, '-') + 'T00:00Z'), today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), dd = (s - Date.parse(today)) / 864e5   // 한국 날짜 기준
+  const dtag = dd > 0 ? `D-${dd}` : '공연 중'
   return (
     <>
       {left}
       <BOX x={X} y={Y} w={W} h={472} cls="paper" />
-      <div className="el stub" style={{ left: X, top: Y, height: 472, ...(c.poster ? { backgroundImage: `linear-gradient(#0008,#0008),url('${c.poster.replace(/'/g, '%27')}')` } : {}) }}><b>{dtag}</b><span>{`${s.getMonth() + 1}월 ${s.getDate()}일`}</span><span>{`${WD[s.getDay()]}요일`}</span></div>
+      <div className="el stub" style={{ left: X, top: Y, height: 472, ...(c.poster ? { backgroundImage: `linear-gradient(#0008,#0008),url('${c.poster.replace(/'/g, '%27')}')` } : {}) }}><b>{dtag}</b><span>{`${s.getUTCMonth() + 1}월 ${s.getUTCDate()}일`}</span><span>{`${WD[s.getUTCDay()]}요일`}</span></div>
       <div className="el notch" style={{ left: X + 218, top: Y - 22 }} /><div className="el notch" style={{ left: X + 218, top: Y + 450 }} />
       <TX x={X + 270} y={Y + 30} w={W - 300} px={34} cls="b ink" lines={2}>{c.title}</TX>
       <TX x={X + 270} y={Y + 130} w={W - 300} px={28} cls="ink" lines={1}>{`${c.venue} (${c.area})`}</TX>
       <TX x={X + 270} y={Y + 176} w={W - 300} px={28} cls="ink" lines={2}>{c.times || `${c.start} ~ ${c.end}`}</TX>
       <TX x={X + 270} y={Y + 258} w={W - 300} px={28} cls="ink2" lines={1}>{c.price}</TX>
-      <TX x={X + 270} y={Y + 304} w={W - 300} px={28} cls="ink2" lines={1}>{c.sellers.length ? '예매처 · ' + c.sellers.map(x => x.name).join(', ') : '예매처 정보 없음'}</TX>
-      <TX x={X + 270} y={Y + 350} w={W - 300} px={28} cls="ink2" lines={1}>예매 대신 해 드리기는 추후 연동 자리예요</TX>
+      <TX x={X + 270} y={Y + 304} w={W - 300} px={28} cls="ink2" lines={1}>{c.sellers.length ? '예매처 · ' + c.sellers.map(x => x.name).join(', ') : '예매는 추후 연동 자리예요'}</TX>
+      <TX x={X + 270} y={Y + 350} w={W - 300} px={28} cls="ink2" lines={1}>{v.con.credit}</TX>
       {v.con.concerts.length > 1 && <TX x={X + 270} y={Y + 400} w={W - 300} px={28} cls="ink2" lines={1}>{`다른 공연 ${v.con.concerts.length - 1}건 더`}</TX>}
     </>
   )
