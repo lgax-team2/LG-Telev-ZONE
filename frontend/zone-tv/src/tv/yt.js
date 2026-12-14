@@ -65,3 +65,4 @@ export function sync(v, mount = el) {
   } else try { if (yt.player.getPlayerState() === 2) yt.player.playVideo() } catch { /* 없음 */ }
 }
 export const ytDead = () => !!yt.dead
+export function ytPos() { try { return { t: yt.player.getCurrentTime(), dur: yt.player.getDuration() } } catch { return { t: null, dur: null } } }
