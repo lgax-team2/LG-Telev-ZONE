@@ -249,7 +249,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   const openFx = (...a) => fx.openFx(...a)
   // ── My Point(10) "저게 뭐야?": 첫 대답 = 무슨 방송인지, 그다음 방송 속 곳·음식 (출처 있는 회차 정보만, 없으면 없다고) ──
-  let mpAskQ = ''
+  let mpAskQ = '', mpLookQ = '', mpLookShot = ''
+  let look = { shot: () => '', pos: () => [null, null] }   // 화면 한 장 · 영상 위치 (main.jsx 가 ui/eye.js · ui/yt.js 를 넣음)
   const MP_WANT = ['food', 'travel', 'culture']
   // 서버 편성표에 없는 칸(LG 채널·유튜브·예시 방송): 화면에 이미 보이는 정보(어디서 하는지·전체 제목)만으로 한 줄
   const mpLocal = t => { const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() : '') || t, where = ((PG[t] || {}).sub || '').split(' · ')[0]; return `지금 보시는 건 ${where ? where + ' ' : ''}‘${n}’${ida(n)}.` }
@@ -271,10 +272,23 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       mp.ep = ep; emit()
     }).catch(() => { if (st.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: mpLocal(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit() } })
   }
+  // 영상(유튜브)이 나오는 중에 말로 물은 화면 질문 → 화면 한 장을 보고 답함 (서버 scene.py). 언제·채널·모름은 서버가 /ask 와 같은 답으로
+  function mpLook(mp, t, th, q) {
+    const v = pickVideo(st.prog, curTheme(st)), it = mpItem(t), live = it && engSrc(it) === 'live' && it.program_id, shot = mpLookShot; mpLookShot = ''
+    const [pos, len] = look.pos(), body = { q, image: shot || null, video_id: v.id, t: pos, duration: len || v.duration_sec || null, video_title: mpVideo(), ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }) }
+    zf('look', { method: 'POST', body }).then(a => {
+      if (st.mp !== mp) return
+      const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general', 'seen'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
+      api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from + (a.sure === 'maybe' ? ' · 확실치 않음' : '') : ''}`
+      mp.ep = ep; emit()
+    }).catch(() => { if (st.mp === mp) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
+  }
   function mpLoad() {
     st.mp = { ep: null, share: '', preview: false, q: '', voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false
     if (!zapi) return
     const t = st.prog, mp = st.mp, it = mpItem(t), th = THEME_OF[t] || '', k = MP_WANT.includes(th) ? th : ''
+    const lq = mpLookQ || mp.ask; mpLookQ = ''
+    if (lq && mpVideo()) return mpLook(mp, t, th, lq)
     if (mp.ask) return mpAsk(mp, t, th)
     // LG 채널·유튜브 칸은 방송 회차가 아니라 서버에 묻지 않음 (회차 정보로 곳·음식을 찾는 건 편성표 방송만)
     const u = it && engSrc(it) === 'live' && it.program_id ? `where?program_id=${enc(it.program_id)}` : !it ? `where?title=${enc(t)}&theme=${k || th || 'travel'}` : ''
@@ -539,6 +553,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }
     voicePending = r.status === 'confirm' ? r.actions[0] : null   // 되물음이면 다음 말에 같이 보냄
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
+    if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(st.s)) { mpLookQ = r.heard || text; mpLookShot = look.shot() }   // 영상이 나오면 화면 보고 답하기
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(st.s)) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
@@ -812,7 +827,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     speak(text) { asVoice(null, text); emit() },                          // 대답만 ({speak} · {tvSpeak})
     // 확인용: 화면 바로 열기 (옛 화면 비교 도구가 서버 없이 못 가는 화면 11~13·광고를 볼 때)
     goto(s) { st.s = s; st.f = 0; if (s === 'ad') st.ad = 3; emit() },
-    setBuddy(fn) { buddyPost = fn }, setCaptionHook(fn) { capHook = fn },
+    setBuddy(fn) { buddyPost = fn }, setCaptionHook(fn) { capHook = fn }, setLookHook(h) { look = { ...look, ...h } },
+    canLook: () => st.s === 's03' && !!mpVideo(),   // 영상만 보이는 순간 (화면 보기가 한 장 그려 둠)
+    log(t) { api = t; emit() },
     zapiOn: !!zapi,
     video: () => (st.s === 's03' || st.s === 's10' ? pickVideo(st.prog, curTheme(st)) : null),
     toast(t) { st.toast = t; emit() },

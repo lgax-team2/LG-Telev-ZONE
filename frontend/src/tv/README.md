@@ -27,6 +27,7 @@
 | 음량·채널 옆 단추 · 번호로 채널(TVRemote.channel) · 음량/채널 알림 | 옮김 (그림 차이 0%) |
 | 말 한 마디(TVRemote.voice · 폰 voice.text): 서버 없이 = 예시 문장만, 서버가 있으면 …/voice | 옮김 (서버 없이 그림 차이 0%, 서버 쪽은 단위 테스트) |
 | 폰 리모컨 중계 (우리 백엔드 /api/zones/relay 하나, `?room=` · `?zrelay=` · `?zrelay=off`. 12/14 팀 중계 뺌) | 옮김 (`src/tv/remote/relay.js`, 가짜 WebSocket 테스트) |
+| 화면 보고 답하기 ("저 동물 뭐야" → 탭 화면 한 장을 `POST …/features/look`, 기본 켬 · `?eye=off` 로 끔. 부스 크롬 `--auto-accept-this-tab-capture` 면 허락 창 없음, 자세히는 `legacy/zone-flow/README.md` 7절) | 옮김 (`ui/eye.js`, `state/tv.js` mpLook) |
 | 하루표 엔진 (POST …/tv/plan: 하루표 · ZONE 편성 · 셋톱 채널표 ▲▼ · 채널 띠 · 07 더하기/넓히기 · 09 추천 조합 · 영상 고르기 · 30분마다 다시 받기 · 진행자 빨리 감기 Shift+F/R · `?remember=1`) | 옮김 (`src/tv/state/eng.js`). 서버를 켜고 비교 `pnpm parity:server` 5가지 순서 그림 차이 0% |
 
 ## 실행

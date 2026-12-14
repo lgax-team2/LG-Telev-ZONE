@@ -6,7 +6,8 @@ import './ui/legacy.css'
 import { installRemote } from './remote/remote.js'
 import { installRelay } from './remote/relay.js'
 import { createTv } from './state/tv.js'
-import { setCaption, ytHooks, ytStore, ytVolume } from './ui/yt.js'
+import { setCaption, ytHooks, ytPos, ytStore, ytVolume } from './ui/yt.js'
+import { eyeShot, installEye } from './ui/eye.js'
 import { onPic } from './state/eng.js'
 
 const tv = createTv()
@@ -17,6 +18,8 @@ tv.setYtHook(() => ytStore.get())
 onPic(() => tv.refresh())
 if (tv.zapiOn) setInterval(() => tv.tick(), 20e3)   // 지금 칸이 끝났거나 30분 지났으면 편성을 다시 받음
 tv.setCaptionHook(setCaption)
+tv.setLookHook({ shot: eyeShot, pos: ytPos })
+installEye({ canSnap: () => tv.canLook(), server: tv.zapiOn, log: t => tv.log(t) })
 ytHooks({ say: t => tv.toast(t), vol: () => tv.view().vol, onEnd: () => tv.endShow() })
 
 createRoot(document.getElementById('root')).render(

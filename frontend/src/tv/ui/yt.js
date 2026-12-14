@@ -44,6 +44,10 @@ function captions() {   // 기본 자막 끔 (12/10 사용자: 유튜브 자막�
   if (!yt.ready) return
   try { if (yt.cc) { yt.player.loadModule('captions'); yt.player.setOption('captions', 'track', { languageCode: 'ko' }) } else { yt.player.unloadModule('captions'); yt.player.unloadModule('cc') } } catch { /* 자막 모듈 없음 */ }
 }
+// 지금 영상 위치·길이 [초, 초] (화면 보고 답하기가 유튜브 장면을 고를 때). 모르면 [null, null]
+export function ytPos() {
+  try { return [yt.player.getCurrentTime(), yt.player.getDuration() || null] } catch { return [null, null] }
+}
 export function setCaption(on) { yt.cc = on; captions() }
 export function ytVolume(unmute) {   // 영상 소리 = 화면 음량(0~100). 음량 버튼을 누르면 자동 재생 때 꺼 둔 소리도 켬
   if (!yt.ready) return
