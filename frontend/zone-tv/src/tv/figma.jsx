@@ -11,14 +11,15 @@ export function FT({ x, base, px, color = '#fff', w = 400, children }) {
   )
 }
 
-// 피그마 머리줄: LG 로고 + 테레비:ZONE | 나만의 방송국
-export function FigHead() {
+// 피그마 머리줄: LG 로고 + 테레비:ZONE | 나만의 방송국. narrow = 07.1·07.3 판 (로고 71px, 글자 7px 왼쪽), right = 오른쪽 글자
+export function FigHead({ right = '나만의 방송국', narrow = false }) {
+  const d = narrow ? 7 : 0
   return (
     <>
-      <div className="absolute left-[80px] top-[56px] h-[30px] w-[78px] bg-no-repeat" style={{ backgroundImage: `url('${lgLogo}')`, backgroundSize: '78px 30px' }} />
-      <FT x={158} base={79} px={23} w={700}>테레비:ZONE</FT>
-      <div className="absolute left-[302px] top-[64px] h-[14px] w-px bg-[#787878]" />
-      <FT x={319} base={79} px={23} color="#D6DBE8" w={700}>나만의 방송국</FT>
+      <div className="absolute left-[80px] top-[56px] h-[30px] bg-no-repeat" style={{ width: 78 - d, backgroundImage: `url('${lgLogo}')`, backgroundSize: `${78 - d}px 30px` }} />
+      <FT x={158 - d} base={79} px={23} w={700}>테레비:ZONE</FT>
+      <div className="absolute top-[64px] h-[14px] w-px bg-[#787878]" style={{ left: 302 - d }} />
+      <FT x={319 - d} base={79} px={23} color="#D6DBE8" w={700}>{right}</FT>
     </>
   )
 }
@@ -33,7 +34,7 @@ export function useFocusable(id) {
 export function FB({ id, x, y, w, h, kind = '', px = 18, off = false, children }) {
   const { on, props } = useFocusable(id)
   // pri = 흰 바탕, g = #352D2F, l = 연파랑(#C5D6F2), 기본 = #282828 + 흰 1px 테두리
-  const look = { pri: 'bg-white text-[#2F2F2F]', g: 'bg-[#352D2F] text-white', l: 'bg-[#C5D6F2] text-[#253043]', gs: 'bg-[#352D2F] text-white shadow-[inset_0_0_0_1px_#fff]' }[kind] || 'bg-btn text-white shadow-[inset_0_0_0_1px_#fff]'
+  const look = { d4: 'bg-[#4D4D4D] text-white', pri: 'bg-white text-[#2F2F2F]', g: 'bg-[#352D2F] text-white', l: 'bg-[#C5D6F2] text-[#253043]', gs: 'bg-[#352D2F] text-white shadow-[inset_0_0_0_1px_#fff]' }[kind] || 'bg-btn text-white shadow-[inset_0_0_0_1px_#fff]'
   return (
     <div {...props} className={`absolute flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl font-semibold ${look} ${off ? 'opacity-40' : ''} ${on ? 'tv-focus' : ''}`}
       style={{ left: x, top: y, width: w, height: h, fontSize: px }}>

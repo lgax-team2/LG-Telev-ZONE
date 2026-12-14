@@ -1,9 +1,12 @@
 // 11 고급 AI 기능 제안 · 12 이용 방법(이용권) 선택 · 광고 보는 중 · 13 AI 결과물 저장.
 // 옛 확인 화면 index.html 의 skinS11 · s12 그림 · skinS13 · ad 그림과 flows.js premVm 을 옮긴 것 (동작은 state/tv.js 의 gate · prem*)
 import { PG } from '../data/demo.js'
-import { eul } from '../state/tv.js'
+import { eul, s13New } from '../state/tv.js'
+import s13Bg from '../assets/figma/s13_bg.webp'
+import s13Trip from '../assets/figma/s13_trip.webp'
+import dots from '../assets/figma/dots.svg'
 import { useTv } from '../tv/context.js'
-import { FigHead, FT, useFocusable } from '../tv/figma.jsx'
+import { FB, FigHead, FT, useFocusable } from '../tv/figma.jsx'
 import { FE, Img } from '../tv/parts.jsx'
 import { LB, T } from '../tv/draw.jsx'
 import { Head } from './Schedule.jsx'
@@ -108,7 +111,70 @@ export function Ad() {
 
 // 한 칸은 두 줄까지 줄바꿈. 줄 수를 어림해 칸 사이를 정하고, 안 들어가면 판만 아래로 늘림(피그마 362 → 최대 493)
 const wid = t => [...String(t)].reduce((a, c) => a + (/[ᄀ-ᇿ㄰-㆏가-힣①-⓿　-〿一-鿿]/.test(c) ? 22 : 12), 0)
+// 피그마 07.3 AI 맞춤 기능 이용 (여행 결과). 좌표·색·크기는 SVG 값 그대로. 서버 결과(글 목록)는 칸마다 제목으로 넣음
+const T13 = { title: '나만의 아말피 해안 2일 여행 완성', sub: '방송 속 포지타노를 바탕으로 일정 · 이동 · 맛집 · 준비물까지 한 번에 준비했어요.', place: '아말피',
+  days: [
+    { label: 'DAY 1', title: '포지타노의\n낭만을 걷는 날', xs: [359.5, 637.5, 927.5], stops: [{ time: '오전 10:00', title: '포지타노 골목 산책', desc: '형형색색 골목과\n바다 전망 즐기기' }, { time: '오후 1:00', title: '해변가 레스토랑', desc: '지중해 해산물로 즐기는\n현지 맛집' }, { time: '오후 4:00', title: '전망대 방문', desc: '포지타노 전경이\n한눈에!' }] },
+    { label: 'DAY 2', title: '아말피의\n역사와 바다', xs: [359.5, 643, 906], stops: [{ time: '오전 9:30', title: '아말피 구시가지', desc: '두오모 성당과\n역사적인 거리 탐방' }, { time: '오후 12:30', title: '해안 산책로', desc: '바다를 따라 걷는\n힐링 코스' }, { time: '오후 4:00', title: '여행 마무리', desc: '여유로운 해변 카페와\n기념품 쇼핑' }] },
+  ] }
+const Pill13 = ({ x, y, children }) => <div className="absolute flex h-[43px] items-center whitespace-nowrap rounded-[21.5px] bg-[#292929] px-[21px] text-[19px] font-semibold text-white shadow-[inset_0_0_0_1px_#A5A5A5]" style={{ left: x, top: y }}>{children}</div>
+const Lines = ({ x, base, px, lh, color = '#fff', w = 400, text }) => String(text || '').split('\n').slice(0, 2).map((t, i) => <FT key={i} x={x} base={base + i * lh} px={px} color={color} w={w}>{t}</FT>)
+
+function S13Travel() {
+  const { st } = useTv()
+  const m = st.prem, vm = premVm(st, 's13'), r = m && m.result
+  const live = !!vm && !(r && r.error)
+  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, xs: [359.5, 637.5, 927.5], stops: (d.items || []).slice(0, 3).map(t => ({ title: t })) })) : T13.days
+  const place = m && m.place ? m.place.name : T13.place
+  const bg = !m || /포지타노|아말피/.test(place)
+  return (
+    <>
+      <div className="absolute inset-0 bg-[#08090B]" />
+      {bg ? <img src={s13Bg} alt="" className="absolute select-none" style={{ left: 248, top: 0, width: 1672, height: 941 }} draggable={false} />
+        : <><Img x={248} y={0} w={1672} h={941} r={0} k={photoOf(m.place) || (PG[st.prog] || {}).img || 'cinque'} /><div className="absolute" style={{ left: 248, top: 0, width: 1672, height: 941, background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.55) 45%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 40%)' }} /></>}
+      <FigHead narrow right="AI 여행 플래너" />
+      <FE x={83} base={200} wd={1180} px={53} w={600}>{live ? vm.name || vm.title : T13.title}</FE>
+      <FE x={82} base={255} wd={1180} px={26} color="#C7CBD3">{live ? vm.note || '' : m && m.loading ? '방송 속 장소로 계획을 만들고 있어요…' : r && r.error ? r.error : T13.sub}</FE>
+      <FB id="tv" x={1293} y={151} w={263} h={62} px={24}>방송으로 돌아가기</FB>
+      <FB id="thinq" x={1576} y={150} w={264} h={63} kind="pri" px={24}>{m && m.sent ? '보냈어요' : st.saved13 ? '저장했어요' : 'ThinQ에 저장하기'}</FB>
+      {m && m.loading ? <div className="absolute" style={{ left: 570, top: 560, width: 120, height: 120, borderRadius: '50%', border: '8px solid #3A3D44', borderTopColor: '#fff', boxSizing: 'border-box', animation: 'zfspin 1.2s linear infinite' }} />
+        : days.map((d, j) => {
+          const y = 323 + j * 328
+          return (
+            <span key={j}>
+              <div className="absolute rounded-[24px] bg-[rgba(46,46,46,0.2)]" style={{ left: 80, top: y, width: 1100, height: 288 }} />
+              <img src={dots} alt="" className="absolute select-none" style={{ left: 246, top: y + 75 }} draggable={false} />
+              <div className="absolute flex h-[55px] items-center justify-center whitespace-nowrap rounded-[27.5px] bg-white px-[26px] text-[22px] font-bold text-[#0E0E0E]" style={{ left: 138, top: y + 51.5, minWidth: 112 }}>{d.label}</div>
+              {d.title && <Lines x={139} base={y + 164} px={30} lh={49} w={600} text={d.title} />}
+              {d.stops.map((p, k) => (
+                <span key={k}>
+                  {p.time && <Pill13 x={d.xs[k]} y={y + 58}>{p.time}</Pill13>}
+                  <FE x={d.xs[k]} base={y + 146.5} wd={k < 2 ? 260 : 240} px={26} w={600}>{p.title}</FE>
+                  {p.desc && <Lines x={d.xs[k]} base={y + 190} px={22} lh={36.5} color="#CBCBCB" text={p.desc} />}
+                </span>
+              ))}
+            </span>
+          )
+        })}
+      <div className="absolute rounded-[24px] bg-[rgba(46,46,46,0.2)]" style={{ left: 1220, top: 323, width: 620, height: 616 }} />
+      {bg ? <img src={s13Trip} alt="" className="absolute rounded-[24px] object-cover" style={{ left: 1307, top: 388, width: 447, height: 214 }} />
+        : <Img x={1307} y={388} w={447} h={214} r={24} k={photoOf(m.place) || (PG[st.prog] || {}).img || 'cinque'} />}
+      <FE x={1307} base={656} wd={500} px={30} w={600}>실제로 {place}{eu(place)}로 떠나볼까요?</FE>
+      <Lines x={1307} base={706} px={24} lh={40} color="#CBCBCB" text={`${place === T13.place ? '포지타노와 아말피' : place}${place === T13.place ? '가' : ga(place)} 포함된 믿을 수 있는 여행 상품을 추천해드려요.`.replace(/(있는) /, '$1\n')} />
+      <FB id="trip" x={1307} y={784} w={447} h={90} kind="d4" px={28}>{place} 여행 상품 보기</FB>
+    </>
+  )
+}
+const fin = w => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c < 11172 ? c % 28 : 0 }
+const eu = w => { const f = fin(w); return f && f !== 8 ? '으' : '' }   // 받침 있으면 '으로' (ㄹ 받침은 '로')
+const ga = w => (fin(w) ? '이' : '가')
+
 export function S13() {
+  const { st } = useTv()
+  return s13New(st) ? <S13Travel /> : <S13Old />
+}
+
+function S13Old() {
   const { st } = useTv()
   const vm = premVm(st, 's13') || (st.saved13 ? { side: { save: { id: 'thinq', label: '저장했어요' } } } : null)
   const v = { ...S13_DEF, ...(vm || {}) }, sd = { ...S13_DEF.side, ...(v.side || {}) }

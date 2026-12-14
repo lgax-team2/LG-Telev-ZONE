@@ -86,8 +86,10 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s13')
     expect(screen.getByRole('status').textContent).toBe('시연: 결제 없이 넘어가요.')
     act(() => { window.TVRemote.press('ok') })
-    expect(screen.getByText('저장했어요')).toBeTruthy()
-    act(() => { window.TVRemote.press('down') }); act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().focus).toBe('thinq')   // 피그마 07.3 SVG: 방송으로 돌아가기 · ThinQ에 저장하기 가로 (처음 포커스 = 저장)
+    act(() => { window.TVRemote.press('ok') })
+    expect(screen.getByRole('status').textContent).toBe('모바일 저장함에 저장했어요. (시연)')
+    act(() => { window.TVRemote.press('left') }); act(() => { window.TVRemote.press('ok') })
     expect(window.TVRemote.state().screen).toBe('s03')
   })
 

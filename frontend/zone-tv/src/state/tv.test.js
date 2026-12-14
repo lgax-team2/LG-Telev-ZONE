@@ -218,6 +218,8 @@ describe('10 My Point · 음성 예시 문장', () => {
     expect(tv.state()).toMatchObject({ screen: 's10', focus: 'kakao' })
     press(tv, 'right', 'ok')
     expect(tv.state().toast).toBe('저장했어요. (서버 없이 연 화면이라 실제로 저장되지는 않아요)')
+    expect(tv.state()).toMatchObject({ screen: 'sv', focus: 'more' })   // 피그마 07.1 저장한 정보
+    press(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's10', focus: 'save' })
     press(tv, 'left', 'ok')
     expect(tv.state()).toMatchObject({ focus: 'pclose', toast: '지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.' })
     press(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's10', focus: 'kakao' })

@@ -85,6 +85,9 @@ export const onbWords = t => String(t).toLowerCase().split(/[\s.,!?~“”"‘�
 const squash = t => String(t || '').replace(/[\s.,!?~“”"‘’]/g, '')
 const cardRows = (n, pre) => { const rows = []; for (let r = 0; r * ONB_COLS < n; r++) rows.push([...Array(ONB_COLS).keys()].map(c => r * ONB_COLS + c).filter(i => i < n).map(i => pre + i)); return rows }
 
+// 피그마 07.3 새 결과 화면 = 여행(또는 서버 없이 연 기본). 음식 결과는 옛 틀
+export const s13New = st => !(st.prem && st.prem.kind !== 'travel')
+
 export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
   switch (st.s) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
@@ -101,7 +104,8 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 'fx': return fx && st.fx ? fx.fxGrid(st) : [['close']]
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
-    case 's13': return [['thinq'], ['tv']]
+    case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
+    case 'sv': return [['more'], ['i0', 'plan'], ['i1']]
     default: return [['noop']]
   }
 }
@@ -206,7 +210,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     listeners.forEach(fn => fn(s))
   }
 
-  function go(s, f = s === 's09' ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad() }
+  function go(s, f = s === 's09' || (s === 's13' && s13New(st)) ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad() }
   const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch') }
   function play(name, fromZone = false) { st.demo = null; st.other = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
   function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
@@ -389,6 +393,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }
     if (s === 's12') { if (id === 'o2') st.pass.sub = true; return false }
     if (s === 's13') {
+      if (id === 'trip') { say('여행 상품은 LG Travel+ 연결 자리예요. (시연)'); return true }
       if (id === 'thinq') {
         const r = m && m.result; if (!r || r.error || !r.share) { say('아직 보낼 내용이 없어요.'); return true }
         m.sent = r.shareTitle; buddySend(r.shareTitle, r.share)
@@ -633,7 +638,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else if (s === 's10') {
       if (id === 'pclose') { st.mp.preview = false; st.f = 0 }
       else if ((id === 'save' || id === 'kakao') && mpDish(st)) recipeNow()
-      else if (id === 'save') mpSave(false)
+      else if (id === 'save') { go('sv'); mpSave(false) }   // 피그마 07.1 저장한 정보
       else if (id === 'kakao') { st.mp.sentDone = true; mpSave(true) }
       else if (id === 'close') { st.s = 's03'; st.f = 0 }
       else if (id === 'adv') {
@@ -650,7 +655,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       api = `이용 방식 선택: ${{ o0: 'ad', o1: 'buy', o2: 'subscribe' }[id]} (시연: 결제 없음)`
       if (id === 'o0') { st.s = 'ad'; st.ad = AD_SEC; adTick() } else { go('s13'); say(id === 'o1' ? '시연: 결제 없이 넘어가요.' : '시연: 구독 없이 넘어가요.') }
     } else if (s === 's13') {
-      if (id === 'thinq') { st.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { st.s = 's03'; st.f = 0; st.info = true }
+      if (id === 'trip') say('여행 상품은 LG Travel+ 연결 자리예요. (시연)')
+      else if (id === 'thinq') { st.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { st.s = 's03'; st.f = 0; st.info = true }
+    } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
+      if (id === 'plan') { if (premOpen()) st.s = 's12'; else go('s12'); st.f = 0 }
+      else if (id === 'more') go('s12')
+      else { st.s = 's10'; st.f = 0 }
     } else if (s === 's09') {
       if (id === 'add') { st.added = true; st.zone = 'new'; go('s06'); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); api = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
       else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
@@ -671,6 +681,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (s === 's06' || s === 's05' || s === 's09') st.s = 's04'
     else if (s === 's07') { if (st.auto) { act('skip7'); return } st.s = st.fromZone ? 's03' : 's06' }
     else if (s === 's08') st.s = 's07'
+    else if (s === 'sv') { st.s = 's10'; st.f = 1; return }
+    else if ((s === 's12' || s === 's11') && st.hist.includes('sv')) { while (st.hist.length && st.hist[st.hist.length - 1] !== 'sv') st.hist.pop(); st.s = st.hist.pop() || 'sv'; st.f = 0; return }   // 07.1 에서 온 07.2 → 뒤로 = 07.1
     else if (s === 's10') { if (st.mp && st.mp.preview) { st.mp.preview = false; st.f = 0; return } st.s = 's03' }
     else st.s = BACK[s] || 's00'   // 아직 안 옮긴 화면: 옛 화면의 기본 갈 곳 (상황 따라 바뀌는 건 옮길 때 그대로)
     st.f = 0
