@@ -276,16 +276,28 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function mpLook(mp, t, th, q) {
     const y = ytNow() || {}, v = pickVideo(st.prog, curTheme(st)), it = mpItem(t), live = it && engSrc(it) === 'live' && it.program_id, shot = mpLookShot; mpLookShot = ''
     const p = y.pos ? y.pos() : {}, body = { q, image: shot || null, video_id: v.id, t: p.t ?? null, duration: p.dur || v.duration_sec || null, video_title: mpVideo(), ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }) }
-    zf('look', { method: 'POST', body }).then(a => {
-      if (st.mp !== mp) return
+    const epOf = a => {
       const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general', 'seen'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
-      // 12/14 사용자: 화면 보고 찾은 곳도 저장·여행 계획이 그곳으로 (이미지 AI 가 말한 이름 그대로, 지역은 서버가 좌표로 찾음)
+      // 화면 보고 찾은 곳도 저장·여행 계획이 그곳으로 (이미지 AI 가 말한 이름 그대로, 지역은 서버가 좌표로 찾음)
       const seenAt = a.status === 'seen' && a.kind === 'place' && (a.names || [])[0]
       if (seenAt && !ep.places.length) ep.places = [{ name: seenAt, region: '', kind: '', note: '', sources: [], sights: [] }]
       if (!ep.program_id && a.program_id) ep.program_id = a.program_id
-      api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from : ''}`
-      mp.ep = ep; emit()
-    }).catch(() => { if (st.mp === mp) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
+      return ep
+    }
+    // 12/14 사용자: 기다리게 하지 말 것 → ① 제목 낱말 답(fast, 밀리초)을 먼저 띄우고 ② 화면을 본 답이 오면 바꿔 끼움
+    const t0 = Date.now(); let quick = false, done = false
+    zf('look', { method: 'POST', body: { q, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } }).then(a => {
+      if (st.mp !== mp || done || a.status !== 'found') return
+      quick = true; mp.ep = epOf(a); api = `POST …/features/look (fast, 제목 낱말) → ${a.kind} · ${(a.names || []).join(', ')} · ${Date.now() - t0}ms`; emit()
+    }).catch(() => {})
+    zf('look', { method: 'POST', body }).then(a => {
+      if (st.mp !== mp) return
+      done = true
+      if (quick && a.status !== 'seen' && a.status !== 'found') return   // 화면으로도 못 찾았으면 먼저 띄운 제목 답 그대로
+      mp.ep = epOf(a)
+      api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from : ''} · ${Date.now() - t0}ms`
+      emit()
+    }).catch(() => { if (st.mp === mp && !quick) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
   }
   function mpLoad() {
     st.mp = { ep: null, share: '', preview: false, q: mpLookQ || mpAskQ, voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false   // q = 말한 그대로 보임

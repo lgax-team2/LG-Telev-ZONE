@@ -280,6 +280,10 @@ class LookRequest(BaseModel):
     program_id: str | None = None
     title: str | None = Field(default=None, max_length=300)
     theme: str = ""
+    fast: bool = Field(
+        default=False,
+        description="true 면 화면은 안 보고 영상 제목 낱말로만 바로 답 (밀리초). 화면 답은 따로 받아 바꿔 끼움",
+    )
 
 
 class FeaturePrefs(BaseModel):

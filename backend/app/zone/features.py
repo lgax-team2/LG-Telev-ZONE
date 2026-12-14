@@ -270,33 +270,52 @@ def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
         p = program_by_title(session, req.title, req.theme if req.theme in BY_KEY else "culture", day)
     else:
         raise ValueError("program_id 나 title 중 하나는 있어야 해요")
+    if req.fast:  # 제목만 보고 바로 (밀리초, AI 안 씀). 화면을 보는 느린 답은 화면이 따로 받아 바꿔 끼움
+        base = FeatureAnswer(
+            program_id=p.id,
+            title=episode.base_title(p.title),
+            air_date=p.start.date().isoformat(),
+            question=req.q,
+            kind=ask.kind_of(req.q),
+            status="none",
+            say="",
+        )
+        return _title_word(base, req.video_title, fast=True)
     frame = scene.frame_of(req.image, req.video_id, req.t, req.duration)
-    return _title_place(ask.look(session, p, req.q, frame, req.video_title), req.video_title)
+    return _title_word(ask.look(session, p, req.q, frame, req.video_title), req.video_title)
 
 
-def _title_place(out: FeatureAnswer, video_title: str) -> FeatureAnswer:
-    """12/14 사용자: "저기가 어디" — 화면만으로 못 맞혀도 영상 제목에 지명(후쿠오카 등)이 있으면 그걸로 답하고 저장·계획까지.
+def _title_word(out: FeatureAnswer, video_title: str, fast: bool = False) -> FeatureAnswer:
+    """12/14 사용자: 화면 인식이 못 맞혀도 영상 제목의 핵심 낱말로 답 (장소 = 지명, 동물 = 동물 이름, 음식 = 음식 이름).
 
-    제목이 말한 곳만 씀(pointbook 사전). 화면을 보고 답했으면 그 답은 두고 곳만 붙임."""
-    # 진짜 회차 정보의 곳은 그대로. 시연 샘플 곳은 지금 나오는 영상과 다를 수 있어 제목이 말한 곳이 먼저
-    if (
-        out.kind != "place"
-        or not video_title
-        or (out.episode and out.episode.places and not out.episode.sample)
-    ):
+    특정 곳·동물 목록 맞추기가 아니라 제목에 쓰인 낱말이면 어디든 (placename: 사전 → Haiku → 글자 규칙, fast 면 규칙만).
+    화면을 보고 답했으면 그 답은 두고 낱말만 붙임. 곳·음식은 저장·여행 계획·레시피로 이어지게 회차 정보 모양으로."""
+    from .placename import from_title, quick
+
+    real = out.episode and (out.episode.places or out.episode.dishes) and not out.episode.sample
+    if not video_title or out.kind not in ("place", "animal", "food") or real:
         return out
-    hit = pointbook.find(video_title, "", "travel")
-    if not hit or not hit.places:
-        return out
-    ep = _point_episode(hit, None, out.title)
-    ep.program_id = out.program_id
-    name = ep.places[0].name
+    if out.kind == "animal":
+        names = (quick if fast else from_title)(video_title, "animal")
+        if not names:
+            return out
+        ep, name = None, names[0]
+    else:
+        hit = pointbook.find(video_title, "", "travel" if out.kind == "place" else "food", ai=not fast)
+        if not hit or not (hit.places or hit.dishes):
+            return out
+        ep = _point_episode(hit, None, out.title)
+        ep.program_id = out.program_id
+        name = (ep.places or ep.dishes)[0].name
     head = f"영상 제목을 보면 ‘{name}’{_ida(name)}."
     if out.status == "seen":
         say = out.say if name in out.say else f"{out.say} {head}"
-        return out.model_copy(update={"say": say, "episode": ep, "names": [name]})
-    say = " ".join(x for x in (head, ep.places[0].lead) if x)
-    return out.model_copy(update={"status": "found", "say": say, "episode": ep, "names": [name]})
+        return out.model_copy(update={"say": say, "episode": ep or out.episode, "names": [name]})
+    tail = ep.places[0].lead if ep and ep.places else "몇 인분으로 정리해 드릴까요?" if ep else ""
+    say = " ".join(x for x in (head, tail) if x)
+    return out.model_copy(
+        update={"status": "found", "say": say, "episode": ep or out.episode, "names": [name]}
+    )
 
 
 def ask_by_title(

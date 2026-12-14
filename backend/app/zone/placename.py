@@ -77,42 +77,101 @@ def by_rules(text: str) -> list[str]:
     return out[:MAX_NAMES]
 
 
+# 동물·음식은 지명처럼 끝말 규칙이 약해서 '종류 낱말 목록'(특정 영상용이 아니라 그 종류 전체의 흔한 이름)으로 찾음
+ANIMALS = (
+    "강아지|개|진돗개|고양이|토끼|햄스터|앵무새|거북이|금붕어|소|송아지|말|돼지|양|염소|닭|병아리|오리|거위|"
+    "호랑이|사자|표범|치타|곰|판다|여우|늑대|사슴|노루|고라니|멧돼지|코끼리|기린|하마|코뿔소|얼룩말|낙타|캥거루|"
+    "원숭이|고릴라|침팬지|오랑우탄|수달|너구리|다람쥐|청설모|두더지|박쥐|고슴도치|족제비|담비|"
+    "독수리|매|부엉이|올빼미|까치|까마귀|참새|비둘기|제비|학|두루미|황새|백로|왜가리|펭귄|홍학|공작|갈매기|"
+    "고래|돌고래|범고래|상어|물개|바다표범|바다사자|해달|문어|오징어|해파리|불가사리|거북|악어|뱀|도마뱀|개구리|"
+    "나비|벌|꿀벌|개미|잠자리|반딧불이|사마귀|무당벌레|연어|송어|잉어|붕어|미어캣|알파카|라쿤|레서판다"
+)
+FOOD_TAIL = (
+    "찌개|국밥|국수|칼국수|냉면|라면|우동|짬뽕|짜장면|탕|국|전골|볶음|구이|조림|찜|무침|전|부침개|비빔밥|덮밥|볶음밥|김밥|"
+    "떡볶이|떡|만두|어묵|오뎅|순대|족발|보쌈|갈비|불고기|삼겹살|회|초밥|스시|라멘|돈가스|카레|스테이크|파스타|피자|"
+    "햄버거|치킨|빵|케이크|김치|나물|죽|젓갈|장아찌|수제비|해장국|곰탕|설렁탕|삼계탕|추어탕|아귀찜|꼬막|굴|전복|대게|킹크랩"
+)
+KIND_WORD = {"place": "지명(나라·도시·지역·섬·산·관광지)", "animal": "동물 이름", "food": "음식·요리 이름"}
+
+
+def animals(text: str) -> list[str]:
+    t = _clean(text)
+    hits = sorted(
+        (m.start(), m.group(1))
+        for m in re.finditer(rf"(?<![가-힣])({ANIMALS})(?=[^가-힣]|$|[이가은는을를와과의도랑들에]|\s)", t)
+    )
+    out: list[str] = []
+    for _, n in hits:
+        if n not in out and len(n) >= 1 and not any(n in o for o in out):
+            out.append(n)
+    return [n for n in out if len(n) >= 2 or n in ("개", "소", "말", "양", "닭", "곰", "매", "학", "굴")][
+        :MAX_NAMES
+    ]
+
+
+def foods(text: str) -> list[str]:
+    t = _clean(text)
+    after = r"(?![가-힣])|(?=먹|요리|맛|한\s?그릇|이|을|은|도|과|와|만들|파는)"
+    hits = [
+        (m.start(), m.group(1))
+        for m in re.finditer(rf"(?<![가-힣])([가-힣]{{0,6}}?(?:{FOOD_TAIL}))(?:{after})", t)
+    ]
+    out: list[str] = []
+    one = ("굴", "회", "떡", "빵", "죽", "전")
+    for _, n in sorted(hits):
+        n = PARTICLE.sub("", n)
+        tail = next((x for x in FOOD_TAIL.split("|") if n.endswith(x)), "")
+        if len(tail) == 1 and len(n) - 1 < 2 and n not in one:  # '왕국'·'천국' 같은 한 글자 끝말 낱말 거름
+            continue
+        if n and n not in STOP and n not in out and not any(n in o or o in n for o in out):
+            out.append(n)
+    return out[:MAX_NAMES]
+
+
+RULES = {"place": by_rules, "animal": animals, "food": foods}
+
 SCHEMA = {
     "type": "object",
-    "properties": {"places": {"type": "array", "items": {"type": "string"}}},
-    "required": ["places"],
+    "properties": {"names": {"type": "array", "items": {"type": "string"}}},
+    "required": ["names"],
     "additionalProperties": False,
 }
 PROMPT = (
-    "다음은 TV·유튜브 영상 제목이에요. 제목 글자에 그대로 쓰여 있는 지명(나라·도시·지역·섬·산·관광지)만 "
-    "나온 순서대로 최대 2개 뽑아 주세요. 제목에 없는 곳을 짐작해 넣지 말고, 없으면 빈 목록. "
-    "사람 이름·음식·프로그램 이름은 빼요.\n제목: {title}"
+    "다음은 TV·유튜브 영상 제목이에요. 제목 글자에 그대로 쓰여 있는 {what}만 "
+    "나온 순서대로 최대 2개 뽑아 주세요. 제목에 없는 것을 짐작해 넣지 말고, 없으면 빈 목록. "
+    "사람 이름·프로그램 이름은 빼요.\n제목: {title}"
 )
 
 
-def by_ai(text: str) -> list[str] | None:
-    """Claude(기본 Haiku)로 지명 뽑기. 키·유료 스위치가 없거나 실패하면 None (→ 규칙)."""
+def by_ai(text: str, kind: str = "place") -> list[str] | None:
+    """Claude(기본 Haiku)로 뽑기. 키·유료 스위치가 없거나 실패하면 None (→ 규칙)."""
     from ..settings import settings
 
-    if not (env.real("ai") and settings.anthropic_api_key):
+    if kind not in KIND_WORD or not (env.real("ai") and settings.anthropic_api_key):
         return None
     try:
         from ..data.enrich.llm import ClaudeAdapter
         from .adapters import ZoneGate
 
         llm = ClaudeAdapter(ZoneGate(env.search_cap_usd), judge_model=env.ai_model)
-        d = json.loads(llm.ask_json(PROMPT.format(title=text[:300]), SCHEMA))
+        d = json.loads(llm.ask_json(PROMPT.format(what=KIND_WORD[kind], title=text[:300]), SCHEMA))
     except Exception as e:  # noqa: BLE001 — 어떤 실패든 규칙으로 넘어감 (화면이 멈추면 안 됨)
-        log.warning("제목 지명 AI 실패: %s", e)
+        log.warning("제목 낱말 AI 실패: %s", e)
         return None
-    names = [str(x).strip() for x in d.get("places", []) if isinstance(x, str)]
-    return [n for n in names if n and n in text and _ok(n)][:MAX_NAMES]  # 제목에 그대로 있는 이름만
+    names = [str(x).strip() for x in d.get("names", []) if isinstance(x, str)]
+    return [n for n in names if n and n in text and len(n) <= 12][:MAX_NAMES]  # 제목에 그대로 있는 것만
 
 
-@lru_cache(maxsize=512)
-def from_title(text: str) -> tuple[str, ...]:
-    """제목 → 지명 (최대 2개). AI 가 답했으면 그 답(빈 목록 포함), 아니면 규칙."""
+def quick(text: str, kind: str = "place") -> tuple[str, ...]:
+    """규칙만 (밀리초). 화면이 기다리지 않게 먼저 띄울 답."""
+    f = RULES.get(kind)
+    return tuple(f(text)) if f and text and text.strip() else ()
+
+
+@lru_cache(maxsize=1024)
+def from_title(text: str, kind: str = "place") -> tuple[str, ...]:
+    """제목 → 그 종류 낱말 (최대 2개). AI 가 답했으면 그 답(빈 목록 포함), 아니면 규칙."""
     if not text or not text.strip():
         return ()
-    got = by_ai(text)
-    return tuple(got if got is not None else by_rules(text))
+    got = by_ai(text, kind)
+    return tuple(got) if got is not None else quick(text, kind)

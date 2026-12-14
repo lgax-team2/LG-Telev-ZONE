@@ -112,3 +112,17 @@ def test_place_from_video_title_when_eyes_miss(client):
     assert r["episode"]["places"][0]["name"] == "후쿠오카"
     r = look(client, q="저기가 어디", video_id=VID, video_title=title).json()  # 화면 답은 두고 곳을 붙임
     assert r["status"] == "seen" and r["episode"]["places"][0]["name"] == "후쿠오카"
+
+
+@pytest.mark.parametrize(
+    ("q", "title", "word"),
+    [
+        ("저기가 어디", "전남 고흥 한 바퀴", "전남 고흥"),
+        ("저 동물 뭐야", "아기 판다의 하루", "판다"),
+        ("저 음식 뭐야", "부산 돼지국밥 맛집", "돼지국밥"),
+    ],
+)
+def test_fast_title_answer_for_every_kind(client, q, title, word):
+    """12/14 사용자: 장소·동물·음식 다 같은 방식, 기다림 없이 (fast = 화면 안 보고 제목 낱말만)."""
+    r = look(client, q=q, video_title=title, fast=True).json()
+    assert r["status"] == "found" and f"‘{word}’" in r["say"] and r["names"] == [word]
