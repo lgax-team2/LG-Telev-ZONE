@@ -1,0 +1,5 @@
+{
+  "plugins": ["react", "import"],
+  "env": { "browser": true, "es2024": true, "node": true },
+  "rules": { "react/react-in-jsx-scope": "off" }
+}

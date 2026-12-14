@@ -4,7 +4,7 @@
 > 방송 제목·사진은 피그마 예시(실제 API 응답 아님). 화면 아래 회색 줄에 "실제로는 이 API를 부름"을 적어 둠.
 
 - 열기: `index.html` 을 브라우저로 바로 연다 (서버 필요 없음). 1920×1080 TV 화면이 창에 맞게 줄어듦
-- 사진은 파일 안에 넣어 둠(data URI) → 파일이 큼(1.4MB)
+- 사진은 `img/*.webp` 파일로 따로 둠 (12/11: 예전엔 data URI 로 박혀 index.html 6MB + pics.js 4.6MB → 지금 둘 합쳐 0.43MB). 새 사진을 data URI 로 넣었으면 `python3 tools/extract_images.py` 를 한 번 돌려 파일로 빼고 커밋 (CI 가 `--check` 로 확인)
 
 ## 1. 리모컨 입력은 한 곳: `window.TVRemote`
 

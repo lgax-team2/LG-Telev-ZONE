@@ -1,0 +1,127 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import App from './App.jsx'
+import { installRemote } from './remote/remote.js'
+import { createTv } from './state/tv.js'
+
+let off = () => {}
+afterEach(() => { off(); cleanup() })
+
+function setup() {
+  const tv = createTv()
+  off = installRemote(tv)
+  const r = render(<App tv={tv} />)
+  return { tv, ...r }
+}
+const focused = c => [...c.querySelectorAll('.tv-focus')].map(e => e.dataset.id)
+
+describe('TV 화면 (React)', () => {
+  it('00 이지 TV 홈: 타일 10개, 첫 타일에 포커스', () => {
+    const { container } = setup()
+    expect(screen.getByText('테레비:ZONE')).toBeTruthy()
+    expect(container.querySelectorAll('[data-id^=ez], [data-id^=ey]')).toHaveLength(10)
+    expect(focused(container)).toEqual(['ez0'])
+  })
+
+  it('window.TVRemote 로 누르면 화면이 바뀜 (폰 리모컨 약속)', () => {
+    const { container } = setup()
+    act(() => { expect(window.TVRemote.press('ok')).toBe(true) })
+    expect(screen.getByText('관심 있는 방송 주제를 골라주세요.')).toBeTruthy()
+    expect(focused(container)).toEqual(['g0'])
+    expect(window.TVRemote.press('nope')).toBe(false)
+  })
+
+  it('키보드: 방향키·Enter, webOS 뒤로(keyCode 461)', () => {
+    const { container } = setup()
+    act(() => { fireEvent.keyDown(window, { key: 'Enter' }) })
+    act(() => { fireEvent.keyDown(window, { key: 'ArrowRight' }) })
+    expect(focused(container)).toEqual(['g1'])
+    act(() => { fireEvent.keyDown(window, { key: 'Unidentified', keyCode: 461 }) })
+    expect(window.TVRemote.state().screen).toBe('s00')
+  })
+
+  it('다른 창에서 postMessage({tvRemote}) 로도 누름', async () => {
+    setup()
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', { data: { tvRemote: 'ok' } }))
+    })
+    expect(window.TVRemote.state().screen).toBe('s01')
+  })
+
+  it('장르 카드를 고르면 체크 표시, 다음 버튼이 살아남', () => {
+    const { container } = setup()
+    act(() => { window.TVRemote.press('ok') })
+    const next = container.querySelector('[data-id=next]')
+    expect(next.className).toContain('opacity-40')
+    act(() => { window.TVRemote.press('ok') })
+    expect(container.querySelector('[data-id=next]').className).not.toContain('opacity-40')
+    expect(container.querySelector('[data-id=g0]').style.boxShadow).toContain('1.5px')
+  })
+
+  it('마우스로 칸을 눌러도 같음, 안내 글이 보임', () => {
+    const { container } = setup()
+    act(() => { fireEvent.click(container.querySelector('[data-id=ez2]')) })
+    expect(screen.getByRole('status').textContent).toBe('시연에서는 ‘테레비:ZONE’ 타일만 열려요.')
+    expect(focused(container)).toEqual(['ez2'])
+  })
+
+  it('ZONE 기능(fx): 서버 없이 열면 안내 글 + 뒤로 = ZONE', async () => {
+    setup()
+    act(() => { window.TVRemote.press('home') })
+    for (const b of ['down', 'down', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 여행 ZONE(06) → 기능(fx)
+    expect(window.TVRemote.state().screen).toBe('fx')
+    expect(window.TVRemote.state().ported).toBe(true)
+    expect(await screen.findByText(/서버 없이 연 화면이라 기능 결과를 못 불러와요/)).toBeTruthy()
+    act(() => { window.TVRemote.press('back') })
+    expect(window.TVRemote.state().screen).toBe('s06')
+  })
+
+  it('11 → 12 → 13: 결제 없이 넘어가고 방송으로', () => {
+    setup()
+    act(() => { window.TVRemote.press('home') }); act(() => { window.TVRemote.goto('s11') })
+    expect(screen.getByText('여행 일정 만들기')).toBeTruthy()
+    act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s12')
+    act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s13')
+    expect(screen.getByRole('status').textContent).toBe('시연: 결제 없이 넘어가요.')
+    act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().focus).toBe('thinq')   // 피그마 07.3 SVG: 방송으로 돌아가기 · ThinQ에 저장하기 가로 (처음 포커스 = 저장)
+    act(() => { window.TVRemote.press('ok') })
+    expect(screen.getByRole('status').textContent).toBe('모바일 저장함에 저장했어요. (시연)')
+    act(() => { window.TVRemote.press('left') }); act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s03')
+  })
+
+  it('04 홈: 나의 ZONE 칸과 편성표 보기 → 05', () => {
+    setup()
+    act(() => { window.TVRemote.press('home') })
+    expect(screen.getByText('나의 ZONE')).toBeTruthy()
+    expect(screen.getByText('편성표 보기')).toBeTruthy()
+    act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
+    expect(window.TVRemote.state().screen).toBe('s05')
+    expect(screen.getByText('오늘의 편성표')).toBeTruthy()
+  })
+
+  it('음량·채널 옆 단추: 알림이 뜨고 번호로 바로 틂', () => {
+    const { container } = setup()
+    act(() => { window.TVRemote.goto('s03') })
+    const v = window.TVRemote.state().volume
+    act(() => { expect(window.TVRemote.press('volUp')).toBe(true) })
+    expect(window.TVRemote.state().volume).toBe(v + 1)
+    expect(screen.getByText('음량')).toBeTruthy()
+    act(() => { expect(window.TVRemote.channel(7)).toBe(true) })
+    expect(window.TVRemote.state().channel).toBe(7)
+    expect(screen.getByText('CH 7')).toBeTruthy()
+    expect(container.textContent).toContain('불후의 명곡')
+    act(() => { window.TVRemote.fromOutside({ tvChannel: 11 }) })
+    expect(window.TVRemote.state().channel).toBe(11)
+  })
+
+  it('말 한 마디 (서버 없이): 예시 문장이면 그대로, 아니면 안내', async () => {
+    const { tv } = setup()
+    await act(async () => { await window.TVRemote.voice('아무 말이나') })
+    expect(tv.view().cap).toEqual({ heard: '아무 말이나', say: expect.stringContaining('목록에 있는 문장만') })
+    expect(screen.getByText(/목록에 있는 문장만/)).toBeTruthy()
+  })
+})

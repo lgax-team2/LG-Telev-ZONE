@@ -1,0 +1,375 @@
+// 하루표 엔진 연결 (옛 확인 화면 index.html 의 ENG · eng* 와 flows.js 의 planVideos · spreadPics · surf · nextProgram · planTick 을 옮긴 것).
+// 서버가 있으면(?senior= 또는 /api/zones/{id}/voice/tv) POST …/tv/plan 한 번으로 하루표 · ZONE 편성 · 채널표를 받아
+// 화면 표(PG · DAY · LIST · ZONES · CHANGE · NEWZONE · THEME_OF)를 그 편성으로 바꿈. 서버가 없으면 아무것도 안 함 (예시 편성 그대로).
+// 화면 표는 모듈 하나를 같이 씀 (옛 화면과 같음) → 테스트·다시 시작은 resetEng() 로 처음 값으로 되돌림
+import { CHANGE, COPY, DAY, LIST, NEWZONE, PART_IMG, PART_ITEMS, PG, THEME_OF, ZN, ZONES } from '../data/demo.js'
+import { GEN, HOME_DEF } from '../data/setup.js'
+import { hasPic, setPic } from '../data/pics.js'
+import { delVideo, setVeto, setVideo } from './video.js'
+import { enc, engShort } from './server.js'
+
+// 엔진 결과엔 사진이 없어서 주제·장르별 그림을 붙임
+export const ENG_IMG = { food: ['table', 'doenjang', 'baekban', 'bibimbap'], travel: ['coast', 'seaside', 'seorak', 'seorak2', 'yeosu', 'hanok_st', 'amalfi'], memory: ['mic62', 'mic74', 'vinyl'],
+  culture: ['village', 'hanok_st', 'palace', 'hobby_garden', 'hobby_music', 'hobby_calligraphy', 'hobby_craft'], drama: ['palace', 'hwaseong', 'hanok_st'], variety: ['mic74', 'mic62'], animal: ['animal_farm', 'animal_dog', 'animal_cat', 'animal_wild', 'animal_bird', 'animal_sea'], love: ['love_walk', 'love_bouquet', 'love_teatable'],
+  news: ['seoul'], sports: ['baseball', 'sports'], exercise: ['jog', 'seorak2'] }
+// 제목 낱말 → 그 장면 그림 (주제 묶음보다 먼저). 그림 키가 없으면 건너뜀
+const ENG_KW = [[/바둑|장기/, 'baduk'], [/야구|KBO|프로야구/, 'baseball'], [/축구|K리그|월드컵|풋볼/, 'sports'], [/뉴스|news|시사|브리핑/i, 'seoul'],
+  [/트로트|가요|노래|콘서트|가수|음악|명곡/, 'mic62'], [/추억|그 시절|옛날|레코드|LP/, 'vinyl_r'], [/옛 서울|그때 그|서울의 옛|60년대|70년대/, 'oldseoul'], [/클래식|오케스트라|교향|열린음악회/, 'orchestra'], [/피아노/, 'hobby_music'], [/사극|역사|조선|왕조|궁궐|고궁/, 'palace'],
+  [/밥상|백반|찌개|한식|맛|요리|식당|먹/, 'baekban'], [/김치|김장/, 'gimjang'], [/비빔밥|전주/, 'bibimbap'], [/등산|산행|명산|산이 좋다|영상앨범 산|트레킹|국립공원/, 'seorak'],
+  [/바다|섬|어촌|항구|여수|포구/, 'seaside'], [/한옥|골목|마을|고향/, 'hanok_st'], [/정원|텃밭|농사|귀농|원예/, 'hobby_garden'], [/서예|붓/, 'hobby_calligraphy'],
+  [/뜨개|공예|만들기/, 'hobby_craft'], [/고양이|냥/, 'animal_cat'], [/강아지|개는|반려견|댕댕/, 'animal_dog'], [/철새|두루미|새들|조류/, 'animal_bird'],
+  [/바다 생물|고래|돌고래|수족관/, 'animal_sea'], [/동물농장|농장|목장/, 'animal_farm'], [/동물의 왕국|사자|야생|사파리|초원/, 'lion'], [/걷기|체조|운동|건강/, 'jog']]
+const ENG_GENRE = { 요리: 'food', 트로트: 'memory', 가요: 'memory', 드라마: 'drama', 사극: 'drama', 영화: 'drama', 예능: 'variety', 뉴스: 'news', 시사: 'news',
+  스포츠: 'sports', 다큐: 'animal', 교양: 'culture', 취미: 'culture', 건강: 'culture' }
+
+const clone = x => JSON.parse(JSON.stringify(x))
+// 처음 값 (resetEng 이 되돌림)
+const ZERO = { PG: clone(PG), THEME_OF: clone(THEME_OF), DAY: clone(DAY), LIST: clone(LIST), CHANGE: clone(CHANGE), NEWZONE: clone(NEWZONE),
+  ZONES: ZONES.map(z => ({ items: clone(z.items), sample: z.sample })) }
+const freshEng = () => ({ item: {}, plan: null, day: null, now: 0, order: null, hero: null, series: {}, chOf: {}, sk: {}, station: {}, waiting: false, ch: null, chProg: null,
+  today: '', seen: [], watching: null, ffBase: null, ffDays: 0, osdProg: null })
+export const ENG = freshEng()
+// 지금 화면 상태 (createTv 가 그릴 때마다 넣음) → 그림 조각(spanOf 등)이 ZONE 편성 시각을 앎
+export const engCtx = { st: null }
+const VID = { has: new Set(), none: new Set(), up: new Set(), at: 0, full: {}, ch: {}, asked: new Set() }
+const refill = (o, z) => { Object.keys(o).forEach(k => { delete o[k] }); Object.assign(o, clone(z)) }
+export function resetEng() {
+  Object.keys(ENG).forEach(k => { delete ENG[k] }); Object.assign(ENG, freshEng())
+  refill(PG, ZERO.PG); refill(THEME_OF, ZERO.THEME_OF); refill(CHANGE, ZERO.CHANGE); refill(NEWZONE, ZERO.NEWZONE)
+  DAY.splice(0, DAY.length, ...clone(ZERO.DAY)); LIST.splice(0, LIST.length, ...clone(ZERO.LIST))
+  ZERO.ZONES.forEach((z, i) => { const Z = ZONES[i]; if (!Z) return; Z.items = clone(z.items); Z.eng = null; if (z.sample) Z.sample = z.sample; else delete Z.sample })
+  Object.values(VID).forEach(v => { if (v instanceof Set) v.clear() }); VID.at = 0; VID.full = {}; VID.ch = {}
+}
+// 영상이 없는 칸(VID.none)은 대체 영상을 고르지 않고 그림으로 (옛 dvNext 감싸기)
+setVeto(title => !!(title && ENG.plan && VID.none.has(title)))
+
+const ENG_CHANGE0 = clone(CHANGE)
+export const engHash = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
+export const engKey = x => (x.themes || [])[0] || (x.genres || []).map(g => ENG_GENRE[g]).find(Boolean) || 'culture'
+// 그 프로그램 공식 유튜브 썸네일 → 그림 'yt_ID'. 처음엔 mqdefault(늘 있음, 16:9), 1280 짜리가 있으면 바꿔 끼움 (없는 영상은 120px 회색이라 너비로 거름)
+let picHook = () => {}
+export const onPic = fn => { picHook = fn }
+export function ytPic(id) {
+  const k = 'yt_' + id; if (hasPic(k)) return k
+  setPic(k, `https://i.ytimg.com/vi/${enc(id)}/mqdefault.jpg`)
+  if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { if (im.naturalWidth > 320) { setPic(k, im.src); picHook() } }; im.src = `https://i.ytimg.com/vi/${enc(id)}/maxresdefault.jpg` }
+  return k
+}
+export const engImg = x => {
+  const kw = ENG_KW.find(([re, k]) => hasPic(k) && re.test(x.title || '')); if (kw) return kw[1]
+  const l = (ENG_IMG[engKey(x)] || ENG_IMG.culture).filter(hasPic); return l.length ? l[engHash(x.title) % l.length] : 'village'
+}
+export const engHm = t => String(t).slice(11, 16)
+export const engLgName = x => /VOD/.test(x.channel_id || '') ? 'LG VOD' : 'LG 채널'
+// ZONE 칸 출처: live 실시간 · lgch LG채널 · youtube 유튜브 · ad 광고
+export const engSrc = x => x.source === 'lgch' || (x.source || 'live') === 'live' && x.kind === 'lg' ? 'lg' : x.source === 'youtube' ? 'yt' : x.source === 'ad' ? 'ad' : 'live'
+export const engSrcName = x => ({ lg: engLgName(x), yt: '유튜브', ad: '광고' })[engSrc(x)] || ''
+const engVid = u => { const m = /embed\/([\w-]{11})(?:.*[?&]start=(\d+))?/.exec(u || ''); return m ? { id: m[1], start: +(m[2] || 0) } : null }
+// 엔진 방송 한 칸 → PG(그림·아래 줄) · THEME_OF(대체 영상 장르). 돌려주는 것 = 화면 안 이름(짧은 제목)
+export function engLearn(x) {
+  const n = engShort(x.title), old = PG[n]
+  const src = engSrc(x), where = src === 'lg' ? engLgName(x) : src === 'yt' ? `유튜브 · ${x.channel_id}` : src === 'ad' ? `광고 · ${x.channel_id}`
+    : [x.channel_number ? x.channel_number + '번' : '', ENG.station[x.channel_id] || x.channel_id].filter(Boolean).join(' ')
+  const v = engVid(x.embed_url)   // 유튜브·광고 칸은 그 영상을 그대로 틂
+  if (v) Object.keys(ZN).forEach(k => setVideo(n, k, { ...v, title: x.title, channel: x.channel_id, zone: k, checked: 1 }))
+  // 그림은 그 방송 것: 유튜브·광고 칸은 제 영상, 방송·LG 칸은 같은 프로그램 영상(how=program)일 때만 썸네일
+  const yid = v ? v.id : x.video && x.video.how === 'program' ? x.video.id : ''
+  PG[n] = { img: yid ? ytPic(yid) : old && (old.yt || !old.eng) ? old.img : engImg(x), yt: !!yid || !!(old && old.yt), sub: [where, (x.genres || [])[0]].filter(Boolean).join(' · '), eng: 1 }
+  if (!ENG.item[n] || (src !== 'live' && engSrc(ENG.item[n]) === 'live')) ENG.item[n] = x   // 하루표 칸 먼저
+  THEME_OF[n] = engKey(x); if (x.channel_number) ENG.chOf[n] = x.channel_number; if (x.series_key) ENG.sk[n] = x.series_key
+  return n
+}
+export const engAt = () => (ENG.plan && ENG.plan.at ? ENG.plan.at : '')
+export const engWhen = (x, i) => `${engSrcName(x) || (i ? '이어서' : x.start <= engAt() ? '지금 방송' : '다음 방송')} · ${engHm(x.start)}`
+// ZONE 카드 3칸 = 광고는 빼고 앞에서부터. LG 채널 칸이 뒤에 있으면 세 번째 칸으로 당김
+export const engItems = all => {
+  const xs = all.filter(x => engSrc(x) !== 'ad'), k = xs.findIndex(x => engSrc(x) === 'lg'), pick = k >= 3 ? [xs[0], xs[1], xs[k]] : xs.slice(0, 3)
+  return pick.map((x, i) => [engShort(x.title), engWhen(x, i), !!x.changed])
+}
+// 방송 시각 'HH:MM – HH:MM' (ZONE 에서 보는 중이면 그 ZONE 편성 칸 시각 먼저). 모르면 ''
+export function engSpan(n, st) {
+  if (!ENG.plan) return ''
+  const z = st && st.fromZone && ZONES[st.zi] && ZONES[st.zi].eng, zx = z && z.items.find(y => y.source !== 'ad' && engShort(y.title) === n)
+  if (zx) return `${engHm(zx.start)} – ${engHm(zx.end)}`
+  const x = (ENG.day || []).find(y => engShort(y.title) === n); return x ? `${engHm(x.start)} – ${engHm(x.end)}` : ''
+}
+// 03 정보 띠 진행 막대 [총 분, 남은 분]
+export function engProg(n) {
+  const x = ENG.item[n], at = engAt()
+  if (x && at && x.start && x.end) { const s = Date.parse(x.start), e = Date.parse(x.end), now = Date.parse(at), tot = Math.max(1, Math.round((e - s) / 6e4)); return [tot, Math.min(tot, Math.max(0, Math.round((e - now) / 6e4)))] }
+  return null
+}
+// 오프닝 정보 띠(DAY 4칸) = 지금 보는 방송부터 하루표 4칸
+export function engWindow(n) {
+  if (!ENG.day) return; const d = ENG.day.map(x => engShort(x.title))
+  let i = d.findIndex((t, k) => t === n && k >= ENG.now); if (i < 0) i = d.indexOf(n); if (i < 0) return
+  DAY.splice(0, DAY.length, ...ENG.day.slice(i, i + 4).map(x => [engHm(x.start), engShort(x.title)]))
+}
+// ZONE 에서 틀면 아래 편성 띠도 그 ZONE 편성: 지금 방송 다음 칸 4개 (광고 칸 빼고). 엔진 편성이 없으면 null
+export function engBand(st) {
+  const e = st.fromZone && st.zone !== 'new' && !st.applied[st.zi] && ZONES[st.zi] && ZONES[st.zi].eng; if (!e) return null
+  const xs = e.items.filter(x => x.source !== 'ad'), names = xs.map(x => engShort(x.title)), i = names.indexOf(st.prog)
+  const at = engAt(), from = i >= 0 ? i : Math.max(0, xs.findIndex(x => String(x.end) > at))
+  return xs.slice(from, from + 4).map((x, k) => [names[from + k], engWhen(x, k), !!x.changed])
+}
+// 지금 ZONE 의 취향 더하기·넓히기 = 엔진이 그 ZONE 에 세부 주제를 더해 다시 짠 편성 (07·08·오프닝 '바뀜')
+export function engSync(st) {
+  if (!ENG.plan) return
+  const z = ZONES[st.zi], e = z && z.eng
+  for (const d of ['deeper', 'wider']) {
+    const t = e && e[d]
+    CHANGE[d] = !e ? clone(ENG_CHANGE0[d]) : t
+      ? { label: ENG_CHANGE0[d].label, why: t.why, items: t.items.slice(0, 3).map((x, i) => [engShort(x.title), x.changed ? '새롭게 추가' : '그대로 유지', engWhen(x, i)]) }
+      : { label: ENG_CHANGE0[d].label, why: '오늘은 더 넣을 방송이 없어 지금 편성 그대로예요.', items: z.items.map(([n, w]) => [n, '그대로 유지', w]) }
+  }
+  const m = ENG.plan.mixes.find(x => x.key === NEWZONE.key)
+  if (m && m.items.length) { NEWZONE.items = engItems(m.items); NEWZONE.count = m.items.length }
+  // 07 카드: 서버가 고른 pick 을 '다음에 볼 프로그램'으로 (유튜브는 이유를 말할 수 없어 뒤로) · 두 카드가 같은 방송이면 넓히기는 다른 칸을 앞으로
+  const I = ENG.item
+  for (const d of ['deeper', 'wider']) {
+    const t = e && e[d], c = CHANGE[d]; if (!c) continue
+    if (t && t.pick) { const n = engShort(t.pick.title); c.items = [[n, '새롭게 추가', engWhen(t.pick, 0)], ...c.items.filter(x => x[0] !== n).map(x => [x[0], '그대로 유지', x[2]])].slice(0, 3) }
+    else if (e) { c.items = c.items.map(x => [x[0], '그대로 유지', x[2]]).sort((a, b) => ((I[a[0]] || {}).source === 'youtube') - ((I[b[0]] || {}).source === 'youtube')); if (t) c.why = '오늘은 이 취향으로 더 넣을 방송이 없어 지금 편성 그대로예요.' }
+  }
+  const dp = CHANGE.deeper && CHANGE.deeper.items[0], wd = CHANGE.wider && CHANGE.wider.items
+  if (dp && wd && wd[0] && wd[0][0] === dp[0]) { const k = wd.findIndex(x => x[0] !== dp[0]); if (k > 0) wd.unshift(...wd.splice(k, 1)) }
+}
+// 09 추천 조합 = 고른 장르로 엔진이 고른 조합 (이름·소개는 copy.json, 큰 파일이라 그때 불러옴)
+const NEWZONE0 = clone(NEWZONE)
+export function setNew(key, C) {
+  const order = Object.keys(C.themes), parts = key.split('+').sort((a, b) => order.indexOf(a) - order.indexOf(b)), row = C.mixes[key]
+  if (key === 'memory+travel') { Object.assign(NEWZONE, clone(NEWZONE0)); return }
+  const items = parts.flatMap(k => (PART_ITEMS[k] || []).slice(0, 1)).concat((PART_ITEMS[parts[0]] || []).slice(1)).slice(0, 3)
+    .map(([t], i) => [t, ['다음 방송 · 11:00', '이어서 · 12:00', '이어서 · 13:00'][i]])
+  const short = parts.map(k => C.themes[k].short)
+  Object.assign(NEWZONE, { name: row.name, line: row.intro, key, img: PART_IMG[parts[0]], hero: PART_IMG[parts[1]], tile: short.join(' + '), what: short.join(' + '),
+    theme: short.join(' · '), personal: '자주 보고 오래 머무신 ' + short.join('·') + ' 방송', items })
+}
+// 서버가 정한 영상을 재생 목록에 (같은 이름은 먼저 나온 칸 것). 영상이 없는 칸은 대체 영상 대신 그림
+function planVideos(p) {
+  const kinds = Object.keys(ZN); VID.has.clear(); VID.none.clear(); VID.up.clear(); VID.at = Date.now()
+  const each = x => {
+    if (!x) return; const n = engShort(x.title)
+    if (x.video && !VID.has.has(n)) {
+      VID.has.add(n); if (x.video.how === 'like') { VID.up.add(n); VID.full[n] = x.title; if (x.channel_id) VID.ch[n] = String(x.channel_id).slice(0, 40) }
+      kinds.forEach(k => setVideo(n, k, { id: x.video.id, start: x.video.start || 0, title: x.video.title, channel: x.video.channel, program: '', zone: k, checked: 1, how: x.video.how }))
+    } else if (!x.video && !x.embed_url) { VID.none.add(n); VID.full[n] = x.title; if (x.channel_id) VID.ch[n] = String(x.channel_id).slice(0, 40) }
+  }
+  planRows(p).forEach(each)
+  VID.none.forEach(n => { if (VID.has.has(n)) VID.none.delete(n); else kinds.forEach(k => delVideo(n, k)) })
+}
+const planRows = p => [...p.day, ...p.zones.flatMap(z => [...z.items, ...(z.deeper ? z.deeper.items : []), ...(z.wider ? z.wider.items : [])]),
+  ...p.mixes.flatMap(m => m.items), ...p.channels.flatMap(c => [c.now, c.next])]
+// 띠에 같은 장르 공용 그림이 연달아 나오지 않게 (바로 앞 3칸과 겹치면 같은 장르의 다른 그림)
+function spreadPics(p) {
+  [p.day, ...p.zones.map(z => z.items.filter(x => x.source !== 'ad'))].forEach(xs => {
+    const last = []
+    xs.forEach(x => {
+      const n = engShort(x.title), g = PG[n]; if (!g) return
+      const pool = (ENG_IMG[engKey(x)] || ENG_IMG.culture).filter(hasPic)
+      if (!g.yt && pool.includes(g.img) && last.includes(g.img)) { const free = pool.filter(k => !last.includes(k)); if (free.length) g.img = free[engHash(x.title) % free.length] }
+      if (last[last.length - 1] !== g.img) last.push(g.img); if (last.length > 3) last.shift()
+    })
+  })
+}
+// 한국 시각 (?clock=HH:MM 이면 그 시각)
+const CLOCK_Q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('clock') : null
+export const CLOCK_FIXED = /^\d{2}:\d{2}$/.test(CLOCK_Q || '')
+export function kst(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now).map(x => [x.type, x.value]))
+  return { hm: CLOCK_FIXED ? CLOCK_Q : `${p.hour === '24' ? '00' : p.hour}:${p.minute}`, month: +p.month, day: +p.day }
+}
+// 받은 편성을 화면 표에 (옛 engApply + flows.js 감싸기: planVideos · spreadPics · 만든 ZONE 편성 다시)
+export function engApply(p, st) {
+  ENG.plan = p; ENG.item = {}; ENG.station = Object.fromEntries(p.channels.map(c => [c.channel_id, c.name]))
+  planRows(p).filter(Boolean).forEach(engLearn)
+  ENG.day = p.day; ENG.now = p.now_index ?? 0
+  const now = p.day[ENG.now] || p.day[0]
+  if (now) engWindow(engShort(now.title))
+  LIST.splice(0, LIST.length, ...p.day.slice(ENG.now, ENG.now + 5).map(x => [engHm(x.start), engShort(x.title)]))
+  ZONES.forEach(z => { const e = p.zones.find(y => y.key === z.key); if (e && e.items.length) { z.items = engItems(e.items); z.eng = e; delete z.sample } else z.eng = null })
+  const order = p.themes.map(k => ZONES.findIndex(z => z.key === k)).filter(i => i >= 0)
+  ENG.order = [...order, ...HOME_DEF.filter(i => !order.includes(i))]
+  const picked = st.genres.map(i => GEN[i][0]).join(', ')
+  ENG.hero = now && { title: engShort(now.title), img: PG[engShort(now.title)].img, api: `${engHm(now.start)} ${engShort(now.title)} (팀 엔진 하루표)`,
+    line: `${PG[engShort(now.title)].sub} · ${picked ? `고르신 ‘${picked}’ 취향으로 짠 오늘 편성이에요` : '오늘 편성이에요'}` }
+  engSync(st)
+  try { planVideos(p) } catch (e) { console.error('plan videos', e) }
+  try { spreadPics(p) } catch (e) { console.error('pics', e) }
+  ZONES.forEach(z => { if (z.made && z.madeEng) { z.madeEng.items.forEach(engLearn); z.eng = z.madeEng; z.items = engItems(z.madeEng.items) } })
+  const d = kst(); ENG.today = `오늘 · ${d.month}월 ${d.day}일 · 지금 ${d.hm}`
+  const swapped = p.day.filter(x => x.swapped).length
+  if (swapped) console.info(`[tv/plan] 하루표 ${p.day.length}칸 중 ${swapped}칸은 맞는 영상이 없어 같은 주제 유튜브 영상 칸으로 바꿈 (편성표 원본 ${p.date})`)
+}
+// 지금 보는 칸: 채널 ▲▼·번호로 튼 방송이면 그 채널의 지금 방송, 아니면 하루표·ZONE 에서 배운 칸
+export const mpItem = t => { const c = ENG.chProg === t && ENG.plan ? ENG.plan.channels.find(c => c.number === ENG.ch && c.now) : null; return c ? c.now : ENG.item[t] }
+
+// ── 엔진 부르기 · 채널표 · 빨리 감기 (createTv 안에서) ──
+// c = {st, zapi, fetchJson, setTimer, clearTimer, emit, say, api, play, setup, home}
+export function makeEngine(c) {
+  const st = () => c.st()
+  const cache = {}
+  let tok = 0, wasSetup = true, last = 's00', osdT = 0, pre = { k: '', t: 0 }, copy = null
+  const clockQ = () => (CLOCK_FIXED ? CLOCK_Q : null)
+  function req() {
+    const s = st(), d = new Date(), q = clockQ()
+    return { genres: (s.genres.length ? s.genres : [0]).map(i => GEN[i][0]), series: s.picked.map(t => ENG.series[t]).filter(Boolean),
+      show: [...new Set([...s.pinned, ...(s.called || [])])].map(i => ZONES[i].key),   // 말로 올리거나 부른 숨김 ZONE 도 편성에 넣어 달라고
+      clock: q || `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+  }
+  function fetchPlan(r) {   // 같은 취향이면 한 번만 부름
+    const k = JSON.stringify([r.genres, r.series, r.show])
+    if (!cache[k]) cache[k] = c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/plan`, { method: 'POST', body: r }).catch(e => { delete cache[k]; throw e })
+    return cache[k]
+  }
+  function suggest(p) {   // 09 추천 조합
+    if (st().added || !p.suggest) return
+    const C = copy || import('../../../../backend/app/zone/copy.json?raw').then(m => JSON.parse(m.default))
+    copy = C
+    C.then(J => { if (!st().added && J.mixes[p.suggest]) { setNew(p.suggest, J); c.emit() } }).catch(() => {})
+  }
+  function apply(p) { engApply(p, st()); suggest(p) }
+  function start(fromSetup) {
+    if (!c.zapi) return
+    const r = req(), my = ++tok, s0 = st(), autoProg = s0.s === 's03' ? s0.prog : null, t0 = Date.now()
+    ENG.waiting = true
+    if (fromSetup) { s0.fresh = true; ENG.seen = []; ENG.watching = null; ENG.ffBase = null; ENG.ffDays = 0; s0.ff = null }
+    if (fromSetup) { c.say('고르신 취향으로 오늘 편성을 만들고 있어요…'); c.api(`POST /api/zones/${c.zapi}/tv/plan  ${JSON.stringify(r)} → 팀 엔진 하루표 만드는 중…`) }
+    fetchPlan(r).then(p => {
+      if (my !== tok) return; ENG.waiting = false; const s = st(); s.fresh = false; apply(p)
+      if (fromSetup && autoProg && s.s === 's03' && s.prog === autoProg && ENG.hero) { s.prog = ENG.hero.title; s.fromZone = false; s.info = true }
+      if (fromSetup) {
+        if (/편성을 만들고/.test(s.toast)) s.toast = ''
+        c.api(`POST /api/zones/${c.zapi}/tv/plan  {genres:[${r.genres.join(', ')}], series:[${r.series.join(', ') || '건너뜀'}], clock:${r.clock}} → 팀 엔진 하루표 ${p.day.length}칸 · ZONE ${p.zones.length}개 · 채널 ${p.channels.length}개 (${((Date.now() - t0) / 1000).toFixed(1)}초, 저장 없음)`)
+      }
+      c.emit()
+    }).catch(e => {
+      if (my !== tok) return; ENG.waiting = false; st().fresh = false
+      if (fromSetup) { c.say('편성 서버에 연결하지 못해 예시 편성으로 보여 드려요.'); c.api(`POST …/tv/plan 실패: ${e.message} → 고정 예시`) }
+      c.emit()
+    })
+  }
+  // 채널 ▲▼ · 번호로 틀기 = 셋톱 채널표(번호순)와 그 시각 방송. 왼쪽 위 채널 번호, 오른쪽 위 방송사
+  const channels = () => (ENG.plan ? ENG.plan.channels.filter(x => x.now) : [])
+  function showOsd(o) { const s = st(); s.engOsd = { ...o, until: Date.now() + 4000 }; c.clearTimer(osdT); osdT = c.setTimer(() => { st().engOsd = null; c.emit() }, 4100) }
+  function tuneTo(ch, how) {
+    const n = engShort(ch.now.title); c.play(n, false); st().info = true; ENG.ch = ch.number; ENG.chProg = n
+    showOsd({ n: ch.number, name: ch.name, title: n, time: `${engHm(ch.now.start)} – ${engHm(ch.now.end)}`, next: ch.next ? engShort(ch.next.title) : '' })
+    c.api(`${how} → ${ch.number}번 ${ch.name} ‘${n}’ (DB 채널표 · ${engHm(engAt())} 방송) · 직접 돌린 채널 → 그 시간대 자동 편성 멈춤 (실제 셋톱 전환은 연동 몫)`)
+  }
+  // 채널 ▲▼ (true = 엔진이 처리함)
+  function surf(b) {
+    const s = st(), chs = channels(); if (!/^ch/.test(b) || !chs.length || c.setup() || s.s === 'ad') return false
+    const d = b === 'chUp' ? 1 : -1, n = chs.length, cur = ENG.chProg === s.prog ? ENG.ch : ENG.chOf[s.prog]
+    let i = chs.findIndex(x => x.number === cur)
+    i = i >= 0 ? (i + d + n) % n : d > 0 ? Math.max(0, chs.findIndex(x => x.number > (cur || 0))) : (chs.findLastIndex(x => x.number < (cur || 1e9)) + n) % n
+    tuneTo(chs[i], `채널 ${d > 0 ? '▲' : '▼'} · 셋톱 번호순`); return true
+  }
+  // 번호로 바로 (true/false = 엔진이 답함, null = 원래 동작). 셋톱에 없는 번호는 지어내서 틀지 않고 가까운 채널을 알려 줌 (LG 채널 101~ 은 원래 동작)
+  function tune(num, lgOwn) {
+    const n = Number(num), chs = channels(); if (!chs.length || c.setup() || st().s === 'ad') return null
+    const hit = chs.find(x => x.number === n); if (hit) { tuneTo(hit, '음성 번호'); return true }
+    if (lgOwn) return null
+    const near = chs.slice().sort((a, b) => Math.abs(a.number - n) - Math.abs(b.number - n) || a.number - b.number)[0]
+    const eul = /[가-힣]$/.test(near.name) && (near.name.charCodeAt(near.name.length - 1) - 0xAC00) % 28 ? '을' : '를'
+    c.say(`${n}번은 지금 쓰시는 셋톱에 없는 채널이에요. 가까운 ${near.number}번 ${near.name}${eul} 보시려면 “${near.number}번 틀어줘”라고 말씀해 주세요.`)
+    c.api(`번호로 틀기 ${n} → 셋톱 채널표에 없음 (지어내서 틀지 않음) · 가까운 ${near.number}번 안내`); return true
+  }
+  // 편성표·ZONE 에서 방송이 바뀌어 틀릴 때도 채널 띠 (왼쪽 위 번호 · 오른쪽 위 방송사)
+  function osdOnPlay() {
+    const s = st(), cur = s.s === 's03' && !ENG.waiting && ENG.plan ? s.prog : null
+    if (cur === ENG.osdProg) return; ENG.osdProg = cur
+    const z = s.fromZone && ZONES[s.zi] && ZONES[s.zi].eng, same = y => engShort(y.title) === cur
+    const x = cur && ((z && z.items.find(same)) || (ENG.day || []).find(same) || ENG.item[cur]); if (!x || (s.engOsd && s.engOsd.title === cur && Date.now() < s.engOsd.until)) return
+    const src = engSrc(x), lg = src === 'lg'
+    showOsd({ n: x.channel_number, name: lg ? engLgName(x) : ENG.station[x.channel_id] || x.channel_id, title: cur, lg, head: src === 'live' ? '' : engSrcName(x), time: `${engHm(x.start)} – ${engHm(x.end)}`, next: '' })
+    if (src !== 'live') c.api(`ZONE ${engSrcName(x)} 칸 ‘${x.title}’ (${engHm(x.start)}–${engHm(x.end)}) — 팀 ZONE 자동 편성: ${x.reason || x.label}${lg ? ' · 무료·광고 방송 = 광고 수익 자리' : ''}`)
+  }
+  // 시연 중 '본 방송' = 8초 넘게 머문 방송 (채널을 휙휙 넘긴 건 안 셈)
+  function seen() {
+    const s = st(), cur = s.s === 's03' && !ENG.waiting ? s.prog : null, w = ENG.watching
+    if (w && w.prog === cur) return
+    if (w && Date.now() - w.t >= 8000 && !ENG.seen.includes(w.prog)) ENG.seen.push(w.prog)
+    ENG.watching = cur ? { prog: cur, t: Date.now() } : null
+  }
+  // 영상이 없는 칸을 틀면 서버에 한 번 물어 그 프로그램 영상을 찾음 (GET …/tv/find). 못 찾으면 그대로 그림
+  function findVideo() {
+    const n = st().prog; if (!n || !c.zapi || !(VID.none.has(n) || VID.up.has(n)) || VID.asked.has(n)) return
+    VID.asked.add(n)
+    c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/find?title=${enc(VID.full[n] || n)}&channel=${enc(VID.ch[n] || '')}`).then(d => {
+      if (!d || !d.video) return
+      const v = d.video; VID.none.delete(n); VID.up.delete(n); VID.has.add(n)
+      Object.keys(ZN).forEach(k => setVideo(n, k, { id: v.id, start: v.start || 0, title: v.title, channel: v.channel, program: '', zone: k, checked: 1, how: v.how }))
+      if (st().prog === n) c.emit()
+    }).catch(() => {})
+  }
+  // 그릴 때마다 (옛 render 감싸기): 처음 설정을 막 끝냈으면 엔진 하루표로 · 2단계에 들어오면 미리 부르기 · 띠·카드를 지금 상태에 맞춤
+  function beforeDraw() {
+    const s = st(), setup = c.setup()
+    if (c.zapi) {
+      if (wasSetup && !setup) start(last === 's01b' || last === 's02')   // 바로가기로 건너뛴 땐 방송을 안 바꿈
+      else if (setup && s.s === 's01b' && last !== 's01b') fetchPlan(req()).catch(() => {})
+      // 01-2 에서 고르는 대로(1.5초 멈추면) 그 취향 편성을 미리 부탁해 둠
+      if (s.s === 's01b') { const k = JSON.stringify([s.genres, s.picked]); if (k !== pre.k) { pre.k = k; c.clearTimer(pre.t); pre.t = c.setTimer(() => { if (st().s === 's01b') fetchPlan(req()).catch(() => {}) }, 1500) } }
+    }
+    wasSetup = setup; last = s.s
+    if (ENG.plan && !s.fromZone) engWindow(s.prog)
+    engSync(s); seen(); osdOnPlay()
+    if (s.s === 's03') findVideo()
+  }
+  // 지금 칸이 끝났거나 30분 지났으면 다시 받음 (20초마다 봄)
+  function tick() {
+    const s = st(); if (!ENG.plan || ENG.waiting || CLOCK_FIXED || c.setup() || s.ff) return
+    const cur = (ENG.day || [])[ENG.now], now = `${ENG.plan.date}T${kst().hm}:00`
+    if ((cur && String(cur.end).slice(0, 19) <= now) || Date.now() - VID.at > 30 * 60e3) { Object.keys(cache).forEach(k => { delete cache[k] }); VID.at = Date.now(); start(false) }
+  }
+  // "다음 방송 틀어줘": 보던 편성표의 다음 칸 (ZONE 에서 보던 중이면 그 ZONE 엔진 편성, 아니면 하루표). false = 원래 동작
+  function nextProgram() {
+    const s = st(); if (c.setup()) return true
+    if (s.fromZone) { const z = s.zone === 'new' ? null : ZONES[s.zi]; if (!z || !z.eng) return false; const all = z.eng.items.filter(x => x.source !== 'ad').map(x => engShort(x.title)); if (!all.length) return false; c.play(all[(all.indexOf(s.prog) + 1) % all.length], true); return true }
+    if (!ENG.plan || !ENG.day || !ENG.day.length) return false
+    const d = ENG.day.map(x => engShort(x.title)); let i = d.findIndex((t, k) => t === s.prog && k >= ENG.now); if (i < 0) i = d.indexOf(s.prog)
+    c.play(d[i < 0 ? ENG.now : (i + 1) % d.length], false); return true
+  }
+  // ── 시연용 빨리 감기 (진행자만: Shift+F = 3일 뒤로 · Shift+R = 되돌리기) ──
+  function fastForward() {
+    const s = st()
+    if (!c.zapi || !ENG.plan) { c.say('서버로 연 화면에서만 빨리 감을 수 있어요.'); c.emit(); return }
+    if (c.setup()) { c.say('처음 설정을 마친 뒤에 빨리 감을 수 있어요.'); c.emit(); return }
+    const days = Math.min(7, ENG.ffDays + 3), before = ENG.plan, t0 = Date.now()
+    const watched = [...new Set([...ENG.seen, ...(s.s === 's03' ? [s.prog] : [])].map(n => ENG.sk[n] || ENG.series[n]).filter(Boolean))].slice(-5)
+    const r = { ...req(), days_after: days, watched }
+    c.say(`${days}일 뒤로 빨리 감는 중이에요…`); c.emit()
+    c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/plan`, { method: 'POST', body: r }).then(p => {
+      const s2 = st(); ENG.ffBase ??= before; ENG.ffDays = days; s2.ff = { before, after: p, days }
+      if (/빨리 감는/.test(s2.toast)) s2.toast = ''
+      c.api(`[시연용 빨리 감기] POST …/tv/plan {days_after: ${days}, watched: [${watched.join(', ') || '없음'}]} → 가상 시청 기록 ${p.history.length}개 (저장 없음) → 팀 엔진 다시 (${((Date.now() - t0) / 1000).toFixed(1)}초)`)
+      c.emit()
+    }).catch(e => { c.say(`빨리 감지 못했어요. (${e.message})`); c.emit() })
+  }
+  function ffClose(go) {
+    const s = st(), v = s.ff; s.ff = null; if (!v) return
+    if (go) { apply(v.after); s.hist = []; if (ENG.hero) c.play(ENG.hero.title); c.say(`${v.days}일 동안 보신 걸 반영한 오늘 편성이에요.`) }
+    c.emit()
+  }
+  function ffUndo() {
+    if (!ENG.ffBase) return; const s = st(); s.ff = null; apply(ENG.ffBase); ENG.ffBase = null; ENG.ffDays = 0
+    if (!c.setup() && ENG.hero) { s.hist = []; c.play(ENG.hero.title) }
+    c.say('빨리 감기 전(처음 설정만 한 편성)으로 되돌렸어요.'); c.api('[시연용 빨리 감기] 되돌리기 → 처음 설정 편성'); c.emit()
+  }
+  function ffKey(k) { if (k === 'Enter') ffClose(true); else if (k === 'Escape' || k === 'Home') ffClose(false) }
+  function reset() { tok++; Object.keys(cache).forEach(k => { delete cache[k] }); wasSetup = true; last = 's00'; c.clearTimer(osdT); c.clearTimer(pre.t); pre = { k: '', t: 0 } }
+  const fromSetup = () => { last = 's02'; wasSetup = true }   // 처음 설정을 막 마친 것과 같은 길 (기억한 취향으로 이어 볼 때)
+  return { req, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
+}
+// 빨리 감기 전/후 판 내용 (그림은 tv/EngOsd.jsx)
+export function ffView(v) {
+  const row = (p, n) => p.day.slice(p.now_index ?? 0, (p.now_index ?? 0) + n)
+  const had = new Set(v.before.day.map(x => engShort(x.title)))
+  const zname = p => p.themes.filter(k => ZONES.some(z => z.key === k && !z.hidden)).slice(0, 3).map((k, i) => `${i + 1}. ${ZONES.find(z => z.key === k).name.replace(/ ZONE$/, '')}`).join('   ')
+  const top = {}; v.after.history.forEach(h => { const t = top[h.title] ||= { n: 0, m: 0 }; t.n++; t.m += h.minutes })
+  const fav = Object.entries(top).sort((a, b) => b[1].m - a[1].m).slice(0, 3).map(([t, x]) => `${engShort(t)} ${x.n}번`).join(' · ')
+  const col = (p, mark) => row(p, 5).map(it => { const n = engShort(it.title); return { hm: engHm(it.start), n, nu: mark && !had.has(n) } })
+  return { days: v.days, fav: fav || '-', beforeHead: v.before.history.length ? '빨리 감기 전' : '처음 설정만 했을 때', before: col(v.before, false), after: col(v.after, true), zBefore: zname(v.before), zAfter: zname(v.after) }
+}
+export { COPY }
