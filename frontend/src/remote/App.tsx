@@ -7,7 +7,7 @@ import { MicIcon, MinusIcon, PlusIcon, Triangle } from './icons'
 
 // 머리 로고·이름 (로고 원본 = public/logo_lg.svg)
 // 로고는 빌드 안에 넣음(?inline) → 서버가 한 장으로 내주는 /voice/phone 에서도 보임
-import LOGO_SRC from '../public/logo_lg.svg?inline'
+import LOGO_SRC from './logo_lg.svg?inline'
 const BRAND_NAME = '테레비:ZONE' // 12/9 사용자: 서비스 이름은 '테레비'
 
 const REPEAT_DELAY_MS = 400 // 꾹 누르면 이만큼 뒤부터

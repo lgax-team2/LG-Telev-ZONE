@@ -451,10 +451,7 @@ def video_check_page(senior_id: str) -> HTMLResponse:
     return HTMLResponse(_with_videos(_PREVIEW / "video-check.html"))
 
 
-_PHONE = (
-    _FRONT.parent / "remote-controller" / "pages"
-)  # 폰 리모컨 빌드본 (remote-controller 에서 pnpm build:pages)
-# 폰 리모컨이 이 서버의 중계에 붙게 주소에 ?server= 를 채움 (빌드본 기본값은 배포 주소라서)
+# 폰 리모컨 화면(코드 frontend/src/remote)은 TV 화면과 같은 빌드본 frontend/dist 의 remote.html. 옆 파일은 /voice/assets/
 _PHONE_HERE = """<script>(function(){var q=new URLSearchParams(location.search);if(q.get("server"))return;
 q.set("server",(location.protocol==="https:"?"wss://":"ws://")+location.host+"/api/zones/relay");
 history.replaceState(null,"",location.pathname+"?"+q.toString());})();</script>"""
@@ -462,20 +459,16 @@ history.replaceState(null,"",location.pathname+"?"+q.toString());})();</script>"
 
 @router.get("/{senior_id}/voice/phone", response_class=HTMLResponse, include_in_schema=False)
 def voice_phone_page(senior_id: str) -> HTMLResponse:
-    """말하기·받은 글·사진 보내기가 되는 폰 리모컨(remote-controller/pages, remote-controller 빌드본)을 한 장으로 내줌.
+    """말하기·받은 글·사진 보내기가 되는 폰 리모컨 (frontend 빌드본 dist/remote.html, 코드 frontend/src/remote).
 
     TV 화면(/voice/tv)과 같은 ?room= 으로 열면 같은 방. 이 서버의 중계(/api/zones/relay)에 붙는다."""
-    page = (_PHONE / "index.html").read_text(encoding="utf-8")
-
-    def inline(m: re.Match) -> str:
-        body = (_PHONE / m.group(2)).read_text(encoding="utf-8").replace("</script", "<\\/script")
-        return (
-            f'<script type="module">{body}</script>' if m.group(1) == "script" else f"<style>{body}</style>"
-        )
-
-    page = re.sub(r'<(script)[^>]*src="\./(assets/[\w.-]+\.js)"[^>]*></script>', inline, page)
-    page = re.sub(r'<(link)[^>]*href="\./(assets/[\w.-]+\.css)"[^>]*>', inline, page)
-    return HTMLResponse(page.replace("<head>", "<head>\n    " + _PHONE_HERE, 1))
+    page = _ZONE_TV / "remote.html"
+    if not page.is_file():
+        raise HTTPException(status_code=404, detail="폰 리모컨 빌드본 없음: frontend 에서 pnpm build")
+    html = page.read_text(encoding="utf-8")
+    return HTMLResponse(
+        html.replace("<head>", "<head>\n    " + _PHONE_HERE, 1), headers={"Cache-Control": "no-cache"}
+    )
 
 
 @router.get("/{senior_id}/voice/remote", response_class=HTMLResponse, include_in_schema=False)

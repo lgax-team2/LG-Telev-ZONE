@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./");  /* src/tv 만 훑음 (리모컨 스타일 안 섞이게) */
 
 /* 옛 확인 화면의 색·글꼴 (index.html :root) */
 @theme {

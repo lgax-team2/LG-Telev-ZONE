@@ -11,9 +11,7 @@
     "setup": "cd backend && uv sync && cd ../frontend && pnpm install",
     "sample": "cd backend && uv run python scripts/load_sample.py",
     "remote:setup": "pnpm --dir remote-controller install",
-    "relay": "pnpm --dir remote-controller relay",
-    "remote": "pnpm --dir remote-controller web",
-    "remote:pages": "pnpm --dir remote-controller build:pages"
+    "relay": "pnpm --dir remote-controller relay"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

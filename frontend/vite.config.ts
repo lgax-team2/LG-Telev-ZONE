@@ -13,7 +13,6 @@ const ROOT = import.meta.dirname
 const LEGACY = resolve(ROOT, 'legacy/zone-flow') // 옛 한 파일 TV 화면 (비상용 · pnpm parity 비교 기준)
 const IMG = resolve(ROOT, 'public/img') // TV 사진 (새 화면·옛 화면이 같이 씀)
 const VIDEOS = resolve(ROOT, 'preview/zone-flow') // demo-videos.js (시연용 대체 영상 목록, 백엔드가 만듦)
-const PHONE = resolve(ROOT, '../remote-controller/pages') // 폰 리모컨 빌드본 (remote-controller 에서 pnpm build:pages) → 주소 /preview/phone/
 const TYPES: Record<string, string> = {
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
@@ -24,7 +23,7 @@ const TYPES: Record<string, string> = {
   '.md': 'text/plain; charset=utf-8',
 }
 
-// 개발 서버: /preview/phone/* = 폰 리모컨 빌드본, /legacy/* = 옛 확인 화면 (나란히 비교 compare.html · pnpm parity). 옛 화면이 부르는 img/ 는 public/img,
+// 개발 서버: /legacy/* = 옛 확인 화면 (나란히 비교 compare.html · pnpm parity). 옛 화면이 부르는 img/ 는 public/img,
 // demo-videos.js 는 preview/zone-flow 에서 내줌.
 function legacyFiles(): Plugin {
   const serve = (prefix: string, dir: string) => (req: IncomingMessage, res: ServerResponse, next: () => void) => {
@@ -39,14 +38,14 @@ function legacyFiles(): Plugin {
     s.middlewares.use(serve('/legacy/img/', IMG))
     s.middlewares.use(serve('/legacy/', LEGACY))
     s.middlewares.use(serve('/legacy/', VIDEOS)) // 옛 폴더에 없는 것(demo-videos.js)만 여기까지 옴
-    s.middlewares.use(serve('/preview/phone/', PHONE))
   }
   return { name: 'zone-legacy-files', configureServer: legacy, configurePreviewServer: legacy }
 }
 
 // 확인용 목업(preview/)을 빌드 결과에 그대로 복사. Vite 가 가공하지 않게 파일을 손대지 않고 옮긴다.
-// Vercel 주소 /preview/zone-flow/ 에도 TV 화면을 모음 (예전 링크가 계속 되게)
-//   index.html = TV 화면 (이 빌드의 index.html · assets/ · img/)
+// 예전 Vercel 링크가 계속 되게:
+//   /preview/phone/index.html     = 폰 리모컨 (이 빌드의 remote.html · assets/)
+//   /preview/zone-flow/index.html = TV 화면 (이 빌드의 index.html · assets/ · img/)
 //   old.html   = 옛 한 파일 화면 (legacy/zone-flow: index.html · flows.js · pics.js). img/ 와 demo-videos.js 는 같은 폴더의 것을 씀
 function copyPreview(): Plugin {
   let outDir = ''
@@ -58,7 +57,9 @@ function copyPreview(): Plugin {
     },
     closeBundle() {
       cpSync(resolve(ROOT, 'preview'), resolve(outDir, 'preview'), { recursive: true })
-      cpSync(PHONE, resolve(outDir, 'preview/phone'), { recursive: true }) // Vercel 'root 밖 파일 포함' 켜져 있어야 함
+      const phone = resolve(outDir, 'preview/phone')
+      cpSync(resolve(outDir, 'remote.html'), resolve(phone, 'index.html'))
+      cpSync(resolve(outDir, 'assets'), resolve(phone, 'assets'), { recursive: true })
       const flow = resolve(outDir, 'preview/zone-flow')
       for (const f of ['index.html', 'assets', 'img', 'favicon.svg']) cpSync(resolve(outDir, f), resolve(flow, f), { recursive: true })
       cpSync(resolve(LEGACY, 'index.html'), resolve(flow, 'old.html'))
@@ -72,7 +73,20 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss(), legacyFiles(), copyPreview()],
   build: {
-    rollupOptions: { input: { main: resolve(ROOT, 'index.html'), compare: resolve(ROOT, 'compare.html') } },
+    rollupOptions: {
+      input: {
+        main: resolve(ROOT, 'index.html'), // TV 화면 (src/tv)
+        remote: resolve(ROOT, 'remote.html'), // 폰 리모컨 (src/remote)
+        compare: resolve(ROOT, 'compare.html'), // 옛 화면과 나란히 비교
+      },
+    },
+  },
+  // 폰 리모컨을 같은 와이파이의 폰에서 열 수 있게 (http://노트북IP:5173/remote.html).
+  // 폰 마이크는 https 에서만 켜짐 → cloudflared 터널(https://….trycloudflare.com)로 열고, 같은 주소의 /ws 를 중계(8787)로 넘김
+  server: {
+    host: true,
+    allowedHosts: ['.trycloudflare.com'],
+    proxy: { '/ws': { target: 'ws://localhost:8787', ws: true } },
   },
   test: { environment: 'jsdom', globals: false, include: ['src/**/*.test.{js,jsx}'] },
 })

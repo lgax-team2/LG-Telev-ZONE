@@ -249,7 +249,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 | 밖에서 보낼 때 | `{tvSay, speak, id}` · `{tvChannel, speak, id}` · `{tvSpeak, id}` · `{tvVoice: 응답, id}`. `id` 가 있으면 TV 가 `{tvHeard: id}` 로 답함 → 말하기 시험 화면은 TV 탭이 없을 때만 직접 읽음 |
 | 갈아 끼우기 | 팀원 TTS(`app/voice` 어댑터)로 바꿀 땐 `speakOut(text)` 안만 바꿈 (서버 wav 를 `new Audio` 로 재생 등) |
 
-폰 리모컨(이 저장소 `remote-controller/`, 팀원 저장소에서 복사해 12/10 기능 추가. 맨 위에서 `pnpm relay`·`pnpm remote`): 누른 채 말하면 폰 브라우저가 받아쓴 글자를 `{"type":"voice.text","data":{text, alts}}` 로 중계에 보냄 → TV 가 `POST /api/zones/{id}/voice` 에 지금 화면·방송·문장 목록·되물음과 같이 묻고 → 실행·대답 읽기 → `{"type":"voice.reply","data":{heard, status, say}}` 를 폰에 돌려줌(폰 화면에 들은 말·대답). 서버 없이 연 화면(Vercel)은 목록 문장과 똑같이 말한 것만 알아들음. 중계 서버도 이 두 신호를 넘기게 바뀌어야 함(옛 중계는 `remote.press` 만 넘김).
+폰 리모컨(화면 `frontend/src/remote/`, 중계 `remote-controller/`. 맨 위에서 `pnpm relay`·`pnpm dev:fe` → `/remote.html`): 누른 채 말하면 폰 브라우저가 받아쓴 글자를 `{"type":"voice.text","data":{text, alts}}` 로 중계에 보냄 → TV 가 `POST /api/zones/{id}/voice` 에 지금 화면·방송·문장 목록·되물음과 같이 묻고 → 실행·대답 읽기 → `{"type":"voice.reply","data":{heard, status, say}}` 를 폰에 돌려줌(폰 화면에 들은 말·대답). 서버 없이 연 화면(Vercel)은 목록 문장과 똑같이 말한 것만 알아들음. 중계 서버도 이 두 신호를 넘기게 바뀌어야 함(옛 중계는 `remote.press` 만 넘김).
 
 혼자 시험: 서버를 켜고(`pnpm dev:be`) 같은 브라우저에서 두 탭을 연다.
 - `http://localhost:8000/api/zones/demo1/voice/tv` : 이 확인 화면
@@ -305,4 +305,4 @@ ANTHROPIC_API_KEY=sk-ant-...
 | 일반 질문 | "지금 몇 시야"·"넌 누구야" = 바로 대답, 건강·약·돈 = 의사·약사·가족 안내, 뉴스 = 뉴스 ZONE 되묻기, 상식 = AI 한두 문장(키 없으면 기존 안내), 날씨는 안 함. 주소에 `?clock=` 이 있으면 그 시각으로 답함 |
 | 그림 | `pics.js` = 팀이 생성 도구로 만든 AI 생성 그림 23장(실제 방송 장면·실제 그 요리 사진 아님). 백엔드가 화면을 내줄 때 한 장으로 합쳐 줌 |
 
-폰 리모컨을 같은 서버에서 열기: `/api/zones/{id}/voice/phone?room=방이름` (빌드본 `remote-controller/pages` 를 한 장으로 내주고, 이 서버의 중계에 붙게 함). TV 는 `/api/zones/{id}/voice/tv?room=방이름`.
+폰 리모컨을 같은 서버에서 열기: `/api/zones/{id}/voice/phone?room=방이름` (frontend 빌드본 `dist/remote.html`, 코드 `frontend/src/remote` 를 한 장으로 내주고, 이 서버의 중계에 붙게 함). TV 는 `/api/zones/{id}/voice/tv?room=방이름`.

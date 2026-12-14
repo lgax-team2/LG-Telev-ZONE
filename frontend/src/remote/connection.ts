@@ -3,8 +3,8 @@
 //        폰에서 고른 사진은 buddy.photo 로 TV 의 '우리 집 동물 앨범'에 보낸다. (실제 LG 버디 연동 자리, 시연은 이 중계로)
 // 서버 주소 고르는 순서:
 //   ① 주소창 ?server=  (예: ?server=192.168.0.10:8787 → ws://192.168.0.10:8787/ws, 또는 전체 주소 ?server=wss://…/relay)
-//   ② 빌드 환경변수 VITE_RELAY_URL  (Vercel: wss://d3gg6c84ek76tu.cloudfront.net/relay, AWS 중계 서버.
-//      pnpm remote:pages 빌드 = .env.pages 의 우리 백엔드 중계 wss://…/api/zones/relay → 버튼 + 말하기, ?room= 으로 방)
+//   ② 빌드 환경변수 VITE_RELAY_URL  (frontend 의 pnpm build = .env.production 의 우리 백엔드 중계 wss://…/api/zones/relay
+//      → 버튼 + 말하기, ?room= 으로 방. 백엔드 /voice/phone 은 ①로 그 서버 중계를 채워 줌)
 //   ③ 둘 다 없으면 ws://(페이지를 연 컴퓨터):8787/ws  (로컬 개발: pnpm dev 의 server/relay.mjs)
 //      https 로 열었으면(cloudflared 터널 등) wss://(같은 주소)/ws → vite 가 8787 로 넘김
 // 메시지 모양은 LG-Tune contracts/ws.py 의 RemotePress·UiReady 와 같게 맞춰 둠.
