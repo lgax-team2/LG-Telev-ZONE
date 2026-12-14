@@ -6,7 +6,10 @@ export function zapiFrom(loc = typeof location !== 'undefined' ? location : null
   if (!loc) return null
   const m = loc.pathname.match(/\/api\/zones\/([^/]+)\/voice\/tv/)
   if (m) return decodeURIComponent(m[1])
-  return new URLSearchParams(loc.search).get('senior') || null
+  const q = new URLSearchParams(loc.search).get('senior')
+  if (q) return q === 'off' ? null : q
+  // 12/14 사용자: 배포 주소(Vercel /tv/)는 기본으로 백엔드에 붙음 (vercel.json 이 /api 를 AWS 로 넘김). ?senior=off 면 예시만
+  return /\.vercel\.app$/.test(loc.hostname || '') ? 'demo1' : null
 }
 
 export async function jfetch(u, opt) {
