@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && pnpm run build:tv",
+    "build:tv": "pnpm --dir zone-tv install --frozen-lockfile && pnpm --dir zone-tv build && node -e \"require('fs').cpSync('zone-tv/dist','dist/tv',{recursive:true})\"",
     "lint": "oxlint",
     "preview": "vite preview",
     "mock": "node mock/ws-replay.mjs",
