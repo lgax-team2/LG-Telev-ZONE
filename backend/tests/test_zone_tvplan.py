@@ -314,3 +314,48 @@ def test_ebs_cartoons_are_kids_but_vj_special_forces_is_not(db):
     a = tvplan.tv_plan(s, "demo1", req)
     s.close()
     assert not any("어린이" in i.title for i in a.day)
+
+
+def test_lite_first_then_full_is_the_same_plan(client, monkeypatch):
+    """12/14 기다림 줄이기: lite = 취향 더하기·넓히기만 빠진 같은 편성, 뒤에서 마저 짠 답을 lite 없이 다시 부르면 받음."""
+    monkeypatch.setattr(tvplan, "_stand", {})  # 미리 짠 대신 편성 없음
+    body = {"genres": ["트로트·가요"], "clock": "10:00"}
+    lite = client.post("/api/zones/demo1/tv/plan", json={**body, "lite": True}).json()
+    full = client.post("/api/zones/demo1/tv/plan", json=body).json()
+    assert lite["lite"] is True and full["lite"] is False
+    assert all(z["deeper"] is None and z["wider"] is None for z in lite["zones"])
+    assert any(z["deeper"] or z["wider"] for z in full["zones"])
+    for k in ("day", "channels", "mixes", "themes"):
+        assert lite[k] == full[k]
+    assert [z["items"] for z in lite["zones"]] == [z["items"] for z in full["zones"]]
+
+
+def test_compose_memo_gives_same_answer(db):
+    """ZONE 편성 기억(fill.compose): 기억을 비우고 다시 계산해도 같은 답."""
+    from app.zone import fill
+
+    s = next(open_session(db))
+    req = tvplan.TvPlanRequest(genres=["요리·음식"], clock="12:00")
+    a = tvplan.tv_plan(s, "demo1", req).model_dump()
+    fill._memo.clear()
+    b = tvplan.tv_plan(s, "demo1", req).model_dump()
+    c = tvplan.tv_plan(s, "demo1", req.model_copy(update={"clock": "15:00"})).model_dump()
+    s.close()
+    assert a == b
+    assert [z["key"] for z in c["zones"]] == [z["key"] for z in a["zones"]]
+
+
+def test_stand_in_first_then_real_plan(client, tmp_path, monkeypatch):
+    """12/14 첫 진입 몇 초 안: 미리 짠 장르 하나짜리 편성이 있으면 고른 조합은 그걸 대신 바로 주고, full 은 고른 대로."""
+    monkeypatch.setenv("ZONE_WARM_FILE", str(tmp_path / "warm.pkl"))
+    monkeypatch.setattr(tvplan, "_stand", {})
+    tvplan.warm(lambda: (yield from client.app.dependency_overrides[get_session]()), ["요리·음식"])
+    assert (tmp_path / "warm.pkl").exists() and "요리·음식" in tvplan._stand
+    body = {"genres": ["요리·음식", "동물·반려"], "clock": "10:00"}
+    fast = client.post("/api/zones/demo1/tv/plan", json={**body, "lite": True}).json()
+    real = client.post("/api/zones/demo1/tv/plan", json=body).json()
+    assert fast["stand_in"] is True and fast["lite"] is True
+    assert real["stand_in"] is False and real["lite"] is False
+    assert real["seed"] != fast["seed"]
+    tvplan._stand.clear()
+    assert tvplan._warm_load(next(client.app.dependency_overrides[get_session]()), "아님") is False

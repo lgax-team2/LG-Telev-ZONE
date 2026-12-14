@@ -44,10 +44,6 @@ function captions() {   // 기본 자막 끔 (12/10 사용자: 유튜브 자막�
   if (!yt.ready) return
   try { if (yt.cc) { yt.player.loadModule('captions'); yt.player.setOption('captions', 'track', { languageCode: 'ko' }) } else { yt.player.unloadModule('captions'); yt.player.unloadModule('cc') } } catch { /* 자막 모듈 없음 */ }
 }
-// 지금 영상 위치·길이 [초, 초] (화면 보고 답하기가 유튜브 장면을 고를 때). 모르면 [null, null]
-export function ytPos() {
-  try { return [yt.player.getCurrentTime(), yt.player.getDuration() || null] } catch { return [null, null] }
-}
 // 말하는 동안 방송 소리 줄이기 (v = 0~100). 끝나면 ytVolume(false) 로 되돌림
 export function ytDuck(v) {
   if (!yt.ready) return
@@ -74,3 +70,4 @@ export function sync(v, mount = el) {
   } else try { if (yt.player.getPlayerState() === 2) yt.player.playVideo() } catch { /* 없음 */ }
 }
 export const ytDead = () => !!yt.dead
+export function ytPos() { try { return { t: yt.player.getCurrentTime(), dur: yt.player.getDuration() } } catch { return { t: null, dur: null } } }

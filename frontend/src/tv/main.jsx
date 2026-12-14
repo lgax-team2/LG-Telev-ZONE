@@ -15,13 +15,12 @@ const tv = createTv()
 installRemote(tv)
 installRelay(tv, window.TVRemote)
 tv.setVolHook(ytVolume)
-tv.setYtHook(() => ytStore.get())
+tv.setYtHook(() => ({ ...ytStore.get(), pos: ytPos, shot: eyeShot }))
+installEye({ on: tv.zapiOn, videoOnly: () => { const s = tv.state(); return s.screen === 's03' && !tv.view().panel && ytStore.get().playing }, log: t => console.info('[eye]', t) })
 onPic(() => tv.refresh())
 if (tv.zapiOn) setInterval(() => tv.tick(), 20e3)   // 지금 칸이 끝났거나 30분 지났으면 편성을 다시 받음
 tv.setCaptionHook(setCaption)
 tv.setSpeakHook(makeSpeech({ zapi: tv.zapi, duck: () => ytDuck(Math.round(tv.view().vol * 0.3)), restore: () => ytVolume(false) }))
-tv.setLookHook({ shot: eyeShot, pos: ytPos })
-installEye({ canSnap: () => tv.canLook(), server: tv.zapiOn, log: t => tv.log(t) })
 ytHooks({ say: t => tv.toast(t), vol: () => tv.view().vol, onEnd: () => tv.endShow() })
 
 createRoot(document.getElementById('root')).render(

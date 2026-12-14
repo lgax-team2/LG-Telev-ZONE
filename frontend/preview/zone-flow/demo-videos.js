@@ -424,6 +424,126 @@ window.DEMO_VIDEOS = {
   },
   {
    "zone": "memory",
+   "id": "4XTjppiK1Js",
+   "title": "[놀면 뭐하니?] 80년대 히트곡 다 모은 MBC 서울가요제 1부 MBC250927 방송",
+   "channel": "픽잇 :Pick it",
+   "program": "놀면 뭐하니",
+   "start": 0,
+   "duration_sec": 1772,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "mKFxz8Nf3wI",
+   "title": "[레전드 다시보기] 80년대로 타임워프 놀뭐 서울가요제 1부 본선 무대 모음",
+   "channel": "엠픽쓰리 MPICK3",
+   "program": "놀면 뭐하니",
+   "start": 0,
+   "duration_sec": 1899,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "lNWXO4uhWgA",
+   "title": "[레전드 다시보기] 놀뭐 서울가요제 2부 본선 무대 모음",
+   "channel": "엠픽쓰리 MPICK3",
+   "program": "놀면 뭐하니",
+   "start": 0,
+   "duration_sec": 1827,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "lqAx6wPGalU",
+   "title": "[무한도전] 토요일 토요일은 가수다 무대 모음 1",
+   "channel": "올끌 (All of MBClassic)",
+   "program": "무한도전",
+   "start": 0,
+   "duration_sec": 1473,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "VIESflgTasI",
+   "title": "[무한도전] 토요일 토요일은 가수다 무대 모음 2",
+   "channel": "올끌 (All of MBClassic)",
+   "program": "무한도전",
+   "start": 0,
+   "duration_sec": 1255,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "o5kiHaK7sPw",
+   "title": "[무한도전] 토요일 토요일은 가수다 무대 모음 3",
+   "channel": "올끌 (All of MBClassic)",
+   "program": "무한도전",
+   "start": 0,
+   "duration_sec": 1385,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "ZoamweVh-nc",
+   "title": "[무한도전] 17년 만에 돌아온 H.O.T '토토가' 1편",
+   "channel": "올끌 (All of MBClassic)",
+   "program": "무한도전",
+   "start": 0,
+   "duration_sec": 1112,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "4zPpLcMNZT4",
+   "title": "[가요톱10] 1990년대 힛트쏭 모음 (KBS)",
+   "channel": "Again 가요톱10 : KBS KPOP Classic",
+   "program": "가요톱10",
+   "start": 0,
+   "duration_sec": 8545,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "5FVXuomvDVs",
+   "title": "[가요톱10] 90년대 골든컵 수상곡 모음 (KBS)",
+   "channel": "Again 가요톱10 : KBS KPOP Classic",
+   "program": "가요톱10",
+   "start": 0,
+   "duration_sec": 9435,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "voeEUs0w3MI",
+   "title": "[응답하라 1994] 삼천포와 윤진이의 로맨스 시작",
+   "channel": "tvN D ENT",
+   "program": "응답하라",
+   "start": 0,
+   "duration_sec": 742,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "eb1GVTXI8MY",
+   "title": "[응답하라 1994] 나정이에게 다가오는 칠봉이",
+   "channel": "tvN D ENT",
+   "program": "응답하라",
+   "start": 0,
+   "duration_sec": 710,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
+   "id": "5m9x_e35lNY",
+   "title": "[슈가맨] 자탄풍 '너에게 난 나에게 넌' (JTBC)",
+   "channel": "JTBC Entertainment",
+   "program": "슈가맨",
+   "start": 0,
+   "duration_sec": 289,
+   "checked": "2026-12-14"
+  },
+  {
+   "zone": "memory",
    "id": "_FkNgcazAWQ",
    "title": "[가요무대] 진성 등 (KBS 2009.12.28)",
    "channel": "KBS 같이삽시다",
