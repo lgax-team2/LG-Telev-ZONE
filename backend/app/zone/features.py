@@ -16,8 +16,10 @@ AI 가 방송 속 음식·장소를 지어내지 않게: 회차 정보는 출처
 import math
 import re
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, time, timedelta
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,7 +29,20 @@ from ..engine.genres import genre_of
 from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program, Senior, WatchLog
 from . import eats, episode, pointbook, taste
-from .adapters import SAMPLES, FakeConcerts, Guide, guide_named, make_ai, make_concerts, make_geocoder
+from .adapters import (
+    SAMPLES,
+    SENIOR_SINGERS,
+    Concert,
+    Concerts,
+    DemoConcerts,
+    FakeConcerts,
+    Guide,
+    guide_named,
+    make_ai,
+    make_concerts,
+    make_geocoder,
+    snapshot_concerts,
+)
 from .contracts import (
     AnimalGroup,
     AnimalsResponse,
@@ -712,6 +727,63 @@ def _people(programs: list[Program], n: int = 3) -> list[str]:
     return [a for a, _ in sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))[:n]]
 
 
+# 시연 편성표의 날짜와 실제 공연일은 별개다.
+def concert_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Seoul")).date()
+
+
+_concert_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="kopis")
+
+
+def _concerts_by_artist(
+    src: Concerts, names: list[str], day: date, days: int
+) -> tuple[dict[str, list[Concert]], bool]:
+    """조회 순서와 관계없이 방송 출연 순위를 지키고, 일부 실패해도 확인한 일정은 남긴다."""
+    tasks = {name: _concert_pool.submit(src.search, name, day, days) for name in names}
+    if not tasks:
+        return {}, False
+    done, pending = wait(tasks.values(), timeout=4)
+    for task in pending:
+        task.cancel()
+    found = {}
+    failed = bool(pending)
+    for name, task in tasks.items():
+        if task in done:
+            try:
+                if shows := task.result():
+                    found[name] = shows
+            except SourceError:
+                failed = True
+    return found, failed
+
+
+def demo_artists(day: date, days: int = 31) -> list[str]:
+    """좋아하는 가수를 안 골랐을 때 보여 줄 가수: 설정값 → 받아 둔 실제 일정이 있는 분 → 후보 목록."""
+    first = [env.demo_artist] if env.demo_artist else []
+    out = first + [a for a in snapshot_concerts().artists(day, days) or SENIOR_SINGERS[:3] if a not in first]
+    return out
+
+
+def find_concerts(names: list[str], day: date, days: int) -> tuple[dict[str, list[Concert]], str, bool]:
+    """실제 KOPIS → 받아 둔 KOPIS 일정 → 시연 샘플. 시연에서 '없어요'로 끝나지 않게 (12/14 사용자).
+
+    돌려주는 출처: kopis | snapshot | sample. sample 은 응답 sample=true 로 남겨 실제 일정으로 오해되지 않게.
+    """
+    failed = False
+    live = make_concerts()
+    if not isinstance(live, FakeConcerts):
+        found, failed = _concerts_by_artist(live, names, day, days)
+        if found:
+            return found, "kopis", failed
+    snap = snapshot_concerts()
+    found = {n: got for n in names if (got := snap.search(n, day, days))}
+    if found:
+        return found, "snapshot", failed
+    demo = DemoConcerts()
+    found = {n: got for n in names[:1] if (got := demo.search(n, day, days))}
+    return found, "sample", failed
+
+
 def favorites(session: Session, sid: str, day: date, at: datetime | None = None) -> FavoritesResponse:
     """자주 본 추억 방송(최근 14일 무게) + 좋아하는 가수·배우가 나오는 방송 → 앞으로 7일 방송 시각.
 
@@ -726,7 +798,15 @@ def favorites(session: Session, sid: str, day: date, at: datetime | None = None)
         for p in _programs(session, _day0(day), _day0(day) + timedelta(days=7))
         if in_theme(memory, p) and (at is None or p.end > at)
     ]
-    people = [a for a in _people(ahead, 6) if a not in prefs.artists][:3]
+    candidates = [a for a in _people(ahead, 12) if a not in prefs.artists]
+    people = candidates[:3]
+    if not prefs.artists:
+        # 고를 보기 = 공연 일정을 보여 줄 수 있는 분 (실제 KOPIS 로 확인된 방송 출연자 → 받아 둔 일정의 가수)
+        matched: list[str] = []
+        src = make_concerts()
+        if candidates and not isinstance(src, FakeConcerts):
+            matched = list(_concerts_by_artist(src, candidates, concert_today(), 31)[0])
+        people = list(dict.fromkeys(matched + demo_artists(concert_today())))[:3]
     items: dict[str, FavoriteItem] = {}
     for p in ahead:  # 좋아하는 분이 나오는 방송이 먼저 (직접 고른 것)
         who = next((a for a in prefs.artists if a in (p.title or "") or a in " ".join(p.cast or [])), "")
@@ -768,22 +848,26 @@ def favorites(session: Session, sid: str, day: date, at: datetime | None = None)
     return FavoritesResponse(items=out, people=people, say=say)
 
 
+WEEKDAY = "월화수목금토일"
+
+
+def _show_when(c: ConcertItem, day: date) -> str:
+    first = date.fromisoformat(c.start.replace(".", "-"))
+    if first <= day:
+        return "지금 공연 중"
+    return f"{first.month}월 {first.day}일 {WEEKDAY[first.weekday()]}요일에"
+
+
 def concerts(session: Session, sid: str, day: date, days: int = 31) -> ConcertsResponse:
+    """좋아하는 가수 공연 일정. 안 골랐으면 시연 기본 가수 한 분으로 먼저 보여 줌 (12/14 사용자: '이때 있어요'가 보여야)."""
     prefs = get_prefs(session, sid)
-    if not prefs.artists:
-        return ConcertsResponse(
-            artists=[],
-            concerts=[],
-            share_text="",
-            say="좋아하는 가수를 알려 주시면 공연 일정을 찾아 드릴게요.",
-        )
-    src = make_concerts()
+    picked = bool(prefs.artists)
+    names = prefs.artists[:5] if picked else demo_artists(day, days)[:3]
+    by_artist, source, failed = find_concerts(names, day, days)
+    if not picked:  # 기본 가수는 한 분만
+        by_artist = dict(list(by_artist.items())[:1])
     found: dict[str, ConcertItem] = {}
-    for a in prefs.artists[:5]:
-        try:
-            got = src.search(a, day, days)
-        except SourceError:  # KOPIS 장애 — 그 가수만 건너뜀
-            got = []
+    for got in by_artist.values():
         for c in got:
             found.setdefault(c.id, ConcertItem(**c.__dict__))
     out = sorted(found.values(), key=lambda c: c.start)
@@ -793,21 +877,27 @@ def concerts(session: Session, sid: str, day: date, days: int = 31) -> ConcertsR
         if c.times:
             lines.append(f"· {c.times}")
         lines += [f"· 예매처: {s.name} {s.url}".rstrip() for s in c.sellers]  # 예매 대신 해 주기는 추후 연동
-    sample = isinstance(src, FakeConcerts)
-    names = ", ".join(prefs.artists[:2])
+    who = ", ".join(list(by_artist)[:2] or names[:2])
     if out:
-        say = f"{names} 공연 {len(out)}건을 찾았어요. 내 폰으로 보내 드릴까요?"
-    elif sample:  # 실제 공연 자료(KOPIS)를 안 물어봤으니 '없다'고 말하지 않음
-        say = f"{names} 공연 소식은 준비 중이에요."
+        say = f"{who} 공연이 {_show_when(out[0], day)} 있어요."
+        say += " 내 폰으로 보내 드릴까요?" if picked else " 좋아하는 가수를 고르시면 그분 공연을 찾아 드려요."
+    elif failed:
+        say = "지금은 공연 일정을 확인하기 어려워요. 잠시 후 다시 시도해 주세요."
     else:
-        say = f"앞으로 {days}일 안에 {names} 공연 소식이 없어요."
+        say = "좋아하는 가수를 알려 주시면 공연 일정을 찾아 드릴게요."
+    credit = {
+        "kopis": KOPIS_CREDIT,
+        "snapshot": f"{KOPIS_CREDIT} · {snapshot_concerts().fetched} 받아 둔 일정",
+    }
     return ConcertsResponse(
-        artists=prefs.artists,
+        artists=list(by_artist) if not picked else prefs.artists,
+        picked=picked,
         concerts=out,
-        sample=sample,
+        sample=source == "sample",
+        source=source,
         share_text="\n".join(lines),
         say=say,
-        credit="" if sample else KOPIS_CREDIT,
+        credit=credit.get(source, ""),
     )
 
 
