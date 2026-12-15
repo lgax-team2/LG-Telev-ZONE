@@ -282,3 +282,11 @@ def test_hobby_guide_follows_video_card(client, monkeypatch):
     assert r["topic"] == "국악 장단" and r["steps"] and r["about"] == card["summary"]
     r = client.post(url("hobby"), json={"topic": card["title"]}).json()  # 카드 없음 = 예전처럼
     assert r["steps"] == [] and r["about"] == ""
+
+
+def test_harsh_titles_never_scheduled():
+    from app.zone.video_filter import harsh
+
+    assert harsh("뻑가요") and harsh("100분 토론") and harsh("불륜 치정극")
+    for ok in ("가요무대", "미스터트롯", "KBS 뉴스9", "한국기행", "흙에 물을 흠뻑 주는 법", "전국노래자랑"):
+        assert not harsh(ok)

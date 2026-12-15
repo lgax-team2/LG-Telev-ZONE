@@ -31,7 +31,7 @@ from ..data.sources import SourceError
 from ..engine.genres import genre_of
 from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program, Senior, WatchLog
-from . import eats, episode, pointbook, taste
+from . import eats, episode, placename, pointbook, taste
 from .adapters import (
     GUIDES,
     SAMPLES,
@@ -334,6 +334,20 @@ def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
 
 
 META_SRC = "영상 설명에 나온 곳"
+SCENE_KINDS = ("who", "song")
+# 모음집·여러 회 묶음 (한 영상에 여러 사람·노래가 차례로 나옴)
+COMPILATION = re.compile(
+    r"모음|메들리|몰아\s?보기|명곡|베스트|BEST|하이라이트|레전드|[0-9]+곡|픽|PICK|스페셜|special",
+    re.IGNORECASE,
+)
+# '제나픽'·'OO 추천' = 고른 사람이지 부른 사람이 아님
+PICKER = r"\s?(?:픽|PICK|pick|가\s?고른|추천|의\s?선택)"
+
+
+def _cast(names: list[str], title: str) -> list[str]:
+    """카드의 인물·노래 중 고른 사람(제나픽 등)은 빼고. 제목에 '부른 사람'처럼 나오는지는 몰라도 후보로는 씀."""
+    t = title or ""
+    return [n for n in names if n and not re.search(re.escape(n) + PICKER, t)]
 
 
 def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> FeatureAnswer | None:
@@ -349,7 +363,30 @@ def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> Fe
         return None
     k = out.kind
     ep, names, say = None, [], ""
-    if k == "place" and meta.get("places"):
+    if k in SCENE_KINDS:  # 12/15: 인물·노래는 장면마다 바뀜 → 화면(자막 포함)이 답했으면 그게 먼저
+        if out.status in ("found", "seen") and out.names:
+            return None
+        cast = _cast(meta.get("people" if k == "who" else "songs") or [], video_title)
+        many = bool(COMPILATION.search(video_title or ""))
+        if many:  # 모음집은 설명의 이름이 '지금 부른 사람'인지 모름 → 제목에 나온 이름만 후보로
+            cast = [n for n in cast if re.sub(r"\s", "", n) in re.sub(r"\s", "", video_title or "")]
+        if not cast:
+            return None
+        names = cast[:3]
+        joined = ", ".join(names) if k == "who" else ", ".join(f"‘{n}’" for n in names)
+        if many or len(names) > 1:  # 모음집·여러 명 = 정답 말고 후보로만
+            say = (
+                f"이 영상에는 {joined} 님이 나와요. 지금 화면 속 분은 자막으로 한번 확인해 보세요."
+                if k == "who"
+                else f"이 영상에는 {joined} 같은 노래가 나와요. 지금 곡은 화면 자막으로 한번 확인해 보세요."
+            )
+        else:
+            say = (
+                f"영상 정보를 보면 {joined} 님이 나와요."
+                if k == "who"
+                else f"영상 정보를 보면 {joined} 노래예요."
+            )
+    elif k == "place" and meta.get("places"):
         names = meta["places"][:2]
         hit = pointbook.Point(
             places=[pointbook._place(pointbook.place_named(n) or {"name": n}, META_SRC) for n in names]
@@ -371,12 +408,6 @@ def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> Fe
     elif k == "animal" and meta.get("animals"):
         names = meta["animals"][:2]
         say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}."
-    elif k == "who" and meta.get("people"):
-        names = meta["people"][:3]
-        say = f"영상 정보를 보면 {', '.join(names)} 님이 나와요."
-    elif k == "song" and meta.get("songs"):
-        names = meta["songs"][:2]
-        say = f"영상 정보를 보면 ‘{names[0]}’{'' if len(names) == 1 else f', ‘{names[1]}’'} 노래예요."
     elif k in ("story", "other") and meta.get("summary"):
         say = meta["summary"]
     else:
@@ -611,7 +642,8 @@ def places(session: Session, sid: str) -> PlacesResponse:
         .where(ZonePlace.senior_id == sid, ZonePlace.active.is_(True))
         .order_by(ZonePlace.saved_at)
     ).all()
-    out = [_saved(r) for r in rows]
+    # 12/15 사용자: 예전 오답('전설'·'방어')이 저장돼 남아 홈 띠에 뜸 → 곳 이름 규칙을 못 넘는 저장은 목록·띠에서 뺌 (지우진 않음)
+    out = [_saved(r) for r in rows if placename.not_word(r.name)]
     lines = ["[가고 싶은 곳]"] + [
         f"· {p.name}"
         + (f" ({p.region})" if p.region else "")

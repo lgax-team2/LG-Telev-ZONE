@@ -166,3 +166,30 @@ def test_look_without_card_falls_back_to_title_word(client, meta):
         },
     ).json()
     assert r["seen_from"] is None and r["names"] == ["이탈리아"]
+
+
+def test_compilation_card_names_are_not_the_singer_now():
+    """12/15: '제나픽 트로트 모음집' → 카드 인물(제나=고른 사람, 리센느=설명에만) 을 '지금 부르는 가수'로 답하지 않음."""
+    from app.zone import features
+    from app.zone.contracts import FeatureAnswer
+
+    title = "[스페셜] 아~니~ 내는 원래 트로트를 사랑해! 제나픽 트로트 모음집 #한일톱텐쇼"
+    book = {"v1": card(title=title, people=["제나", "리센느"], songs=["잘 있거라 나는 간다"])}
+    old = vidmeta._book
+    vidmeta._book = lambda: book
+    try:
+        out = FeatureAnswer(
+            program_id="p",
+            title=title,
+            air_date="2026-12-15",
+            question="지금 부르는 가수 누구야",
+            kind="who",
+            status="none",
+            say="",
+        )
+        assert features._meta_word(out, "v1", title) is None  # 화면·제목 길로
+        seen = out.model_copy(update={"status": "seen", "names": ["김준수"]})
+        assert features._meta_word(seen, "v1", title) is None  # 화면 답 그대로
+    finally:
+        vidmeta._book = old
+    assert features._cast(["제나", "김준수"], title) == ["김준수"]

@@ -162,7 +162,7 @@ describe('03 자동 재생', () => {
 
 describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
   const later = (tv, ...bs) => bs.map(b => { vi.advanceTimersByTime(400); return press(tv, b)[0] })
-  const toZone = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'down', 'ok'); return tv }
+  const toZone = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok'); return tv }
 
   it('홈 첫 ZONE 칸 → 06 음식 ZONE, 방송 시작 → ZONE 방송', () => {
     const tv = toZone()
@@ -202,14 +202,14 @@ describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
   })
 
   it('09 추천 ZONE 추가 → 06 새 ZONE, 홈 맨 앞 칸', () => {
-    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok')   // 전체보기 = 나의 ZONE 드로어
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'up', 'ok')   // 전체보기 = 나의 ZONE 드로어
     expect(tv.view().panel.kind).toBe('drawer')
     later(tv, 'down', 'down', 'down', 'down'); expect(tv.state().focus).toBe('zf:sug')   // 맨 아래 '이런 ZONE도 좋아하실 것 같아요'
     later(tv, 'ok')
     expect(tv.state()).toMatchObject({ screen: 's09', focus: 'add' })
     later(tv, 'ok')
     expect(tv.state()).toMatchObject({ screen: 's06', toast: '‘주말에 옛 동네로 떠나는 날’을 나의 ZONE에 추가했어요.' })
-    later(tv, 'back', 'down', 'down')
+    later(tv, 'back', 'down')
     expect(tv.state().focus).toBe('znew')
     vi.useRealTimers()
   })
@@ -301,7 +301,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
   it('여행 ZONE 기능 = 07.1 저장한 정보 → 여행 계획 카드 = 12 이용권, 곳 = 마지막 저장한 곳 (12/14)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
-    press(tv, 'home', 'down', 'down', 'right', 'ok')   // 여행 ZONE
+    press(tv, 'home', 'down', 'right', 'ok')   // 여행 ZONE
     tv.click('more'); expect(tv.state().screen).toBe('sv')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
     press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // ZONE 이름 토글 (12/15 팀원)
@@ -328,7 +328,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    expect(svBand(tv.view(), () => null)).toBe('저장한 ‘전남 고흥’으로 여행 계획 짜 볼까요?')
+    expect(svBand(tv.view(), () => null)).toBe('오늘 저장한 ‘포지타노’로 여행 계획 짜 볼까요?')   // 12/15 사용자: 기본 = 예시 포지타노
     press(tv, 'up'); expect(tv.state().focus).toBe('nmic')
     press(tv, 'left'); expect(tv.state().focus).toBe('resume')
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
@@ -351,7 +351,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
 
 describe('나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 (옛 flows.js 판)', () => {
   it('드로어: 편집·삭제 칩, 삭제는 두 번 눌러야, 뒤로 = 닫기', () => {
-    const tv = createTv({ zapi: null }); press(tv, 'home', 'down', 'ok')
+    const tv = createTv({ zapi: null }); press(tv, 'home', 'down', 'up', 'ok')   // 12/15: 아래 = ZONE 첫 칸 바로, 전체보기는 그 위
     const first = tv.state().focus
     expect(first).toMatch(/^zf:z/)
     press(tv, 'right'); expect(tv.state().focus).toMatch(/^zf:(z|new)/); expect(tv.state().focus).not.toBe(first)   // 오른쪽 = 옆 카드 (편집·삭제 안 거침)
@@ -510,5 +510,45 @@ describe('TV 말소리 (말로 물었을 때만 읽음) · Clef 무시', () => {
     const { tv, said } = make({})
     press(tv, 'ok')
     expect(said.filter(x => x !== 'drop')).toEqual([])
+  })
+})
+
+describe('못 찾은 질문은 찾아볼게요 → 웹 검색 답 (12/15)', () => {
+  const run = async web => {
+    vi.useFakeTimers()
+    const bodies = []
+    const fetchJson = async (u, opt) => {
+      if (u.endsWith('/features/who')) return { senior_id: 's1' }
+      if (u.includes('/tv/')) throw new Error('offline')
+      if (u.endsWith('/voice')) return { heard: '고흥 특산물 뭐야', status: 'answer', actions: [], say: '제가 한번 찾아볼게요. 잠시만요.', via: 'web', web: true }
+      if (u.endsWith('/voice/web')) { bodies.push(opt.body); return web() }
+      if (u.includes('/features/')) return { status: 'none', places: [], dishes: [], say: '' }
+      throw new Error(u)
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    const said = []; tv.onReply(d => said.push(d.say))
+    await tv.voice('고흥 특산물 뭐야')
+    return { tv, said, bodies }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  it('답이 오면 바꿔 읽음', async () => {
+    const { said, bodies } = await run(async () => ({ status: 'found', say: '고흥은 유자로 유명해요.', ms: 4000 }))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(said).toEqual(['제가 한번 찾아볼게요. 잠시만요.', '고흥은 유자로 유명해요.'])
+    expect(bodies[0]).toMatchObject({ text: '고흥 특산물 뭐야', recent: [] })
+  })
+  it('9초 넘으면 확인이 어렵다고 끝냄', async () => {
+    const { said } = await run(() => new Promise(() => {}))
+    await vi.advanceTimersByTimeAsync(9100)
+    expect(said.at(-1)).toBe('지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.')
+  })
+})
+
+describe('01 장르 카드 사진 (12/15)', () => {
+  it('카드마다 다른 사진', async () => {
+    const { GEN } = await import('../data/setup.js'), { pic } = await import('../data/pics.js')
+    const files = GEN.map(([, k]) => pic(k))
+    expect(new Set(files).size).toBe(GEN.length)
   })
 })

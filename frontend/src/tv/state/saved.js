@@ -66,7 +66,8 @@ export function svView(st, focus, mpPlace, mpHead) {
 
 // 홈 띠 한 줄: 최근 저장한 것 하나 + 그걸로 할 수 있는 일 (매번 바뀜)
 export function svBand(st, mpPlace, mpHead) {
-  const it = svAll(st, mpPlace, mpHead)[0], nm = it.name, when = it.when ? `${it.when} 저장한` : '저장한'
+  // 12/15 사용자: 기본 = 예시 포지타노 (방금 본 게 있으면 그것)
+  const it = nowItem(st, mpPlace, mpHead) || SV_DEF[0], nm = it.name, when = it.when ? `${it.when} 저장한` : '저장한'
   if (it.tag === '요리') return `${when} ‘${nm}’, 식구 수에 맞게 레시피 정리해 볼까요?`
   return `${when} ‘${nm}’${euroRo(nm)} 여행 계획 짜 볼까요?`
 }

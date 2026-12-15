@@ -589,3 +589,12 @@ def test_channel_without_program_on_demo_day_is_not_real(tmp_path):
     real = voice_api._real_channels(s)
     assert 999 not in real and real
     voice_api._AIRED[0] = -1e9
+
+
+def test_web_endpoint_off_in_test(client):
+    r = client.post(
+        "/api/zones/demo1/voice/web", json={"text": "고흥 특산물 뭐야", "program": "한국기행"}
+    ).json()
+    assert r["status"] == "off"
+    r = client.post("/api/zones/demo1/voice", json={"text": "나로도 우주센터 언제 생겼어"}).json()
+    assert r["web"] is False  # 꺼져 있으면 예전처럼 안내

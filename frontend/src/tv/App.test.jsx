@@ -83,7 +83,7 @@ describe('TV 화면 (React)', () => {
   it('ZONE 기능(fx): 서버 없이 열면 안내 글 + 뒤로 = ZONE', async () => {
     setup()
     act(() => { window.TVRemote.press('home') })
-    for (const b of ['down', 'down', 'right', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 추억 ZONE(06) → 기능(fx)
+    for (const b of ['down', 'right', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 추억 ZONE(06) → 기능(fx)
     expect(window.TVRemote.state().screen).toBe('fx')
     expect(window.TVRemote.state().ported).toBe(true)
     expect(await screen.findByText(/서버 없이 연 화면이라 기능 결과를 못 불러와요/)).toBeTruthy()

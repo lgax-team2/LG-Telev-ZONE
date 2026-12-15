@@ -7,7 +7,7 @@ import { curVideo as pickVideo, DV, dvNext, setVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
 import { ALBUM, makeFx } from './fx.js'
 import { dropMade, makePanel } from './panel.js'
-import { ENG, engBand, engCtx, engSync, makeEngine, mpItem, resetEng, engSrc, engSrcName } from './eng.js'
+import { ENG, engAt, engBand, engCtx, engSync, makeEngine, mpItem, resetEng, engSrc, engSrcName } from './eng.js'
 
 export const ONB_COLS = 4
 export const ONB_ROWS = 2
@@ -620,7 +620,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const v = VOICE.find(([t]) => squash(t) === squash(text))
       r = { heard: text, status: v ? 'do' : 'guide', actions: [], say: v ? '' : '이 화면은 서버 없이 열려서 목록에 있는 문장만 알아들어요.', match: v ? v[0] : null }
     } else {
-      const ask = t => fetchJson(`/api/zones/${enc(zapi)}/voice`, { method: 'POST', body: { text: t, pending: voicePending, screen: st.s, program: st.prog || null, zone_ref: st.fromZone ? 'theme:' + curTheme(st) : null, candidates: VOICE.map(([x]) => x), recent: TALK.slice(-3) } })
+      const ask = t => fetchJson(`/api/zones/${enc(zapi)}/voice`, { method: 'POST', body: { text: t, pending: voicePending, screen: st.s, program: st.prog || null, zone_ref: st.fromZone ? 'theme:' + curTheme(st) : null, candidates: VOICE.map(([x]) => x), recent: TALK.slice(-3), at: engAt() || null } })
       try {
         r = await ask(text)
         if (['guide', 'retry'].includes(r.status)) for (const alt of alts.filter(a => a && a !== text).slice(0, 2)) { const again = await ask(alt); if (['do', 'confirm'].includes(again.status)) { r = again; break } }   // 받아쓰기 다른 후보
@@ -649,7 +649,27 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ${r.status} ${r.actions.map(a => a.intent).join('+')}`
     emit()
     reply({ heard: r.heard || text, status: r.status, say: st.toast || speak })
+    if (r.web) webAsk(r.heard || text)
     return r
+  }
+  // 12/15 총괄 오케스트레이터 마지막 길: 아는 데서 못 찾은 질문 → '찾아볼게요' 뒤 웹 검색 답으로 바꿈 (시연 때만 서버가 켬)
+  const WEB_WAIT_MS = 9000
+  let webTok = 0
+  async function webAsk(q) {
+    const tok = ++webTok, recent = TALK.slice(0, -1).slice(-3)
+    let r = null
+    try {
+      r = await Promise.race([
+        fetchJson(`/api/zones/${enc(zapi)}/voice/web`, { method: 'POST', body: { text: q, program: st.prog || '', recent } }),
+        new Promise(res => setTimer(() => res(null), WEB_WAIT_MS)),
+      ])
+    } catch { r = null }
+    if (tok !== webTok) return   // 그사이 새 질문
+    const ans = r && r.status === 'found' ? r.say : '지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.'
+    const l = TALK[TALK.length - 1]; if (l && l.q === String(q).slice(0, 120)) l.a = ans.slice(0, 200)   // 이어 묻기에 진짜 답이 남게
+    api = `웹 검색 → POST /api/zones/{id}/voice/web → ${r ? r.status + ' · ' + r.ms + 'ms' + (r.cached ? ' · 기억' : '') : '시간 초과'}`
+    asVoice(null, ans); emit()
+    reply({ heard: q, status: 'answer', say: ans })
   }
   // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
   function albumAdd(d) {
@@ -848,6 +868,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (k === 'Enter') { if (st.s === 's03' && !st.info) st.info = true; else act(foc()) }
     else if (st.s === 's03' && !st.info) st.info = true
     else if (st.s === 'sv') svKey(k)
+    else if (st.s === 's04' && k === 'ArrowDown' && ['watch', 'sched'].includes(foc()) && grid().flat().some(x => /^z/.test(x))) st.f = grid().flat().findIndex(x => /^z/.test(x))   // 12/15 사용자: 아래 = 나의 ZONE 첫 칸 바로 (작은 '전체보기'는 ZONE 칸에서 위로)
     else if (st.s === 's04' && k === 'ArrowUp' && ['watch', 'sched'].includes(foc())) st.f = grid().flat().indexOf('nmic')   // 위 = 검색(마이크) 먼저, ← 하면 이어보기
     else if (st.s === 's04' && k === 'ArrowDown' && ['resume', 'nmic'].includes(foc())) st.f = grid().flat().indexOf('watch')   // 맨 위 줄에서 아래 = 지금 시청하기
     else st.f = moveFocus(grid(), st.f, k)

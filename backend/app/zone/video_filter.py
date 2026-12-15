@@ -310,3 +310,17 @@ def unfit(
     if theme in B_EXCLUDE_ZONES and lacks_topic_words(theme, title, program, trusted):
         return "ZONE 낱말 없음"
     return ""
+
+
+# 12/15 사용자: 편성표(실시간 방송) 쪽도 '뻑가요' 같은 거친 말·자극·정치 토크는 절대 안 나오게.
+# 영상 목록 BAD 는 유튜브 제목용이라 넓음(뉴스까지 걸림) → 방송 제목엔 이 좁은 규칙만. 하루표·ZONE·추천·채널 띠 모두 reader/tvplan 에서 걸러짐
+HARSH = re.compile(
+    r"(?<!흠)뻑|씨발|시발|ㅅㅂ|개새|존나|졸라|지랄|병맛|빡치|빡침|꼴통|썅|미친놈|미친년|또라이|쌍욕|욕설|막말"
+    r"|19금|성인 ?(?:극장|채널|영화)|에로|야한|섹시|베드신|불륜|치정|외도|조폭|깡패|살인|살해|엽기|충격 ?실화|잔혹"
+    r"|썰전|강적들|외부자들|판도라|정치|토론|논객|시사 ?토크|탄핵|선거|국회"
+)
+
+
+def harsh(title: str | None) -> bool:
+    """편성 후보에서 뺄 방송 제목 (거친 말 · 성인·자극 · 정치 토크)."""
+    return bool(HARSH.search(title or ""))

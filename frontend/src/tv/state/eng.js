@@ -349,6 +349,8 @@ export function makeEngine(c) {
     const n = Number(num), chs = channels(); if (!chs.length || c.setup() || st().s === 'ad') return null
     const hit = chs.find(x => x.number === n); if (hit) { tuneTo(hit, '음성 번호'); return true }
     if (lgOwn) return null
+    const idle = ENG.plan.channels.find(x => x.number === n)   // 채널은 있는데 이 시각 뒤로 방송이 없음 (서버 idle_channel 과 같은 말)
+    if (idle) { c.say(`${n}번 ${idle.name} 채널은 지금 이후로 오늘 방송이 없어요. 다른 번호를 말씀해 주세요.`); c.api(`번호로 틀기 ${n} → 채널은 있으나 ${engHm(engAt())} 뒤 방송 없음`); return true }
     const near = chs.slice().sort((a, b) => Math.abs(a.number - n) - Math.abs(b.number - n) || a.number - b.number)[0]
     const eul = /[가-힣]$/.test(near.name) && (near.name.charCodeAt(near.name.length - 1) - 0xAC00) % 28 ? '을' : '를'
     c.say(`${n}번은 지금 쓰시는 셋톱에 없는 채널이에요. 가까운 ${near.number}번 ${near.name}${eul} 보시려면 “${near.number}번 틀어줘”라고 말씀해 주세요.`)

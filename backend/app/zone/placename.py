@@ -88,6 +88,12 @@ def _ok(name: str) -> bool:
     return 2 <= len(n) <= 12 and n not in STOP and n not in FISH_SET and not re.fullmatch(r"[0-9]+", n)
 
 
+def not_word(name: str) -> bool:
+    """저장된 곳 이름이 흔한 낱말·생선·음식·동물 이름이 아님 (12/15: 예전 오답 '전설'·'방어' 저장 거르기). placey 보다 느슨."""
+    n = PARTICLE.sub("", (name or "").strip())
+    return _ok(n) and not animals(n) and not foods(n)
+
+
 def placey(name: str) -> bool:
     """곳 이름처럼 생겼나 (AI·영상 설명에서 나온 이름 거르기). '전설'·'방어'·'겨울 바다' 같은 낱말은 X."""
     n = PARTICLE.sub("", (name or "").strip())

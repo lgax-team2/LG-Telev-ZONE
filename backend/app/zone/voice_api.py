@@ -25,7 +25,7 @@ from ..llm import make_llm
 from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
-from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice
+from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice, web
 
 router = APIRouter(tags=["zones"])
 DB = Annotated[Session, Depends(get_session)]
@@ -138,6 +138,10 @@ class VoiceRequest(BaseModel):
         pattern=r"^\d{2}:\d{2}$",
         description='화면의 가상 시각 HH:MM (시연용 ?clock=). "지금 몇 시야" 답에 씀. 없으면 실제 한국 시각',
     )
+    at: datetime | None = Field(
+        default=None,
+        description="화면 편성표의 기준 시각 (tv/plan at). 번호로 틀 때 화면과 같은 기준(그 시각 이후 방송이 있는 채널)으로 판단",
+    )
 
 
 class VoiceResponse(BaseModel):
@@ -150,12 +154,30 @@ class VoiceResponse(BaseModel):
     )
     actions: list[VoiceAction] = Field(description="할 일 (두 명령이면 2개, 말한 순서)")
     say: str = Field(description="어르신께 보여 주고 읽어 줄 한 줄 (TTS 에 그대로)")
-    via: Literal["rule", "repair", "fuzzy", "llm", "answer", "none", "clef"] = Field(
+    via: Literal["rule", "repair", "fuzzy", "llm", "answer", "none", "clef", "web"] = Field(
         description="어떻게 알았나 (점검용)"
     )
     match: str | None = Field(default=None, description="candidates 중 같은 뜻인 문장 → TVRemote.say(match)")
     examples: list[str] = Field(default_factory=list, description="guide·retry 일 때 보여 줄 예시")
     stt_ms: int | None = None
+    web: bool = Field(
+        default=False,
+        description="true = 아는 데서 답을 못 찾아 웹 검색 중 (say='찾아볼게요'). 화면이 POST …/voice/web 로 답을 받아 바꿈",
+    )
+
+
+class WebRequest(BaseModel):
+    text: str = Field(max_length=200, description="어르신이 한 말 (이어 묻기를 푼 말이면 푼 말)")
+    program: str = Field(default="", max_length=200, description="보던 방송·영상 제목")
+    recent: list[followup.Turn] = Field(default_factory=list, max_length=5)
+
+
+class WebResponse(BaseModel):
+    status: Literal["found", "none", "off", "cap", "error"]
+    say: str = Field(description="읽어 줄 답. found 가 아니면 화면이 원래 안내로")
+    sources: list[dict[str, str]] = Field(default_factory=list, description="출처 url·title (최대 3)")
+    cached: bool = False
+    ms: int = 0
 
 
 def _zones(session: Session, senior_id: str) -> list[voice.ZoneName]:
@@ -267,6 +289,36 @@ def _real_channels(session: Session) -> dict[int, str]:
     return got
 
 
+def idle_channel(session: Session, p: voice.Parsed, at: datetime) -> voice.Parsed:
+    """12/15: 채널은 있는데 그 시각 뒤로 그날 방송이 없으면 화면은 틀 게 없음(tvplan.channels_at 과 같은 기준)
+    → 서버도 "돌릴게요" 대신 같은 말. 서버·화면이 다른 말을 하지 않게."""
+    from datetime import timedelta
+
+    a = p.actions[0] if p.status == "do" and len(p.actions) == 1 else None
+    if a is None or a.intent != "channel" or a.value != "set" or a.number is None or a.number > 100:
+        return p
+    ch = session.execute(select(Channel.id, Channel.name).where(Channel.number == a.number)).first()
+    if ch is None:
+        return p
+    at = at.replace(tzinfo=None)
+    day_end = datetime.combine(at.date(), datetime.min.time()) + timedelta(days=1)
+    on = session.scalar(
+        select(Program.id)
+        .where(Program.channel_id == ch[0], Program.end > at, Program.start < day_end)
+        .limit(1)
+    )
+    if on is not None:
+        return p
+    return voice.Parsed(
+        "answer",
+        [],
+        p.via,
+        f"{a.number}번 {ch[1] or ''} 채널은 지금 이후로 오늘 방송이 없어요. 다른 번호를 말씀해 주세요.".replace(
+            "  ", " "
+        ),
+    )
+
+
 def no_channel(p: voice.Parsed, real: dict[int, str]) -> voice.Parsed:
     """12/11 오후 사용자: 셋톱에 없는 번호는 지어내서 틀지 않는다 → 없다고 말하고 가까운 채널을 되묻기 ("응" 하면 그 채널)."""
     a = p.actions[0] if p.status in ("do", "confirm") and len(p.actions) == 1 else None
@@ -368,7 +420,11 @@ async def _decide(
             )
             or p
         )
+        if _to_web(req.text, p):
+            p = voice.Parsed("answer", [], "web", web.SAY_LOOKING)
     p = no_channel(p, await asyncio.to_thread(_real_channels, session))
+    if req.at is not None:
+        p = await asyncio.to_thread(idle_channel, session, p, req.at)
     return VoiceResponse(
         heard=req.text,
         status=p.status,
@@ -380,6 +436,34 @@ async def _decide(
         else None,
         examples=list(voice.EXAMPLES) if p.status in ("guide", "retry") else [],
         stt_ms=stt_ms,
+        web=p.via == "web",
+    )
+
+
+R_ASK = re.compile(r"뭐|무엇|무슨|어디|누구|누가|언제|왜|얼마|몇|어떻게|어떤|알려|궁금")
+
+
+def _to_web(text: str, p: voice.Parsed) -> bool:
+    """총괄 오케스트레이터 마지막 길: 카드·화면·편성표·상식 모두 못 답한 질문만 웹으로 (켜져 있을 때).
+    상식 AI 가 "잘 모르겠어요"(새 정보·확인 필요) 했거나, 아무 길도 답을 못 냈는데 묻는 말일 때."""
+    if not web.enabled():
+        return False
+    if p.via == "llm" and p.say.startswith("그건 제가 잘 모르겠"):
+        return True
+    return p.status == "guide" and p.say == voice.GUIDE and bool(R_ASK.search(voice.compact(text)))
+
+
+@router.post("/{senior_id}/voice/web", response_model=WebResponse)
+async def voice_web(senior_id: str, req: WebRequest) -> WebResponse:
+    """웹 검색 답 (3~8초). 화면은 '찾아볼게요'를 먼저 보여 주고 이걸 기다림. 같은 질문은 하루 기억."""
+    t0 = time.monotonic()
+    got = await asyncio.to_thread(web.ask, req.text, req.program, followup.history(req.recent))
+    return WebResponse(
+        status=got.status,
+        say=got.say,
+        sources=got.sources,
+        cached=got.cached,
+        ms=int((time.monotonic() - t0) * 1000),
     )
 
 

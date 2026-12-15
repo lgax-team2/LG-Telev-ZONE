@@ -46,7 +46,7 @@ from ..models.db import Channel, LgContent, Program, Senior, WatchLog, make_sess
 from ..settings import settings
 from . import config, fill, mix, setup_search, taste, vmatch, ytsearch
 from .planner import Signal, Slot, build
-from .reader import DayView, view_of
+from .reader import DayView, polite, view_of
 from .service import Ref, block_item, change_of, options_of, recent_videos
 from .themes import BY_KEY, THEMES, in_theme, themes_of
 from .why import senior_why
@@ -1015,7 +1015,7 @@ def loaded(session: Session, viewer: str, req: TvPlanRequest) -> Iterator[Simple
     at = datetime.combine(day, time.fromisoformat(req.clock)) if req.clock else None
     seed, themes = seed_of(session, req, day)
     with new_senior(session, SENIOR_PREFIX + viewer, seed) as senior:
-        x = load_inputs(session, senior.id, day)
+        x = polite(load_inputs(session, senior.id, day))
         history: list[WatchLog] = []
         if req.days_after:
             key = json.dumps(

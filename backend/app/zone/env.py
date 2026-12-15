@@ -28,6 +28,9 @@ class ZoneEnv(BaseSettings):
     search_model: str = "claude-haiku-5-5"
     ai_model: str = "claude-haiku-5-5"
     search_cap_usd: float = 2.0
+    # 12/15 사용자: 못 답하는 질문은 웹 검색으로 (총괄 오케스트레이터 마지막 길, 시연 때만 on). web.py
+    web: Literal["off", "on"] = "off"
+    web_cap_usd: float = 5.0  # 하루 상한 (달러)
     geocoder: Literal["fake", "nominatim"] = "fake"
     concerts: Literal["fake", "kopis"] = "fake"
     kopis_api_key: SecretStr = SecretStr("")
