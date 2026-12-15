@@ -17,7 +17,7 @@ export function PlayPanel({ st }) {
   const pg = pgOf(st.prog), [tot, left] = progOf(st.prog), sp = spanOf(st.prog).replace(/ – /, '–')
   return (
     <>
-      <div className="absolute left-[64px] top-[591px] h-[425px] w-[1792px] rounded-[56px] backdrop-blur-[24px]" style={{ background: 'linear-gradient(180deg,rgba(34,36,40,.194),rgba(19,21,24,.198))', boxShadow: 'inset 0 0 0 1.7px #505258' }} />
+      <div className="glass lg" style={{ left: 64, top: 591, width: 1792, height: 425 }} />
       <FE x={146} base={724} wd={420} px={50} w={700}>{st.prog}</FE>
       <FE x={146} base={774} wd={420} px={27} color="#C6C6C6">{pg.sub || (st.demo ? ZN[st.demo] : '')}</FE>
       <PRow x={146} y={801.5} name={platOf(st.prog)} time={sp} px={18} h={39} tpx={22} />
@@ -26,7 +26,7 @@ export function PlayPanel({ st }) {
       <div className="absolute left-[146px] whitespace-nowrap text-[22px] leading-[1.19] text-white" style={{ top: 930 - 22 * 0.95 }}>
         <b className="font-semibold">총 {tot}분</b><Dot m="0 16px 0 14px" />종료까지 <b className="font-semibold">{left}분</b>
       </div>
-      {nextItems(st).map(([n, t, ch], i) => {
+      {nextItems(st).map(([n, t, ch, was], i) => {
         const x = 602 + i * 398, p = pgOf(n)
         return (
           <div key={n}>
@@ -34,7 +34,7 @@ export function PlayPanel({ st }) {
             <PRow x={x + 36} y={681} name={platOf(n)} time={spanOf(n, t)} />
             <Img x={x + 36} y={725} w={304} h={125} r={16} k={p.img} />
             <FE x={x + 36} base={892} wd={304} px={30} w={700}>{n}</FE>
-            <FE x={x + 36} base={925} wd={304} px={20} color="#C6C6C6">{p.sub}</FE>
+            <FE x={x + 36} base={925} wd={304} px={20} color={ch && was ? '#fff' : '#C6C6C6'}>{ch && was ? `원래: ${was}` : p.sub}</FE>
             {ch && <div className="absolute flex h-8 items-center rounded-2xl bg-white px-3.5 text-[18px] text-[#2F2F2F]" style={{ left: x + 276, top: 679 }}>바뀜</div>}
           </div>
         )

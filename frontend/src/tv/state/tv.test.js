@@ -172,14 +172,16 @@ describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
     vi.useRealTimers()
   })
 
-  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 3.5초 뒤 바뀐 편성 다음 방송', () => {
+  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 8초 뒤 바뀐 편성 다음 방송', () => {
     const tv = toZone(); later(tv, 'ok'); tv.endShow()
     expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper' })
     expect(tv.view().auto).toBe(true)
     later(tv, 'right', 'ok')
     expect(tv.state().focus).toBe('p7')
     vi.advanceTimersByTime(3600)
-    expect(tv.state()).toMatchObject({ screen: 's03', program: '그때 그 거리', toast: '‘취향 넓히기’를 반영했어요. 바뀐 방송에 ‘바뀜’ 표시를 했어요.' })
+    expect(tv.state().screen).toBe('s07')
+    vi.advanceTimersByTime(4500)
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '그때 그 거리', toast: '‘취향 넓히기’를 반영했어요. 추억의 음악을 좋아하셔서 그 시절 거리와 문화를 다룬 방송을 더했어요.' })
     vi.useRealTimers()
   })
 
@@ -456,5 +458,34 @@ describe('화면 보고 답하기: 1.5초 경주 후 한 번만 확정 (12/15)',
     await vi.advanceTimersByTimeAsync(1500)
     expect(tv.view().mp.ep.places[0].name).toBe('나카스')
     expect(tv.view().hear).toBeNull()
+  })
+})
+
+describe('TV 말소리 (말로 물었을 때만 읽음) · Clef 무시', () => {
+  const make = res => {
+    const fetchJson = async u => (u.endsWith('/voice') ? res : { genres: [] })
+    const tv = createTv({ zapi: 'demo1', fetchJson }), said = []
+    tv.setSpeakHook({ out: t => { said.push(t); return true }, drop: () => said.push('drop'), set: () => true, on: () => true })
+    return { tv, said }
+  }
+  it('말로 물은 대답은 화면 글 + 소리로 읽음', async () => {
+    const { tv, said } = make({ heard: '안녕', status: 'do', actions: [], say: '반가워요.' })
+    await tv.voice('안녕')
+    await vi.waitFor(() => expect(said).toContain('반가워요.'))
+    expect(tv.view().cap).toMatchObject({ heard: '안녕', say: '반가워요.' })   // 대답 글은 자막 줄로
+  })
+  it('TV 에게 한 말이 아니면(ignore) 실행도 대답도 안 함', async () => {
+    const { tv, said } = make({ heard: '내일 병원 가야지', status: 'ignore', actions: [], say: '', via: 'clef' })
+    const replies = []; tv.onReply(d => replies.push(d))
+    tv.voice('내일 병원 가야지')
+    await vi.waitFor(() => expect(replies.length).toBe(1))
+    expect(said).toEqual(['drop'])
+    expect(replies[0]).toMatchObject({ status: 'ignore', say: '' })
+    expect(tv.state().toast).toBe(null)
+  })
+  it('리모컨 버튼 결과는 읽지 않음', () => {
+    const { tv, said } = make({})
+    press(tv, 'ok')
+    expect(said.filter(x => x !== 'drop')).toEqual([])
   })
 })

@@ -167,11 +167,13 @@ export function makeFx(c) {
   }
   async function fxMemory() {
     const [fav, con, pref] = await Promise.all([c.zf('favorites' + fxAt()), c.zf('concerts'), c.zf('prefs')])
+    // 12/14: 시연에서 '없어요'가 아니라 '이때 공연 있어요'가 늘 보이게. 서버가 실제 KOPIS → 받아 둔 KOPIS 일정 → 샘플 순서로 채움.
+    // 안 골랐으면 서버가 기본 가수 한 분 공연을 먼저 줌(con.artists). 샘플이면 note(화면 밖)에만 sample 표시
+    const choices = !pref.artists.length ? (fav.people || []).filter(n => !(con.artists || []).includes(n)).slice(0, 2) : []
     const v = { kind: 'memory', fav, con, pref, ex: true, acts: [],
-      why: pref.artists.length ? `좋아하시는 ${pref.artists.slice(0, 2).join(', ')} 나오는 방송부터 모았어요` : fav.items.some(it => it.reason.startsWith('오늘')) ? '오늘 하는 추억 방송이에요. 좋아하는 분을 고르면 그분 나오는 방송부터 모아 드려요' : '요즘 자주 보신 방송을 모았어요',
-      note: `GET …/features/favorites · concerts · prefs${con.credit ? ' · ' + con.credit : ''}` }
-    // 고를 이름 = 편성표 출연자 칸에 실제로 적힌 이름만 (favorites.people)
-    if (!pref.artists.length) (fav.people || []).slice(0, 3).forEach(name => v.acts.push([`‘${name}’ 좋아해요`, () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [name] } }); return fxMemory() })]))
+      why: pref.artists.length ? `좋아하시는 ${pref.artists.slice(0, 2).join(', ')} 나오는 방송부터 모았어요` : '좋아하는 분을 고르면 그분 공연 일정과 출연 방송을 함께 보여 드려요',
+      note: `GET …/features/favorites · concerts(source=${con.source || '?'}) · prefs${con.sample ? ' · sample' : ''}${con.credit ? ' · ' + con.credit : ''}` }
+    if (!pref.artists.length) (con.artists || []).concat(choices).forEach(name => v.acts.push([`‘${name}’ 좋아해요`, () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [name] } }); return fxMemory() })]))
     else v.acts.push(['다른 분 고르기', () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [] } }); return fxMemory() })])
     if (con.share_text) { v.share = con.share_text; v.shareLabel = '공연 일정 내 폰으로 보내기'; v.shareTitle = '공연 일정' }
     return v

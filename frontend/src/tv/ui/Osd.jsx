@@ -18,11 +18,12 @@ export default function Osd({ st }) {
   )
   return (
     <>
-      <div className="panel" style={{ left: 72, top: 140, width: 640, height: 150, background: BG }} />
+      <div className="shade top" />
+      <div className="glass" style={{ left: 72, top: 140, width: 640, height: 150 }} />
       <T x={104} y={162} px={56} cls="b">CH {o.n}</T>
-      <T x={330} y={160} px={30} cls="d">{o.station || ''}</T>
+      <T x={330} y={160} px={30} cls="gsub">{o.station || ''}</T>
       <T x={330} y={198} px={34} cls="b">{o.title}</T>
-      <T x={104} y={238} px={28} cls="d">{o.note || '직접 돌린 채널이에요'}</T>
+      <T x={104} y={238} px={28} cls="gsub">{o.note || '직접 돌린 채널이에요'}</T>
     </>
   )
 }
