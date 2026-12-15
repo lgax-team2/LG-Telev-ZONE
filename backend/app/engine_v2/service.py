@@ -10,7 +10,8 @@ from ..contracts.rest import ScheduleItem, ScheduleResponse
 from ..engine.rules import RuleSet
 from ..engine.service import SeniorNotFound
 from ..models.db import Channel, LgContent, PlanItem, Program, Senior, UserRule, WatchLog
-from .extra import Extra, load_extra
+from . import config
+from .extra import Extra, load_extra, load_seen_episodes
 from .planner import build_plan
 from .profile import Profile, build_profile
 from .reason import make_reason
@@ -52,6 +53,10 @@ def load_inputs(session: Session, senior_id: str, day: date) -> Inputs:
     numbers = {c.id: c.number for c in session.scalars(select(Channel))}
     extra = load_extra(session, day_start)
     profile = build_profile(logs, senior, day, extra.channels, extra.links)
+    if config.SKIP_SEEN_RERUN:
+        profile.seen_episodes = load_seen_episodes(
+            session, logs, day_start, config.SEEN_EPISODE_LOOKBACK_DAYS
+        )
     return Inputs(senior, programs, logs, rules, lg, numbers, profile, extra)
 
 

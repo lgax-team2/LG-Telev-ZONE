@@ -53,6 +53,9 @@ class Profile:
     series_minutes: dict[str, list[int]] = field(
         default_factory=dict
     )  # 시리즈 → 평소 본 시작 시각(하루 중 분, 15분 단위)
+    seen_episodes: set[tuple[str, str]] = field(
+        default_factory=set
+    )  # 기록으로 본 (시리즈, 회차). 기록에는 회차가 없어 load_inputs 가 편성표로 찾아 채움 (못 찾으면 빈 집합)
 
     @property
     def seed_items(self) -> int:

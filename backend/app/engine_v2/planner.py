@@ -74,6 +74,8 @@ def judge(
             why = "규칙으로 제외"
         elif latest_end is not None and p.end > latest_end and not rules.is_pinned(p.series_key):
             why = "취침을 크게 넘김"
+        elif config.SKIP_SEEN_RERUN and _seen_rerun(p, profile, extra) and not rules.is_pinned(p.series_key):
+            why = "이미 본 회차 재방"
         elif config.FILTER_UNFIT and not _liked_enough(p, profile, extra):
             why = f"취향 밖 {program_kind(p, extra)}"
         elif p.series_key in suspects and not rules.is_pinned(p.series_key):
@@ -109,6 +111,12 @@ def judge(
         ):
             j.why_out = "기준점 미만"
     return out, floor
+
+
+def _seen_rerun(p: Program, profile: Profile, extra: Extra) -> bool:
+    """B3: 재방송이고, 그 회차(시리즈+회차)를 이미 본 기록이 있으면 참. 회차나 재방 여부를 모르면 거짓 (기존 동작 그대로)."""
+    e = extra.program(p.id)
+    return bool(e.is_rerun and e.episode and (p.series_key, e.episode) in profile.seen_episodes)
 
 
 def filler_series(programs: list[Program], profile: Profile, extra: Extra) -> set[str]:

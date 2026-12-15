@@ -263,6 +263,14 @@ FOREIGN_SUSPECT = False
 FOREIGN_SUSPECT_AIRINGS = 3
 FOREIGN_SUSPECT_GENRES = ("드라마", "영화")
 
+# ── B3: 이미 본 회차의 재방 제외 ──
+# 시청 기록에는 회차 칸이 없어, 기록의 (채널·시각)으로 편성표를 찾아 (시리즈, 회차)를 알아낸다.
+# 그 회차가 오늘 재방(is_rerun)으로 또 나오면 후보에서 뺀다. 회차를 알 수 없으면 기존 동작 그대로 ('매일 챙겨 줘' 규칙은 예외)
+SKIP_SEEN_RERUN = True
+SEEN_EPISODE_LOOKBACK_DAYS = (
+    60  # 편성표를 이만큼 거슬러 올라가 찾음 (기록이 더 오래돼도 그 이전 회차는 모름 → 그대로 둠)
+)
+
 SWITCHES = (
     "FILTER_UNFIT", "ONE_AIRING_PER_SERIES", "PERSONAL_FIRST", "GUARANTEE_BY_BUDGET", "BINGE",
     "BINGE_UNKNOWN_EPISODES", "FILL_WITH_CANDIDATES", "FOREIGN_3H", "PRIOR_3H", "SATURATE_TASTE",
