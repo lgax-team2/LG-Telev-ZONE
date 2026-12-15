@@ -304,8 +304,8 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'home', 'down', 'down', 'right', 'ok')   // 여행 ZONE
     tv.click('more'); expect(tv.state().screen).toBe('sv')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    press(tv, 'down'); expect(tv.state().focus).toBe('t0')   // 주제 칩 (전체·여행·요리)
-    press(tv, 'right', 'right', 'right'); expect(tv.state().focus).toBe('sort')   // 칩 줄 끝 = 최신순 필터
+    press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // ZONE 이름 토글 (12/15 팀원)
+    press(tv, 'right'); expect(tv.state().focus).toBe('sort')   // 옆 = 최신순 필터
     press(tv, 'down', 'down', 'right'); expect(tv.state().focus).toBe('plan')
     press(tv, 'left'); expect(tv.state().focus).toBe('i1')
     tv.click('plan')   // 고른 칸(i1 = 먼저 저장한 포지타노)으로 계획
@@ -323,7 +323,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('i0'); expect(tv.state()).toMatchObject({ screen: 's03', program: '걸어서 세계속으로' })
   })
 
-  it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, 주제 칩으로 거름, 이어보기 = 검색 왼쪽 (12/15)', async () => {
+  it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, ZONE 이름 토글·마지막 본 ZONE 기억, 이어보기 = 검색 왼쪽 (12/15)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')
@@ -332,8 +332,11 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'up'); expect(tv.state().focus).toBe('nmic')
     press(tv, 'left'); expect(tv.state().focus).toBe('resume')
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
-    tv.click('t2')   // 요리 칩
+    expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행', name: '리모컨 들고 세계 일주' })   // 최근 저장한 ZONE 먼저
+    tv.click('tz')   // 토글 = 다음 ZONE (이름으로)
+    expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '요리', name: '금강산도 식후경' })
     expect(svView(tv.view(), null, () => null).list.map(x => x.tag)).toEqual(['요리'])
+    expect(svView({ svPlaces: tv.view().svPlaces }, null, () => null).tag).toBe('요리')   // 마지막에 본 ZONE 기억
   })
 
   it('My Point AI 맞춤 서비스: 곳이 있으면 11 (이용권 없으면 12)', async () => {

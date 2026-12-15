@@ -15,7 +15,7 @@ export const TOAST_MS = 5000
 export const CAP_MS = 8000
 
 import { PORTED } from './ported.js'
-import { svView } from './saved.js'
+import { svRemember, svView } from './saved.js'
 export { PORTED }
 export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
 
@@ -109,7 +109,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
-    case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], [...v.tags.map((_, i) => 't' + i), 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // 주제 칩 = 있는 주제만
+    case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // tz = ZONE 이름 토글
     default: return [['noop']]
   }
 }
@@ -758,7 +758,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         else if (premOpen()) { st.s = 's12'; st.f = 0 } else if (zapi) svPlan(); else { go('s12'); st.f = 0 }
       }
       else if (id === 'sort') st.svOld = !st.svOld
-      else if (/^t\d$/.test(id)) { st.svTag = v.tags[+id.slice(1)]; st.svi = 0 }   // 주제 칩: 그 주제만
+      else if (id === 'tz') { st.svTag = v.tags[(v.tags.indexOf(v.tag) + 1) % v.tags.length]; svRemember(st.svTag); st.svi = 0 }   // ZONE 토글: 다음 ZONE, 마지막 것 기억
       else if (id === 'more') go('s12')
       else if (/^i\d$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
     } else if (s === 's09') {
@@ -779,7 +779,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 07.1 저장한 정보: 왼쪽 어느 칸에서든 → = 오른쪽 계획 카드, 계획에서 ← = 마지막에 고른 칸 (보던 정보로 계획)
   function svKey(k) {
     const g = grid(), id = foc(), at = x => g.flat().indexOf(x)
-    if (k === 'ArrowRight' && id !== 'plan' && !/^t\d$/.test(id)) st.f = at('plan')   // 칩 줄은 옆 칩으로
+    if (k === 'ArrowRight' && id !== 'plan' && id !== 'tz') st.f = at('plan')   // 토글 줄은 옆 정렬로
     else if (k === 'ArrowLeft' && id === 'plan') st.f = at('i' + (st.svi || 0))
     else st.f = moveFocus(g, st.f, k)
     const now = foc(); if (/^i\d$/.test(now)) st.svi = +now.slice(1)

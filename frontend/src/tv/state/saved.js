@@ -1,6 +1,6 @@
 // 07.1 저장한 정보 목록 (화면·홈 띠·리모컨 칸이 같이 씀)
 // 순서 = 지금 My Point 에서 본 것 → 서버에 저장한 곳(최근 것 먼저) → 비면 피그마 예시. 주제 칩은 목록에 있는 주제만
-import { PG } from '../data/demo.js'
+import { PG, ZONES } from '../data/demo.js'
 
 export const SV_DEF = [
   { name: '포지타노', show: '걸어서 세계속으로', q: '포지타노는 어디에 있나요?', prog: '걸어서 세계 속으로', tag: '여행', when: '오늘', img: 'cinque',
@@ -46,15 +46,22 @@ export function svAll(st, mpPlace = () => null, mpHead = () => '') {
   return list.some(x => x.tag === '요리') ? list : [...list, SV_DEF[1]]   // 요리 예시는 시연용으로 늘 한 칸
 }
 
-// 화면이 보는 값: 칩(전체 + 있는 주제), 고른 주제로 거른 목록(최신순/오래된순), 오른쪽에 펼칠 칸
+// 12/15 팀원: 주제(여행·요리) 칩 대신 ZONE 이름 토글 하나 (확인 = 다음 ZONE), 마지막에 본 ZONE 을 기억해 다음에도 그게 먼저
+const TILE = { 여행: '여행', 요리: '음식', 동물: '동물', 배움: '배움' }
+export const svZoneName = t => { const z = ZONES.find(x => x.tile === TILE[t]); return z ? z.name.replace(/\s*ZONE$/, '') : t }
+const SV_KEY = 'tz_sv_tag'
+export const svLast = () => { try { return localStorage.getItem(SV_KEY) || '' } catch { return '' } }
+export const svRemember = t => { try { localStorage.setItem(SV_KEY, t) } catch { /* 기억 못 해도 이번 화면은 그대로 */ } }
+
+// 화면이 보는 값: 있는 ZONE 들, 지금 ZONE(고른 것 → 마지막에 본 것 → 최근 저장한 것), 그 ZONE 목록(최신순/오래된순), 오른쪽에 펼칠 칸
 export function svView(st, focus, mpPlace, mpHead) {
   const all = svAll(st, mpPlace, mpHead)
-  const tags = ['전체', ...SV_TAGS.filter(t => all.some(x => x.tag === t))]
-  const tag = tags.includes(st.svTag) ? st.svTag : '전체'
-  const hit = tag === '전체' ? all : all.filter(x => x.tag === tag)
+  const tags = SV_TAGS.filter(t => all.some(x => x.tag === t))
+  const tag = [st.svTag, svLast(), all[0] && all[0].tag].find(t => tags.includes(t)) || tags[0]
+  const hit = all.filter(x => x.tag === tag)
   const list = (st.svOld ? [...hit].reverse() : hit).slice(0, 2)   // 화면 칸 = 2 (아래는 저장 한도 칸)
   const at = /^i\d$/.test(String(focus || '')) ? +focus.slice(1) : st.svi || 0
-  return { all, tags, tag, list, cur: list[at] || list[0] }
+  return { all, tags, tag, name: svZoneName(tag), list, cur: list[at] || list[0] }
 }
 
 // 홈 띠 한 줄: 최근 저장한 것 하나 + 그걸로 할 수 있는 일 (매번 바뀜)
