@@ -174,10 +174,10 @@ if __name__ == "__main__":
     args = ap.parse_args()
     llm = None
     if args.llm:
-        from ..llm import make_llm
         from ..settings import settings
+        from . import voicellm
 
-        llm = Watch(make_llm(settings))
+        llm = Watch(voicellm.get())  # 서비스와 같은 Claude 설정 (생각 끔·effort low)
         print(
             f"LLM_PROVIDER={settings.llm_provider} · 모델 {settings.claude_realtime_model} · "
             f"키 {'있음' if settings.anthropic_api_key else '없음'} · 어댑터 {type(llm.llm).__name__}"

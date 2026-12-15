@@ -16,7 +16,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..api.schedules import get_session
-from ..llm import make_llm
 from ..settings import settings
 from . import mix, wish
 from .service import Ref
@@ -63,7 +62,9 @@ class TvSearchResponse(BaseModel):
 
 
 def _llm():
-    return None if settings.profile == "test" or settings.llm_provider == "fake" else make_llm(settings)
+    from . import voicellm
+
+    return voicellm.get()  # 12/16: 짧은 답용 (생각 끔·effort low)
 
 
 PREVIEW_MIN = 4  # 미리보기('이런 방송이 들어 있어요')가 꽉 차 보이게 최소 칸 (화면엔 3칸)
