@@ -24,9 +24,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from ..api.schedules import DEMO_DATE, get_session
+from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
 from . import features as f
+from . import trip
 from .contracts import (
     AnimalsResponse,
     ConcertsResponse,
@@ -47,6 +48,7 @@ from .contracts import (
     RecipeResponse,
     SavedPlace,
 )
+from .day import demo_day
 
 router = APIRouter(prefix="/{senior_id}/features", tags=["zone-features"])
 DB = Annotated[Session, Depends(get_session)]
@@ -90,7 +92,7 @@ def _episode(session, senior_id, program_id, title, theme, day, kinds=None):
         return _run(f.episode_of, session, senior_id, program_id, kinds)
     if not title:
         raise HTTPException(422, "program_id 나 title 중 하나는 있어야 해요")
-    return _run(f.episode_by_title, session, senior_id, title, theme, day or DEMO_DATE, kinds)
+    return _run(f.episode_by_title, session, senior_id, title, theme, day or demo_day(session), kinds)
 
 
 @router.get("/where", response_model=FeatureEpisode)
@@ -137,14 +139,14 @@ def ask(
         return _run(f.ask_of, session, senior_id, program_id, q)
     if not title:
         raise HTTPException(422, "program_id 나 title 중 하나는 있어야 해요")
-    return _run(f.ask_by_title, session, senior_id, title, theme, day or DEMO_DATE, q)
+    return _run(f.ask_by_title, session, senior_id, title, theme, day or demo_day(session), q)
 
 
 @router.post("/look", response_model=FeatureAnswer)
 def look(senior_id: str, req: LookRequest, session: DB, day: Day = None) -> FeatureAnswer:
     """화면 보고 답하기: 지금 화면 한 장(image) 또는 유튜브 영상 장면(video_id·t)을 이미지 AI 가 보고 답함.
     언제·채널 질문, 화면 없음, 보고도 모름 → /ask 와 같은 답 (scene.py)."""
-    return _run(f.look, session, senior_id, req, day or DEMO_DATE)
+    return _run(f.look, session, senior_id, req, day or demo_day(session))
 
 
 @router.get("/culture-note", response_model=FeatureEpisode)
@@ -186,6 +188,15 @@ def recipe(senior_id: str, req: RecipeRequest, session: DB) -> RecipeResponse:
     return _run(f.recipe, session, senior_id, req)
 
 
+@router.post("/trip", response_model=trip.TripResponse, include_in_schema=False)
+def trip_plan(senior_id: str, req: trip.TripRequest) -> trip.TripResponse:
+    """여행 계획 2일 (DAY 1·2, 하루 3칸). AI 가 꺼져 있거나 실패해도 같은 모양 기본 일정으로 채움."""
+    try:
+        return trip.plan(req)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 @router.post("/hobby", response_model=HobbyGuide)
 def hobby(senior_id: str, req: HobbyRequest, session: DB) -> HobbyGuide:
     return _run(f.hobby, session, senior_id, req.topic, req.video_id)
@@ -193,7 +204,7 @@ def hobby(senior_id: str, req: HobbyRequest, session: DB) -> HobbyGuide:
 
 @router.get("/favorites", response_model=FavoritesResponse)
 def favorites(senior_id: str, session: DB, day: Day = None, at: datetime | None = None) -> FavoritesResponse:
-    return _run(f.favorites, session, senior_id, day or (at.date() if at else DEMO_DATE), at)
+    return _run(f.favorites, session, senior_id, day or (at.date() if at else demo_day(session)), at)
 
 
 @router.get("/concerts", response_model=ConcertsResponse)
@@ -212,15 +223,15 @@ def fan_calendar(
     at: datetime | None = None,
 ) -> FanCalendarResponse:
     """경기 방송만(제목 앞 '[팀:팀]'), at 뒤 것만."""
-    return _run(f.fan_calendar, session, senior_id, day or (at.date() if at else DEMO_DATE), days, at)
+    return _run(f.fan_calendar, session, senior_id, day or (at.date() if at else demo_day(session)), days, at)
 
 
 @router.get("/animals", response_model=AnimalsResponse)
 def animals(senior_id: str, session: DB, day: Day = None, at: datetime | None = None) -> AnimalsResponse:
     """동물 ZONE: 오늘 남은 동물 방송을 제목에 적힌 동물로 묶어 보기 (편성표 사실만)."""
-    return _run(f.animals, session, senior_id, day or (at.date() if at else DEMO_DATE), at)
+    return _run(f.animals, session, senior_id, day or (at.date() if at else demo_day(session)), at)
 
 
 @router.get("/exercise", response_model=ExerciseResponse)
 def exercise(senior_id: str, session: DB, day: Day = None, at: datetime | None = None) -> ExerciseResponse:
-    return _run(f.exercise, session, senior_id, day or (at.date() if at else DEMO_DATE), at)
+    return _run(f.exercise, session, senior_id, day or (at.date() if at else demo_day(session)), at)

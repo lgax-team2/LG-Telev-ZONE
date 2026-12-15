@@ -193,3 +193,31 @@ def test_compilation_card_names_are_not_the_singer_now():
     finally:
         vidmeta._book = old
     assert features._cast(["제나", "김준수"], title) == ["김준수"]
+
+
+def test_empty_card_is_filled_from_web_with_cited_text_only():
+    """12/15 사용자: 제목·설명으로 아무것도 못 얻으면 웹 검색 (출처 붙은 글에 쓰인 이름만)."""
+    from types import SimpleNamespace
+
+    llm = FakeLLM([card(), card(places=["여수", "가짜섬"], summary="여수 바다을 걸어요.")])
+    llm.search = lambda prompt: SimpleNamespace(
+        text="이 영상은 여수 바다을 걷는 내용이에요.",
+        sources=[SimpleNamespace(uri="https://example.com/a")],
+        supports=[("여수 바다을 걷는 내용", [0])],
+        queries=["q"],
+    )
+    have = vidmeta.build(
+        [{"id": "x1", "title": "가을 산책", "channel": "c", "zone": "travel"}], {}, llm, web_ok=True
+    )
+    c = have["x1"]
+    assert c["from"] == "web" and c["places"] == ["여수"] and c["sources"] == ["https://example.com/a"]
+    assert not vidmeta.retry(c)
+
+
+def test_web_miss_marks_tried_so_it_is_not_searched_again():
+    from types import SimpleNamespace
+
+    llm = FakeLLM([card()])
+    llm.search = lambda prompt: SimpleNamespace(text="찾지 못했어요", sources=[], supports=[], queries=[])
+    have = vidmeta.build([{"id": "x2", "title": "무제", "channel": "c", "zone": ""}], {}, llm, web_ok=True)
+    assert have["x2"]["web_tried"] and not vidmeta.retry(have["x2"])

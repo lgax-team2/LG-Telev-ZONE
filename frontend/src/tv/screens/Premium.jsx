@@ -124,7 +124,7 @@ function S13Travel() {
   const { st } = useTv()
   const m = st.prem, vm = premVm(st, 's13'), r = m && m.result
   const live = !!vm && !(r && r.error)
-  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, xs: [359.5, 637.5, 927.5], stops: (d.items || []).slice(0, 3).map(t => ({ title: t })) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
+  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, title: d.title, xs: [359.5, 637.5, 927.5], stops: (d.stops || (d.items || []).map(t => ({ title: t }))).slice(0, 3) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
   const place = m && m.place ? m.place.name : T13.place
   const bg = !m || /포지타노|아말피/.test(place)
   return (

@@ -38,7 +38,7 @@ export default function Saved() {
             <FE x={360} base={y + 74} wd={420} px={36} w={600}>{it.q}</FE>
             <Ico src={icTv} x={359} y={y + 110} />
             <FE x={404} base={y + 132} wd={380} px={28}>{it.prog}</FE>
-            <FT x={360} base={y + 179} px={27} color="#CBCBCB">{it.tag}<Dot />{it.when ? `${it.when} 저장` : '저장함'}</FT>
+            <FT x={360} base={y + 179} px={27} color="#CBCBCB">{it.tag}<Dot />{it.fx ? '바로 열기' : it.when ? `${it.when} 저장` : '저장함'}</FT>
           </span>
         )
       })}

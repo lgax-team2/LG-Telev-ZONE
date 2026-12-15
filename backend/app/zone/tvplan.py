@@ -35,7 +35,10 @@ from pydantic import BaseModel, Field, PrivateAttr
 from sqlalchemy import select
 from sqlalchemy.orm import Session, make_transient_to_detached
 
-from ..api.schedules import DEMO_DATE, get_session  # 팀 하루표 API 의 DB 연결 그대로 (읽기만)
+from ..api.schedules import (
+    DEMO_DATE,  # noqa: F401 — 시험·옛 호출용 (기본 날짜는 day.demo_day)
+    get_session,  # 팀 하루표 API 의 DB 연결 그대로 (읽기만)
+)
 from ..engine.genres import genres_of
 from ..engine_v2.content import program_kind
 from ..engine_v2.planner import build_plan
@@ -45,6 +48,7 @@ from ..engine_v2.service import load_inputs
 from ..models.db import Channel, LgContent, Program, Senior, WatchLog, make_session_factory
 from ..settings import settings
 from . import config, fill, mix, setup_search, taste, vmatch, ytsearch
+from .day import demo_day
 from .planner import Signal, Slot, build
 from .reader import DayView, polite, view_of
 from .service import Ref, block_item, change_of, options_of, recent_videos
@@ -1011,7 +1015,7 @@ def fake_history(
 def loaded(session: Session, viewer: str, req: TvPlanRequest) -> Iterator[SimpleNamespace]:
     """처음 설정 어르신을 세션에만 올리고 팀 엔진 입력을 한 번 읽음 (tv/plan · tv/make · tv/search 가 같이 씀).
     돌려주는 것: x(팀 load_inputs) · view(ZONE 후보) · day · at · seed · themes · history · lg_rows."""
-    day = req.date or DEMO_DATE
+    day = req.date or demo_day(session)
     at = datetime.combine(day, time.fromisoformat(req.clock)) if req.clock else None
     seed, themes = seed_of(session, req, day)
     with new_senior(session, SENIOR_PREFIX + viewer, seed) as senior:
@@ -1137,7 +1141,7 @@ WARM_ORDER = [  # 많이 고를 순서 (처음 설정 화면 순 = 앞줄 기본
     "요리·음식", "여행·기행", "트로트·가요", "옛 드라마·추억", "동물·반려", "자연·풍경", "예능",
     "동네·사람 이야기", "맛집·기행", "전통·민속", "운동·건강", "스포츠", "로맨스·인연",
 ]  # fmt: skip
-_stand: dict[str, TvPlanResponse] = {}  # 장르 하나 → 그 장르만 고른 편성 (시각 상관없이 대신 편성으로)
+_stand: dict[str, TvPlanResponse] = {}  # "날짜|장르" → 그 장르만 고른 편성 (시각 상관없이 대신 편성으로)
 _busy = [0]  # 지금 처리 중인 편성 요청 수 (미리 계산은 이게 0일 때만 → 사람 요청이 먼저)
 
 
@@ -1145,16 +1149,16 @@ def _warm_file() -> Path:
     return Path(os.environ.get("ZONE_WARM_FILE") or Path.home() / ".cache" / "telev-zone" / "warm.pkl")
 
 
-def _warm_sig(session: Session) -> str:
+def _warm_sig(session: Session, day: date) -> str:
     """파일을 다시 써도 되는가: DB 주소·시연일·ZONE 코드·영상 목록이 같아야 함."""
-    h = hashlib.sha256(f"{session.get_bind().url}|{DEMO_DATE}|{SETUP_PER_GENRE}".encode())
+    h = hashlib.sha256(f"{session.get_bind().url}|{day}|{SETUP_PER_GENRE}".encode())
     here = Path(__file__).parent
     for f in sorted([*here.glob("*.py"), *here.glob("*.json")]):
         h.update(f.read_bytes())
     return h.hexdigest()
 
 
-def _warm_load(session: Session, sig: str) -> bool:
+def _warm_load(session: Session, sig: str, day: date) -> bool:
     import pickle
 
     f = _warm_file()
@@ -1167,17 +1171,17 @@ def _warm_load(session: Session, sig: str) -> bool:
     _stand.update(got.get("stand", {}))
     if got.get("setup") is not None:
         with _memo_lock:
-            _memo[_memo_key(session, f"setup|{DEMO_DATE}|{SETUP_PER_GENRE}")] = (monotonic(), got["setup"])
+            _memo[_memo_key(session, f"setup|{day}|{SETUP_PER_GENRE}")] = (monotonic(), got["setup"])
     return True
 
 
-def _warm_save(session: Session, sig: str) -> None:
+def _warm_save(session: Session, sig: str, day: date) -> None:
     import pickle
 
     f = _warm_file()
     try:
         f.parent.mkdir(parents=True, exist_ok=True)
-        setup = _peek(session, f"setup|{DEMO_DATE}|{SETUP_PER_GENRE}")
+        setup = _peek(session, f"setup|{day}|{SETUP_PER_GENRE}")
         tmp = f.with_suffix(".tmp")
         tmp.write_bytes(pickle.dumps({"sig": sig, "stand": dict(_stand), "setup": setup}))
         tmp.replace(f)
@@ -1194,29 +1198,34 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
     gen = open_db()
     try:
         session = next(gen)
-        sig = _warm_sig(session)
-        if _warm_load(session, sig):
+        day = demo_day(session)
+        sig = _warm_sig(session, day)
+        if _warm_load(session, sig, day):
             print(f"미리 계산 파일 올림: 대신 편성 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
-        _memoized(
-            session, f"setup|{DEMO_DATE}|{SETUP_PER_GENRE}", lambda: setup_candidates(session, DEMO_DATE)
-        )
-        _warm_save(session, sig)
+        _memoized(session, f"setup|{day}|{SETUP_PER_GENRE}", lambda: setup_candidates(session, day))
+        _warm_save(session, sig, day)
         for g in WARM_ORDER if genres is None else genres:
             while _busy[0]:
                 threading.Event().wait(0.2)
             now = datetime.now(ZoneInfo("Asia/Seoul"))
             clock = f"{now.hour:02d}:{now.minute:02d}"
-            req = TvPlanRequest(genres=[g], clock=clock)
+            req = TvPlanRequest(genres=[g], clock=clock, date=day)
             key = f"plan|demo1|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(clock)}"
-            _stand[g] = _memoized(session, key, lambda r=req: tv_plan(session, "demo1", r))
-            _warm_save(session, sig)
+            _stand[f"{day}|{g}"] = _memoized(session, key, lambda r=req: tv_plan(session, "demo1", r))
+            _warm_save(session, sig, day)
             if (
                 g == WARM_ORDER[1]
             ):  # 첫 장르들 다음엔 기능 화면(추억·배움·동물·운동) 묶음도 미리 (12/15 사용자: 불러오는 중 없이)
                 from . import features
 
                 sid = features.who(session, "demo1")["senior_id"]
-                features.warm_features(session, sid, DEMO_DATE)
+                features.warm_features(session, sid, day)
+                try:  # 07.1 예시 칸 포지타노 여행 일정 (AI 처음 약 10초 → 미리)
+                    from . import trip
+
+                    trip.plan(trip.TripRequest(place="포지타노", region="이탈리아"))
+                except Exception as e:  # noqa: BLE001
+                    print(f"여행 일정 미리 실패 ({type(e).__name__})", flush=True)
     finally:
         gen.close()
     print(f"미리 계산 끝: 처음 설정 후보 + 장르 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
@@ -1230,10 +1239,22 @@ async def _lifespan(_app: object) -> AsyncIterator[None]:
     if settings.profile != "test" and "pytest" not in sys.modules and os.environ.get("ZONE_WARM", "1") != "0":
 
         def run() -> None:
-            try:
-                warm()
-            except Exception as e:  # noqa: BLE001 — 미리 계산 실패해도 서버는 그대로 (첫 요청이 계산)
-                print(f"미리 계산 실패 ({type(e).__name__}: {e})", flush=True)
+            from . import day as zday
+
+            done = None
+            while True:  # 편성표 날짜가 바뀌면(새 날 수집·자정) 그 날로 다시 미리 계산
+                try:
+                    gen = get_session()
+                    try:
+                        now = zday.demo_day(next(gen))
+                    finally:
+                        gen.close()
+                    if now != done:
+                        warm()
+                        done = now
+                except Exception as e:  # noqa: BLE001 — 미리 계산 실패해도 서버는 그대로 (첫 요청이 계산)
+                    print(f"미리 계산 실패 ({type(e).__name__}: {e})", flush=True)
+                threading.Event().wait(zday.CHECK_SEC)
 
         threading.Thread(target=run, daemon=True).start()  # 서버 켜기는 안 기다림
     yield
@@ -1336,7 +1357,7 @@ def get_setup(
     day: Annotated[date | None, Query(alias="date")] = None,
     per: Annotated[int, Query(ge=1, le=SETUP_PER_MAX)] = SETUP_PER_GENRE,
 ) -> TvSetupResponse:
-    d = day or DEMO_DATE
+    d = day or demo_day(session)
     return _memoized(session, f"setup|{d}|{per}", lambda: setup_candidates(session, d, per))
 
 
@@ -1380,7 +1401,7 @@ def get_setup_search(
     q: Annotated[str, Query(max_length=100)] = "",
     day: Annotated[date | None, Query(alias="date")] = None,
 ) -> TvSearchResponse:
-    return search_setup(session, q, day or DEMO_DATE)
+    return search_setup(session, q, day or demo_day(session))
 
 
 def _with_summary(r: TvPlanResponse) -> TvPlanResponse:
@@ -1415,6 +1436,10 @@ def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     bad = [g for g in req.genres if g not in SETUP_GENRES]
     if bad:
         raise HTTPException(422, f"모르는 장르예요: {', '.join(bad)}")
+    if (
+        req.date is None
+    ):  # 날짜를 안 주면 편성표에 들어온 최근 날 (오늘, 없으면 그 전날). 날짜가 열쇠에 들어가 날이 바뀌면 새로 짬
+        req = req.model_copy(update={"date": demo_day(session)})
     key = f"plan|{viewer}|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(req.clock)}"
     with _memo_lock:
         _busy[0] += 1
@@ -1433,7 +1458,7 @@ def _plan(viewer: str, req: TvPlanRequest, session: Session, key: str) -> TvPlan
         return full
     whole = req.model_copy(update={"lite": False})
     if _peek(session, "lite" + key) is None:
-        stand = next((_stand[g] for g in req.genres if g in _stand), None)
+        stand = next((_stand[k] for g in req.genres if (k := f"{req.date}|{g}") in _stand), None)
         if (
             stand is not None
         ):  # 아직 안 짠 취향 → 고른 장르 하나짜리 편성을 바로 주고, 고른 대로 짠 편성은 뒤에서 (화면이 lite 를 다시 불러 바꿈)
@@ -1446,6 +1471,40 @@ def _plan(viewer: str, req: TvPlanRequest, session: Session, key: str) -> TvPlan
     out = _memoized(session, "lite" + key, lambda: tv_plan(session, viewer, req))
     _later(session, key, lambda s: tv_plan(s, viewer, whole))
     return out
+
+
+@router.get("/{viewer}/tv/vidmeta", include_in_schema=False)
+def vidmeta_status(viewer: str) -> dict:
+    """영상 정보 카드 현황: 영상 수·카드 있음·비어 있음·웹으로 채움·뒤에서 만드는 상태 (12/15)."""
+    from . import vidmeta
+
+    pool = vidmeta.pool_videos()
+    cards = [vidmeta.get(v["id"]) for v in pool]
+    have = [c for c in cards if c]
+    return {
+        "videos": len(pool),
+        "cards": len(have),
+        "missing": len(pool) - len(have),
+        "empty": sum(1 for c in have if vidmeta.empty(c)),
+        "with_summary": sum(1 for c in have if c.get("summary")),
+        "from": {
+            k: sum(1 for c in have if c.get("from") == k) for k in ("title", "title+description", "web")
+        },
+        "status": vidmeta.STATUS,
+        "can_make": vidmeta.can_make(),
+    }
+
+
+@router.get("/{viewer}/tv/vidmeta/cards", include_in_schema=False)
+def vidmeta_cards(viewer: str) -> dict:
+    """저장소에 커밋할 카드 전부 (video_meta.json 모양)."""
+    from . import vidmeta
+
+    out = {v["id"]: c for v in vidmeta.pool_videos() if (c := vidmeta.get(v["id"]))}
+    return {
+        "_설명": "영상 정보 카드 (vidmeta.py). 제목·설명·태그(없으면 웹 검색 출처 글)에 쓰인 것만.",
+        "videos": dict(sorted(out.items())),
+    }
 
 
 class TvFindResponse(BaseModel):

@@ -15,7 +15,7 @@ export const TOAST_MS = 5000
 export const CAP_MS = 8000
 
 import { PORTED } from './ported.js'
-import { svRemember, svView } from './saved.js'
+import { svView } from './saved.js'
 export { PORTED }
 export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
 
@@ -220,8 +220,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 저장한 정보 = 서버에 저장한 곳 (최근 것 먼저). 홈 띠 문구·07.1 목록이 씀. GET 은 1분 기억, 저장하면 비워져 새로 받음
   function svLoad() {
     if (!zapi) return
-    zf('places').then(l => { st.svPlaces = ((l && l.places) || []).slice().reverse(); emit() }).catch(() => {})
+    zf('places').then(l => { st.svPlaces = ((l && l.places) || []).slice().reverse(); emit(); tripPre(svView(st, null, mpPlace, mpHead).all.filter(x => x.place).slice(0, 3).map(x => x.place)) }).catch(() => {})
   }
+  // 여행 계획(AI 일정, 처음 한 번 약 10초)을 07.1 에 들어올 때 미리 → '이 정보로 여행 계획' 을 누르면 바로 (12/15 빨리빨리)
+  const tripMemo = {}
+  const tripBody = pl => ({ place: pl.name, region: pl.region || '', sights: (pl.sights || []).slice(0, 5) })
+  function tripOf(pl) { const k = pl.name + '|' + (pl.region || ''); return tripMemo[k] || (tripMemo[k] = zf('trip', { method: 'POST', body: tripBody(pl) }).catch(() => { delete tripMemo[k]; return null })) }
+  function tripPre(pls) { if (zapi) pls.forEach(pl => pl && pl.name && tripOf(pl)) }
   // 홈·ZONE 화면에 들어오면 ZONE 기능이 쓸 읽기 답을 미리 받아 둠 (1분 기억) → 기능 버튼을 누르면 바로
   function fxPre() {
     if (!zapi || !zf.pre) return
@@ -434,10 +439,20 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const fail = e => { if (st.prem !== m) return; m.loading = false; m.result = { error: '지금은 만들지 못했어요. 잠시 뒤에 다시 해 주세요.' }; api = `AI 맞춤 서비스 실패: ${e.message}`; emit() }
     if (m.kind === 'travel') {
       const places = (m.ep.places || []).slice(0, 3)
+      // 12/15 사용자: 피그마 07.3 처럼 DAY 1·2 시간별 일정이 늘 채워져야 함 → …/trip (AI 일정, 꺼져 있으면 기본 일정). 담기·가까운 순서(…/outing)는 보내는 글에
+      const tripP = tripOf(m.place)
       Promise.all(places.map(pl => zf('places', { method: 'POST', body: { name: pl.name, program_id: m.ep.program_id } }).catch(() => null)))
-        .then(() => zf(`outing${m.place.region ? '?region=' + enc(m.place.region) : ''}`)).then(r => {
+        .then(() => Promise.all([zf(`outing${m.place.region ? '?region=' + enc(m.place.region) : ''}`).catch(() => null), tripP])).then(([r, t]) => {
           if (st.prem !== m) return
           m.loading = false
+          if (t && (t.days || []).length) {
+            const one = x => String(x || '').replace(/\n/g, ' ')
+            m.result = { title: '여행 계획이 준비됐어요.', name: t.title, note: t.note, shareTitle: '여행 계획',
+              days: t.days.map(d => ({ label: d.label, title: d.title, stops: d.stops, items: d.stops.map(x => `${x.time} ${x.title}`) })),
+              share: [`[여행 계획] ${t.title}`, ...t.days.flatMap(d => [`■ ${d.label} ${one(d.title)}`, ...d.stops.map(x => `· ${x.time} ${x.title} — ${one(x.desc)}`)]), r && r.share_text].filter(Boolean).join('\n') }
+            api = `POST …/features/trip → ${t.days.length}일 (${t.source === 'ai' ? 'AI 일정' : '기본 일정'})`; emit(); return
+          }
+          if (!r) { m.result = { error: '지금은 만들지 못했어요. 잠시 뒤에 다시 해 주세요.' }; emit(); return }
           const stops = (r.days && r.days.length ? r.days : [r.stops]).filter(d => d.length), two = stops.length > 1
           // 근처 밥집 = 서버가 TourAPI 에서 받은 실제 가게만. 해외는 '프리미엄 준비 중' 한 줄
           const line = x => x.name + (x.from_prev_km != null ? ` (앞 곳에서 약 ${x.from_prev_km}km)` : '') + ((x.eats || []).length ? ` · 근처 밥집 ${x.eats.map(e => e.name).join(', ')}` : x.eats_note ? ` · ${x.eats_note}` : '')
@@ -782,14 +797,15 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'thinq') { st.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { st.s = 's03'; st.f = 0; st.info = true }
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
       const v = svView(st, null, mpPlace, mpHead), cur = v.cur || {}
-      if (id === 'plan') {
+      if ((id === 'plan' || /^i\d$/.test(id)) && cur.fx) openFx(cur.fx, [], null, true)   // 기능 주제 칸 = 그 기능 화면
+      else if (id === 'plan') {
         // 고른 칸으로 바로 계획 (12/15 사용자: 예시 칸도 따로 저장 없이). 곳 = 여행 계획, 음식 = 요리 정리
         const pl = cur.place, dish = cur.dish
         if (pl || dish) { st.prem = { kind: pl ? 'travel' : 'food', place: pl || null, dish: dish || null, ep: { places: pl ? [pl] : [], dishes: dish ? [dish] : [] }, result: null, loading: false, sent: null }; go('s12') }
         else if (premOpen()) { st.s = 's12'; st.f = 0 } else if (zapi) svPlan(); else { go('s12'); st.f = 0 }
       }
       else if (id === 'sort') st.svOld = !st.svOld
-      else if (id === 'tz') { st.svTag = v.tags[(v.tags.indexOf(v.tag) + 1) % v.tags.length]; svRemember(st.svTag); st.svi = 0 }   // ZONE 토글: 다음 ZONE, 마지막 것 기억
+      else if (id === 'tz') { st.svTag = v.tags[(v.tags.indexOf(v.tag) + 1) % v.tags.length]; st.svi = 0 }   // 토글: 다음 기능 주제 (12/15 사용자)
       else if (id === 'more') go('s12')
       else if (/^i\d$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
     } else if (s === 's09') {

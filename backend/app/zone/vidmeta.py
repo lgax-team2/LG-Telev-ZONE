@@ -71,6 +71,8 @@ ZONE: {zone}
 
 _LOCK = threading.Lock()
 _PENDING: set[str] = set()
+# 서버가 뒤에서 만드는 상태 (…/tv/vidmeta 로 봄): 만든 수·실패·검색으로 채운 수·멈춘 이유
+STATUS: dict = {"made": 0, "failed": 0, "web": 0, "stopped": "", "running": False}
 
 
 # ---------- 읽기 (네트워크 없음) ----------
@@ -214,6 +216,36 @@ def extract(v: dict, llm, strong=None) -> dict:
     }
 
 
+def empty(card: dict) -> bool:
+    return not card.get("summary") and not any(card.get(k) for k in LISTS)
+
+
+def retry(card: dict) -> bool:
+    """비어 있는데 아직 웹 검색을 안 해 본 카드 = 다시 (12/15 사용자: 빠진 것 검색해서라도 채움)."""
+    return empty(card) and not card.get("web_tried") and card.get("from") != "web"
+
+
+WEB_PROMPT = (
+    "유튜브 영상 '{title}'(채널 {channel})이 다루는 내용을 찾아 한국어로 두세 문장으로 알려 주세요. "
+    "찾아간 곳·나온 사람·음식·노래·동물 이름이 있으면 그대로 쓰고, 찾지 못하면 '찾지 못했어요'라고만 하세요."
+)
+
+
+def from_web(v: dict, llm) -> dict | None:
+    """제목·설명으로 아무것도 못 얻은 영상: 웹 검색 → 출처가 붙은 문장만 '설명'으로 삼아 같은 규칙(글에 쓰인 것만)으로 다시 정리."""
+    from .web import _grounded
+
+    res = llm.search(WEB_PROMPT.format(title=v.get("title", ""), channel=v.get("channel", "")))
+    if "찾지 못" in (res.text or "") or not res.sources:
+        return None
+    text = _grounded(res) or res.text
+    card = extract({**v, "description": text}, llm)
+    if empty(card):
+        return None
+    STATUS["web"] += 1
+    return {**card, "from": "web", "sources": [s.uri for s in res.sources[:3]]}
+
+
 def _llms(cap: float):
     from ..data.enrich.llm import ClaudeAdapter
     from ..settings import settings
@@ -263,19 +295,30 @@ def build(
     opener=None,
     save=None,
     every: int = 20,
+    web_ok: bool = False,
 ) -> dict:
     """have 에 없는 영상만 만들어 have 에 넣음. key 가 있으면 설명·태그도 받아 같이 읽힘."""
-    todo = [v for v in videos if v["id"] not in have or have[v["id"]].get("v") != VERSION]
+    todo = [
+        v
+        for v in videos
+        if v["id"] not in have or have[v["id"]].get("v") != VERSION or (web_ok and retry(have[v["id"]]))
+    ]
     if key and todo:
         got = snippets([v["id"] for v in todo], key, opener)
         todo = [{**v, **{k: x for k, x in got.get(v["id"], {}).items() if x}} for v in todo]
     for i, v in enumerate(todo, 1):
         try:
-            have[v["id"]] = extract(v, llm, strong)
+            card = extract(v, llm, strong)
+            if empty(card) and web_ok:  # 제목·설명만으로 아무것도 못 얻음 → 웹 검색 (출처 붙은 글만)
+                card = from_web(v, llm) or {**card, "web_tried": True}
+            have[v["id"]] = card
+            STATUS["made"] += 1
         except Exception as e:  # noqa: BLE001 — 하나 실패해도 나머지는 계속 (상한이면 멈춤)
             if type(e).__name__ in ("CostCap", "PaidLlmDisabled"):
                 print(f"멈춤: {e}", file=sys.stderr)
+                STATUS["stopped"] = type(e).__name__
                 break
+            STATUS["failed"] += 1
             log.warning("영상 정보 실패 %s: %s", v["id"], e)
         if save and i % every == 0:
             save(have)
@@ -313,21 +356,28 @@ def ensure(videos: list[dict]) -> None:
     if not can_make():
         return
     with _LOCK:
-        todo = [v for v in videos if v.get("id") and not get(v["id"]) and v["id"] not in _PENDING]
+        todo = [
+            v
+            for v in videos
+            if v.get("id") and (not (c := get(v["id"])) or retry(c)) and v["id"] not in _PENDING
+        ]
         _PENDING.update(v["id"] for v in todo)
     if not todo:
         return
 
     def run() -> None:
         try:
-            _, llm, strong = _llms(env.search_cap_usd)
+            _, llm, strong = _llms(env.vidmeta_cap_usd)
             key = env.youtube_api_key.get_secret_value() if env.real("youtube") else ""
             if not _LIVE_MEMO:
                 _LIVE_MEMO.update(_live())
-            build(todo, _LIVE_MEMO, llm, strong, key=key, save=_save_live)
+            STATUS.update(running=True, stopped="")
+            build(todo, _LIVE_MEMO, llm, strong, key=key, save=_save_live, web_ok=True)
         except Exception as e:  # noqa: BLE001
             log.warning("영상 정보 뒤에서 만들기 실패: %s", e)
+            STATUS["stopped"] = type(e).__name__
         finally:
+            STATUS["running"] = False
             with _LOCK:
                 _PENDING.difference_update(v["id"] for v in todo)
 

@@ -270,6 +270,8 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     if (u.includes('/features/where?')) return { status: 'found', title: '걸어서 세계속으로', air_date: '2026-12-07', program_id: 8, places: [{ name: '포지타노', region: '이탈리아', kind: '마을', sources: [] }], dishes: [], say: '' }
     if (u.endsWith('/features/recipe')) return RECIPE(opt.body.servings || 2)
     if (u.endsWith('/features/places')) return opt && opt.method === 'POST' ? {} : { places: [], share_text: '' }
+    if (u.endsWith('/features/trip')) return { place: opt.body.place, title: `나만의 ${opt.body.place} 2일 여행 완성`, note: '일정', source: 'basic',
+      days: [1, 2].map(n => ({ label: `DAY ${n}`, title: '걷는 날', stops: [{ time: '오전 10:00', title: '골목 산책', desc: '천천히\n걷기' }, { time: '오후 1:00', title: '현지 음식 점심', desc: 'a' }, { time: '오후 4:00', title: '전망 좋은 곳', desc: 'b' }] })) }
     if (u.includes('/features/outing')) return { stops: [{ name: '포지타노', order: 1 }], days: [], regions: [], region: '이탈리아', tips: ['미리 확인'], later: [], share_text: '[나들이] 포지타노' }
     throw new Error(u)
   })
@@ -307,7 +309,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'home', 'down', 'right', 'ok'); tv.goto('s06')   // 여행 ZONE 카드 = 바로 방송 (12/15) → 그 ZONE 화면
     tv.click('more'); expect(tv.state().screen).toBe('sv')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // ZONE 이름 토글 (12/15 팀원)
+    press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // 기능 주제 토글 (12/15 사용자)
     press(tv, 'right'); expect(tv.state().focus).toBe('sort')   // 옆 = 최신순 필터
     press(tv, 'down', 'down', 'right'); expect(tv.state().focus).toBe('plan')
     press(tv, 'left'); expect(tv.state().focus).toBe('i1')
@@ -326,6 +328,18 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('i0'); expect(tv.state()).toMatchObject({ screen: 's03', program: '걸어서 세계속으로' })
   })
 
+  it('여행 계획 = DAY 1·2 시간별 일정이 늘 채워짐 (…/trip, 12/15)', async () => {
+    const calls = [], base = server(calls)
+    const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [] }) : base(u, o) })
+    press(tv, 'home'); tv.click('svgo'); tv.click('plan'); expect(tv.state().screen).toBe('s12')
+    tv.click('o1'); expect(tv.state().screen).toBe('s13')
+    await vi.waitFor(() => expect((tv.view().prem.result || {}).days).toHaveLength(2))
+    const r = tv.view().prem.result
+    expect(r.name).toBe('나만의 포지타노 2일 여행 완성')
+    expect(r.days[0].stops.map(x => x.time)).toEqual(['오전 10:00', '오후 1:00', '오후 4:00'])
+    expect(r.share).toContain('· 오전 10:00 골목 산책 — 천천히 걷기')
+  })
+
   it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, ZONE 이름 토글·마지막 본 ZONE 기억, 이어서 보기 = 검색 오른쪽 (12/15)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
@@ -335,11 +349,14 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'up'); expect(tv.state().focus).toBe('nmic')   // 프로그램 검색하기
     press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
-    expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행', name: '리모컨 들고 세계 일주' })   // 최근 저장한 ZONE 먼저
-    tv.click('tz')   // 토글 = 다음 ZONE (이름으로)
-    expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '요리', name: '금강산도 식후경' })
-    expect(svView(tv.view(), null, () => null).list.map(x => x.tag)).toEqual(['요리'])
-    expect(svView({ svPlaces: tv.view().svPlaces }, null, () => null).tag).toBe('요리')   // 마지막에 본 ZONE 기억
+    expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '전체', name: '저장한 정보 전체' })   // 12/15 사용자: 기본 = 저장한 것 2개
+    expect(svView(tv.view(), null, () => null).list).toHaveLength(2)
+    tv.click('tz')   // 토글 = 다음 기능 주제
+    expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행' })
+    tv.click('tz'); tv.click('tz')
+    const an = svView(tv.view(), null, () => null)
+    expect(an).toMatchObject({ tag: '동물', cur: { fx: 'animal' } })   // 저장이 없는 기능 주제 = 그 기능 바로 열기 칸
+    tv.click('plan'); expect(tv.state().screen).toBe('fx')
   })
 
   it('My Point AI 맞춤 서비스: 곳이 있으면 11 (이용권 없으면 12)', async () => {

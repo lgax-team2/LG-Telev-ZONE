@@ -350,7 +350,7 @@ def test_stand_in_first_then_real_plan(client, tmp_path, monkeypatch):
     monkeypatch.setenv("ZONE_WARM_FILE", str(tmp_path / "warm.pkl"))
     monkeypatch.setattr(tvplan, "_stand", {})
     tvplan.warm(lambda: (yield from client.app.dependency_overrides[get_session]()), ["요리·음식"])
-    assert (tmp_path / "warm.pkl").exists() and "요리·음식" in tvplan._stand
+    assert (tmp_path / "warm.pkl").exists() and f"{tvplan.DEMO_DATE}|요리·음식" in tvplan._stand
     body = {"genres": ["요리·음식", "동물·반려"], "clock": "10:00"}
     fast = client.post("/api/zones/demo1/tv/plan", json={**body, "lite": True}).json()
     real = client.post("/api/zones/demo1/tv/plan", json=body).json()
@@ -367,4 +367,17 @@ def test_stand_in_first_then_real_plan(client, tmp_path, monkeypatch):
     assert got[0].lite is True and full.lite is False and got[0].day == full.day
     assert all(z.deeper is None for z in got[0].zones) and any(z.deeper for z in full.zones)
     tvplan._stand.clear()
-    assert tvplan._warm_load(next(client.app.dependency_overrides[get_session]()), "아님") is False
+    assert (
+        tvplan._warm_load(next(client.app.dependency_overrides[get_session]()), "아님", tvplan.DEMO_DATE)
+        is False
+    )
+
+
+def test_demo_day_counts_db_days(client):
+    """12/15: 날짜를 안 주면 편성표에 들어온 날짜 중 오늘(없으면 그 전날) — DB 날짜 세기가 sqlite 에서도 됨."""
+    from app.zone import day
+
+    s = next(client.app.dependency_overrides[get_session]())
+    got = day._counts(s)
+    assert got and max(got, key=got.get) == tvplan.DEMO_DATE
+    assert day.pick(got, tvplan.DEMO_DATE + timedelta(days=30)) == tvplan.DEMO_DATE

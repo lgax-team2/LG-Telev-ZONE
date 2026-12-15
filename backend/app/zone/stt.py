@@ -15,7 +15,7 @@ from ..settings import Settings
 MODEL = "gpt-transcribe"
 MAX_BYTES = 2_000_000  # 눌러서 말하기 한 번 (몇 초) 이면 충분. 그보다 크면 거절
 KEYWORDS = ("ZONE", "존", "자막", "레시피", "편성", "트로트", "여행", "요리", "교양", "추억여행")
-CONTEXT = "어르신이 TV 리모컨에 대고 하는 짧은 한국어 명령. 예: 트로트 ZONE 틀어줘. 자막 켜줘. 여기 어디야?"
+CONTEXT = "어르신이 TV 리모컨에 대고 하는 짧은 한국어 명령. ZONE 은 우리 TV 의 주제 방송 이름. 예: 트로트 ZONE 틀어줘. 여행 ZONE으로 가 줘. 나만의 ZONE 만들어 줘. 자막 좀 켜줘. 여기 어디야?"
 EXT = {
     "audio/webm": "webm",
     "audio/mp4": "mp4",

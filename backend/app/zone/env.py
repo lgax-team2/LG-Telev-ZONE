@@ -7,6 +7,7 @@ ZONE_GEOCODER=fake|nominatim   장소 → 좌표 (OpenStreetMap Nominatim, 키 �
 ZONE_CONCERTS=fake|kopis       공연 일정·예매처 (KOPIS 공연예술통합전산망, ZONE_KOPIS_API_KEY)
                                꺼져 있거나 실패하면 받아 둔 일정(concerts_snapshot.json) → 시연 샘플 순서
 ZONE_DEMO_ARTIST               좋아하는 가수를 안 골랐을 때 먼저 보여 줄 가수 (비우면 스냅샷 첫 가수)
+ZONE_DEMO_DATE=YYYY-MM-DD        시연 날짜 고정 (비우면 오늘 기준, day.py). .env 에 적어도 OS 환경변수로 줘도 읽힘
 ZONE_EATS=fake|real             나들이 계획 근처 밥집 (국내 TourAPI ZONE_TOURAPI_KEY · 해외 Google Places ZONE_GOOGLE_PLACES_KEY, eats.py)
 ZONE_WATCH_LOGS=true|false     직접 튼 방송을 팀 watch_logs 에도 씀 (끄면 ZONE 취향에만, watch.py)
 ZONE_YOUTUBE=fake|api          편성 칸과 같은 프로그램 영상 찾기 (YouTube Data API v3, ZONE_YOUTUBE_API_KEY, ytsearch.py)
@@ -31,10 +32,14 @@ class ZoneEnv(BaseSettings):
     # 12/15 사용자: 못 답하는 질문은 웹 검색으로 (총괄 오케스트레이터 마지막 길, 시연 때만 on). web.py
     web: Literal["off", "on"] = "off"
     web_cap_usd: float = 5.0  # 하루 상한 (달러)
+    vidmeta_cap_usd: float = (
+        8.0  # 영상 정보 카드 뒤에서 만들기 한 번 상한 (12/15: 2달러 상한에 걸려 12% 빠졌던 것)
+    )
     geocoder: Literal["fake", "nominatim"] = "fake"
     concerts: Literal["fake", "kopis"] = "fake"
     kopis_api_key: SecretStr = SecretStr("")
     demo_artist: str = ""
+    demo_date: str = ""  # 시연 날짜 고정 (YYYY-MM-DD, day.py). 비우면 오늘 기준
     youtube: Literal["fake", "api"] = "fake"
     eats: Literal["fake", "real"] = "fake"
     tourapi_key: SecretStr = SecretStr("")

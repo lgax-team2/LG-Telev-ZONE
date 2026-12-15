@@ -14,7 +14,7 @@
 }
 
 @layer base {
-  html, body { margin: 0; background: #000; color: var(--color-ink); overflow: hidden; }
+  html, body { margin: 0; background: var(--color-tv); color: var(--color-ink); overflow: hidden; }
   body { font: 16px/1.5 var(--font-sans); }
   *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 }
