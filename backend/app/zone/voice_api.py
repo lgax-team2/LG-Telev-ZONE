@@ -294,7 +294,9 @@ async def _answer(
 async def _decide(
     session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None
 ) -> VoiceResponse:
-    zones = _zones(session, senior_id)
+    # 12/15: 배포 DB 는 멀어서 ZONE 목록 읽기가 ~1초 → 이벤트 루프에서 돌리면 연달아 말할 때 줄줄이 밀려 504.
+    # DB 읽기는 스레드로 (같은 세션을 한 번에 한 스레드만 씀)
+    zones = await asyncio.to_thread(_zones, session, senior_id)
     pending = None
     if req.pending:
         zone = next((z for z in zones if z.ref == req.pending.zone_ref), None)
@@ -332,7 +334,7 @@ async def _decide(
         if req.clock:
             now = now.replace(hour=int(req.clock[:2]) % 24, minute=int(req.clock[3:]) % 60)
         p = await smalltalk.answer(req.text, zones, llm=llm, now=now, timeout_s=settings.llm_timeout_s) or p
-    p = no_channel(p, _real_channels(session))
+    p = no_channel(p, await asyncio.to_thread(_real_channels, session))
     return VoiceResponse(
         heard=req.text,
         status=p.status,
