@@ -75,7 +75,12 @@ def judge(
             why = "규칙으로 제외"
         elif latest_end is not None and p.end > latest_end and not rules.is_pinned(p.series_key):
             why = "취침을 크게 넘김"
-        elif config.SKIP_SEEN_RERUN and _seen_rerun(p, profile, extra) and not rules.is_pinned(p.series_key):
+        elif (
+            config.SKIP_SEEN_RERUN
+            and config.SEEN_RERUN_PENALTY is None
+            and _seen_rerun(p, profile, extra)
+            and not rules.is_pinned(p.series_key)
+        ):
             why = "이미 본 회차 재방"
         elif config.FILTER_UNFIT and not _liked_enough(p, profile, extra):
             why = f"취향 밖 {program_kind(p, extra)}"
@@ -97,7 +102,9 @@ def judge(
             score -= config.FILLER_PENALTY
         out.append(Judged(p, s, why, score=score))
     usable = [j for j in out if j.why_out is None]
-    regulars = _pick_regular(usable, profile, rules) if config.REGULAR_SLOTS and config.REGULAR_PIN else []
+    regulars = (
+        _pick_regular(usable, profile, rules, extra) if config.REGULAR_SLOTS and config.REGULAR_PIN else []
+    )
     if config.ONE_AIRING_PER_SERIES:
         _one_per_series(usable, profile, extra, first={j.program.id for j in regulars})
     floor = person_floor([j.score for j in usable if j.why_out is None])
@@ -250,7 +257,9 @@ def person_floor(scores: list[float]) -> float:
 
 
 def _adjusted(p: Program, score: float, profile: Profile, extra: Extra) -> float:
-    """3d: 본방 가산, 그 시리즈를 평소 본 시각에서 먼 방송 감점."""
+    """3d: 본방 가산, 그 시리즈를 평소 본 시각에서 먼 방송 감점. B3: 이미 본 회차의 재방 감점."""
+    if config.SKIP_SEEN_RERUN and config.SEEN_RERUN_PENALTY is not None and _seen_rerun(p, profile, extra):
+        score -= config.SEEN_RERUN_PENALTY  # B3: 이미 본 회차의 재방은 큰 감점 (후보에는 남김)
     if extra.program(p.id).is_rerun is False:
         score += config.FIRST_RUN_BONUS
     seen = profile.series_minutes.get(p.series_key)
@@ -284,7 +293,7 @@ def _target_airings(key: str, profile: Profile) -> tuple[int, bool]:
     return 1, False
 
 
-def _pick_regular(usable: list[Judged], profile: Profile, rules: RuleSet) -> list[Judged]:
+def _pick_regular(usable: list[Judged], profile: Profile, rules: RuleSet, extra: Extra) -> list[Judged]:
     """B2: 정기 프로가 그날 평소 시각(±허용)에 실제 편성돼 있으면 고정 후보로 고른다 (점수와 무관).
     정기 프로마다 평소 시각에 가장 가까운 방송 하나. 하루 REGULAR_MAX_PER_DAY 칸까지, 서로 겹치면 점수 높은 쪽만.
     '매일 챙겨 줘' 규칙 방송과 겹치면 그 규칙이 이기므로 고정하지 않는다. 그날 결방이거나 시각이 크게 다르면 고르지 않는다."""
@@ -293,7 +302,12 @@ def _pick_regular(usable: list[Judged], profile: Profile, rules: RuleSet) -> lis
         if profile.dislike_series.get(slot.series_key, 0.0) >= config.DISLIKE_STRONG_BLOCK:
             continue
         near = [
-            j for j in usable if slot.matches(j.program.series_key, j.program.channel_id, j.program.start)
+            j
+            for j in usable
+            if slot.matches(j.program.series_key, j.program.channel_id, j.program.start)
+            and not (
+                config.SKIP_SEEN_RERUN and _seen_rerun(j.program, profile, extra)
+            )  # 본 회차 재방은 고정 안 함
         ]
         if near:
             found.append(

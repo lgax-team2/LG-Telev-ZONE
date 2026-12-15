@@ -1,4 +1,4 @@
-"""B3: 이미 본 회차의 재방 제외 (네트워크 없음, 손으로 만든 방송·SQLite)."""
+"""B3: 이미 본 회차의 재방 감점 (네트워크 없음, 손으로 만든 방송·SQLite)."""
 
 from datetime import date, datetime, timedelta
 
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.engine.rules import RuleSet
 from app.engine_v2 import config
 from app.engine_v2.extra import Extra, ProgramExtra, load_seen_episodes
-from app.engine_v2.planner import judge
+from app.engine_v2.planner import build_plan, judge
 from app.engine_v2.profile import build_profile
 from app.models.db import Program, Senior, WatchLog
 
@@ -33,9 +33,9 @@ def prog(pid, hour, series=KEY, ch="KBS1", minutes=60, day=4):
     )
 
 
-def senior():
+def senior(**seed):
     return Senior(
-        id="t", name="시험", age=75, wake_time="06:00", sleep_time="22:00", seed_prefs={}, family_picks=[]
+        id="t", name="시험", age=75, wake_time="06:00", sleep_time="22:00", seed_prefs=seed, family_picks=[]
     )
 
 
@@ -54,58 +54,120 @@ def watch(series=KEY, ch="KBS1", day=3, hour=9, minutes=40):
     )
 
 
-def judged(programs, extra, seen, logs=None, rules=None):
+def run_judge(programs, extra, seen, logs=None, rules=None):
     s = senior()
     profile = build_profile(logs or [watch()], s, DAY)
     profile.seen_episodes = set(seen)
     out, _ = judge(programs, s, profile, rules or RuleSet([], DAY), DAY, extra)
-    return {j.program.id: j.why_out for j in out}
+    return {j.program.id: j for j in out}, profile
+
+
+def judged(programs, extra, seen, logs=None, rules=None):
+    return {k: j.why_out for k, j in run_judge(programs, extra, seen, logs, rules)[0].items()}
+
+
+def scores(programs, extra, seen, logs=None):
+    return {k: j.score for k, j in run_judge(programs, extra, seen, logs)[0].items()}
 
 
 def extras(**eps):  # {pid: (episode, is_rerun)}
     return Extra(programs={pid: ProgramExtra(episode=e, is_rerun=r) for pid, (e, r) in eps.items()})
 
 
-def test_seen_episode_rerun_is_excluded():
+def test_default_is_a_penalty_not_an_exclusion():
+    assert config.SEEN_RERUN_PENALTY == 0.30
     ps = [prog("re", 9)]
-    assert judged(ps, extras(re=("7", True)), {(KEY, "7")})["re"] == "이미 본 회차 재방"
+    got = judged(ps, extras(re=("7", True)), {(KEY, "7")})
+    assert got["re"] is None  # 후보에 그대로 남음
 
 
-def test_unseen_episode_rerun_and_seen_episode_first_run_are_kept():
-    ps = [prog("re8", 9), prog("new7", 12, series="title:other")]
-    ex = extras(re8=("8", True), new7=("7", False))
-    got = judged(ps, ex, {(KEY, "7"), ("title:other", "7")}, logs=[watch(), watch(series="title:other")])
-    assert got["re8"] != "이미 본 회차 재방"  # 안 본 회차의 재방은 그대로
-    assert got["new7"] != "이미 본 회차 재방"  # 본방은 제외 대상이 아님
+def test_seen_episode_rerun_loses_the_penalty():
+    ps = [prog("re", 9)]
+    ex = extras(re=("7", True))
+    seen = scores(ps, ex, {(KEY, "7")})["re"]
+    fresh = scores(ps, ex, set())["re"]
+    assert round(fresh - seen, 6) == config.SEEN_RERUN_PENALTY
+
+
+def test_penalty_only_for_seen_episode_reruns():
+    ps = [prog("re8", 9), prog("new7", 12, series="title:other"), prog("unk", 15, series="title:unk")]
+    ex = extras(re8=("8", True), new7=("7", False), unk=("7", None))
+    seen = {(KEY, "7"), ("title:other", "7"), ("title:unk", "7")}
+    logs = [watch(), watch(series="title:other"), watch(series="title:unk")]
+    assert scores(ps, ex, seen, logs) == scores(
+        ps, ex, set(), logs
+    )  # 안 본 회차의 재방·본방·재방 여부 모름은 그대로
 
 
 def test_unknown_episode_or_rerun_flag_changes_nothing():
-    ps = [prog("a", 9), prog("b", 12, series="title:b"), prog("c", 15, series="title:c")]
+    ps = [prog("a", 9), prog("b", 12, series="title:b")]
     ex = Extra(
         programs={
             "a": ProgramExtra(episode=None, is_rerun=True),  # 회차를 모름
             "b": ProgramExtra(episode="7", is_rerun=None),  # 재방 여부를 모름
         }
     )
-    got = judged(ps, ex, {(KEY, "7"), ("title:b", "7")})
-    assert all(v != "이미 본 회차 재방" for v in got.values())
-    empty = judged(ps, Extra(), set())  # 보강 칸이 아예 없을 때
-    assert all(v != "이미 본 회차 재방" for v in empty.values())
+    seen = {(KEY, "7"), ("title:b", "7")}
+    assert scores(ps, ex, seen) == scores(ps, ex, set())
+    assert scores(ps, Extra(), seen) == scores(ps, Extra(), set())  # 보강 칸이 아예 없을 때
 
 
-def test_pinned_rule_keeps_seen_rerun():
+def test_remains_when_no_other_candidate_but_loses_to_a_fresh_one():
+    # 겹치는 두 방송: 새 회차가 있으면 그쪽이 뽑히고, 없으면 본 회차 재방이 그대로 뽑힌다
+    s = senior()
+    profile = build_profile([watch(), watch(series="title:b")], s, DAY)
+    profile.seen_episodes = {(KEY, "7")}
+    rules = RuleSet([], DAY)
+    both = [prog("re", 9), prog("fresh", 9, series="title:b")]
+    plan = build_plan(both, [], s, profile, rules, DAY, extras(re=("7", True), fresh=("3", False)))
+    assert [e.program_id for e in plan if e.kind == "pick"] == ["fresh"]
+    plan = build_plan([prog("re", 9)], [], s, profile, rules, DAY, extras(re=("7", True)))
+    assert [e.program_id for e in plan if e.kind == "pick"] == ["re"]
+
+
+def test_pinned_rule_is_not_blocked_by_the_penalty():
     from app.models.db import UserRule
 
     rule = UserRule(senior_id="t", kind="pin", target_type="series", target=KEY, active=True)
+    s = senior()
+    profile = build_profile([watch()], s, DAY)
+    profile.seen_episodes = {(KEY, "7")}
+    plan = build_plan([prog("re", 9)], [], s, profile, RuleSet([rule], DAY), DAY, extras(re=("7", True)))
+    assert "re" in {e.program_id for e in plan if e.kind == "pick"}
+
+
+def test_guaranteed_strong_series_is_kept_even_if_all_airings_are_seen_reruns():
+    # 강한 선호 시리즈의 보장은 감점과 상관없이 그날 방송이 있으면 하루 1번 (기존 규칙 그대로)
+    s = senior(series=[KEY])
+    profile = build_profile([], s, DAY)
+    profile.seen_episodes = {(KEY, "7")}
+    got, _ = run_judge_with(profile, [prog("re", 9)], extras(re=("7", True)))
+    assert got["re"].guaranteed and got["re"].why_out is None
+
+
+def run_judge_with(profile, programs, extra):
+    out, _ = judge(programs, senior(series=[KEY]), profile, RuleSet([], DAY), DAY, extra)
+    return {j.program.id: j for j in out}, _
+
+
+def test_hard_exclusion_still_available_with_none(monkeypatch):
+    monkeypatch.setattr(config, "SEEN_RERUN_PENALTY", None)
     ps = [prog("re", 9)]
-    got = judged(ps, extras(re=("7", True)), {(KEY, "7")}, rules=RuleSet([rule], DAY))
-    assert got["re"] != "이미 본 회차 재방"
+    assert judged(ps, extras(re=("7", True)), {(KEY, "7")})["re"] == "이미 본 회차 재방"
+    from app.models.db import UserRule
+
+    rule = UserRule(senior_id="t", kind="pin", target_type="series", target=KEY, active=True)
+    assert (
+        judged(ps, extras(re=("7", True)), {(KEY, "7")}, rules=RuleSet([rule], DAY))["re"]
+        != "이미 본 회차 재방"
+    )
 
 
 def test_switch_off_restores_old_behavior(monkeypatch):
     monkeypatch.setattr(config, "SKIP_SEEN_RERUN", False)
     ps = [prog("re", 9)]
-    assert judged(ps, extras(re=("7", True)), {(KEY, "7")})["re"] != "이미 본 회차 재방"
+    ex = extras(re=("7", True))
+    assert scores(ps, ex, {(KEY, "7")}) == scores(ps, ex, set())
 
 
 # ── 기록 → 본 회차 찾기 (programs 표) ──

@@ -222,7 +222,7 @@ def test_seen_rerun_is_not_pinned():
     prof.seen_episodes = {(KEY, "7")}
     extra = Extra(programs={"reg": ProgramExtra(episode="7", is_rerun=True)})
     out, _ = judge([prog("reg", 19, series=KEY)], s, prof, RuleSet([], DAY), DAY, extra)
-    assert out[0].why_out == "이미 본 회차 재방" and not out[0].regular
+    assert not out[0].regular and not out[0].guaranteed
 
 
 # ── 이유 문구 ──
