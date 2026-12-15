@@ -1391,6 +1391,12 @@ export interface components {
              * @default
              */
             theme: string;
+            /**
+             * Fast
+             * @description true 면 화면은 안 보고 영상 제목 낱말로만 바로 답 (밀리초). 화면 답은 따로 받아 바꿔 끼움
+             * @default false
+             */
+            fast: boolean;
         };
         /** OutingEat */
         OutingEat: {
