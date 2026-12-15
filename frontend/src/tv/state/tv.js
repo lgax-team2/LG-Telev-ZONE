@@ -220,8 +220,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 저장한 정보 = 서버에 저장한 곳 (최근 것 먼저). 홈 띠 문구·07.1 목록이 씀. GET 은 1분 기억, 저장하면 비워져 새로 받음
   function svLoad() {
     if (!zapi) return
-    zf('places').then(l => { st.svPlaces = ((l && l.places) || []).slice().reverse(); emit() }).catch(() => {})
+    zf('places').then(l => { st.svPlaces = ((l && l.places) || []).slice().reverse(); emit(); tripPre(svView(st, null, mpPlace, mpHead).all.filter(x => x.place).slice(0, 3).map(x => x.place)) }).catch(() => {})
   }
+  // 여행 계획(AI 일정, 처음 한 번 약 10초)을 07.1 에 들어올 때 미리 → '이 정보로 여행 계획' 을 누르면 바로 (12/15 빨리빨리)
+  const tripMemo = {}
+  const tripBody = pl => ({ place: pl.name, region: pl.region || '', sights: (pl.sights || []).slice(0, 5) })
+  function tripOf(pl) { const k = pl.name + '|' + (pl.region || ''); return tripMemo[k] || (tripMemo[k] = zf('trip', { method: 'POST', body: tripBody(pl) }).catch(() => { delete tripMemo[k]; return null })) }
+  function tripPre(pls) { if (zapi) pls.forEach(pl => pl && pl.name && tripOf(pl)) }
   // 홈·ZONE 화면에 들어오면 ZONE 기능이 쓸 읽기 답을 미리 받아 둠 (1분 기억) → 기능 버튼을 누르면 바로
   function fxPre() {
     if (!zapi || !zf.pre) return
@@ -434,7 +439,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (m.kind === 'travel') {
       const places = (m.ep.places || []).slice(0, 3)
       // 12/15 사용자: 피그마 07.3 처럼 DAY 1·2 시간별 일정이 늘 채워져야 함 → …/trip (AI 일정, 꺼져 있으면 기본 일정). 담기·가까운 순서(…/outing)는 보내는 글에
-      const tripP = zf('trip', { method: 'POST', body: { place: m.place.name, region: m.place.region || '', sights: (m.place.sights || []).slice(0, 5) } }).catch(() => null)
+      const tripP = tripOf(m.place)
       Promise.all(places.map(pl => zf('places', { method: 'POST', body: { name: pl.name, program_id: m.ep.program_id } }).catch(() => null)))
         .then(() => Promise.all([zf(`outing${m.place.region ? '?region=' + enc(m.place.region) : ''}`).catch(() => null), tripP])).then(([r, t]) => {
           if (st.prem !== m) return

@@ -1220,6 +1220,12 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
 
                 sid = features.who(session, "demo1")["senior_id"]
                 features.warm_features(session, sid, day)
+                try:  # 07.1 예시 칸 포지타노 여행 일정 (AI 처음 약 10초 → 미리)
+                    from . import trip
+
+                    trip.plan(trip.TripRequest(place="포지타노", region="이탈리아"))
+                except Exception as e:  # noqa: BLE001
+                    print(f"여행 일정 미리 실패 ({type(e).__name__})", flush=True)
     finally:
         gen.close()
     print(f"미리 계산 끝: 처음 설정 후보 + 장르 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
