@@ -320,8 +320,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const decide = () => {   // 지금 확정할 수 있나
       if (locked) return
       const late = Date.now() - t0 >= WAIT
-      if (good(full)) return lock(full, '화면 답')
-      if (late && good(fast)) return lock(fast, '제목 답 (1.5초 안에 화면 답 없음)')
+      // 공유 화면이 없어 서버가 유튜브 썸네일(다른 시점 장면)로 본 답은 제목 답보다 뒤 (12/15: '박서진' 썸네일이 지금 화면 '성리'를 덮음)
+      const thumb = full && full.seen_from === 'thumbnail'
+      if (good(full) && !thumb) return lock(full, '화면 답')
+      if (good(fast) && (late || (thumb && fullDone))) return lock(fast, thumb ? '제목 답 (화면 답이 썸네일이라 뒤로)' : '제목 답 (1.5초 안에 화면 답 없음)')
+      if (good(full) && thumb && fastDone) return lock(full, '썸네일 답 (제목 답 없음)')
       if (fullDone && fastDone) return lock(good(fast) ? fast : full && full.status !== 'none' ? full : null, '둘 다 받음')
       if (late && fastDone && !good(fast) && !(st.hear && st.hear.look)) { st.hear = { text: '', done: true, look: true }; emit() }   // 제목에 낱말 없음 → 화면 답 기다림
     }
@@ -603,6 +606,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   let voicePending = null
   async function voiceText(text, alts = []) {
     let r
+    const y0 = zapi && st.s === 's03' ? ytNow() : null, shot0 = y0 && y0.shot ? y0.shot() : ''   // 말한 순간의 화면 (서버 답을 기다리는 1초 사이 장면이 바뀌지 않게)
     if (!zapi) {
       const v = VOICE.find(([t]) => squash(t) === squash(text))
       r = { heard: text, status: v ? 'do' : 'guide', actions: [], say: v ? '' : '이 화면은 서버 없이 열려서 목록에 있는 문장만 알아들어요.', match: v ? v[0] : null }
@@ -619,7 +623,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       reply({ heard: r.heard || text, status: r.status, say: '' }); return r
     }
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
-    if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(st.s)) { mpLookQ = r.heard || text; const y = ytNow(); mpLookShot = y && y.shot ? y.shot() : '' }   // 영상이 나오면 화면 보고 답하기
+    if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(st.s)) { mpLookQ = r.heard || text; const y = ytNow(); mpLookShot = shot0 || (y && y.shot ? y.shot() : '') }   // 영상이 나오면 화면 보고 답하기
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(st.s)) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }

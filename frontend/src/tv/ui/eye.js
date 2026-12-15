@@ -27,10 +27,15 @@ export function installEye({ on, videoOnly, log }) {
   const go = () => { removeEventListener('keydown', go, true); removeEventListener('pointerdown', go, true); eyeOn('키', log) }
   addEventListener('keydown', go, true); addEventListener('pointerdown', go, true)
   setTimeout(() => eyeOn('시작', log), 0)
-  setInterval(() => {
-    const v = EYE.video; if (!EYE.stream || !v || !v.videoWidth || !videoOnly()) return
-    const c = EYE.cv || (EYE.cv = document.createElement('canvas')); c.width = 960; c.height = Math.round(v.videoHeight * 960 / v.videoWidth)
-    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); EYE.at = Date.now()
-  }, 1000)
+  setInterval(() => { if (videoOnly()) grab() }, 1000)
 }
-export const eyeShot = () => (EYE.cv && EYE.at && Date.now() - EYE.at < 20000 ? EYE.cv.toDataURL('image/jpeg', 0.8) : '')
+function grab() {
+  const v = EYE.video; if (!EYE.stream || !v || !v.videoWidth) return false
+  const c = EYE.cv || (EYE.cv = document.createElement('canvas')); c.width = 960; c.height = Math.round(v.videoHeight * 960 / v.videoWidth)
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); EYE.at = Date.now(); return true
+}
+// 질문한 순간의 장면: 1초마다 그려 둔 것이 2초 넘게 묵었으면(메뉴가 떠 있었거나 영상 상태를 못 받음) 지금 한 장을 새로 그림 (12/15: 공유를 켜도 유튜브 썸네일로 답하던 것)
+export const eyeShot = () => {
+  if (EYE.stream && !(EYE.at && Date.now() - EYE.at < 2000)) grab()
+  return EYE.cv && EYE.at && Date.now() - EYE.at < 20000 ? EYE.cv.toDataURL('image/jpeg', 0.8) : ''
+}
