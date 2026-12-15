@@ -826,6 +826,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     voiceUntil = 0; speech.drop()   // 버튼을 누르면 말 대답 차례 끝 (버튼 결과는 읽지 않음, 늦게 온 대답 소리도 버림)
     if (st.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
     if (st.ff) { eng.ffKey(k); return true }                 // 빨리 감기 전/후 판: 확인 = 바뀐 편성으로, 뒤로·홈 = 닫기
+    if (st.wsug && st.s === 's03' && (k === 'Enter' || k === 'Escape')) return eng.sugAnswer(k === 'Enter')   // 12/15: 직접 시청 제안 띠 — 확인 = 틀기, 뒤로 = 그대로
     if (k === 'Enter') {   // 방송 중 확인 두 번 빠르게(0.3초 안) = 나의 ZONE 사이드 드로어
       const now = Date.now(), quick = now - okAt < OK2 && okS === 's03'; okAt = quick ? 0 : now; okS = st.s
       if (quick) {
