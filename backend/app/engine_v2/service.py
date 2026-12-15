@@ -10,10 +10,12 @@ from ..contracts.rest import ScheduleItem, ScheduleResponse
 from ..engine.rules import RuleSet
 from ..engine.service import SeniorNotFound
 from ..models.db import Channel, LgContent, PlanItem, Program, Senior, UserRule, WatchLog
-from .extra import Extra, load_extra
+from . import config
+from .extra import Extra, load_extra, load_schedule_rows, load_seen_episodes
 from .planner import build_plan
 from .profile import Profile, build_profile
 from .reason import make_reason
+from .regular import from_schedule, merge
 
 
 @dataclass
@@ -52,6 +54,21 @@ def load_inputs(session: Session, senior_id: str, day: date) -> Inputs:
     numbers = {c.id: c.number for c in session.scalars(select(Channel))}
     extra = load_extra(session, day_start)
     profile = build_profile(logs, senior, day, extra.channels, extra.links)
+    if config.SKIP_SEEN_RERUN:
+        profile.seen_episodes = load_seen_episodes(
+            session, logs, day_start, config.SEEN_EPISODE_LOOKBACK_DAYS
+        )
+    seed_series = list((senior.seed_prefs or {}).get("series") or [])
+    if (
+        config.REGULAR_SLOTS and seed_series
+    ):  # 초기 선택 시리즈 중 평일 같은 채널·시각에 편성되는 것도 정기 프로
+        rows = load_schedule_rows(
+            session,
+            seed_series,
+            day_start - timedelta(days=config.REGULAR_SCHEDULE_DAYS),
+            day_start + timedelta(days=1),
+        )
+        profile.regular_slots = merge(profile.regular_slots, from_schedule(rows, seed_series))
     return Inputs(senior, programs, logs, rules, lg, numbers, profile, extra)
 
 
