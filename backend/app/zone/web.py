@@ -160,7 +160,7 @@ def ask(q: str, program: str = "", history: list[tuple[str, str]] = (), ai=None)
         res = ai.llm.search(PROMPT.format(q=q, ctx=_ctx(program, history)))
     except Exception as e:  # noqa: BLE001 — 한도·오류 → 원래 안내
         log.warning("웹 검색 못 함: %s", e)
-        out = WebAnswer("error")
+        out = WebAnswer("error", why=f"{type(e).__name__}: {str(e)[:200]}")  # 점검용 (키는 안 들어감)
         _record(q, program, out, int((time.monotonic() - t0) * 1000))
         return out
     cost = getattr(ai.gate, "last", 0.0)

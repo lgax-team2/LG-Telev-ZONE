@@ -381,3 +381,15 @@ def test_demo_day_counts_db_days(client):
     got = day._counts(s)
     assert got and max(got, key=got.get) == tvplan.DEMO_DATE
     assert day.pick(got, tvplan.DEMO_DATE + timedelta(days=30)) == tvplan.DEMO_DATE
+
+
+def test_stand_in_prefers_same_pair(monkeypatch):
+    """12/15: 고른 장르 조합(순서 상관없이) → 그 안의 두 장르 → 한 장르 순으로 대신 편성."""
+    one, two = object(), object()
+    monkeypatch.setattr(tvplan, "_stand", {})
+    d = tvplan.DEMO_DATE
+    tvplan._stand[tvplan._stand_key(d, ["여행·기행"])] = one
+    assert tvplan._stand_for(d, ["트로트·가요", "여행·기행"]) is one
+    tvplan._stand[tvplan._stand_key(d, ["여행·기행", "요리·음식"])] = two
+    assert tvplan._stand_for(d, ["여행·기행", "요리·음식"]) is two
+    assert tvplan._stand_for(d, ["트로트·가요", "요리·음식", "여행·기행"]) is two
