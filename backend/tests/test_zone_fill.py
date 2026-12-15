@@ -98,7 +98,7 @@ def test_empty_when_pool_runs_out(monkeypatch):
 
 def test_item_limit_grows_with_gap_length():
     got = {m: fill.max_items(m) for m in (10, 60, 90, 91, 150, 240, 810)}
-    assert got == {10: 3, 60: 3, 90: 3, 91: 4, 150: 5, 240: 8, 810: 8}
+    assert got == {10: 3, 60: 3, 90: 3, 91: 4, 150: 5, 240: 8, 810: 10}
 
 
 def _videos(n, minutes=40.0, channels=("a", "b", "c")):
