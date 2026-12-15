@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
 from . import features as f
+from . import trip
 from .contracts import (
     AnimalsResponse,
     ConcertsResponse,
@@ -185,6 +186,15 @@ def delete_place(senior_id: str, place_id: int, session: DB) -> Response:
 @router.post("/recipe", response_model=RecipeResponse)
 def recipe(senior_id: str, req: RecipeRequest, session: DB) -> RecipeResponse:
     return _run(f.recipe, session, senior_id, req)
+
+
+@router.post("/trip", response_model=trip.TripResponse, include_in_schema=False)
+def trip_plan(senior_id: str, req: trip.TripRequest) -> trip.TripResponse:
+    """여행 계획 2일 (DAY 1·2, 하루 3칸). AI 가 꺼져 있거나 실패해도 같은 모양 기본 일정으로 채움."""
+    try:
+        return trip.plan(req)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
 
 
 @router.post("/hobby", response_model=HobbyGuide)

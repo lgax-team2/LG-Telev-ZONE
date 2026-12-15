@@ -1,6 +1,6 @@
 // 07.1 저장한 정보 목록 (화면·홈 띠·리모컨 칸이 같이 씀)
 // 순서 = 지금 My Point 에서 본 것 → 서버에 저장한 곳(최근 것 먼저) → 비면 피그마 예시. 주제 칩은 목록에 있는 주제만
-import { PG, ZONES } from '../data/demo.js'
+import { PG } from '../data/demo.js'
 
 export const SV_DEF = [
   { name: '포지타노', show: '걸어서 세계속으로', q: '포지타노는 어디에 있나요?', prog: '걸어서 세계 속으로', tag: '여행', when: '오늘', img: 'cinque',
@@ -46,22 +46,32 @@ export function svAll(st, mpPlace = () => null, mpHead = () => '') {
   return list.some(x => x.tag === '요리') ? list : [...list, SV_DEF[1]]   // 요리 예시는 시연용으로 늘 한 칸
 }
 
-// 12/15 팀원: 주제(여행·요리) 칩 대신 ZONE 이름 토글 하나 (확인 = 다음 ZONE), 마지막에 본 ZONE 을 기억해 다음에도 그게 먼저
-const TILE = { 여행: '여행', 요리: '음식', 동물: '동물', 배움: '배움' }
-export const svZoneName = t => { const z = ZONES.find(x => x.tile === TILE[t]); return z ? z.name.replace(/\s*ZONE$/, '') : t }
-const SV_KEY = 'tz_sv_tag'
-export const svLast = () => { try { return localStorage.getItem(SV_KEY) || '' } catch { return '' } }
-export const svRemember = t => { try { localStorage.setItem(SV_KEY, t) } catch { /* 기억 못 해도 이번 화면은 그대로 */ } }
+// 12/15 사용자: 기본 = 저장한 것 2개(최근 것) 그대로. 위 토글 = ZONE 기능 주제 (여행·요리 = 저장한 것만, 나머지 = 그 기능 바로 열기 칸)
+// fx = 기능 화면 키 (state/fx.js FX). tag 가 있으면 그 주제로 저장한 칸만 보여 줌
+export const SV_TOPICS = [
+  { key: '전체', name: '저장한 정보 전체' },
+  { key: '여행', name: '여행 · 방송 속 그곳', tag: '여행' },
+  { key: '요리', name: '요리 · 우리 집 레시피', tag: '요리' },
+  { key: '동물', name: '동물 · 우리 집 동물 앨범', fx: 'animal', img: 'dog', q: '오늘 나온 동물을 모아 볼까요?', ans: '오늘 방송에 나온 동물들을 사진첩처럼 모아 보여 드려요. 마음에 드는 장면은 가족에게 보낼 수 있어요.' },
+  { key: '취미', name: '배움 · 따라 하는 취미 가이드', fx: 'culture', img: 'folk', q: '오늘 10분만 따라 해 볼까요?', ans: '즐겨 보시는 배움 방송으로 처음 시작하는 순서와 준비물을 쉽게 정리해 드려요.' },
+  { key: '공연', name: '추억 · 최애 가수 공연 소식', fx: 'memory', img: 'singing', q: '좋아하는 가수 공연이 있을까요?', ans: '즐겨 보시는 가수의 다가오는 공연 일정을 모아 보여 드려요.' },
+  { key: '문화', name: '배움 · 문화 탐방 수첩', fx: 'note', img: 'alley', q: '방송 속 유적·전시를 모아 볼까요?', ans: '방송에 나온 유적과 전시를 수첩처럼 정리해 드려요. 가 보고 싶은 곳은 담아 둘 수 있어요.' },
+]
+const fxItem = t => ({ name: t.name, q: t.q, prog: '오늘 방송에서 바로', tag: t.key, when: '', img: t.img, head: t.name, ask: t.q, ans: t.ans,
+  plan: [`${t.name.split(' · ').pop()} 바로 열기`, t.ans], fx: t.fx })
+// 옛 이름 (다른 곳에서 부를 수 있게 남김)
+export const svZoneName = k => (SV_TOPICS.find(t => t.key === k) || SV_TOPICS[0]).name
+export const svRemember = () => {}
 
-// 화면이 보는 값: 있는 ZONE 들, 지금 ZONE(고른 것 → 마지막에 본 것 → 최근 저장한 것), 그 ZONE 목록(최신순/오래된순), 오른쪽에 펼칠 칸
+// 화면이 보는 값: 주제들, 지금 주제(기본 = 전체), 그 주제 목록(최신순/오래된순, 2칸), 오른쪽에 펼칠 칸
 export function svView(st, focus, mpPlace, mpHead) {
   const all = svAll(st, mpPlace, mpHead)
-  const tags = SV_TAGS.filter(t => all.some(x => x.tag === t))
-  const tag = [st.svTag, svLast(), all[0] && all[0].tag].find(t => tags.includes(t)) || tags[0]
-  const hit = all.filter(x => x.tag === tag)
+  const topics = SV_TOPICS.filter(t => !t.tag || all.some(x => x.tag === t.tag))
+  const topic = topics.find(t => t.key === st.svTag) || topics[0]
+  const hit = topic.fx ? [fxItem(topic)] : all.filter(x => !topic.tag || x.tag === topic.tag)
   const list = (st.svOld ? [...hit].reverse() : hit).slice(0, 2)   // 화면 칸 = 2 (아래는 저장 한도 칸)
   const at = /^i\d$/.test(String(focus || '')) ? +focus.slice(1) : st.svi || 0
-  return { all, tags, tag, name: svZoneName(tag), list, cur: list[at] || list[0] }
+  return { all, tags: topics.map(t => t.key), tag: topic.key, name: topic.name, list, cur: list[at] || list[0] }
 }
 
 // 홈 띠 한 줄: 최근 저장한 것 하나 + 그걸로 할 수 있는 일 (매번 바뀜)

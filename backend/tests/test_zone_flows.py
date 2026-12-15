@@ -174,6 +174,8 @@ def hit(text, pending=None):
             "옛날 노래랑 여행 방송 모아서 ZONE 만들어 줘",
         ),
         ("나의 ZONE 보여줘", "zone_list", None),
+        ("새 좀 만들어 줘", "zone_make", None),  # 12/15 사용자: STT 가 ZONE 을 '좀' 으로
+        ("나의 좀 보여줘", "zone_list", None),
         ("가요무대 찾아 줘", "search", "가요무대"),
         ("동물 나오는 방송 찾아 줘", "search", "동물"),
         ("나훈아 좋아해", "singer_like", "나훈아"),
