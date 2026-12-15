@@ -255,9 +255,15 @@ def test_hobby_guide_from_a_video_title(client, topic, guide):
         ("당뇨병의 마지막 시그널, 전당뇨 진단받고도 방심했더니｜명의", features.NO_GUIDE_HEALTH),
         ("오십견 통증에 도움 되는 스트레칭 운동 자세", features.NO_GUIDE_HEALTH),
         ("백제의 숨결이 살아 있는 전통과 장인의 도시, 전북 익산 [동네 한 바퀴]", features.NO_GUIDE),
-        ("바둑", features.NO_GUIDE),  # 사전에 없는 주제: '바둑 기초 방송 한 편 보기' 같은 빈 틀을 만들지 않음
+        ("서핑", features.NO_GUIDE),  # 사전에 없는 주제: 빈 틀을 만들지 않음
     ],
 )
 def test_no_hollow_hobby_guide(client, topic, label):
     r = client.post(url("hobby"), json={"topic": topic}).json()
     assert r["steps"] == [] and r["prep"] == [] and r["label"] == label
+
+
+@pytest.mark.parametrize("topic", ["바둑", "서예", "하모니카 배우기", "동네 둘레길 걷기"])
+def test_senior_hobby_book_answers(client, topic):
+    r = client.post(url("hobby"), json={"topic": topic}).json()
+    assert r["steps"] and r["prep"]
