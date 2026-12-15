@@ -40,6 +40,21 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s00')
   })
 
+  it('크롬 ← 버튼 = 리모컨 뒤로 (더 갈 데가 없으면 크롬처럼 이전 페이지로)', () => {
+    setup()
+    const back = window.history.back
+    let left = 0; window.history.back = () => { left++ }
+    try {
+      act(() => { window.TVRemote.press('ok') })
+      expect(window.TVRemote.state().screen).toBe('s01')
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+      expect(window.TVRemote.state().screen).toBe('s00')
+      expect(left).toBe(0)
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })   // 첫 화면에서 또 ← = 사이트 밖으로
+      expect(left).toBe(1)
+    } finally { window.history.back = back }
+  })
+
   it('다른 창에서 postMessage({tvRemote}) 로도 누름', async () => {
     setup()
     await act(async () => {

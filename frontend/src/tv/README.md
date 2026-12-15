@@ -1,9 +1,9 @@
 # 테레비:ZONE TV 화면 — React + Tailwind + JS
 
-> 12/14: 따로 있던 앱 `frontend/zone-tv` 를 `frontend` 앱 안(`src/tv/`)으로 합침. 화면 코드 `src/tv/`, 사진 `public/img/`, 나란히 비교 `compare.html`·`tools/parity.mjs`, 설정은 `frontend/` 의 `package.json`·`vite.config.ts` 하나. 옛 WebSocket 뼈대(`App.tsx`)는 `legacy/ws-app/`.
+> 12/14: 따로 있던 앱 `frontend/zone-tv` 를 `frontend` 앱 안(`src/tv/`)으로 합침. 화면 코드 `src/tv/`, 사진 `public/img/`, 설정은 `frontend/` 의 `package.json`·`vite.config.ts` 하나. 옛 WebSocket 뼈대(`App.tsx`)는 `legacy/ws-app/`.
 
 옛 확인 화면 `frontend/legacy/zone-flow/index.html`(한 파일, 그리기를 글자로 이어 붙임)을 **React + Tailwind + JavaScript** 로 옮긴 TV 화면.
-옮긴 화면은 **옛 화면과 같은 키를 눌렀을 때 상태·그림이 같아야** 한다 (CI `pnpm parity` 가 옛 화면과 나란히 비교하므로 옛 `index.html` 은 지우지 않는다).
+12/15: 모든 화면을 옮겼고 옛 화면과 같은 것을 확인해서(서버 없이·서버 편성 둘 다 "모두 같음"), 옛 화면 비교 도구(`compare.html`·`tools/parity.mjs`)는 지웠다. 이제 React 판이 기준이라 옛 화면과 달라져도 된다. 옛 `index.html` 은 참고용으로만 남김 (`old.html` · `/voice/tv-old`).
 
 ## 배포 (12/14 부터 React 판이 기본)
 | 어디 | React 판 | 옛 한 파일 화면 (비상용) |
@@ -28,16 +28,14 @@
 | 말 한 마디(TVRemote.voice · 폰 voice.text): 서버 없이 = 예시 문장만, 서버가 있으면 …/voice | 옮김 (서버 없이 그림 차이 0%, 서버 쪽은 단위 테스트) |
 | 폰 리모컨 중계 (우리 백엔드 /api/zones/relay 하나, `?room=` · `?zrelay=` · `?zrelay=off`. 12/14 팀 중계 뺌) | 옮김 (`src/tv/remote/relay.js`, 가짜 WebSocket 테스트) |
 | 화면 보고 답하기 ("저 동물 뭐야" → 탭 화면 한 장을 `POST …/features/look`, 기본 켬 · `?eye=off` 로 끔. 부스 크롬 `--auto-accept-this-tab-capture` 면 허락 창 없음, 자세히는 `legacy/zone-flow/README.md` 7절) | 옮김 (`ui/eye.js`, `state/tv.js` mpLook) |
-| 하루표 엔진 (POST …/tv/plan: 하루표 · ZONE 편성 · 셋톱 채널표 ▲▼ · 채널 띠 · 07 더하기/넓히기 · 09 추천 조합 · 영상 고르기 · 30분마다 다시 받기 · 진행자 빨리 감기 Shift+F/R · `?remember=1`) | 옮김 (`src/tv/state/eng.js`). 서버를 켜고 비교 `pnpm parity:server` 5가지 순서 그림 차이 0% |
+| 하루표 엔진 (POST …/tv/plan: 하루표 · ZONE 편성 · 셋톱 채널표 ▲▼ · 채널 띠 · 07 더하기/넓히기 · 09 추천 조합 · 영상 고르기 · 30분마다 다시 받기 · 진행자 빨리 감기 Shift+F/R · `?remember=1`) | 옮김 (`src/tv/state/eng.js`). 서버 편성으로도 옛 화면과 그림 차이 0% 확인 (12/15) |
 
 ## 실행
 ```bash
 cd frontend
 pnpm install
-pnpm dev            # http://localhost:5173/ = 새 화면, /compare.html = 옛 화면과 나란히 (키 하나로 둘 다 누름)
+pnpm dev            # http://localhost:5173/ = TV 화면, /remote.html = 폰 리모컨
 pnpm test           # 상태·리모컨·화면 테스트 (vitest)
-pnpm parity         # 옛 화면과 같은 순서로 눌러 상태·스크린샷 비교 (크롬 필요: CHROME_PATH)
-pnpm parity:server  # 백엔드를 켜고(루트에서 pnpm sample · pnpm dev:be) 엔진 편성으로 비교. 옛 화면 = :8000/api/zones/demo/voice/tv-old, 새 화면 = ?senior=demo
 pnpm build          # dist/ (사진 frontend/public/img 는 dist/img 로)
 ```
 
@@ -50,7 +48,3 @@ pnpm build          # dist/ (사진 frontend/public/img 는 dist/img 로)
 - `src/tv/ui/figma.jsx` — 피그마 조각 (글자 기준선 `FT`, 머리줄, 버튼 `FB`, 체크, 포커스)
 - 사진은 `frontend/public/img/*.webp` (옛 화면도 같은 사진을 씀, 두 벌로 두지 않음. 출처 `frontend/public/img/SOURCES.md`)
 
-## 화면 하나 옮기는 순서
-1. 옛 `index.html` 에서 그 화면의 `GRID` 줄·`render` 블록·`act`/`back` 줄을 찾는다
-2. `gridOf` · `act` · `back` 에 옮기고 `src/tv/screens/` 에 화면을 만든 뒤 `App.jsx` 의 `SCREENS`, `tv.js` 의 `PORTED` 에 넣는다
-3. `frontend/tools/parity.mjs` 의 `RUNS` 에 그 화면을 지나는 키 순서를 더하고 `pnpm parity` 가 "모두 같음" 이 될 때까지 맞춘다

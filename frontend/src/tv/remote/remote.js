@@ -63,8 +63,19 @@ export function installRemote(tv, win = window) {
   remote.fromOutside = onMessage
   const onPost = e => onMessage(e.data)
   if (bc) bc.onmessage = onPost
+  // 12/15 사용자: 크롬 ← 버튼 = 리모컨 '뒤로'. 방문 기록에 한 칸을 걸어 두고, ← 를 누르면 TV 안에서 한 칸 뒤로 → 다시 걸어 둠.
+  //   TV 안에서 더 갈 데가 없으면(뒤로를 눌러도 그대로) 원래 크롬처럼 이전 페이지로 나감
+  const hist = win.history, mark = { tvBack: true }
+  const onPop = () => {
+    const a = tv.state(), was = `${a.screen}/${a.focus}`
+    tv.key('Escape')
+    const b = tv.state()
+    if (`${b.screen}/${b.focus}` !== was) hist.pushState(mark, '')
+    else hist.back()
+  }
+  if (hist && hist.pushState) { if (!(hist.state && hist.state.tvBack)) hist.pushState(mark, ''); win.addEventListener('popstate', onPop) }
   win.addEventListener('keydown', onKey)
   win.addEventListener('message', onPost)
   win.TVRemote = remote
-  return () => { win.removeEventListener('keydown', onKey); win.removeEventListener('message', onPost); if (bc) bc.close(); if (win.TVRemote === remote) delete win.TVRemote }
+  return () => { win.removeEventListener('keydown', onKey); win.removeEventListener('message', onPost); win.removeEventListener('popstate', onPop); if (bc) bc.close(); if (win.TVRemote === remote) delete win.TVRemote }
 }
