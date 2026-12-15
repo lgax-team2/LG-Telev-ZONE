@@ -28,7 +28,7 @@ export function installRelay(tv, remote, win = window) {
   badge.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;padding:4px 10px;border-radius:999px;font:13px/1.4 sans-serif;background:#000c;pointer-events:none;color:#ddd'
   win.document.body.appendChild(badge)
   const show = () => {
-    badge.replaceChildren('리모컨 중계: ')
+    badge.replaceChildren()   // 12/15 사용자: 앞의 '리모컨 중계:' 글자는 뺌
     list.forEach((r, i) => {
       if (i) badge.append(' · ')
       const s = win.document.createElement('span')

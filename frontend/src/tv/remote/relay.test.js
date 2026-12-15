@@ -30,7 +30,7 @@ describe('폰 리모컨 중계', () => {
     offs.push(installRemote(tv))
     offs.push(installRelay(tv, window.TVRemote))
     vi.unstubAllGlobals()
-    expect(document.querySelector('.zfrelay').textContent).toContain('리모컨 중계')
+    expect(document.querySelector('.zfrelay').textContent).not.toContain('리모컨 중계')
     const [room] = FakeWs.all
     room.up()
     expect(room.sent[0].type).toBe('ui.ready')

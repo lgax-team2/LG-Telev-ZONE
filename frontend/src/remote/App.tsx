@@ -195,14 +195,9 @@ export default function App() {
       <header className="flex items-center gap-1.5 border-b-[1.5px] border-line pb-3.5">
         <img className="h-5.5" src={LOGO_SRC} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} />
         <span className="text-[18px] font-bold tracking-[-0.3px]">{BRAND_NAME}</span>
-        {/* 피그마 모바일리모컨: 오른쪽 위 '✓ 연결됨' (연결 전엔 '연결 중…') */}
-        <span className="ml-auto flex items-center gap-1 text-[12px] text-sub" title={status === 'open' ? 'TV와 연결됨' : '연결 안 됨'}>
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden>
-            <circle cx="6.5" cy="6.5" r="5.8" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M4 6.6l1.7 1.7L9.1 4.9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span className={status === 'open' ? '' : 'opacity-60'}>{status === 'open' ? '연결됨' : '연결 중…'}</span>
-          <span className={`ml-1 size-1.5 rounded-full ${CONN_COLOR[status]}`} />
+        {/* 오른쪽 위 연결 점만 (12/15 사용자: 체크 아이콘·'연결됨' 글자 뺌. 점 색 = 연결 상태, 글자는 title·aria-label 로) */}
+        <span className="ml-auto flex items-center" role="status" title={status === 'open' ? 'TV와 연결됨' : '연결 안 됨'} aria-label={status === 'open' ? 'TV와 연결됨' : '연결 안 됨'}>
+          <span className={`size-1.5 rounded-full ${CONN_COLOR[status]}`} />
         </span>
       </header>
 
