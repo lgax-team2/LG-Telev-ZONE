@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..api.schedules import DEMO_DATE, get_session
+from ..api.schedules import get_session
 from . import watch
+from .day import demo_day
 from .models import ZoneEvent
 
 router = APIRouter(tags=["zones-watch"])
@@ -117,7 +118,7 @@ def get_state(senior_id: str, at: datetime, session: DB) -> WatchStateOut:
 
 @router.get("/{senior_id}/watch/kpi", response_model=KpiOut | dict)
 def get_kpi(senior_id: str, session: DB, day: Annotated[date | None, Query(alias="date")] = None):
-    d = day or DEMO_DATE
+    d = day or demo_day(session)
     if senior_id == "all":
         return watch.kpi_summary(session, d)
     return KpiOut(**vars(watch.kpi_of(session, senior_id, d)))

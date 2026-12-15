@@ -19,13 +19,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..api.schedules import DEMO_DATE, get_session
+from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
 from ..llm import make_llm
 from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
 from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice, web
+from .day import demo_day
 
 router = APIRouter(tags=["zones"])
 DB = Annotated[Session, Depends(get_session)]
@@ -254,7 +255,7 @@ def _aired_ids(session: Session) -> set[str]:
     """화면 채널표(tv/plan channels 중 now 있는 것)와 같은 기준 = 시연일에 편성이 있는 채널. 그날 편성이 없으면 아무 날."""
     from datetime import timedelta
 
-    day0 = datetime.combine(DEMO_DATE, datetime.min.time())
+    day0 = datetime.combine(demo_day(session), datetime.min.time())
     q = select(Program.channel_id).distinct()
     got = {
         cid
