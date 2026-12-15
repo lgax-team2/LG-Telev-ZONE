@@ -25,6 +25,7 @@ from pathlib import Path
 
 from ..settings import settings
 from .env import env
+from .smalltalk import POLITE_END
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ class WebAnswer:
     sources: list[dict] = field(default_factory=list)
     cost_usd: float = 0.0
     cached: bool = False
+    why: str = ""  # none 일 때 까닭 (no_source 출처 없음 · not_polite 읽을 문장 못 만듦) — 점검용
 
 
 _memo: dict[str, tuple[float, WebAnswer]] = {}
@@ -101,9 +103,40 @@ def _ctx(program: str, history: list[tuple[str, str]]) -> str:
     return out + (f"\n바로 앞 대답: {prev[0]}" if prev else "")
 
 
+WEB_MAX = 130  # 웹 답은 일반 잡담(80자)보다 조금 길게
+
+
+def _speakable(text: str) -> str | None:
+    """소리로 읽을 수 있게: 기호·괄호·영어 낱말 빼고, 존댓말로 끝나는 문장만 최대 두 개(130자 안)."""
+    s = re.sub(r"[*_#`>\[\]\"“”]|\([^)]*\)|[A-Za-z][A-Za-z.&'-]{3,}", "", text or "")
+    s = re.sub(r"\s+", " ", s).strip()
+    out = ""
+    for p in [x.strip() for x in re.findall(r"[^.!?~]+[.!?~]*", s) if x.strip()][:2]:
+        if not POLITE_END.search(p.rstrip(".!?~ ")) and not POLITE_END.search(p):
+            break
+        if out and len(out) + len(p) + 1 > WEB_MAX:
+            break
+        out = f"{out} {p}".strip()
+    if not out:
+        return None
+    out = out[:WEB_MAX]
+    return out if re.search(r"[.!?~]$", out) else out + "."
+
+
+def _grounded(res) -> str:
+    """출처가 붙은 문장만. 인용은 문장 조각으로 오기도 해서, 답 글을 문장으로 나눈 뒤 인용 조각이 들어 있는 문장을 고름."""
+    bits = [re.sub(r"\s+", " ", t).strip() for t, _ in res.supports]
+    bits = [b for b in bits if len(b) >= 4]
+    if not bits:
+        return ""
+    text = re.sub(r"\s+", " ", res.text or "").strip()
+    sents = [x.strip() for x in re.findall(r"[^.!?\n]+[.!?]*", text) if x.strip()]
+    keep = [x for x in sents if any(b in x or x in b for b in bits)]
+    return " ".join(keep) or " ".join(bits)
+
+
 def ask(q: str, program: str = "", history: list[tuple[str, str]] = (), ai=None) -> WebAnswer:
     """질문 하나 → 웹 검색 답 (근거 있는 것만). 느림(3~8초) → 부르는 쪽이 스레드로."""
-    from .smalltalk import clean
 
     q = " ".join((q or "").split())[:200]
     if len(q) < 2:
@@ -133,12 +166,16 @@ def ask(q: str, program: str = "", history: list[tuple[str, str]] = (), ai=None)
     cost = getattr(ai.gate, "last", 0.0)
     _spent_today(cost)
     # 지어내지 않기: 출처가 붙은 문장만 이어 붙여 읽음 (출처 없는 이름·숫자는 거기서 빠짐)
-    cited = " ".join(t.strip() for t, _ in res.supports if t.strip())
-    say = clean(cited) if cited and "찾지 못" not in cited else None
+    say = _speakable(_grounded(res)) if "찾지 못" not in res.text else None
+    why = "" if say else ("no_source" if not res.supports else "not_polite")
     ids = sorted({i for _, ix in res.supports for i in ix})
     src = [{"url": res.sources[i].uri, "title": res.sources[i].title} for i in ids if i < len(res.sources)]
     out = WebAnswer(
-        "found" if say else "none", say=say or SAY_NONE, sources=src[:3] if say else [], cost_usd=cost
+        "found" if say else "none",
+        say=say or SAY_NONE,
+        sources=src[:3] if say else [],
+        cost_usd=cost,
+        why=why,
     )
     with _lock:
         if len(_memo) > 500:

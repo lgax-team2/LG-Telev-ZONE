@@ -82,3 +82,14 @@ def test_route_only_unanswered_questions(monkeypatch):
     assert not voice_api._to_web("혈압약 뭐 먹어", health)  # 정해 둔 안내는 그대로
     monkeypatch.setattr(web, "enabled", lambda: False)
     assert not voice_api._to_web("고흥 인구 몇 명이야", unsure)
+
+
+def test_citation_fragment_picks_whole_sentence(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "LOG", tmp_path / "log.jsonl")
+    text = "나로우주센터는 2009년에 문을 열었어요. 전남 고흥 외나로도에 있어요. 지어낸 말이에요."
+    res = SearchResult(
+        text, [Source("https://example.org/a", "가")], [("2009년에 문을 열었", [0]), ("외나로도에", [0])]
+    )
+    out = web.ask("나로도 우주센터 언제 생겼어", ai=_AI(res))
+    assert out.status == "found"
+    assert out.say == "나로우주센터는 2009년에 문을 열었어요. 전남 고흥 외나로도에 있어요."

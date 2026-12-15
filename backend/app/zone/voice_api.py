@@ -178,6 +178,7 @@ class WebResponse(BaseModel):
     sources: list[dict[str, str]] = Field(default_factory=list, description="출처 url·title (최대 3)")
     cached: bool = False
     ms: int = 0
+    why: str = ""
 
 
 def _zones(session: Session, senior_id: str) -> list[voice.ZoneName]:
@@ -461,6 +462,7 @@ async def voice_web(senior_id: str, req: WebRequest) -> WebResponse:
     return WebResponse(
         status=got.status,
         say=got.say,
+        why=got.why,
         sources=got.sources,
         cached=got.cached,
         ms=int((time.monotonic() - t0) * 1000),

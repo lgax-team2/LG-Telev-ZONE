@@ -2180,6 +2180,11 @@ export interface components {
              * @default 0
              */
             ms: number;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
         };
         /** ZoneCard */
         ZoneCard: {
