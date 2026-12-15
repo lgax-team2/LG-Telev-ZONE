@@ -235,7 +235,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch'); svLoad() }
   function play(name, fromZone = false) { st.demo = null; st.other = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
-  function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
+  // 방송 화면에서 뒤로 = 진짜 바로 전 화면 (12/15 사용자: 홈 ZONE 카드에서 왔으면 홈, ZONE 홈에서 왔으면 ZONE 홈, 전체 편성표면 편성표)
+  function backTo() { for (let i = st.hist.length - 1; i >= 0; i--) if (['s04', 's05', 's06'].includes(st.hist[i])) return st.hist[i]; return st.fromZone ? 's06' : 's04' }
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
   function setupDone() {
     if (REMEMBER) try { localStorage.setItem(USER_KEY, JSON.stringify({ genres: st.genres, picked: st.picked, at: Date.now() })) } catch { /* 기억 못 해도 그대로 */ }
@@ -743,7 +744,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         else say(`나의 ZONE: ${NEWZONE.name} · ${homeOrder(st).filter(k => k !== 'new').map(k => ZONES[k].name.replace(/\s*ZONE$/, '')).join(' · ')}`)
       } else if (/^z/.test(id)) {
         const k = id.slice(1); if (k === 'new') st.zone = 'new'; else { st.zone = null; st.zi = +k }
-        go('s06'); api = 'GET /api/zones/{senior_id}/{ref}?at=… → ZONE 편성'
+        play(zoneOf(st).items[0][0], true); api = 'GET /api/zones/{senior_id}/{ref}?at=… → ZONE 편성 첫 칸 바로 재생 (12/15 사용자: 카드 = ZONE 홈 대신 바로 방송 + 아래 그 ZONE 편성표)'
       }
     } else if (s === 's05') { play(LIST[id === 'watch' ? 0 : +id.slice(1)][1]) }
     else if (s === 's06') {
