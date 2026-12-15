@@ -131,6 +131,19 @@ def load_seen_episodes(
     return seen
 
 
+def load_schedule_rows(
+    session: Session, series_keys: list[str], start: datetime, end: datetime
+) -> list[tuple[str, str, datetime]]:
+    """편성표에서 이 시리즈들의 (시리즈, 채널, 시작 시각) — 정기 프로 판정(초기 선택 시리즈)용. [start, end) 기간."""
+    if not series_keys:
+        return []
+    t = table("programs", column("channel_id"), column("series_key"), column("start", DateTime))
+    q = select(t.c.series_key, t.c.channel_id, t.c.start).where(
+        t.c.series_key.in_(sorted(set(series_keys))), t.c.start >= start, t.c.start < end
+    )
+    return [(k, ch, st) for k, ch, st in session.execute(q)]
+
+
 def load_extra(session: Session, day_start: datetime) -> Extra:
     out = Extra()
     pcols = _have(session, "programs", PROGRAM_COLS)

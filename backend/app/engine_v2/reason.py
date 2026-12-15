@@ -14,6 +14,13 @@ def make_reason(e: Entry, profile: Profile) -> str:
     if e.kind != "pick" or e.pinned or e.scored is None or not hasattr(e.scored, "evidence"):
         return v1_make_reason(e)  # 채널 유지·LG 빈 시간·챙김 규칙은 v1 문장 그대로
     s, p = e.scored, e.source
+    slot = _regular_slot(e, profile)
+    if slot is not None:  # B2: 매일 같은 시각 정기 프로
+        return (
+            "매일 이 시간에 보시던 " + ieyo("프로그램")
+            if slot.source == "log"
+            else "매일 이 시간에 하는, 좋아하신다고 한 " + ieyo("프로그램")
+        )
     grounded = [k for k in s.evidence if s.parts.get(k, 0) > 0]
     if not grounded:
         return _prior_reason(e)
@@ -34,6 +41,17 @@ def make_reason(e: Entry, profile: Profile) -> str:
     if top == "fresh":
         return ieyo("생방송") if getattr(p, "is_live", False) else "새로 하는 " + ieyo("회차")
     return "가족이 추천한 " + ieyo("프로그램")
+
+
+def _regular_slot(e: Entry, profile: Profile):
+    if (
+        not (config.REGULAR_SLOTS and config.REGULAR_PIN)
+        or e.source is None
+        or not hasattr(e.source, "series_key")
+    ):
+        return None
+    p = e.source
+    return next((r for r in profile.regular_slots if r.matches(p.series_key, p.channel_id, p.start)), None)
 
 
 def _prior_reason(e: Entry) -> str:

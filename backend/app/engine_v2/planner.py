@@ -45,6 +45,7 @@ class Judged:
     why_out: str | None  # None 이면 후보
     guaranteed: bool = False  # 강한 선호 시리즈라 하루 최소 1번 넣기로 한 방송
     score: float = 0.0  # 3d: 시각·본방 보정을 거친 점수 (배치에 씀)
+    regular: bool = False  # B2: 매일 같은 시각에 보던 정기 프로라 그 시각에 고정한 방송
 
 
 def judge(
@@ -96,12 +97,14 @@ def judge(
             score -= config.FILLER_PENALTY
         out.append(Judged(p, s, why, score=score))
     usable = [j for j in out if j.why_out is None]
+    regulars = _pick_regular(usable, profile, rules) if config.REGULAR_SLOTS and config.REGULAR_PIN else []
     if config.ONE_AIRING_PER_SERIES:
-        _one_per_series(usable, profile, extra)
+        _one_per_series(usable, profile, extra, first={j.program.id for j in regulars})
     floor = person_floor([j.score for j in usable if j.why_out is None])
     # 강한 선호 시리즈: 그날 후보가 있으면 가장 점수 높은 방송 하나는 기준점과 상관없이 넣음
     _guarantee(out, profile)
     _discover(out, profile, extra)
+    _pin_regular(out, regulars)
     for j in out:
         if (
             j.why_out is None
@@ -281,14 +284,62 @@ def _target_airings(key: str, profile: Profile) -> tuple[int, bool]:
     return 1, False
 
 
-def _one_per_series(usable: list[Judged], profile: Profile, extra: Extra) -> None:
+def _pick_regular(usable: list[Judged], profile: Profile, rules: RuleSet) -> list[Judged]:
+    """B2: 정기 프로가 그날 평소 시각(±허용)에 실제 편성돼 있으면 고정 후보로 고른다 (점수와 무관).
+    정기 프로마다 평소 시각에 가장 가까운 방송 하나. 하루 REGULAR_MAX_PER_DAY 칸까지, 서로 겹치면 점수 높은 쪽만.
+    '매일 챙겨 줘' 규칙 방송과 겹치면 그 규칙이 이기므로 고정하지 않는다. 그날 결방이거나 시각이 크게 다르면 고르지 않는다."""
+    found: list[Judged] = []
+    for slot in profile.regular_slots:
+        if profile.dislike_series.get(slot.series_key, 0.0) >= config.DISLIKE_STRONG_BLOCK:
+            continue
+        near = [
+            j for j in usable if slot.matches(j.program.series_key, j.program.channel_id, j.program.start)
+        ]
+        if near:
+            found.append(
+                min(
+                    near,
+                    key=lambda j: (
+                        abs(j.program.start.hour * 60 + j.program.start.minute - slot.minute),
+                        j.program.id,
+                    ),
+                )
+            )
+    rule_pinned = [j for j in usable if rules.is_pinned(j.program.series_key)]
+    chosen: list[Judged] = []
+    for j in sorted(found, key=lambda j: (-j.score, j.program.start, j.program.id)):
+        if len(chosen) >= config.REGULAR_MAX_PER_DAY:
+            break
+        if j in chosen or _overlaps(j, chosen):
+            continue
+        if not rules.is_pinned(j.program.series_key) and _overlaps(j, rule_pinned):
+            continue
+        chosen.append(j)
+    return chosen
+
+
+def _pin_regular(out: list[Judged], regulars: list[Judged]) -> None:
+    """고정 방송은 보장(기준점 무시)으로 올리고, 겹치는 다른 보장 방송은 보장에서 내린다 (정기 프로가 먼저)."""
+    for j in regulars:
+        if j.why_out is not None:  # 같은 시리즈 정리에서 밀렸을 리는 없지만 안전하게
+            continue
+        for o in out:
+            if o is not j and o.guaranteed and not o.regular and _overlaps(o, [j]):
+                o.guaranteed = False
+        j.guaranteed = True
+        j.regular = True
+
+
+def _one_per_series(
+    usable: list[Judged], profile: Profile, extra: Extra, first: set[str] | None = None
+) -> None:
     """시리즈마다 점수 가장 높은 방송 하나. 좋아하는 시리즈는 서로 다른 회차로 더 (두 번째부터 감점).
     같은 회차는 반복하지 않는다. 회차를 모르면: 몰아보기 시리즈는 방송 시각이 겹치지 않는 것만, 아니면 반복 안 함."""
     groups: dict[str, list[Judged]] = {}
     for j in usable:
         groups.setdefault(j.program.series_key, []).append(j)
     for key, js in groups.items():
-        js.sort(key=lambda j: (-j.score, j.program.start, j.program.id))
+        js.sort(key=lambda j: (j.program.id not in (first or ()), -j.score, j.program.start, j.program.id))
         keep = [js[0]]
         target, allow_unknown = _target_airings(key, profile)
         for j in js[1:]:

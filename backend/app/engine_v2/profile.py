@@ -22,6 +22,7 @@ from ..models.db import Senior, WatchLog
 from . import config
 from .content import log_kind
 from .graph import build_graph, graph_scores
+from .regular import RegularSlot, from_logs
 
 
 @dataclass
@@ -53,6 +54,9 @@ class Profile:
     series_minutes: dict[str, list[int]] = field(
         default_factory=dict
     )  # 시리즈 → 평소 본 시작 시각(하루 중 분, 15분 단위)
+    regular_slots: list[RegularSlot] = field(
+        default_factory=list
+    )  # 매일 같은 시각에 보는 정기 프로 (기록 판정은 여기서, 초기 선택 + 편성표 판정은 load_inputs 가 더함)
     seen_episodes: set[tuple[str, str]] = field(
         default_factory=set
     )  # 기록으로 본 (시리즈, 회차). 기록에는 회차가 없어 load_inputs 가 편성표로 찾아 채움 (못 찾으면 빈 집합)
@@ -155,6 +159,7 @@ def build_profile(
         graph_cast=graph_cast,
         dislike_cast=dislike_cast,
         series_minutes={k: sorted(v) for k, v in seen_at.items()},
+        regular_slots=from_logs(kept) if config.REGULAR_SLOTS else [],
         habit_minutes=sorted({m for v in seen_at.values() for m in v}),
     )
 
