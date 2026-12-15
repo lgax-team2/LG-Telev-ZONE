@@ -135,7 +135,8 @@ class TvItem(BaseModel):
         description="틀 영상의 한 줄 소개 (영상 정보 카드 vidmeta, 제목·설명에 쓰인 사실만). 카드가 아직 없으면 빈 문자열",
     )
     keywords: list[str] = Field(
-        default=[], description="한 줄 소개가 칸에 안 들어갈 때 쓸 낱말 (영상 정보 카드의 곳·음식·동물·출연자, 최대 3)"
+        default=[],
+        description="한 줄 소개가 칸에 안 들어갈 때 쓸 낱말 (영상 정보 카드의 곳·음식·동물·출연자, 최대 3)",
     )
     swapped: str = Field(
         default="",
@@ -1347,7 +1348,6 @@ def get_setup_search(
     return search_setup(session, q, day or DEMO_DATE)
 
 
-@router.post("/{viewer}/tv/plan", response_model=TvPlanResponse, include_in_schema=False)
 def _with_summary(r: TvPlanResponse) -> TvPlanResponse:
     """칸마다 영상 정보 카드의 한 줄 소개 (12/15 팀원: 취향 더하기·넓히기 카드에 시간 대신 한 줄 소개).
     기억해 둔 편성에도 새로 만든 카드가 보이게 응답 직전에 붙임 (밀리초)."""
@@ -1355,7 +1355,11 @@ def _with_summary(r: TvPlanResponse) -> TvPlanResponse:
 
     def fill(items: list[TvItem]) -> None:
         for x in items:
-            vid = x.video.id if x.video else (re.search(r"embed/([\w-]{11})", x.embed_url or "") or [None, None])[1]
+            vid = (
+                x.video.id
+                if x.video
+                else (re.search(r"embed/([\w-]{11})", x.embed_url or "") or [None, None])[1]
+            )
             meta = vidmeta.get(vid) if vid else None
             if meta:
                 x.summary = meta.get("summary", "")
@@ -1371,6 +1375,7 @@ def _with_summary(r: TvPlanResponse) -> TvPlanResponse:
     return r
 
 
+@router.post("/{viewer}/tv/plan", response_model=TvPlanResponse, include_in_schema=False)
 def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     bad = [g for g in req.genres if g not in SETUP_GENRES]
     if bad:
