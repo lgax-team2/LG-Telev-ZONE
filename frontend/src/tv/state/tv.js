@@ -250,7 +250,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   const openFx = (...a) => fx.openFx(...a)
   // ── My Point(10) "저게 뭐야?": 첫 대답 = 무슨 방송인지, 그다음 방송 속 곳·음식 (출처 있는 회차 정보만, 없으면 없다고) ──
-  let mpAskQ = '', mpLookQ = '', mpLookShot = '', hearT = 0
+  let mpAskQ = '', mpLookQ = '', mpLookShot = '', hearT = 0, lookT = 0
   const MP_WANT = ['food', 'travel', 'culture']
   // 서버 편성표에 없는 칸(LG 채널·유튜브·예시 방송): 화면에 이미 보이는 정보(어디서 하는지·전체 제목)만으로 한 줄
   const mpLocal = t => { const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() : '') || t, where = ((PG[t] || {}).sub || '').split(' · ')[0]; return `지금 보시는 건 ${where ? where + ' ' : ''}‘${n}’${ida(n)}.` }
@@ -284,20 +284,42 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (!ep.program_id && a.program_id) ep.program_id = a.program_id
       return ep
     }
-    // 12/14 사용자: 기다리게 하지 말 것 → ① 제목 낱말 답(fast, 밀리초)을 먼저 띄우고 ② 화면을 본 답이 오면 바꿔 끼움
-    const t0 = Date.now(); let quick = false, done = false
-    zf('look', { method: 'POST', body: { q, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } }).then(a => {
-      if (st.mp !== mp || done || a.status !== 'found') return
-      quick = true; mp.ep = epOf(a); api = `POST …/features/look (fast, 제목 낱말) → ${a.kind} · ${(a.names || []).join(', ')} · ${Date.now() - t0}ms`; emit()
-    }).catch(() => {})
-    zf('look', { method: 'POST', body }).then(a => {
-      if (st.mp !== mp) return
-      done = true
-      if (quick && a.status !== 'seen' && a.status !== 'found') return   // 화면으로도 못 찾았으면 먼저 띄운 제목 답 그대로
-      mp.ep = epOf(a)
-      api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from : ''} · ${Date.now() - t0}ms`
+    // 12/15 사용자 확정: 답은 한 번만 나오고 안 바뀜. 화면 인식(Haiku)과 제목 낱말(fast)을 같이 돌려 1.5초 경주 →
+    // 그 안에 화면 답이 오면 그것, 아니면 제목 답으로 확정. 제목에 낱말이 없을 때만 화면 답을 최대 5초 기다림(자막 바 '화면 보는 중…').
+    // 확정 뒤 늦게 온 화면 답: 같은 대상이면 사진·설명만 덧붙이고, 다르면 버림. 장소·동물·음식 모두 같은 규칙
+    const t0 = Date.now(), WAIT = 1500, MAX = 5000
+    let fast = null, fastDone = false, full = null, fullDone = false, locked = null
+    const good = a => a && (a.status === 'seen' || a.status === 'found')
+    const nameOf = a => ((a && a.names) || [])[0] || ''
+    const lock = (a, how) => {
+      if (locked || st.mp !== mp) return
+      locked = a; clearTimer(lookT); if (st.hear && st.hear.look) st.hear = null
+      if (a) { mp.ep = epOf(a); api = `POST …/features/look → ${how} · ${a.kind} · ${a.status}${nameOf(a) ? ' · ' + nameOf(a) : ''} · ${Date.now() - t0}ms` } else { mp.ask = q; mpAsk(mp, t, th) }
       emit()
-    }).catch(() => { if (st.mp === mp && !quick) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
+    }
+    const decide = () => {   // 지금 확정할 수 있나
+      if (locked) return
+      const late = Date.now() - t0 >= WAIT
+      if (good(full)) return lock(full, '화면 답')
+      if (late && good(fast)) return lock(fast, '제목 답 (1.5초 안에 화면 답 없음)')
+      if (fullDone && fastDone) return lock(good(fast) ? fast : full && full.status !== 'none' ? full : null, '둘 다 받음')
+      if (late && fastDone && !good(fast) && !(st.hear && st.hear.look)) { st.hear = { text: '', done: true, look: true }; emit() }   // 제목에 낱말 없음 → 화면 답 기다림
+    }
+    const enrich = a => {   // 확정 뒤 늦게 온 화면 답: 같은 대상일 때 사진·설명만
+      if (st.mp !== mp || !locked || !good(a) || a === locked) return
+      const n = nameOf(locked), m = nameOf(a)
+      if (!n || !m || !(n.includes(m) || m.includes(n))) return
+      const ep = mp.ep, p0 = ep && ep.places && ep.places[0], p1 = a.episode && a.episode.places && a.episode.places[0]
+      if (p0 && p1) { if (!p0.image && p1.image) Object.assign(p0, { image: p1.image, image_credit: p1.image_credit }); if (!p0.note && p1.note) p0.note = p1.note }
+      if (a.status === 'seen' && a.say && ep && !ep.say.includes(a.say)) ep.say = `${ep.say} ${a.say}`
+      emit()
+    }
+    zf('look', { method: 'POST', body: { q, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } })
+      .then(a => { fast = a }).catch(() => {}).finally(() => { fastDone = true; if (st.mp === mp) decide() })
+    zf('look', { method: 'POST', body })
+      .then(a => { full = a; if (locked) enrich(a) }).catch(() => {}).finally(() => { fullDone = true; if (st.mp === mp) decide() })
+    clearTimer(lookT)
+    lookT = setTimer(() => { decide(); lookT = setTimer(() => { if (!locked) lock(good(fast) ? fast : null, '5초 넘음') }, MAX - WAIT) }, WAIT)
   }
   function mpLoad() {
     st.mp = { ep: null, share: '', preview: false, q: mpLookQ || mpAskQ, voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false   // q = 말한 그대로 보임
