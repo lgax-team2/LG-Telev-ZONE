@@ -395,6 +395,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     try {
       if (!st.saved) { await zf('places', { method: 'POST', body: { name: p.name, program_id: e.program_id } }); st.saved = true }
       const list = await zf('places')
+      tripPre([(list.places || []).filter(x => x.name === p.name).slice(-1)[0] || p]) // 저장하는 순간 그곳 2일 일정 미리 (계획 누를 때 바로)
       if (share) { Object.assign(st.mp, { share: list.share_text, preview: true }); st.f = 0; buddySend('가고 싶은 곳', st.mp.share) } else say(`‘${p.name}’${eul(p.name)} 가고 싶은 곳 지도에 저장했어요.`)
       api = `POST …/features/places {name: ${p.name}} → GET …/features/places (저장 ${list.places.length}곳)${share ? ' · share_text 미리 보기' : ''}`
     } catch (err) { say(`저장하지 못했어요: ${err.message}`) }
