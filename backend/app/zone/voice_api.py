@@ -292,11 +292,12 @@ async def _answer(
     if req.pending is not None:
         return await _decide(session, senior_id, req, stt_ms)
     said = followup.resolve(req.text, req.recent)
-    if said != req.text:  # 12/15 이어 묻기: '거기' → 앞에서 찾은 곳
+    followed = said != req.text
+    if followed:  # 12/15 이어 묻기: '거기' → 앞에서 찾은 곳
         req = req.model_copy(update={"text": said})
     gate = asyncio.create_task(clef.ask(req.text, screen=req.screen, program=req.program))
     try:
-        out = await _decide(session, senior_id, req, stt_ms)
+        out = await _decide(session, senior_id, req, stt_ms, followed)
     except BaseException:
         gate.cancel()
         raise
@@ -313,7 +314,7 @@ async def _answer(
 
 
 async def _decide(
-    session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None
+    session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None, followed: bool = False
 ) -> VoiceResponse:
     # 12/15: 배포 DB 는 멀어서 ZONE 목록 읽기가 ~1초 → 이벤트 루프에서 돌리면 연달아 말할 때 줄줄이 밀려 504.
     # DB 읽기는 스레드로 (같은 세션을 한 번에 한 스레드만 씀)
@@ -348,8 +349,10 @@ async def _decide(
         llm=llm,
         timeout_s=settings.llm_timeout_s,
     )
-    if (
-        p.status == "guide" and p.say == voice.GUIDE
+    # 12/15 이어 묻기: '거기'를 앞 대상으로 바꾼 말은 지금 화면이 아니라 그 대상을 묻는 것 → 화면 찾기(where) 대신 일반 질문으로
+    asks_screen = p.status == "do" and len(p.actions) == 1 and p.actions[0].intent == "where"
+    if (p.status == "guide" and p.say == voice.GUIDE) or (
+        followed and asks_screen
     ):  # 명령이 아니었고 따로 안내할 말도 없을 때만 일반 질문으로
         now = datetime.now(smalltalk.KST)
         if req.clock:

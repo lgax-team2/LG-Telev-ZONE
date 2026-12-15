@@ -52,3 +52,29 @@ def test_voice_route_resolves_before_understanding():
         json={"text": "거기 뭐 먹어?", "recent": [t.model_dump() for t in GOHEUNG]},
     )
     assert r.status_code == 200 and r.json()["heard"] == "전남 고흥 뭐 먹어?"
+
+
+def test_followed_screen_question_goes_to_general_answer(monkeypatch):
+    """'거기'를 바꾼 말을 AI 가 화면 찾기(where)로 읽어도 → 그 대상을 묻는 일반 질문으로 (배포 실측 12/15)."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.zone import voice
+
+    async def where(text, zones, **kw):
+        return voice.Parsed("do", [voice.Action("where")], "llm", "화면에 나온 걸 찾아 드릴게요.")
+
+    async def general(text, zones, **kw):
+        return voice.Parsed("answer", [], "llm", f"{text[:5]} 답")
+
+    monkeypatch.setattr(voice, "understand", where)
+    monkeypatch.setattr(smalltalk, "answer", general)
+    c = TestClient(app)
+    r = c.post(
+        "/api/zones/demo1/voice", json={"text": "거기 뭐 먹어?", "recent": [t.model_dump() for t in GOHEUNG]}
+    )
+    assert r.json()["status"] == "answer"
+    r = c.post(
+        "/api/zones/demo1/voice", json={"text": "저기 뭐 먹어?", "recent": [t.model_dump() for t in GOHEUNG]}
+    )
+    assert r.json()["status"] == "do"  # 저기 = 지금 화면 → 그대로 화면 찾기
