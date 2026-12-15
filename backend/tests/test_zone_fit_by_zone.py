@@ -97,13 +97,14 @@ def _video(i, minutes):
 
 
 def test_default_switch_penalty_adds_a_short_extra_video_that_6_would_skip(monkeypatch):
-    """70분 구간에 긴 영상(60분) 하나 + 짧은 영상(6분): 이득 5.4 는 벌점 4 보다 크고 6 보다 작다."""
+    """70분 구간에 긴 영상(60분) 하나 + 짧은 영상(6분): 이득 5.4 는 벌점 4 보다 크고 6 보다 작다 (6 이어도 마무리 채움이 붙임)."""
     pool = [_video(1, 60), _video(2, 6)]
     scores = {v.id: (0.5, "") for v in pool}
     both = {"v1", "v2"}
     assert {v.id for v in fill.best_combo(pool, scores, 70, 0)} == both  # 기본 4
     monkeypatch.setattr(config, "SWITCH_PENALTY", 6.0)
-    assert {v.id for v in fill.best_combo(pool, scores, 70, 0)} == {"v1"}  # 예전 값이면 긴 것 하나만
+    # 조합 벌점 6 이면 긴 것 하나만 고르지만, 마무리 채움이 남는 시간(9분)에 짧은 영상을 규칙 안에서 붙임
+    assert {v.id for v in fill.best_combo(pool, scores, 70, 0)} == both
 
 
 @pytest.mark.parametrize("zone", list(GENRE))
