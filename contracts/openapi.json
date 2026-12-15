@@ -3939,6 +3939,14 @@
             "title": "Servings",
             "description": "식구 수 (레시피 인원수 기본값)",
             "default": 2
+          },
+          "home": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Home",
+            "description": "우리 집 조건 (레시피에 반영): low_salt 싱겁게 · mild 덜 맵게 · soft 부드럽게 · quick 간단하게"
           }
         },
         "type": "object",
@@ -4749,6 +4757,21 @@
               }
             ],
             "title": "Program Id"
+          },
+          "home": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home",
+            "description": "우리 집 조건 (없으면 설정의 home)"
           }
         },
         "type": "object",
@@ -4792,6 +4815,14 @@
             "type": "string",
             "title": "Label",
             "description": "'일반 요리법' — 방송 레시피 그대로가 아님을 화면에 표시"
+          },
+          "home": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Home",
+            "description": "반영한 우리 집 조건 (말로: 싱겁게·부드럽게 …)"
           },
           "recipe_url": {
             "type": "string",

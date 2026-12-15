@@ -106,10 +106,21 @@ def _ctx(program: str, history: list[tuple[str, str]]) -> str:
 WEB_MAX = 130  # 웹 답은 일반 잡담(80자)보다 조금 길게
 
 
+def _ida(w: str) -> str:
+    c = w[-1] if w else ""
+    return "이에요" if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else "예요"
+
+
+def _fix_ending(t: str) -> str:
+    """깨진 끝맺음 고침 (12/15 실측 '…으로이에요'): '포천으로이에요' → '포천이에요'.
+    '로예요'는 '도로예요'처럼 맞는 말일 수 있어 안 건드림."""
+    return re.sub(r"([가-힣]+?)으로\s?(?:이에요|예요)", lambda m: m.group(1) + _ida(m.group(1)), t)
+
+
 def _speakable(text: str) -> str | None:
     """소리로 읽을 수 있게: 기호·괄호·영어 낱말 빼고, 존댓말로 끝나는 문장만 최대 두 개(130자 안)."""
     s = re.sub(r"[*_#`>\[\]\"“”]|\([^)]*\)|[A-Za-z][A-Za-z.&'-]{3,}", "", text or "")
-    s = re.sub(r"\s+", " ", s).strip()
+    s = _fix_ending(re.sub(r"\s+", " ", s).strip())
     out = ""
     for p in [x.strip() for x in re.findall(r"[^.!?~]+[.!?~]*", s) if x.strip()][:2]:
         if not POLITE_END.search(p.rstrip(".!?~ ")) and not POLITE_END.search(p):

@@ -490,10 +490,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         // 재료가 7줄을 넘으면 뒤에서부터 두 개씩 한 줄에 (빠지는 재료가 없게)
         const pack = (a, n) => { const out = a.slice(); for (let i = out.length - 2; out.length > n && i >= 0; i -= 2) out.splice(i, 2, out[i] + ' · ' + out[i + 1]); return out.slice(0, n) }
         const NUM = '①②③④⑤⑥⑦', ing = r.ingredients.map(i => `${i.name} ${i.amount}`.trim()), cook = r.appliance || []
-        const share = [`[요리 준비] ${r.dish} ${r.servings}인분`, '■ 재료', ...ing.map(x => '· ' + x), '■ 만드는 순서', ...r.steps.map((x, i) => `${i + 1}. ${x}`),
+        const share = [`[요리 준비] ${r.dish} ${[`${r.servings}인분`, ...(r.home || [])].join(' · ')}`, '■ 재료', ...ing.map(x => '· ' + x), '■ 만드는 순서', ...r.steps.map((x, i) => `${i + 1}. ${x}`),
           ...(cook.length ? ['■ LG 스마트 가전이 있으면 (ThinQ 연동 자리)', ...cook.map(x => '· ' + x)] : []), `(${r.label})`].join('\n')
-        m.result = { title: '요리 준비가 정리됐어요.', sub: r.label, name: `${r.dish} ${r.servings}인분`, note: '재료와 분량, 만드는 순서를 한 장에 정리했어요.',
-          days: [{ label: `재료 (${r.servings}인분)`, items: pack(ing, 7) }, { label: '만드는 순서', items: r.steps.slice(0, 5).map((x, i) => `${NUM[i]} ${x}`) }], cook, shareTitle: `${r.dish} 요리 준비`, share }
+        const cond = [`${r.servings}인분`, ...(r.home || [])].join(' · ')   // 12/15: 방송 속 요리를 우리 집 조건으로 (방송 레시피인 척 X)
+        m.result = { title: '우리 집에 맞춘 요리 준비예요.', sub: r.label, name: `${r.dish} (${cond})`, note: '우리 집 조건에 맞춘 재료와 만드는 순서예요.',
+          days: [{ label: `재료 (${r.servings}인분)`, items: pack(ing, 7) }, { label: '만드는 순서', items: (() => { const tip = r.steps.filter(x => /^(싱겁게|덜 맵게|부드럽게|간단하게):/.test(x)), base = r.steps.filter(x => !tip.includes(x)); return [...base.slice(0, 7 - tip.length).map((x, i) => `${NUM[i]} ${x}`), ...tip.map(x => '· ' + x)] })() }], cook, shareTitle: `${r.dish} 요리 준비`, share }
         api = `POST …/features/recipe {dish: ${r.dish}} → 재료 ${r.ingredients.length} · 순서 ${r.steps.length} · 가전 설정 제안 ${cook.length} (${r.label})`; emit()
       }).catch(fail)
     }
@@ -686,17 +687,20 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     return r
   }
   // 12/15 총괄 오케스트레이터 마지막 길: 아는 데서 못 찾은 질문 → '찾아볼게요' 뒤 웹 검색 답으로 바꿈 (시연 때만 서버가 켬)
-  const WEB_WAIT_MS = 9000
+  // 12/15: 9초 안에 못 받으면 '조금만 더'라고 말하고 20초까지 기다림 (늦은 답도 버리지 않음)
+  const WEB_WAIT_MS = 9000, WEB_MAX_MS = 20000
   let webTok = 0
   async function webAsk(q) {
     const tok = ++webTok, recent = TALK.slice(0, -1).slice(-3)
     let r = null
-    try {
-      r = await Promise.race([
-        fetchJson(`/api/zones/${enc(zapi)}/voice/web`, { method: 'POST', body: { text: q, program: st.prog || '', recent } }),
-        new Promise(res => setTimer(() => res(null), WEB_WAIT_MS)),
-      ])
-    } catch { r = null }
+    const got = fetchJson(`/api/zones/${enc(zapi)}/voice/web`, { method: 'POST', body: { text: q, program: st.prog || '', recent } }).catch(() => null)
+    const wait = ms => new Promise(res => setTimer(() => res(undefined), ms))
+    r = await Promise.race([got, wait(WEB_WAIT_MS)])
+    if (r === undefined && tok === webTok) {
+      asVoice(null, '조금만 더 찾아볼게요.'); emit()
+      r = await Promise.race([got, wait(WEB_MAX_MS - WEB_WAIT_MS)])
+    }
+    if (r === undefined) r = null
     if (tok !== webTok) return   // 그사이 새 질문
     const ans = r && r.status === 'found' ? r.say : '지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.'
     const l = TALK[TALK.length - 1]; if (l && l.q === String(q).slice(0, 120)) l.a = ans.slice(0, 200)   // 이어 묻기에 진짜 답이 남게

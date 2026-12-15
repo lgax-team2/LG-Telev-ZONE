@@ -110,9 +110,9 @@ def test_prefs_and_recipe_by_household_size(client):
     p = client.put(
         url("prefs"), json={"teams": [" LG ", "LG", ""], "artists": ["송미란"], "servings": 4}
     ).json()
-    assert p == {"teams": ["LG"], "artists": ["송미란"], "servings": 4}
+    assert p == {"teams": ["LG"], "artists": ["송미란"], "servings": 4, "home": ["low_salt", "soft"]}
     r = client.post(url("recipe"), json={"dish": "곤드레 나물밥", "program_id": BAPSANG}).json()
-    assert r["servings"] == 4 and r["label"].startswith("일반 요리법") and r["steps"]
+    assert r["servings"] == 4 and "일반 요리법" in r["label"] and r["steps"]
     assert r["share_text"].startswith("[장보기] 곤드레 나물밥 4인분") and r["recipe_url"] == ""
     assert client.post(url("recipe"), json={"dish": "된장찌개", "servings": 2}).json()["servings"] == 2
     assert client.put(url("prefs"), json={"servings": 0}).status_code == 422
@@ -578,9 +578,9 @@ def test_feature_cards_carry_sample_images_and_week(client, session):
     assert client.post(url("places"), json={"name": "처음 듣는 곳"}).json()["image"] == ""
 
     rec = client.post(url("recipe"), json={"dish": "시래기 된장국", "servings": 1}).json()
-    assert rec["image"] == "sample:dish_siraegi_doenjangguk" and rec["label"].startswith("일반 요리법")
+    assert rec["image"] == "sample:dish_siraegi_doenjangguk" and "일반 요리법" in rec["label"]
     assert {"name": "삶은 시래기", "amount": "75g"} in rec["ingredients"]  # 2인분 샘플 → 1인분
-    assert {"name": "두부", "amount": "¼모"} in rec["ingredients"] and len(rec["steps"]) == 4
+    assert {"name": "두부", "amount": "¼모"} in rec["ingredients"] and len(rec["steps"]) == 6
 
     h = client.post(url("hobby"), json={"topic": "주말 텃밭 교실"}).json()
     assert h["image"] == "sample:hobby_garden" and "상추 모종" in h["prep"]

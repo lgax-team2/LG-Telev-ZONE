@@ -558,9 +558,16 @@ describe('못 찾은 질문은 찾아볼게요 → 웹 검색 답 (12/15)', () =
     expect(said).toEqual(['제가 한번 찾아볼게요. 잠시만요.', '고흥은 유자로 유명해요.'])
     expect(bodies[0]).toMatchObject({ text: '고흥 특산물 뭐야', recent: [] })
   })
-  it('9초 넘으면 확인이 어렵다고 끝냄', async () => {
-    const { said } = await run(() => new Promise(() => {}))
+  it('9초 넘으면 조금만 더 → 20초까지 오면 읽고, 안 오면 확인이 어렵다고 끝냄', async () => {
+    let done
+    const late = await run(() => new Promise(r => { done = r }))
     await vi.advanceTimersByTimeAsync(9100)
+    expect(late.tv.view().toast || '').toContain('조금만 더 찾아볼게요')
+    done({ status: 'found', say: '고흥은 유자로 유명해요.', ms: 12000 })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(late.said.at(-1)).toBe('고흥은 유자로 유명해요.')
+    const { said } = await run(() => new Promise(() => {}))
+    await vi.advanceTimersByTimeAsync(20100)
     expect(said.at(-1)).toBe('지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.')
   })
 })

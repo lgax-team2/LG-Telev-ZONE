@@ -26,9 +26,9 @@ export function premVm(st, s) {
   const m = st.prem; if (!m) return null
   const t = m.kind === 'travel', nm = t ? m.place.name : m.dish.name
   if (s === 's11') return { head: 'My Point', img: (t && photoOf(m.place)) || (PG[st.prog] || {}).img || (t ? 'village' : 'food2'),
-    title: t ? '방송 속 장소로 나들이 계획을 짜 볼까요?' : '방송 속 음식으로 요리 준비를 해볼까요?',
+    title: t ? '방송 속 장소로 나들이 계획을 짜 볼까요?' : '방송 속 요리, 우리 집에 맞게 만들어 볼까요?',
     lines: t ? [`‘${nm}’${eul(nm)} 포함해 담아 두신 곳을`, '가까운 순서로 묶어 계획표로 정리해 드려요.'] : [`‘${nm}’ 재료와 만드는 순서를 식구 수에 맞춰 정리해 드려요.`, 'LG 스마트 가전이 있으면 조리할 때도 도와드려요.'],
-    card: t ? { title: 'AI 나들이 플래너', sub: '갈 곳 · 도는 순서 · 가기 전에 확인할 것' } : { title: 'AI 요리 도우미', sub: '재료와 분량 · 만드는 순서 · LG 스마트 가전 연결' },
+    card: t ? { title: 'AI 나들이 플래너', sub: '갈 곳 · 도는 순서 · 가기 전에 확인할 것' } : { title: 'AI 요리 도우미', sub: '우리 식구 수 · 싱겁게 · 부드럽게 맞춘 재료와 순서' },
     make: { id: 'make', label: t ? '나들이 계획 만들기' : '요리 준비 정리하기' }, skip: { id: 'skip', label: '다음에 할게요' },
     foot: '기본 장소·음식 안내는 무료입니다. 계획표·정리 만들기는 선택형 고급 기능이에요.' }
   if (s !== 's13') return null
@@ -40,7 +40,7 @@ export function premVm(st, s) {
   return { head: t ? 'AI 나들이 플래너' : 'AI 요리 도우미', loading: !m.result, error: r.error || '',
     title: !m.result ? '만들고 있어요…' : r.error ? '만들지 못했어요.' : r.title, sub: !m.result ? '잠시만 기다려 주세요.' : r.error || r.sub,
     name: r.name || '', note: r.note || '', days: r.days || [], side,
-    foot: t ? '여는 날·시간·값은 자료가 없어 넣지 않았어요. 가기 전에 꼭 확인해 주세요.' : '일반 요리법이에요. 방송에 나온 레시피와 다를 수 있어요.' }
+    foot: t ? '여는 날·시간·값은 자료가 없어 넣지 않았어요. 가기 전에 꼭 확인해 주세요.' : '방송 레시피 그대로가 아니라, 같은 음식의 일반 요리법을 우리 집 조건에 맞춘 거예요.' }
 }
 
 export function S11() {

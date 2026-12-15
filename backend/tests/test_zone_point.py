@@ -189,7 +189,7 @@ def test_every_recipe_is_complete():
 
 
 def test_doenjang_jjigae_is_a_real_recipe(client):
-    r = client.post(url("recipe"), json={"dish": "된장찌개", "servings": 3}).json()
+    r = client.post(url("recipe"), json={"dish": "된장찌개", "servings": 3, "home": []}).json()
     amounts = {i["name"]: i["amount"] for i in r["ingredients"]}
     assert amounts["된장"] == "3큰술" and amounts["두부"] == "¾모" and len(r["steps"]) == 5
     assert "주재료" not in amounts and r["appliance"] and "인덕션" in r["appliance"][0]
@@ -214,7 +214,11 @@ def test_recipe_named_by_word_in_a_longer_name():
 
 def test_shopping_text_carries_amounts(client):
     r = client.post(url("recipe"), json={"dish": "된장찌개", "servings": 2}).json()
-    assert "· 된장 2큰술" in r["share_text"] and r["shopping"][0] == "된장"
+    assert (
+        r["share_text"].startswith("[장보기] 된장찌개 2인분 · 싱겁게 · 부드럽게")
+        and "· 된장 2큰술" in r["share_text"]
+        and r["shopping"][0] == "된장"
+    )
 
 
 # ── 기능 화면을 실제 편성 칸(유튜브 영상 제목)에서 열 때 ─────────────────────
@@ -290,3 +294,18 @@ def test_harsh_titles_never_scheduled():
     assert harsh("뻑가요") and harsh("100분 토론") and harsh("불륜 치정극")
     for ok in ("가요무대", "미스터트롯", "KBS 뉴스9", "한국기행", "흙에 물을 흠뻑 주는 법", "전국노래자랑"):
         assert not harsh(ok)
+
+
+def test_recipe_fits_our_home_not_the_broadcast(client):
+    """12/15: 방송 속 요리를 우리 집 조건으로 — 기본 싱겁게·부드럽게: 짠 양념 줄이고 순서에 요령, 방송 레시피인 척 X."""
+    r = client.post(url("recipe"), json={"dish": "된장찌개", "servings": 3}).json()
+    amounts = {i["name"]: i["amount"] for i in r["ingredients"]}
+    assert amounts["된장"] == "3큰술"  # 분량은 그대로 (순서 글 숫자와 맞게), 줄이는 요령을 덧붙임
+    assert r["home"] == ["싱겁게", "부드럽게"] and len(r["steps"]) == 7
+    assert r["steps"][5] == "싱겁게: 된장은 적힌 양의 70%만 넣고, 맛보며 더해요."
+    assert (
+        "우리 집 조건(3인분 · 싱겁게 · 부드럽게)" in r["label"]
+        and "방송 레시피 그대로가 아니에요" in r["label"]
+    )
+    m = client.post(url("recipe"), json={"dish": "김치찌개", "servings": 2, "home": ["mild"]}).json()
+    assert m["home"] == ["덜 맵게"] and (not m["steps"] or "덜 맵게" in m["steps"][-1])
