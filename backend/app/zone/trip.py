@@ -49,7 +49,11 @@ class TripRequest(BaseModel):
     sights: list[str] = []
 
 
+VERSION = 2  # 사전 일정 규칙 판 (올리면 서버가 옛 판을 뒤에서 다시 만듦)
+
+
 class TripResponse(BaseModel):
+    v: int = VERSION
     place: str
     title: str
     note: str
@@ -167,6 +171,7 @@ def _check(got: dict, req: TripRequest, src: str = "") -> tuple[list[TripDay], i
     place, bad, out = req.place.strip(), 0, []
     skip = set(f"{req.region} {place}".split())
     flat_src = _flat(src)
+    seen: set[str] = set()
     for d, day in enumerate((got.get("days") or [])[:2]):
         keep, stops = [], (day.get("stops") or [])[:3]
         bad += 3 - len(stops)
@@ -180,7 +185,10 @@ def _check(got: dict, req: TripRequest, src: str = "") -> tuple[list[TripDay], i
                 and _fits(desc, LINE_MAX + 2)
                 and (not flat_src or _flat(name)[:3] in flat_src or _flat(name.split()[-1])[:3] in flat_src)
             )
+            if ok and _flat(name) in seen:
+                ok = False  # 같은 곳·음식 두 번 X (DAY 2 에 DAY 1 반복)
             if ok:
+                seen.add(_flat(name))
                 keep.append(TripStop(time=TIMES[d][k] if k < 3 else TIMES[d][-1], title=title, desc=desc))
             else:
                 bad += 1
@@ -230,15 +238,13 @@ def _ai_days(ai: ClaudeAI, req: TripRequest) -> list[TripDay] | None:
             if type(e).__name__ in ("CostCap", "PaidLlmDisabled"):
                 raise
             text = ""
-    best, fewest = None, 99
+    best = None
     if text:
-        best, fewest = _check(
-            ask(f" 아래 자료에 나온 명소·음식 이름만 쓰세요. 자료: {text[:1500]}"), req, text
-        )
+        best, _ = _check(ask(f" 아래 자료에 나온 명소·음식 이름만 쓰세요. 자료: {text[:1500]}"), req, text)
         best = best or None
-    if not best or fewest:
-        days, bad = _check(ask(), req)
-        if days and (not best or bad < fewest):
+    if not best:  # 웹 자료로 못 짠 때만 AI 가 아는 이름으로 (확인 안 된 이름이 섞이지 않게)
+        days, _ = _check(ask(), req)
+        if days:
             best = days
     return best
 
@@ -272,8 +278,10 @@ def book_get(place: str) -> TripResponse | None:
             _LIVE_BOOK.update(json.loads(LIVE.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             _LIVE_BOOK[""] = {}
-    d = _REPO.get(_key(place)) or _LIVE_BOOK.get(_key(place))
-    return TripResponse(**d) if d else None
+    for d in (_REPO.get(_key(place)), _LIVE_BOOK.get(_key(place))):
+        if d and d.get("v", 1) >= VERSION:
+            return TripResponse(**d)
+    return None
 
 
 def _book_put(out: TripResponse) -> None:

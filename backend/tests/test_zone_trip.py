@@ -52,6 +52,12 @@ def test_trip_ai_bad_shape_falls_back(monkeypatch):
     assert j.source == "basic" and len(j.days) == 2
 
 
+def _two(title, day):
+    """DAY 2 는 다른 곳 (같은 곳 두 번은 검사에서 빠짐)."""
+    again = [{**x, "name": x["name"] + "2", "title": x["title"] + "2"} for x in day]
+    return [{"title": title, "stops": day}, {"title": title, "stops": again}]
+
+
 def _stop(kind, name, title, desc="바다를 따라 걷는 힐링 코스"):
     return {"kind": kind, "name": name, "title": title, "desc": desc}
 
@@ -65,7 +71,7 @@ def test_trip_ai_good(monkeypatch):
             assert "이름은 절대 쓰지" in prompt and "이름 없는 칸은 절대 안 됨" in prompt
             day = [_stop("sight", "포지타노 해변", "포지타노 해변"), _stop("meal", "레몬 파스타", "레몬 파스타 점심"),
                    _stop("sight", "아말피 대성당", "아말피 대성당")]  # fmt: skip
-            return {"area": True, "days": [{"title": "바다를\n걷는 날", "stops": day}] * 2}
+            return {"area": True, "days": _two("바다를\n걷는 날", day)}
 
     monkeypatch.setattr(trip, "make_ai", Good)
     j = trip.plan(trip.TripRequest(place="아말피"))
@@ -102,7 +108,7 @@ def test_trip_generic_stops_go_to_web_then_named_only(monkeypatch):
                     _stop("meal", "유도후", "유도후 점심"),
                     _stop("sight", "가짜절", "가짜절 관람"),
                 ]  # fmt: skip  (자료에 없는 이름 → 뺌)
-            return {"area": True, "days": [{"title": "절과\n골목", "stops": day}] * 2}
+            return {"area": True, "days": _two("절과\n골목", day)}
 
     monkeypatch.setattr(trip, "make_ai", Vague)
     j = trip.plan(trip.TripRequest(place="교토", region="일본"))
@@ -121,7 +127,7 @@ def test_trip_saved_spot_always_in(monkeypatch):
         def _json(self, prompt, schema):
             day = [_stop("sight", "성산일출봉", "성산일출봉"), _stop("meal", "흑돼지", "흑돼지 점심"),
                    _stop("sight", "만장굴", "만장굴 탐방")]  # fmt: skip
-            return {"area": False, "days": [{"title": "동쪽\n바다", "stops": day}] * 2}
+            return {"area": False, "days": _two("동쪽\n바다", day)}
 
     monkeypatch.setattr(trip, "make_ai", Skip)
     j = trip.plan(trip.TripRequest(place="섭지코지", region="제주"))
@@ -145,7 +151,7 @@ def test_trip_book_first_and_saved(monkeypatch, tmp_path):
             calls.append(prompt)
             day = [_stop("sight", "성산일출봉", "성산일출봉"), _stop("meal", "흑돼지", "흑돼지 점심"),
                    _stop("sight", "만장굴", "만장굴 탐방")]  # fmt: skip
-            return {"area": True, "days": [{"title": "동쪽\n바다", "stops": day}] * 2}
+            return {"area": True, "days": _two("동쪽\n바다", day)}
 
     monkeypatch.setattr(trip, "make_ai", Good)
     a = trip.plan(trip.TripRequest(place="제주"))
