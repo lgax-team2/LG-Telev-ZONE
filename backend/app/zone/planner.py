@@ -8,7 +8,7 @@
 
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from . import config, limits, recent, taste
 from .reader import Cand, DayView
@@ -110,9 +110,37 @@ def rank(
     return out
 
 
-def _best(slots: list[Slot]) -> list[Slot]:
+def _best_gapped(s: list[Slot], gap_pen: float) -> list[Slot]:
+    """_best 에 '짧은 틈' 벌점 더함: 고른 두 칸 사이가 0 < 틈 < SHORT_GAP_MIN 분이면 영상이 못 들어가는 빈 시간이라 gap_pen 감점."""
+    ends = [x.program.end for x in s]
+    short = timedelta(minutes=config.SHORT_GAP_MIN)
+    f, par, pm = [0.0] * len(s), [-1] * len(s), [(0.0, -1)]  # pm[k] = 앞 k개 중 가장 큰 (값, 번호)
+    for i, x in enumerate(s):
+        k1, k2 = bisect_right(ends, x.program.start - short, 0, i), bisect_right(ends, x.program.start, 0, i)
+        bv, bj = pm[k1]  # 틈이 충분한 앞 칸은 벌점 없이 앞까지의 최댓값
+        for j in range(k1, k2):
+            v = f[j] - (gap_pen if x.program.start > ends[j] else 0.0)
+            if v > bv:
+                bv, bj = v, j
+        f[i], par[i] = (max(x.score, 0.0) + 1.0) * x.minutes + bv, bj
+        pm.append((f[i], i) if f[i] > pm[-1][0] else pm[-1])
+    out, i = [], pm[-1][1]
+    while i >= 0:
+        out.append(s[i])
+        i = par[i]
+    return sorted(out, key=lambda x: (x.program.start, x.program.id))
+
+
+def short_gap_penalty(parts: list[Theme]) -> float:
+    """짧은 틈 벌점. ZONE 하나만 열었고 따로 정해 둔 값이 있으면 그것, 아니면(조합 ZONE 포함) 0(= 벌점 없음)."""
+    return config.SHORT_GAP_PENALTY_BY_ZONE.get(parts[0].key, 0.0) if len(parts) == 1 else 0.0
+
+
+def _best(slots: list[Slot], gap_pen: float = 0.0) -> list[Slot]:
     """가중 구간 스케줄링 (겹치지 않으면서 (점수+1)×분 합 최대). 시작 순으로 돌려줌."""
     s = sorted(slots, key=lambda x: (x.program.end, x.program.start, x.program.id))
+    if gap_pen > 0:
+        return _best_gapped(s, gap_pen)
     ends = [x.program.end for x in s]
     best = [0.0] * (len(s) + 1)
     take = [False] * len(s)
@@ -132,11 +160,11 @@ def _best(slots: list[Slot]) -> list[Slot]:
     return sorted(out, key=lambda x: (x.program.start, x.program.id))
 
 
-def _balanced(pool: list[Slot], parts: list[Theme]) -> list[Slot]:
+def _balanced(pool: list[Slot], parts: list[Theme], gap_pen: float = 0.0) -> list[Slot]:
     """조합 편성: _best 가 긴 방송 한 주제로 쏠리면(예: 여행 다큐가 먹는 방송을 다 밀어냄) 모자란 주제 칸 무게를 올려 다시.
 
     주제마다 시간 비중 MIX_PART_FLOOR/재료 수 이상이 목표 (그날 그 주제 방송이 모자라면 있는 만큼). 특정 조합용 아님."""
-    chosen = _best(pool)
+    chosen = _best(pool, gap_pen)
     keys = [t.key for t in parts]
     if len(keys) < 2:
         return chosen
@@ -163,7 +191,7 @@ def _balanced(pool: list[Slot], parts: list[Theme]) -> list[Slot]:
             )
             by_id[id(y)] = x
             scaled.append(y)
-        chosen = [by_id[id(y)] for y in _best(scaled)]
+        chosen = [by_id[id(y)] for y in _best(scaled, gap_pen)]
         low, g = lack(chosen)
         if g < gap:
             best, gap = chosen, g
@@ -218,7 +246,7 @@ def build(
         floor = fit_min_score(parts)
         pool = [x for x in pool if fits(x, floor)]
     while True:
-        chosen = _balanced(pool, parts)
+        chosen = _balanced(pool, parts, short_gap_penalty(parts) if fit else 0.0)
         seen: dict[str, Slot] = {}
         dup = None
         for x in sorted(chosen, key=lambda x: (-x.score, x.program.start)):
