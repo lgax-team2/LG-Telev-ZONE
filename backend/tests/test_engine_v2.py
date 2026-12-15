@@ -873,6 +873,26 @@ def test_fill_with_candidates_switch(monkeypatch):
     assert len(on) > len(off)  # 켜면 기준점 아래 뉴스가 빈 저녁을 메움
 
 
+def test_short_gap_is_filled_by_another_candidate(monkeypatch):
+    # 드라마 사이(저녁) 10분 빈 시간: MIN_FILL_GAP_MIN(5) 이상이면 다른 채널의 짧은 방송이 후보로 메움, 15 로 올리면 비움
+    ps = [prog(f"d{h}", h, series=f"title:d{h}", genre="드라마", ch="KBS1") for h in (16, 17)]
+    ps += [
+        prog(f"e{h}", h, minute=10, series=f"title:e{h}", genre="드라마", ch="KBS1") for h in (18, 19, 20, 21)
+    ]
+    ps += [prog(f"n{h}", h, series=f"title:n{h}", genre="뉴스", ch="MBC") for h in range(7, 14)]
+    ps.append(prog("short", 18, minutes=10, series="title:short", genre="뉴스", ch="MBC"))
+    s = senior(genres=["드라마"])
+
+    def picked():
+        plan = build_plan(ps, [], s, build_profile([], s, DAY), RuleSet([], DAY), DAY)
+        return {e.program_id for e in plan if e.kind == "pick"}
+
+    assert config.MIN_FILL_GAP_MIN == 5
+    assert "short" in picked()  # 18:00~18:10 빈 시간을 짧은 후보가 메움
+    monkeypatch.setattr(config, "MIN_FILL_GAP_MIN", 15)
+    assert "short" not in picked()  # 하한을 15 로 올리면 10분 빈 시간은 후보로 안 메움
+
+
 def test_origin_is_ignored_by_default():
     assert unfit_kind("한글 제목", "X", origin="CN") is None  # 기본: 제작 국가는 판정에 안 씀
 
