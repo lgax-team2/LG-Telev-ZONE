@@ -1467,6 +1467,40 @@ def _plan(viewer: str, req: TvPlanRequest, session: Session, key: str) -> TvPlan
     return out
 
 
+@router.get("/{viewer}/tv/vidmeta", include_in_schema=False)
+def vidmeta_status(viewer: str) -> dict:
+    """영상 정보 카드 현황: 영상 수·카드 있음·비어 있음·웹으로 채움·뒤에서 만드는 상태 (12/15)."""
+    from . import vidmeta
+
+    pool = vidmeta.pool_videos()
+    cards = [vidmeta.get(v["id"]) for v in pool]
+    have = [c for c in cards if c]
+    return {
+        "videos": len(pool),
+        "cards": len(have),
+        "missing": len(pool) - len(have),
+        "empty": sum(1 for c in have if vidmeta.empty(c)),
+        "with_summary": sum(1 for c in have if c.get("summary")),
+        "from": {
+            k: sum(1 for c in have if c.get("from") == k) for k in ("title", "title+description", "web")
+        },
+        "status": vidmeta.STATUS,
+        "can_make": vidmeta.can_make(),
+    }
+
+
+@router.get("/{viewer}/tv/vidmeta/cards", include_in_schema=False)
+def vidmeta_cards(viewer: str) -> dict:
+    """저장소에 커밋할 카드 전부 (video_meta.json 모양)."""
+    from . import vidmeta
+
+    out = {v["id"]: c for v in vidmeta.pool_videos() if (c := vidmeta.get(v["id"]))}
+    return {
+        "_설명": "영상 정보 카드 (vidmeta.py). 제목·설명·태그(없으면 웹 검색 출처 글)에 쓰인 것만.",
+        "videos": dict(sorted(out.items())),
+    }
+
+
 class TvFindResponse(BaseModel):
     title: str
     status: str = Field(description="cached · found · none · off(찾기 꺼짐) · cap(오늘 한도) · error")

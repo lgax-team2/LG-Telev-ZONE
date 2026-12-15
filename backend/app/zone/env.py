@@ -32,6 +32,9 @@ class ZoneEnv(BaseSettings):
     # 12/15 사용자: 못 답하는 질문은 웹 검색으로 (총괄 오케스트레이터 마지막 길, 시연 때만 on). web.py
     web: Literal["off", "on"] = "off"
     web_cap_usd: float = 5.0  # 하루 상한 (달러)
+    vidmeta_cap_usd: float = (
+        8.0  # 영상 정보 카드 뒤에서 만들기 한 번 상한 (12/15: 2달러 상한에 걸려 12% 빠졌던 것)
+    )
     geocoder: Literal["fake", "nominatim"] = "fake"
     concerts: Literal["fake", "kopis"] = "fake"
     kopis_api_key: SecretStr = SecretStr("")
