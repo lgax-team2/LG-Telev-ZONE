@@ -543,3 +543,103 @@ def test_travel_facet_cap_leaves_room_when_raised(monkeypatch):
     low, high = minutes(0.35), minutes(0.45)
     assert low <= 0.35 * 16 * 60 and high <= 0.45 * 16 * 60
     assert high > low
+
+
+# ── 마무리 채움 (best_combo 끝): 조합 벌점 때문에 남은 시간을 규칙 안에서 더 채움 ──
+
+
+def _top(i, source, channel, minutes, facets=()):
+    return fill.Video(
+        f"t{i}",
+        source,
+        f"영상 {i}",
+        "LG채널" if source == "lgch" else channel,
+        "",
+        facets,
+        ("food",),
+        minutes,
+    )
+
+
+def _sc(vs, big="t0"):
+    return {v.id: (0.9 if v.id == big else 0.2, "") for v in vs}
+
+
+def test_topup_adds_a_short_video_the_penalties_left_out():
+    vs = [
+        _top(0, "lgch", "", 25),
+        _top(1, "youtube", "a", 10),
+    ]  # 짧은 영상 이득 6 < 개수·출처 벌점 8 → 조합만으론 비워 둠
+    got = fill.best_combo(vs, _sc(vs), 40, 100)
+    assert {v.id for v in got} == {"t0", "t1"} and all(a.channel != b.channel for a, b in pairwise(got))
+
+
+def test_topup_keeps_same_channel_not_stacked():
+    vs = [_top(0, "youtube", "a", 25), _top(1, "youtube", "a", 10)]
+    assert [v.id for v in fill.best_combo(vs, _sc(vs), 40, 0)] == ["t0"]
+
+
+def test_topup_keeps_lg_share():
+    vs = [_top(0, "youtube", "a", 25), _top(1, "lgch", "", 10)]
+    assert [v.id for v in fill.best_combo(vs, _sc(vs), 40, 5)] == ["t0"]  # LG 몫 5분 < 10분
+    assert {v.id for v in fill.best_combo(vs, _sc(vs), 40, 20)} == {"t0", "t1"}  # 몫이 있으면 붙음
+
+
+def test_topup_keeps_facet_cap():
+    vs = [_top(0, "youtube", "a", 15, ("집밥",)), _top(1, "youtube", "b", 10, ("집밥",))]
+    room = {("facet", "집밥"): 20.0}
+    got = fill.best_combo(vs, _sc(vs), 40, 0, lambda k: room.get(k, 999.0))  # 15 + 10 > 20
+    assert [v.id for v in got] == ["t0"]
+
+
+def test_topup_adds_nothing_without_room_or_candidates():
+    vs = [_top(0, "youtube", "a", 25), _top(1, "lgch", "", 15)]
+    assert [v.id for v in fill.best_combo(vs, _sc(vs), 40, 100)] == ["t0"]  # 남는 15 − 광고 자리 1 = 14 < 15
+    only = [_top(0, "youtube", "a", 25)]
+    assert [v.id for v in fill.best_combo(only, _sc(only), 40, 0)] == ["t0"]  # 붙일 영상 없음
+    assert fill.best_combo([], {}, 40, 0) == ()
+
+
+def test_topup_does_not_change_days_without_leftover(monkeypatch):
+    """남는 시간이 없는 구간은 그대로: 영상이 구간을 꽉 채우면 마무리 채움이 아무것도 안 붙임."""
+    vs = [_top(0, "youtube", "a", 30), _top(1, "youtube", "b", 29)]
+    assert {v.id for v in fill.best_combo(vs, _sc(vs), 60, 0)} == {"t0", "t1"}
+    assert [v.id for v in fill.best_combo(vs[:1], _sc(vs[:1]), 30, 0)] == ["t0"]
+
+
+def test_topup_keeps_live_and_rules_for_a_user_with_history(monkeypatch):
+    """기록이 있는 사용자: 실시간 칸은 그대로, 영상은 규칙(겹침 없음·하루 한 번·채널 번갈아·LG 몫·광고 횟수)을 지킨다."""
+    pool = tuple(
+        _top(i, "youtube", "abc"[i % 3], m) for i, m in enumerate((12, 9, 22, 7, 18, 11, 25, 8, 14, 10))
+    )
+    monkeypatch.setattr(fill, "youtube_pool", lambda: {"food": pool})
+    monkeypatch.setattr(fill, "lg_samples", lambda: ())
+    logs = [
+        Log(
+            "title:한국인의 밥상",
+            "한국인의 밥상",
+            "요리",
+            ["요리"],
+            t(19) - timedelta(days=1),
+            50,
+            "manual",
+            False,
+        )
+    ]
+    v = view([live("p1", 8, 0, 60), live("p2", 12, 0, 45), live("p3", 18, 30, 60)], logs)
+    out = compose(v, [lg(i, m) for i, m in enumerate((20, 33))])
+    assert [x.program.id for x in out if isinstance(x, Slot)] == ["p1", "p2", "p3"]  # 실시간은 그대로
+    vids = blocks(out, "youtube") + blocks(out, "lgch")
+    assert len({x.ref_id for x in vids}) == len(vids)  # 하루 한 번
+    ordered = sorted(out, key=span)
+    assert all(span(a)[1] <= span(b)[0] for a, b in pairwise(ordered))  # 겹침 없음
+    gap_total = (
+        sum(
+            (b - a).total_seconds()
+            for a, b in [(t(6), t(8)), (t(9), t(12)), (t(12, 45), t(18, 30)), (t(19, 30), t(22))]
+        )
+        / 60
+    )
+    assert sum(x.minutes for x in blocks(out, "lgch")) <= config.LG_SHARE_MAX * gap_total + 1e-6
+    video_runs = [x for x in ordered if not isinstance(x, Slot) and x.source != "ad"]
+    assert all(a.channel != b.channel for a, b in pairwise(video_runs) if a.end == b.start)

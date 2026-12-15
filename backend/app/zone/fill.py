@@ -400,8 +400,21 @@ def best_combo(
                 frontier.append((ids, used, lg_used, value, srcs, got))
         if not frontier:
             break
-    best = tuple(top[i] for i in best_ids)
-    return arrange(best, scores)
+    best = [top[i] for i in best_ids]
+    # 마무리 채움: 조합 값이 벌점(개수·출처 전환) 때문에 남긴 시간에, 규칙(묶음 상한·같은 채널 연속 금지·LG 몫·광고 자리)을
+    # 그대로 지키면서 들어가는 영상을 값이 큰 순으로 더 붙인다 (개수는 limit 까지)
+    while len(best) < limit:
+        room = minutes - sum(v.minutes for v in best) - len(best) * pad
+        lg_used = sum(v.minutes for v in best if v.source == "lgch")
+        more = [
+            v for v in pool
+            if v not in best and v.minutes <= room and (v.source != "lgch" or lg_used + v.minutes <= lg_left)
+            and _within((*best, v), left) and _alternates([*best, v])
+        ]  # fmt: skip
+        if not more:
+            break
+        best.append(max(more, key=lambda v: ((scores[v.id][0] + config.FILL_PER_MIN) * v.minutes, v.id)))
+    return arrange(tuple(best), scores)
 
 
 def video_ids(entries: list) -> set[str]:
