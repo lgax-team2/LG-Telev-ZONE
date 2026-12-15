@@ -7,7 +7,7 @@
 """
 
 from bisect import bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
 from . import config, limits, recent, taste
@@ -120,6 +120,44 @@ def _best(slots: list[Slot]) -> list[Slot]:
     return sorted(out, key=lambda x: (x.program.start, x.program.id))
 
 
+def _balanced(pool: list[Slot], parts: list[Theme]) -> list[Slot]:
+    """조합 편성: _best 가 긴 방송 한 주제로 쏠리면(예: 여행 다큐가 먹는 방송을 다 밀어냄) 모자란 주제 칸 무게를 올려 다시.
+
+    주제마다 시간 비중 MIX_PART_FLOOR/재료 수 이상이 목표 (그날 그 주제 방송이 모자라면 있는 만큼). 특정 조합용 아님."""
+    chosen = _best(pool)
+    keys = [t.key for t in parts]
+    if len(keys) < 2:
+        return chosen
+    floor, boost = config.MIX_PART_FLOOR / len(keys), dict.fromkeys(keys, 1.0)
+    has = {k for k in keys if any(k in x.themes for x in pool)}
+
+    def lack(ch: list[Slot]) -> tuple[list[str], float]:
+        total = sum(x.minutes for x in ch) or 1.0
+        share = {k: sum(x.minutes for x in ch if k in x.themes) / total for k in has}
+        return [k for k in has if share[k] < floor], sum(max(0.0, floor - v) for v in share.values())
+
+    best, (low, gap) = chosen, lack(chosen)
+    for _ in range(8):  # 모자란 주제 무게를 조금씩 올려 보며 가장 고른 판을 고름 (넘치게 뒤집히지 않게)
+        if not low:
+            break
+        for k in low:
+            boost[k] *= 1.3
+        by_id, scaled = {}, []
+        for x in pool:
+            y = replace(
+                x,
+                score=(max(x.score, 0.0) + 1.0) * max((boost[k] for k in x.themes if k in boost), default=1.0)
+                - 1.0,
+            )
+            by_id[id(y)] = x
+            scaled.append(y)
+        chosen = [by_id[id(y)] for y in _best(scaled)]
+        low, g = lack(chosen)
+        if g < gap:
+            best, gap = chosen, g
+    return best
+
+
 def fits(x: Slot) -> bool:
     """ZONE 편성의 실시간 칸으로 넣을 만한가 (테마는 rank 가 이미 거름)."""
     return x.score >= config.FIT_MIN_SCORE and x.minutes >= config.FIT_MIN_MIN
@@ -158,7 +196,7 @@ def build(
     if fit:
         pool = [x for x in pool if fits(x)]
     while True:
-        chosen = _best(pool)
+        chosen = _balanced(pool, parts)
         seen: dict[str, Slot] = {}
         dup = None
         for x in sorted(chosen, key=lambda x: (-x.score, x.program.start)):

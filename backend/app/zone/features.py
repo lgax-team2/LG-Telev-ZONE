@@ -13,15 +13,18 @@ AI 가 방송 속 음식·장소를 지어내지 않게: 회차 정보는 출처
 시연에서는 TV 화면이 중계(relay.py)로 폰 리모컨에 실제로 보낸다 (buddy.note). 실제 LG 버디 연동은 자리만.
 """
 
+import logging
 import math
 import re
+import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, time, timedelta
+from time import monotonic as _mono
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..data.sources import SourceError
@@ -79,6 +82,8 @@ from .env import env
 from .models import ZonePlace, ZonePref
 from .reader import logs_with_titles
 from .themes import BY_KEY, in_theme, norm
+
+log = logging.getLogger(__name__)
 
 CULTURE_KINDS = ("유적", "전시", "공연장", "박물관", "미술관")
 OSM_CREDIT = "© OpenStreetMap contributors (ODbL)"
@@ -173,14 +178,53 @@ def program_by_title(session: Session, title: str, theme: str, day: date) -> Pro
     )
 
 
+PROGRAMS_TTL = (
+    600.0  # 편성표 묶음 기억 (초). 팀 DB(원격 PostgreSQL)에서 일주일치 2만여 줄을 매번 받으면 첫 화면이 몇 초
+)
+_prog_memo: dict[tuple, tuple[float, list[Program], tuple]] = {}
+_prog_lock = threading.Lock()
+
+
 def _programs(session: Session, start: datetime, end: datetime) -> list[Program]:
-    return list(
+    """기간 안 편성 (시작순). 같은 DB·기간은 10분 기억 — 12/15 사용자: 기능 화면 '불러오는 중' 없이.
+
+    기억한 줄은 세션에서 떼어 둔 읽기 전용 (제목·시각·장르 칸만 씀)."""
+    # 지문 = 기간 안 줄 수·마지막 id (한 줄 질의, 받는 양 없음). 편성이 바뀌면 다시 받음
+    stamp = session.execute(
+        select(func.count(), func.max(Program.id)).where(Program.start >= start, Program.start < end)
+    ).one()
+    key = (str(session.get_bind().url), start, end)
+    with _prog_lock:
+        hit = _prog_memo.get(key)
+        if hit and _mono() - hit[0] < PROGRAMS_TTL and hit[2] == tuple(stamp):
+            return hit[1]
+    rows = list(
         session.scalars(
             select(Program)
             .where(Program.start >= start, Program.start < end)
             .order_by(Program.start, Program.id)
         )
     )
+    for r in rows:
+        session.expunge(r)
+    with _prog_lock:
+        _prog_memo[key] = (_mono(), rows, tuple(stamp))
+        while len(_prog_memo) > 32:
+            _prog_memo.pop(next(iter(_prog_memo)))
+    return rows
+
+
+def warm_features(session: Session, sid: str, day: date) -> None:
+    """서버 켤 때 뒤에서: 기능 화면(추억·배움·동물·운동)이 쓰는 편성 묶음·공연 일정을 미리."""
+    for fn in (favorites, animals, exercise):
+        try:
+            fn(session, sid, day)
+        except Exception as e:  # noqa: BLE001 — 미리 계산 실패는 화면 요청 때 다시
+            log.warning("기능 미리 계산 %s: %s", fn.__name__, e)
+    try:
+        concerts(session, sid, day)
+    except Exception as e:  # noqa: BLE001
+        log.warning("공연 미리 계산: %s", e)
 
 
 def _day0(d: date) -> datetime:
@@ -748,7 +792,10 @@ def hobby(session: Session, sid: str, topic: str) -> HobbyGuide:
     key = (getattr(ai, "name", ""), topic)
     if key not in _guides:
         # 긴 글 = 영상 제목 → AI 에게 '이 제목을 취미로 시작하는 법'을 시키지 않고 사전(guides.json)에서만 찾음
-        g = ai.hobby_guide(topic) if len(topic) <= HOBBY_NAME_MAX else _book_guide(topic)
+        # 12/15: 사전(guides.json)에 있는 취미는 AI 를 기다리지 않고 바로 (AWS Haiku 5~7초 → 밀리초). 없는 것만 AI
+        g = _book_guide(topic)
+        if not g.steps and len(topic) <= HOBBY_NAME_MAX:
+            g = ai.hobby_guide(topic)
         _guides[key] = HobbyGuide(
             topic=g.topic,
             steps=g.steps,
@@ -1181,5 +1228,6 @@ def animals(session: Session, sid: str, day: date, at: datetime | None = None) -
 
 
 def reset_caches() -> None:
+    _prog_memo.clear()
     _recipes.clear()
     _guides.clear()

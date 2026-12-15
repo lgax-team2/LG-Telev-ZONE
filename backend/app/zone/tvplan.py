@@ -1170,6 +1170,13 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
             key = f"plan|demo1|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(clock)}"
             _stand[g] = _memoized(session, key, lambda r=req: tv_plan(session, "demo1", r))
             _warm_save(session, sig)
+            if (
+                g == WARM_ORDER[1]
+            ):  # 첫 장르들 다음엔 기능 화면(추억·배움·동물·운동) 묶음도 미리 (12/15 사용자: 불러오는 중 없이)
+                from . import features
+
+                sid = features.who(session, "demo1")["senior_id"]
+                features.warm_features(session, sid, DEMO_DATE)
     finally:
         gen.close()
     print(f"미리 계산 끝: 처음 설정 후보 + 장르 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
