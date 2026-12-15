@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.zone import ads, config, fill, limits, planner
+from app.zone import ads, config, fill, limits, planner, topic
 from app.zone import eval as zone_eval
 from app.zone.planner import Slot
 from app.zone.reader import Cand, DayView, Log
@@ -257,7 +257,7 @@ def test_one_facet_is_capped():
     for i, c in enumerate(hobby):
         c.program.channel_id, c.program.genre, c.program.genres = f"ch{i}", "취미", ["취미"]
     got = planner.build(view(hobby), [BY_KEY["culture"]], fit=True)
-    assert got and sum(x.minutes for x in got) <= config.FACET_SHARE_MAX * 16 * 60
+    assert got and sum(x.minutes for x in got) <= limits.facet_share({"culture"}) * 16 * 60
 
 
 def test_culture_and_travel_exclusions():
@@ -392,8 +392,14 @@ def test_pool_files(name, key):
     )
     if key == "videos":
         for z in ("food", "travel", "memory", "culture"):
-            mine = [r for r in rows if r["zone"] == z]
-            assert 60 <= len(mine) <= 90 and 2 * sum(r["duration_sec"] >= 1200 for r in mine) >= len(mine)
+            mine = [
+                r for r in rows if r["zone"] == z and not topic.is_off(z, r["id"])
+            ]  # topic_off 로 빠지는 것은 안 셈
+            # 12/14 풀 확대: ZONE 당 120~165개, 20분 이상이 절반 가까이 (음식은 새 채널의 짧은 영상이 많아 49%)
+            # 상한 165: 추억은 release 가 더한 12개(c50f83a)와 main 의 150개를 합쳐 162개 (release 가 뺀 2개는 그대로 둠)
+            assert 120 <= len(mine) <= 165 and 100 * sum(r["duration_sec"] >= 1200 for r in mine) >= 45 * len(
+                mine
+            )
             assert all(r["facets"] and set(r["facets"]) <= set(FACETS) for r in mine)
     else:
         assert all(15 <= r["duration_sec"] <= 60 and r["zones"] for r in rows)
@@ -491,3 +497,49 @@ def test_classic_cap_is_only_for_culture():
     assert limits.caps(wake, sleep, {"travel"})(limits.CLASSIC) == 960
     assert limits.CLASSIC in limits.keys("가상", "채널", False, ("국악",))
     assert limits.CLASSIC not in limits.keys("가상", "채널", False, ("건강",))
+
+
+def test_facet_cap_by_zone(monkeypatch):
+    """세부 주제 상한: 따로 정한 ZONE 하나만 그 값, 나머지·조합 ZONE 은 기본(FACET_SHARE_MAX)."""
+    monkeypatch.setattr(config, "FACET_SHARE_BY_ZONE", {"travel": 0.45, "culture": 0.40})
+    wake, sleep = t(6), t(22)
+    key = ("facet", "국내여행")
+    total = 16 * 60
+
+    def cap(*themes):
+        return limits.caps(wake, sleep, set(themes))(key)
+
+    assert cap("travel") == 0.45 * total and cap("culture") == 0.40 * total
+    assert cap("food") == cap("memory") == config.FACET_SHARE_MAX * total  # 따로 안 정한 ZONE
+    assert cap("travel", "food") == config.FACET_SHARE_MAX * total  # 조합 ZONE 은 기본
+    assert (
+        limits.caps(wake, sleep, {"travel"})(("program", "x")) == config.SERIES_SHARE_MAX * total
+    )  # 다른 상한은 그대로
+
+
+def test_facet_cap_default_is_unchanged_for_every_zone():
+    """기본 설정에서는 모든 ZONE 의 세부 주제 상한이 FACET_SHARE_MAX 와 같다 (따로 정한 값이 아직 같을 때)."""
+    for zone in BY_KEY:
+        assert limits.facet_share({zone}) == config.FACET_SHARE_BY_ZONE.get(zone, config.FACET_SHARE_MAX)
+    assert set(config.FACET_SHARE_BY_ZONE) <= {"travel", "culture"}  # 음식·추억 등은 따로 안 둠
+
+
+def test_travel_facet_cap_leaves_room_when_raised(monkeypatch):
+    """여행 상한을 올리면 같은 세부 주제 영상이 더 들어간다 (다른 ZONE 은 그대로)."""
+    one = tuple(
+        fill.Video(f"v{i}", "youtube", f"영상 {i}", f"ch{i % 6}", f"p{i}", ("국내여행",), ("travel",), 40.0)
+        for i in range(60)
+    )
+    monkeypatch.setattr(fill, "youtube_pool", lambda: {"travel": one})
+    monkeypatch.setattr(fill, "lg_samples", lambda: ())
+    monkeypatch.setattr(config, "GAP_MAX_ITEMS_CAP", 30)  # 개수 상한이 아니라 세부 주제 상한이 막게
+    travel = [BY_KEY["travel"]]
+
+    def minutes(share):
+        monkeypatch.setattr(config, "FACET_SHARE_BY_ZONE", {"travel": share})
+        out = fill.compose(view(), travel, [], [])
+        return sum(x.minutes for x in blocks(out, "youtube"))
+
+    low, high = minutes(0.35), minutes(0.45)
+    assert low <= 0.35 * 16 * 60 and high <= 0.45 * 16 * 60
+    assert high > low
