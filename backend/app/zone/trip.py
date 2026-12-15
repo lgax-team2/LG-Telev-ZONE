@@ -7,12 +7,24 @@ AI 가 꺼져 있으면(시험·로컬) 같은 모양의 기본 틀.
 
 from __future__ import annotations
 
+import json
+import logging
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from pydantic import BaseModel
 
-from .adapters import ClaudeAI, make_ai
+from .adapters import ClaudeAI, ZoneGate, make_ai
+from .env import env
+
+log = logging.getLogger(__name__)
+HERE = Path(__file__).resolve().parent
+BOOK = (
+    HERE / "trip_book.json"
+)  # 저장소에 커밋한 여행 사전 (영상 정보 카드에 나온 곳마다 웹 검색으로 확인한 2일 일정)
+LIVE = HERE.parents[1] / "data" / "zone_trip_book.db.json"  # 서버가 뒤에서·그 자리에서 만든 것
 
 TIMES = (("오전 10:00", "오후 1:00", "오후 4:00"), ("오전 9:30", "오후 12:30", "오후 4:00"))
 TITLE_MAX = 11  # 칸 제목 (26px, 260 폭)
@@ -195,36 +207,113 @@ def _check(got: dict, req: TripRequest, src: str = "") -> tuple[list[TripDay], i
 
 
 def _ai_days(ai: ClaudeAI, req: TripRequest) -> list[TripDay] | None:
-    """1차 Haiku(빠름) → 이름 없는 칸이 있으면 2차 웹 검색(출처 있는 문장)에 나온 이름만으로 다시 → 그래도 안 되는 칸은 뺌."""
+    """12/15 사용자 "AI 가 모르는 곳은 검색해서 확인": 웹 검색(출처 있는 문장)에 나온 명소·음식 이름만으로 일정 →
+    검색이 안 되면 AI 가 아는 이름으로(같은 검사) → 이름 없는 칸은 뺌."""
     where = f"{req.region} {req.place}".strip()
     hint = f" 참고 명소: {', '.join(req.sights[:5])}." if req.sights else ""
-    ask = lambda src="": ai._json(
-        PROMPT.format(
-            where=where, hint=hint, src=src, place=req.place.strip(), tmax=TITLE_MAX, lmax=LINE_MAX
-        ),
-        SCHEMA,
-    )
-    days, bad = _check(ask(), req)
-    if days and not bad:
-        return days
-    try:
-        from .web import _grounded
 
-        res = ai.llm.search(WEB_Q.format(where=where))
-        text = (_grounded(res) or "") if res.sources else ""
-    except Exception:  # noqa: BLE001 — 검색이 안 되면 1차 결과(빠진 칸 뺀 것)로
-        text = ""
+    def ask(src: str = "") -> dict:
+        p = PROMPT.format(
+            where=where, hint=hint, src=src, place=req.place.strip(), tmax=TITLE_MAX, lmax=LINE_MAX
+        )
+        return ai._json(p, SCHEMA)
+
+    text = ""
+    llm = getattr(ai, "llm", None)
+    if llm is not None:
+        try:
+            from .web import _grounded
+
+            res = llm.search(WEB_Q.format(where=where))
+            text = (_grounded(res) or "") if res.sources and "찾지 못" not in (res.text or "") else ""
+        except Exception as e:
+            if type(e).__name__ in ("CostCap", "PaidLlmDisabled"):
+                raise
+            text = ""
+    best, fewest = None, 99
     if text:
-        days2, bad2 = _check(
+        best, fewest = _check(
             ask(f" 아래 자료에 나온 명소·음식 이름만 쓰세요. 자료: {text[:1500]}"), req, text
         )
-        if days2 and (not days or bad2 < bad):
-            return days2
-    return days or None
+        best = best or None
+    if not best or fewest:
+        days, bad = _check(ask(), req)
+        if days and (not best or bad < fewest):
+            best = days
+    return best
 
 
 _memo: dict[tuple[str, str, str], TripResponse] = {}
 _lock = threading.Lock()
+_LIVE_BOOK: dict[str, dict] = {}
+STATUS: dict = {"made": 0, "failed": 0, "skipped": 0, "todo": 0, "stopped": "", "running": False}
+
+
+def _key(place: str) -> str:
+    return _flat(place)
+
+
+def _repo_book() -> dict:
+    try:
+        return json.loads(BOOK.read_text(encoding="utf-8")).get("places", {})
+    except (OSError, ValueError):
+        return {}
+
+
+_REPO: dict = {}
+
+
+def book_get(place: str) -> TripResponse | None:
+    """여행 사전에 있으면 그 일정 (저장소 → 서버가 만든 것)."""
+    if not _REPO:
+        _REPO.update(_repo_book() or {"": {}})
+    if not _LIVE_BOOK:
+        try:
+            _LIVE_BOOK.update(json.loads(LIVE.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            _LIVE_BOOK[""] = {}
+    d = _REPO.get(_key(place)) or _LIVE_BOOK.get(_key(place))
+    return TripResponse(**d) if d else None
+
+
+def _book_put(out: TripResponse) -> None:
+    with _lock:
+        _LIVE_BOOK[_key(out.place)] = out.model_dump()
+        try:
+            LIVE.parent.mkdir(parents=True, exist_ok=True)
+            LIVE.write_text(json.dumps(_LIVE_BOOK, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            log.warning("여행 사전 저장 실패", exc_info=True)
+
+
+def dump() -> dict:
+    """저장소에 커밋할 여행 사전 전부 (trip_book.json 모양)."""
+    book_get("")
+    every = {k: v for k, v in {**_REPO, **_LIVE_BOOK}.items() if k and v}
+    return {
+        "_설명": "여행 사전 (trip.py). 곳마다 웹 검색(출처 있는 문장)에 나온 명소·향토 음식 이름만으로 짠 2일 일정.",
+        "places": dict(sorted(every.items())),
+    }
+
+
+def _make(req: TripRequest, ai) -> TripResponse:
+    place = req.place.strip()
+    days, source = None, "basic"
+    if isinstance(ai, ClaudeAI):
+        try:
+            days = _ai_days(ai, req)
+        except Exception as e:
+            if type(e).__name__ in ("CostCap", "PaidLlmDisabled"):
+                raise
+            days = None
+        source = "ai" if days else "basic"
+    return TripResponse(
+        place=place,
+        title=f"나만의 {place} 2일 여행 완성",
+        note=f"방송 속 {place}{'를' if _no_final(place) else '을'} 바탕으로 일정 · 이동 · 식사 · 준비물까지 한 번에 준비했어요.",
+        days=days or basic(req.model_copy(update={"place": place})),
+        source=source,
+    )
 
 
 def plan(req: TripRequest) -> TripResponse:
@@ -232,30 +321,77 @@ def plan(req: TripRequest) -> TripResponse:
     if not place:
         raise ValueError("곳 이름이 비어 있어요")
     ai = make_ai()
+    real = isinstance(ai, ClaudeAI)
+    if real and (hit := book_get(place)):
+        return hit
     key = (getattr(ai, "name", "fake"), place, req.region.strip())
     with _lock:
         hit = _memo.get(key)
     if hit:
         return hit
-    days, source = None, "basic"
-    if isinstance(ai, ClaudeAI):
-        try:
-            days = _ai_days(ai, req)
-        except Exception:  # noqa: BLE001 — AI 가 실패해도 기본 일정으로 (빈 화면 X)
-            days = None
-        source = "ai" if days else "basic"
-    out = TripResponse(
-        place=place,
-        title=f"나만의 {place} 2일 여행 완성",
-        note=f"방송 속 {place}{'를' if _no_final(place) else '을'} 바탕으로 일정 · 이동 · 식사 · 준비물까지 한 번에 준비했어요.",
-        days=days or basic(req.model_copy(update={"place": place})),
-        source=source,
-    )
+    try:
+        out = _make(req, ai)
+    except Exception:  # noqa: BLE001 — 상한·스위치: 기본 일정
+        out = _make(req, None)
     with _lock:
         if len(_memo) > 200:
             _memo.clear()
         _memo[key] = out
+    if out.source == "ai":
+        _book_put(out)  # 사전 밖 곳도 한 번 짜면 사전에 (다음부터 바로)
     return out
+
+
+def card_places() -> list[str]:
+    """영상 정보 카드(vidmeta)에 나온 곳 전부 (자주 나온 순)."""
+    from collections import Counter
+
+    from . import vidmeta
+
+    c: Counter = Counter()
+    for v in vidmeta.pool_videos():
+        card = vidmeta.get(v["id"]) or {}
+        c.update(p.strip() for p in card.get("places", []) if len(p.strip()) >= 2)
+    return [p for p, _ in c.most_common()]
+
+
+def ensure_book(places: list[str], workers: int = 3) -> None:
+    """서버가 뒤에서: 사전에 없는 곳만 웹 검색 확인 일정을 만들어 둠 (키·유료 스위치 없으면 아무것도 안 함, 상한 trip_cap_usd)."""
+    from . import vidmeta
+
+    if not vidmeta.can_make() or STATUS["running"]:
+        return
+    todo = [p for p in dict.fromkeys(places) if not book_get(p)]
+    STATUS.update(todo=len(todo), skipped=len(places) - len(todo))
+    if not todo:
+        return
+    ai = ClaudeAI(ZoneGate(env.trip_cap_usd))
+    ai.name = "book"
+
+    def one(p: str) -> None:
+        if STATUS["stopped"]:
+            return
+        try:
+            out = _make(TripRequest(place=p), ai)
+        except Exception as e:  # noqa: BLE001
+            STATUS["stopped"] = STATUS["stopped"] or type(e).__name__
+            return
+        if out.source == "ai":
+            _book_put(out)
+            STATUS["made"] += 1
+        else:
+            STATUS["failed"] += 1
+
+    def run() -> None:
+        STATUS.update(running=True, stopped="")
+        try:
+            with ThreadPoolExecutor(workers) as ex:
+                list(ex.map(one, todo))
+        finally:
+            STATUS["running"] = False
+            STATUS["spent_usd"] = round(ai.gate.spent, 3)
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def _no_final(w: str) -> bool:

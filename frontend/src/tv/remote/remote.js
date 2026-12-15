@@ -35,13 +35,14 @@ export function installRemote(tv, win = window) {
     speech: on => tv.speech(on),   // TV 말소리 켜기·끄기 (없으면 지금 상태)   // 음성 예시 문장 그대로 (옛 VOICE 목록)
     state: () => tv.state(),
     goto: s => tv.goto(s),
-    fastForward: () => tv.fastForward(), fastForwardUndo: () => tv.fastForwardUndo(),   // 확인용: 화면 바로 열기 (옛 화면 비교 도구 · 서버 없이 못 가는 11~13·광고)
+    fastForward: () => tv.fastForward(), fastForwardUndo: () => tv.fastForwardUndo(), tasteDemo: () => tv.tasteDemo(),   // 확인용: 화면 바로 열기 (옛 화면 비교 도구 · 서버 없이 못 가는 11~13·광고)
     subscribe(fn) { const off = tv.subscribe(fn); fn(tv.state()); return off },
   }
   const onKey = e => {
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return
     // 진행자용 시연 빨리 감기: Shift+F = 3일 뒤로 · Shift+R = 되돌리기 (리모컨·TV 화면엔 단추 없음)
-    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyF' || e.code === 'KeyR')) { e.preventDefault(); if (e.code === 'KeyF') tv.fastForward(); else tv.fastForwardUndo(); return }
+    // Shift+T = 취향 더하기·넓히기 카드 바로 띄우기 (원래는 ZONE 방송을 1시간↑ 90%↑ 보고 끝나야 뜸 → 시연은 설명용, 12/15 사용자)
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && ['KeyF', 'KeyR', 'KeyT'].includes(e.code)) { e.preventDefault(); if (e.code === 'KeyF') tv.fastForward(); else if (e.code === 'KeyT') tv.tasteDemo(); else tv.fastForwardUndo(); return }
     const k = keyOf(e)
     if (!k) return
     e.preventDefault(); tv.key(k)

@@ -75,14 +75,16 @@ def test_no_keeps_watching_until_next_program_ends(client):
     assert state(client, "11:29")["suggest"]["kind"] == "after_manual"  # 다음 방송 끝날 때 다시 한 번
 
 
-def test_browsing_three_hops_in_a_minute(client):
-    ev(client, "channel", "09:00", channel_id="KBS1")
-    ev(client, "channel", "09:00", channel_id="MBC")
-    s = ev(client, "channel", "09:00", channel_id="SBS")
+def test_browsing_five_hops_in_a_minute(client):
+    """12/15 사용자: 3번은 너무 적음 → 1분에 5번."""
+    for ch in ("KBS1", "MBC", "SBS", "EBS1"):
+        s = ev(client, "channel", "09:00", channel_id=ch)
+    assert s["suggest"] is None  # 4번은 아직
+    s = ev(client, "channel", "09:00", channel_id="KBS2")
     assert s["suggest"] and s["suggest"]["kind"] == "browsing"
     assert s["auto_ok"] is False  # 제안만, 멋대로 안 바꿈
     ev(client, "suggest_shown", "09:00", ref=s["suggest"]["id"])
-    s2 = ev(client, "channel", "09:01", channel_id="KBS2")
+    s2 = ev(client, "channel", "09:01", channel_id="MBC")
     assert s2["suggest"] is None  # 5분 안엔 다시 안 함
 
 
@@ -96,7 +98,7 @@ def test_browse_suggestion_names_saved_plan_slot(client):
     assert (
         client.get(f"/api/schedules/{SID}", params={"date": "2026-12-01"}).status_code == 200
     )  # plan_items 저장
-    for ch in ("KBS1", "MBC", "SBS"):
+    for ch in ("KBS1", "MBC", "SBS", "EBS1", "KBS2"):
         s = ev(client, "channel", "09:00", channel_id=ch)
     slot = s["suggest"]["slot"]
     assert slot and slot["title"] in s["suggest"]["text"]

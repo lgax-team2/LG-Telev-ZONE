@@ -172,7 +172,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     zonePlay: zi => { st.zone = null; st.zi = zi; play(zoneOf(st).items[0][0], true) } })
   // 하루표 엔진 (POST …/tv/plan). 서버가 없으면 아무것도 안 함
   const eng = makeEngine({ st: () => st, zapi, fetchJson, setTimer: (f, ms) => setTimer(f, ms), clearTimer: t => clearTimer(t), emit: () => emit(), say: t => say(t), api: t => { api = t },
-    play: (n, z) => play(n, z), setup: () => SETUP(st.s) })
+    play: (n, z) => play(n, z), setup: () => SETUP(st.s), browseAsk: () => browseAsk() })
 
   // 안내 글은 새 글이 뜨고 5초 뒤 저절로 지움. '…' 로 끝나는 진행 중 글은 그대로 (옛 toastArm)
   function toastArm() {
@@ -266,6 +266,22 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const no = st.askOff ? '‘묻지 않기’를 켜 두셔서 묻지 않아요.' : st.askDone ? '오늘은 이미 고르셔서 그대로 이어 볼게요.' : st.skips >= 2 ? '오늘은 두 번 넘기셔서 더 묻지 않아요.' : ''
       if (no) nextInZone(no); else startAsk()
     } else { const i = DAY.findIndex(d => d[1] === st.prog); play(DAY[(i + 1) % DAY.length][1]); say('다음 편성 방송으로 이어서 볼게요.') }
+    emit()
+  }
+  // 12/15 사용자: 채널을 1분 안에 5번 넘기면(서버 watch 'browsing') 볼 거 찾는 중 → 취향 더하기·넓히기 카드 (안 묻는 조건이면 false → 한 줄 제안)
+  function browseAsk() {
+    if (st.s !== 's03' || st.askOff || st.askDone || st.skips >= 2 || !ZONES.length) return false
+    st.fromZone = true; if (st.zone === 'new') st.zone = null; st.zi = Math.max(0, Math.min(st.zi || 0, ZONES.length - 1))
+    startAsk(); say('채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
+    api = 'POST …/watch/event channel ×5 (1분) → suggest browsing → 취향 더하기·넓히기 (07)'
+    emit(); return true
+  }
+  // 진행자 Shift+T: '계속 보면 뜨는' 취향 카드를 바로 (설명용 — 실제 조건 = ZONE 방송 1시간↑ 90%↑ 보고 끝남·서버 should_ask)
+  function tasteDemo() {
+    if (SETUP(st.s)) return
+    if (st.s !== 's03') { st.zone = null; st.zi = st.zi || 0; play(zoneOf(st).items[0][0], true) }
+    st.fromZone = true; startAsk(); say('(시연) ZONE 방송을 끝까지 보시면 이렇게 여쭤봐요.')
+    api = '[진행자 Shift+T] 방송 끝 조건(1시간↑ 90%↑ 시청·10분↑, 서버 should_ask) 대신 바로 07'
     emit()
   }
   const openFx = (...a) => fx.openFx(...a)
@@ -994,7 +1010,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) st.f = i; act(id); emit() },
     reset() { dropMade(); resetEng(); eng.reset(); st = fresh(); api = ''; emit() },
-    fastForward: () => eng.fastForward(), fastForwardUndo: () => eng.ffUndo(), tick: () => eng.tick(),
+    fastForward: () => eng.fastForward(), fastForwardUndo: () => eng.ffUndo(), tasteDemo: () => tasteDemo(), tick: () => eng.tick(),
     onReply(fn) { replyOut = fn },
     state,
     view: () => st,

@@ -47,7 +47,7 @@ from ..engine_v2.reason import make_reason
 from ..engine_v2.service import load_inputs
 from ..models.db import Channel, LgContent, Program, Senior, WatchLog, make_session_factory
 from ..settings import settings
-from . import config, fill, mix, setup_search, taste, vmatch, ytsearch
+from . import config, fill, mix, setup_search, taste, trip, vmatch, ytsearch
 from .day import demo_day
 from .planner import Signal, Slot, build
 from .reader import DayView, polite, view_of
@@ -1221,8 +1221,6 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
                 sid = features.who(session, "demo1")["senior_id"]
                 features.warm_features(session, sid, day)
                 try:  # 07.1 예시 칸 포지타노 여행 일정 (AI 처음 약 10초 → 미리)
-                    from . import trip
-
                     trip.plan(trip.TripRequest(place="포지타노", region="이탈리아"))
                 except Exception as e:  # noqa: BLE001
                     print(f"여행 일정 미리 실패 ({type(e).__name__})", flush=True)
@@ -1232,6 +1230,7 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
     from . import vidmeta
 
     vidmeta.ensure(vidmeta.pool_videos())  # 영상 정보 카드가 없는 영상만 뒤에서 (키·유료 스위치 있을 때만)
+    trip.ensure_book(trip.card_places())  # 여행 사전: 카드에 나온 곳마다 웹 검색 확인 2일 일정 (없는 곳만)
 
 
 @asynccontextmanager
@@ -1505,6 +1504,24 @@ def vidmeta_cards(viewer: str) -> dict:
         "_설명": "영상 정보 카드 (vidmeta.py). 제목·설명·태그(없으면 웹 검색 출처 글)에 쓰인 것만.",
         "videos": dict(sorted(out.items())),
     }
+
+
+@router.get("/{viewer}/tv/tripbook", include_in_schema=False)
+def tripbook_status(viewer: str) -> dict:
+    """여행 사전 현황 (12/15): 카드 속 곳 수·사전에 있는 수·뒤에서 만드는 상태."""
+    places = trip.card_places()
+    return {
+        "places": len(places),
+        "in_book": sum(1 for p in places if trip.book_get(p)),
+        "book_total": len(trip.dump()["places"]),
+        "status": trip.STATUS,
+    }
+
+
+@router.get("/{viewer}/tv/tripbook/dump", include_in_schema=False)
+def tripbook_dump(viewer: str) -> dict:
+    """저장소에 커밋할 여행 사전 (trip_book.json 모양)."""
+    return trip.dump()
 
 
 class TvFindResponse(BaseModel):

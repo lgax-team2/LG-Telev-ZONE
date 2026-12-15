@@ -1,7 +1,19 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.zone import trip
+
+
+@pytest.fixture(autouse=True)
+def _clean_book(monkeypatch, tmp_path):
+    monkeypatch.setattr(trip, "LIVE", tmp_path / "book.json")
+    monkeypatch.setattr(trip, "BOOK", tmp_path / "none.json")
+    for d in (trip._LIVE_BOOK, trip._REPO, trip._memo):
+        d.clear()
+    yield
+    for d in (trip._LIVE_BOOK, trip._REPO, trip._memo):
+        d.clear()
 
 
 def test_trip_always_two_days_three_stops():
@@ -119,3 +131,27 @@ def test_trip_saved_spot_always_in(monkeypatch):
 
 def test_trip_empty_place():
     assert TestClient(app).post("/api/zones/demo1/features/trip", json={"place": " "}).status_code == 422
+
+
+def test_trip_book_first_and_saved(monkeypatch, tmp_path):
+    """사전에 있으면 AI 안 부르고 바로, 사전 밖 곳은 한 번 짜면 사전에 들어감."""
+    calls = []
+
+    class Good(trip.ClaudeAI):
+        def __init__(self):
+            self.name = "good"
+
+        def _json(self, prompt, schema):
+            calls.append(prompt)
+            day = [_stop("sight", "성산일출봉", "성산일출봉"), _stop("meal", "흑돼지", "흑돼지 점심"),
+                   _stop("sight", "만장굴", "만장굴 탐방")]  # fmt: skip
+            return {"area": True, "days": [{"title": "동쪽\n바다", "stops": day}] * 2}
+
+    monkeypatch.setattr(trip, "make_ai", Good)
+    a = trip.plan(trip.TripRequest(place="제주"))
+    assert a.source == "ai" and len(calls) == 1 and "제주" in trip.dump()["places"]
+    trip._memo.clear()
+    b = trip.plan(trip.TripRequest(place="제주", region="제주도"))
+    assert b == a and len(calls) == 1
+    trip._LIVE_BOOK.clear()
+    assert trip.book_get("제주") == a  # 파일에서 다시 읽음
