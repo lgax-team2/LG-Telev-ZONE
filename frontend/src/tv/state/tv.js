@@ -632,6 +632,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(st.s)) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
+    else if (a0 && a0.intent === 'exclude' && a0.topic) asVoice(() => eng.off(a0.topic), speak)   // 12/15: 갈래 통째로 빼기
     else if (num) asVoice(() => tune(num.number), speak)
     else if (keys.length) { keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) { if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press) } }); asVoice(null, speak) }
     else if (r.match) asVoice(VOICE.find(([t]) => t === r.match)[1], speak)

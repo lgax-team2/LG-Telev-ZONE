@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTv, homeOrder } from './tv.js'
-import { ENG, engItems, resetEng } from './eng.js'
+import { ENG, OFF, engItems, offPlan, resetEng } from './eng.js'
 import { DAY, LIST, ZONES } from '../data/demo.js'
 import { KEYMAP } from '../remote/remote.js'
 
@@ -95,5 +95,17 @@ describe('ZONE 카드 = 방송 중 띠와 같은 순서 (12/15)', () => {
     ENG.plan = { at: at(12, 30) }
     const xs = [item('가', 9, KBS1), item('나', 10, KBS1), item('다', 11, KBS1), item('라', 12, MBC)]
     expect(engItems(xs).map(x => x[0])).toEqual(['나', '다', '라'])
+  })
+})
+
+describe('"트로트 그만 나오게 해" = 그 갈래 통째로 빼기 (12/15)', () => {
+  afterEach(() => { OFF.length = 0 })
+  it('제목·장르에 그 낱말(별칭 포함)이 있는 칸을 하루표·ZONE 에서 뺌', () => {
+    OFF.push('트로트')
+    const p = { ...PLAN, day: [item('가요무대', 9, KBS1), item('[재] 한국인의 밥상', 10, KBS1), item('트롯 신동', 11, MBC)], now_index: 1 }
+    const q = offPlan(p)
+    expect(q.day.map(x => x.title)).toEqual(['[재] 한국인의 밥상'])
+    expect(q.now_index).toBe(0)
+    expect(q.zones[0].items).toHaveLength(2)
   })
 })

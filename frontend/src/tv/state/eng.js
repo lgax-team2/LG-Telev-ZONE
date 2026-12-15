@@ -223,6 +223,12 @@ export const mpItem = t => { const c = ENG.chProg === t && ENG.plan ? ENG.plan.c
 
 // ── 엔진 부르기 · 채널표 · 빨리 감기 (createTv 안에서) ──
 // c = {st, zapi, fetchJson, setTimer, clearTimer, emit, say, api, play, setup, home}
+export const OFF = (() => { try { return JSON.parse(localStorage.getItem('tz_off') || '[]') } catch { return [] } })()
+const OFF_ALIAS = { 트로트: ['트로트', '트롯', '가요무대', '노래자랑', '가요톱', '불후의 명곡', '쇼! 음악중심'], 뉴스: ['뉴스', '시사'], 홈쇼핑: ['홈쇼핑', '쇼핑'], 가요: ['가요', '트로트', '노래자랑'] }
+const offHit = x => OFF.some(w => (OFF_ALIAS[w] || [w]).some(a => String(x.title || '').includes(a) || (x.genres || []).some(g => String(g).includes(a))))
+export const offPlan = p => !OFF.length ? p : { ...p,
+  day: p.day.filter(x => !offHit(x)), now_index: p.day.slice(0, p.now_index ?? 0).filter(x => !offHit(x)).length,
+  zones: p.zones.map(z => ({ ...z, items: z.items.filter(x => !offHit(x)), deeper: z.deeper && { ...z.deeper, items: z.deeper.items.filter(x => !offHit(x)) }, wider: z.wider && { ...z.wider, items: z.wider.items.filter(x => !offHit(x)) } })) }
 export function makeEngine(c) {
   const st = () => c.st()
   const cache = {}
@@ -252,7 +258,13 @@ export function makeEngine(c) {
     copy = C
     C.then(J => { if (!st().added && J.mixes[p.suggest]) { setNew(p.suggest, J); c.emit() } }).catch(() => {})
   }
-  function apply(p) { engApply(p, st()); suggest(p) }
+  function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p) }
+  // 12/15: "트로트 그만 나오게 해" = 그 갈래 방송을 하루표·ZONE 편성에서 통째로 뺌 (이 TV 에 기억, 받은 편성을 다시 거름)
+  function off(word) {
+    if (!word || OFF.includes(word)) return
+    OFF.push(word); try { localStorage.setItem('tz_off', JSON.stringify(OFF)) } catch { /* 기억 못 해도 이번 화면은 뺌 */ }
+    if (ENG.raw) { engApply(offPlan(ENG.raw), st()); c.emit() }
+  }
   function start(fromSetup) {
     if (!c.zapi) return
     const r = req(), my = ++tok, s0 = st(), autoProg = s0.s === 's03' ? s0.prog : null, t0 = Date.now()
@@ -399,7 +411,7 @@ export function makeEngine(c) {
   function ffKey(k) { if (k === 'Enter') ffClose(true); else if (k === 'Escape' || k === 'Home') ffClose(false) }
   function reset() { tok++; Object.keys(cache).forEach(k => { delete cache[k] }); wasSetup = true; last = 's00'; c.clearTimer(osdT); c.clearTimer(pre.t); pre = { k: '', t: 0 } }
   const fromSetup = () => { last = 's02'; wasSetup = true }   // 처음 설정을 막 마친 것과 같은 길 (기억한 취향으로 이어 볼 때)
-  return { req, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
+  return { off, req, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
 }
 // 빨리 감기 전/후 판 내용 (그림은 tv/EngOsd.jsx)
 export function ffView(v) {
