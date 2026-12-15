@@ -323,7 +323,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('i0'); expect(tv.state()).toMatchObject({ screen: 's03', program: '걸어서 세계속으로' })
   })
 
-  it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, ZONE 이름 토글·마지막 본 ZONE 기억, 이어보기 = 검색 왼쪽 (12/15)', async () => {
+  it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, ZONE 이름 토글·마지막 본 ZONE 기억, 이어서 보기 = 검색 오른쪽 (12/15)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')

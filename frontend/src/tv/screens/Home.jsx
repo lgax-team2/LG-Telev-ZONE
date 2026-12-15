@@ -5,11 +5,13 @@ import { HOME_HERO, homeOrder, mpHead, mpPlace } from '../state/tv.js'
 import { svSummary } from '../state/saved.js'
 import { ENG } from '../state/eng.js'
 import { useTv } from '../ui/context.js'
-import { Dotted, FB, FigHead, FT, Pill, VBar, useFocusable } from '../ui/figma.jsx'
+import { FB, FigHead, FT, Pill, VBar, useFocusable } from '../ui/figma.jsx'
 import { FE } from '../ui/parts.jsx'
 
 // 04 서비스 메인 홈 (피그마 03 LG 테레비 ZONE 메인홈, 좌표·색·글자 그대로)
 export const tileOf = k => (k === 'new' ? TILE.new : TILE[k] || TILE_KEY[ZONES[k].key] || TILE.new)
+// 12/15 사용자 스크린샷 기준: 칸 색·아이콘은 자리 순서대로 (어느 ZONE 이 오든) 파랑·냄비 → 보라·음표 → 청록·비행기 → 주황·책
+const SLOT = [['#487DD5', '#0E2752', 'pot', '#3562B0'], ['#6E3EA8', '#300860', 'note', '#6E3EA8'], ['#1B6D89', '#042F48', 'plane', '#427D90'], ['#E47549', '#B33300', 'book', '#E48A67']]
 // '취향 추천' 배지 (12/14 사용자: 위 큰 화면 = '나만의 편성표', 아래 ZONE = '취향 추천') = 칸 바탕색을 연하게, 글자는 같은 색 진하게 (대비 4.5 이상)
 const hexMix = (a, b, t) => '#' + [1, 3, 5].map(i => { const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, '0') }).join('')
 const hexLum = c => { const v = [1, 3, 5].map(i => { const x = parseInt(c.slice(i, i + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] }
@@ -34,7 +36,7 @@ export function FIcon({ ic, cx, cy }) {
 }
 
 function ZoneTile({ k, i, off }) {
-  const z = k === 'new' ? NEWZONE : ZONES[k], [c1, c2, ic, cc] = tileOf(k), x = 80 + (i - off) * 446
+  const z = k === 'new' ? NEWZONE : ZONES[k], [c1, c2, ic, cc] = SLOT[i % SLOT.length], x = 80 + (i - off) * 446
   const { on, props } = useFocusable('z' + k), [pb, pf] = pillOf(c1, c2)
   return (
     <div {...props} className={`absolute top-0 h-[220px] w-[422px] cursor-pointer overflow-hidden rounded-[28px] ${on ? 'tv-focus' : ''}`} style={{ left: x, background: `linear-gradient(90deg,${c1},${c2})` }}>
@@ -44,9 +46,9 @@ function ZoneTile({ k, i, off }) {
       {(i === 0 || k === 'new') && (
         <div className="absolute left-10 top-9 flex h-[37px] items-center justify-center rounded-[18.5px] text-[18px] font-semibold" style={{ width: k === 'new' ? 100 : 108, background: pb, color: pf }}>{k === 'new' ? '새 ZONE' : '취향 추천'}</div>
       )}
-      {/* 이름은 아래(145px)에 맞춰 위로 자라고, 설명 줄은 158px 고정 */}
-      <div className="absolute bottom-[75px] left-10 w-[220px] whitespace-pre text-[28px] font-semibold leading-[30px] text-white">{bal2(zname(z))}</div>
-      <div className="absolute left-10 top-[158px] whitespace-nowrap text-[22px] leading-[26px] text-[#DADADA]"><Dotted text={z.theme} /></div>
+      {/* 12/15 사용자 피그마: 제목 = 고정 '음식 ZONE'(tile), 아래 서브 타이틀 = ZONE 이름 '금강산도 식후경'. 제목은 아래(145px)에 맞춰 위로 자라고, 서브 줄은 158px 고정 */}
+      <div className="absolute bottom-[75px] left-10 w-[220px] whitespace-pre text-[28px] font-semibold leading-[30px] text-white">{bal2(`${z.tile || zname(z)} ZONE`)}</div>
+      <div className="absolute left-10 top-[158px] w-[260px] overflow-hidden text-ellipsis whitespace-nowrap text-[22px] leading-[26px] text-[#DADADA]">{zname(z)}</div>
     </div>
   )
 }
