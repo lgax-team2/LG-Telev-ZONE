@@ -7,7 +7,7 @@ import { curVideo as pickVideo, DV, dvNext, setVideo } from './video.js'
 import { focusId, moveFocus } from './grid.js'
 import { ALBUM, makeFx } from './fx.js'
 import { dropMade, makePanel } from './panel.js'
-import { ENG, engBand, engCtx, engSync, makeEngine, mpItem, resetEng, engSrc, engSrcName } from './eng.js'
+import { ENG, engAt, engBand, engCtx, engSync, makeEngine, mpItem, resetEng, engSrc, engSrcName } from './eng.js'
 
 export const ONB_COLS = 4
 export const ONB_ROWS = 2
@@ -15,7 +15,7 @@ export const TOAST_MS = 5000
 export const CAP_MS = 8000
 
 import { PORTED } from './ported.js'
-import { svView } from './saved.js'
+import { svRemember, svView } from './saved.js'
 export { PORTED }
 export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
 
@@ -109,7 +109,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
-    case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], [...v.tags.map((_, i) => 't' + i), 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // 주제 칩 = 있는 주제만
+    case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // tz = ZONE 이름 토글
     default: return [['noop']]
   }
 }
@@ -164,7 +164,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   const say = t => { st.toast = t; said++; if (t && Date.now() < voiceUntil) speech.out(t) }
   // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
   const fx = makeFx({ st: () => st, zf, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { api = t }, grid: () => grid(),
-    buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), pay: () => ({ ...st.pass, gate: st.gate ? st.gate.label : null }) })
+    buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), vid: t => { try { return (pickVideo(t, curTheme(st)) || {}).id || null } catch { return null } }, pay: () => ({ ...st.pass, gate: st.gate ? st.gate.label : null }) })
   // 나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 판 (옛 flows.js)
   const engReq = () => eng.req()
   const panel = makePanel({ st: () => st, setTimer: (f, ms) => setTimer(f, ms), clearTimer: t => clearTimer(t), zapi, fetchJson, emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), say: t => say(t), api: t => { api = t },
@@ -314,7 +314,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const lock = (a, how) => {
       if (locked || st.mp !== mp) return
       locked = a; clearTimer(lookT); if (st.hear && st.hear.look) st.hear = null
-      if (a) { mp.ep = epOf(a); mpSpeak(mp); api = `POST …/features/look → ${how} · ${a.kind} · ${a.status}${nameOf(a) ? ' · ' + nameOf(a) : ''} · ${Date.now() - t0}ms` } else { mp.ask = q; mpAsk(mp, t, th) }
+      if (a) { mp.ep = epOf(a); talkAdd(q, a.say || '', nameOf(a), a.kind); mpSpeak(mp); api = `POST …/features/look → ${how} · ${a.kind} · ${a.status}${nameOf(a) ? ' · ' + nameOf(a) : ''} · ${Date.now() - t0}ms` } else { mp.ask = q; mpAsk(mp, t, th) }
       emit()
     }
     const decide = () => {   // 지금 확정할 수 있나
@@ -322,6 +322,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const late = Date.now() - t0 >= WAIT
       // 공유 화면이 없어 서버가 유튜브 썸네일(다른 시점 장면)로 본 답은 제목 답보다 뒤 (12/15: '박서진' 썸네일이 지금 화면 '성리'를 덮음)
       const thumb = full && full.seen_from === 'thumbnail'
+      // 12/15 사용자: 영상 정보 카드(제목·설명을 Claude 가 미리 읽어 둔 것) 답이 오면 그게 제일 먼저 (화면 답·제목 낱말보다 정확)
+      if (good(fast) && fast.seen_from === 'meta') return lock(fast, '영상 정보 답')
+      if (good(full) && full.seen_from === 'meta') return lock(full, '영상 정보 답')
       if (good(full) && !thumb) return lock(full, '화면 답')
       if (good(fast) && (late || (thumb && fullDone))) return lock(fast, thumb ? '제목 답 (화면 답이 썸네일이라 뒤로)' : '제목 답 (1.5초 안에 화면 답 없음)')
       if (good(full) && thumb && fastDone) return lock(full, '썸네일 답 (제목 답 없음)')
@@ -337,7 +340,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (a.status === 'seen' && a.say && ep && !ep.say.includes(a.say)) ep.say = `${ep.say} ${a.say}`
       emit()
     }
-    zf('look', { method: 'POST', body: { q, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } })
+    zf('look', { method: 'POST', body: { q, video_id: body.video_id, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } })
       .then(a => { fast = a }).catch(() => {}).finally(() => { fastDone = true; if (st.mp === mp) decide() })
     zf('look', { method: 'POST', body })
       .then(a => { full = a; if (locked) enrich(a) }).catch(() => {}).finally(() => { fullDone = true; if (st.mp === mp) decide() })
@@ -604,6 +607,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 말 한 마디 (폰 리모컨 · TVRemote.voice). 서버가 있으면 음성 API 가 알아듣고, 없으면 예시 문장과 똑같을 때만
   let voicePending = null
+  // 12/15 사용자 '티키타카': 최근 대화 3턴(물은 말·답·대상). "저기 어디야"→고흥 뒤 "거기 뭐 먹어?" = 서버가 '거기'를 고흥으로 바꿔 알아들음
+  const TALK = []
+  function talkAdd(q, a, subject, kind) {
+    if (!q) return
+    TALK.push({ q: String(q).slice(0, 120), a: String(a).slice(0, 200), subject: String(subject || '').slice(0, 40), kind: kind || '' }); TALK.splice(0, Math.max(0, TALK.length - 3))
+  }
   async function voiceText(text, alts = []) {
     let r
     const y0 = zapi && st.s === 's03' ? ytNow() : null, shot0 = y0 && y0.shot ? y0.shot() : ''   // 말한 순간의 화면 (서버 답을 기다리는 1초 사이 장면이 바뀌지 않게)
@@ -611,15 +620,18 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const v = VOICE.find(([t]) => squash(t) === squash(text))
       r = { heard: text, status: v ? 'do' : 'guide', actions: [], say: v ? '' : '이 화면은 서버 없이 열려서 목록에 있는 문장만 알아들어요.', match: v ? v[0] : null }
     } else {
-      const ask = t => fetchJson(`/api/zones/${enc(zapi)}/voice`, { method: 'POST', body: { text: t, pending: voicePending, screen: st.s, program: st.prog || null, zone_ref: st.fromZone ? 'theme:' + curTheme(st) : null, candidates: VOICE.map(([x]) => x) } })
+      const ask = t => fetchJson(`/api/zones/${enc(zapi)}/voice`, { method: 'POST', body: { text: t, pending: voicePending, screen: st.s, program: st.prog || null, zone_ref: st.fromZone ? 'theme:' + curTheme(st) : null, candidates: VOICE.map(([x]) => x), recent: TALK.slice(-3), at: engAt() || null } })
       try {
         r = await ask(text)
         if (['guide', 'retry'].includes(r.status)) for (const alt of alts.filter(a => a && a !== text).slice(0, 2)) { const again = await ask(alt); if (['do', 'confirm'].includes(again.status)) { r = again; break } }   // 받아쓰기 다른 후보
       } catch { r = { heard: text, status: 'retry', actions: [], say: '지금은 대답을 가져오지 못했어요. 잠시 뒤에 다시 말씀해 주세요.' } }
     }
     voicePending = r.status === 'confirm' ? r.actions[0] : null   // 되물음이면 다음 말에 같이 보냄
+    if (r.status === 'answer') { const l = TALK[TALK.length - 1]; talkAdd(text, r.say || '', l ? l.subject : '', l ? l.kind : '') }   // 이어 묻기 (12/15): 대상은 새로 찾기 전까지 이어 감
+    if (st.hear && st.hear.done && !st.hear.look) { clearTimer(hearT); st.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
-      speech.drop(); api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`; emit()
+      speech.drop(); api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`
+      st.toast = '혹시 TV에게 하신 말씀이면 한 번 더 말씀해 주세요.'; emit()   // 12/15: 반응이 없으면 고장으로 보임 → 읽지는 않고 글자만 짧게
       reply({ heard: r.heard || text, status: r.status, say: '' }); return r
     }
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
@@ -627,6 +639,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(st.s)) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
+    else if (a0 && a0.intent === 'exclude' && a0.topic) asVoice(() => eng.off(a0.topic), speak)   // 12/15: 갈래 통째로 빼기
     else if (num) asVoice(() => tune(num.number), speak)
     else if (keys.length) { keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) { if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press) } }); asVoice(null, speak) }
     else if (r.match) asVoice(VOICE.find(([t]) => t === r.match)[1], speak)
@@ -636,7 +649,27 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ${r.status} ${r.actions.map(a => a.intent).join('+')}`
     emit()
     reply({ heard: r.heard || text, status: r.status, say: st.toast || speak })
+    if (r.web) webAsk(r.heard || text)
     return r
+  }
+  // 12/15 총괄 오케스트레이터 마지막 길: 아는 데서 못 찾은 질문 → '찾아볼게요' 뒤 웹 검색 답으로 바꿈 (시연 때만 서버가 켬)
+  const WEB_WAIT_MS = 9000
+  let webTok = 0
+  async function webAsk(q) {
+    const tok = ++webTok, recent = TALK.slice(0, -1).slice(-3)
+    let r = null
+    try {
+      r = await Promise.race([
+        fetchJson(`/api/zones/${enc(zapi)}/voice/web`, { method: 'POST', body: { text: q, program: st.prog || '', recent } }),
+        new Promise(res => setTimer(() => res(null), WEB_WAIT_MS)),
+      ])
+    } catch { r = null }
+    if (tok !== webTok) return   // 그사이 새 질문
+    const ans = r && r.status === 'found' ? r.say : '지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.'
+    const l = TALK[TALK.length - 1]; if (l && l.q === String(q).slice(0, 120)) l.a = ans.slice(0, 200)   // 이어 묻기에 진짜 답이 남게
+    api = `웹 검색 → POST /api/zones/{id}/voice/web → ${r ? r.status + ' · ' + r.ms + 'ms' + (r.cached ? ' · 기억' : '') : '시간 초과'}`
+    asVoice(null, ans); emit()
+    reply({ heard: q, status: 'answer', say: ans })
   }
   // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
   function albumAdd(d) {
@@ -686,7 +719,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else st.info = !st.info
     } else if (s === 's04') {
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); api = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
-      else if (id === 'sched') go('s05')
+      else if (id === 'sched') { const g = grid().flat(), z = g.findIndex(x => /^z/.test(x)); if (z >= 0) st.f = z; else go('s05') }   // 12/15 팀원: 편성표 보기 = 아래 나의 ZONE 고르기로 바로 (전체 보기는 그 줄 오른쪽 위)
       else if (id === 'resume') play(st.prog)
       else if (id === 'svgo') go('sv')   // 저장한 정보 띠 → 07.1
       else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “요리 ZONE 열어줘”')
@@ -755,7 +788,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         else if (premOpen()) { st.s = 's12'; st.f = 0 } else if (zapi) svPlan(); else { go('s12'); st.f = 0 }
       }
       else if (id === 'sort') st.svOld = !st.svOld
-      else if (/^t\d$/.test(id)) { st.svTag = v.tags[+id.slice(1)]; st.svi = 0 }   // 주제 칩: 그 주제만
+      else if (id === 'tz') { st.svTag = v.tags[(v.tags.indexOf(v.tag) + 1) % v.tags.length]; svRemember(st.svTag); st.svi = 0 }   // ZONE 토글: 다음 ZONE, 마지막 것 기억
       else if (id === 'more') go('s12')
       else if (/^i\d$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
     } else if (s === 's09') {
@@ -776,7 +809,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 07.1 저장한 정보: 왼쪽 어느 칸에서든 → = 오른쪽 계획 카드, 계획에서 ← = 마지막에 고른 칸 (보던 정보로 계획)
   function svKey(k) {
     const g = grid(), id = foc(), at = x => g.flat().indexOf(x)
-    if (k === 'ArrowRight' && id !== 'plan' && !/^t\d$/.test(id)) st.f = at('plan')   // 칩 줄은 옆 칩으로
+    if (k === 'ArrowRight' && id !== 'plan' && id !== 'tz') st.f = at('plan')   // 토글 줄은 옆 정렬로
     else if (k === 'ArrowLeft' && id === 'plan') st.f = at('i' + (st.svi || 0))
     else st.f = moveFocus(g, st.f, k)
     const now = foc(); if (/^i\d$/.test(now)) st.svi = +now.slice(1)
@@ -820,6 +853,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     voiceUntil = 0; speech.drop()   // 버튼을 누르면 말 대답 차례 끝 (버튼 결과는 읽지 않음, 늦게 온 대답 소리도 버림)
     if (st.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
     if (st.ff) { eng.ffKey(k); return true }                 // 빨리 감기 전/후 판: 확인 = 바뀐 편성으로, 뒤로·홈 = 닫기
+    if (st.wsug && st.s === 's03' && (k === 'Enter' || k === 'Escape')) return eng.sugAnswer(k === 'Enter')   // 12/15: 직접 시청 제안 띠 — 확인 = 틀기, 뒤로 = 그대로
     if (k === 'Enter') {   // 방송 중 확인 두 번 빠르게(0.3초 안) = 나의 ZONE 사이드 드로어
       const now = Date.now(), quick = now - okAt < OK2 && okS === 's03'; okAt = quick ? 0 : now; okS = st.s
       if (quick) {
@@ -834,6 +868,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (k === 'Enter') { if (st.s === 's03' && !st.info) st.info = true; else act(foc()) }
     else if (st.s === 's03' && !st.info) st.info = true
     else if (st.s === 'sv') svKey(k)
+    else if (st.s === 's04' && k === 'ArrowDown' && ['watch', 'sched'].includes(foc()) && grid().flat().some(x => /^z/.test(x))) st.f = grid().flat().findIndex(x => /^z/.test(x))   // 12/15 사용자: 아래 = 나의 ZONE 첫 칸 바로 (작은 '전체보기'는 ZONE 칸에서 위로)
     else if (st.s === 's04' && k === 'ArrowUp' && ['watch', 'sched'].includes(foc())) st.f = grid().flat().indexOf('nmic')   // 위 = 검색 먼저, → 하면 이어서 보기
     else if (st.s === 's04' && k === 'ArrowDown' && ['resume', 'nmic'].includes(foc())) st.f = grid().flat().indexOf('watch')   // 맨 위 줄에서 아래 = 지금 시청하기
     else st.f = moveFocus(grid(), st.f, k)

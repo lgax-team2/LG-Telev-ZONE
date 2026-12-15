@@ -31,8 +31,9 @@ from ..data.sources import SourceError
 from ..engine.genres import genre_of
 from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program, Senior, WatchLog
-from . import eats, episode, pointbook, taste
+from . import eats, episode, placename, pointbook, taste
 from .adapters import (
+    GUIDES,
     SAMPLES,
     SENIOR_SINGERS,
     Concert,
@@ -324,9 +325,105 @@ def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
             status="none",
             say="",
         )
-        return _title_word(base, req.video_title, fast=True)
+        return _meta_word(base, req.video_id, req.video_title) or _title_word(
+            base, req.video_title, fast=True
+        )
     frame = scene.frame_of(req.image, req.video_id, req.t, req.duration)
-    return _title_word(ask.look(session, p, req.q, frame, req.video_title), req.video_title)
+    out = ask.look(session, p, req.q, frame, req.video_title)
+    return _meta_word(out, req.video_id, req.video_title) or _title_word(out, req.video_title)
+
+
+META_SRC = "영상 설명에 나온 곳"
+SCENE_KINDS = ("who", "song")
+# 모음집·여러 회 묶음 (한 영상에 여러 사람·노래가 차례로 나옴)
+COMPILATION = re.compile(
+    r"모음|메들리|몰아\s?보기|명곡|베스트|BEST|하이라이트|레전드|[0-9]+곡|픽|PICK|스페셜|special",
+    re.IGNORECASE,
+)
+# '제나픽'·'OO 추천' = 고른 사람이지 부른 사람이 아님
+PICKER = r"\s?(?:픽|PICK|pick|가\s?고른|추천|의\s?선택)"
+
+
+def _cast(names: list[str], title: str) -> list[str]:
+    """카드의 인물·노래 중 고른 사람(제나픽 등)은 빼고. 제목에 '부른 사람'처럼 나오는지는 몰라도 후보로는 씀."""
+    t = title or ""
+    return [n for n in names if n and not re.search(re.escape(n) + PICKER, t)]
+
+
+def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> FeatureAnswer | None:
+    """12/15 사용자: 영상 정보 카드(vidmeta, 제목·설명·태그를 Claude 가 한 번 읽어 둔 것)가 있으면 그게 먼저.
+    화면 답·제목 낱말보다 앞 (설명에 글로 적힌 사실이라 더 정확). 카드가 없거나 그 종류가 비었으면 None → 기존 길.
+    카드가 없는 영상은 뒤에서 만들어 둠 (다음 질문부터 씀)."""
+    from . import vidmeta
+
+    meta = vidmeta.get(video_id) or vidmeta.by_title(video_title)
+    if meta is None:
+        if video_id:
+            vidmeta.ensure([{"id": video_id, "title": video_title}])
+        return None
+    k = out.kind
+    ep, names, say = None, [], ""
+    if k in SCENE_KINDS:  # 12/15: 인물·노래는 장면마다 바뀜 → 화면(자막 포함)이 답했으면 그게 먼저
+        if out.status in ("found", "seen") and out.names:
+            return None
+        cast = _cast(meta.get("people" if k == "who" else "songs") or [], video_title)
+        many = bool(COMPILATION.search(video_title or ""))
+        if many:  # 모음집은 설명의 이름이 '지금 부른 사람'인지 모름 → 제목에 나온 이름만 후보로
+            cast = [n for n in cast if re.sub(r"\s", "", n) in re.sub(r"\s", "", video_title or "")]
+        if not cast:
+            return None
+        names = cast[:3]
+        joined = ", ".join(names) if k == "who" else ", ".join(f"‘{n}’" for n in names)
+        if many or len(names) > 1:  # 모음집·여러 명 = 정답 말고 후보로만
+            say = (
+                f"이 영상에는 {joined} 님이 나와요. 지금 화면 속 분은 자막으로 한번 확인해 보세요."
+                if k == "who"
+                else f"이 영상에는 {joined} 같은 노래가 나와요. 지금 곡은 화면 자막으로 한번 확인해 보세요."
+            )
+        else:
+            say = (
+                f"영상 정보를 보면 {joined} 님이 나와요."
+                if k == "who"
+                else f"영상 정보를 보면 {joined} 노래예요."
+            )
+    elif k == "place" and meta.get("places"):
+        names = meta["places"][:2]
+        hit = pointbook.Point(
+            places=[pointbook._place(pointbook.place_named(n) or {"name": n}, META_SRC) for n in names]
+        )
+        ep = _point_episode(hit, None, out.title)
+        lead = ep.places[0].lead
+        say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}." + (
+            f" {lead}" if lead else " 가고 싶은 곳 지도에 저장할까요?"
+        )
+    elif k == "food" and meta.get("foods"):
+        names = meta["foods"][:2]
+        ep = _point_episode(
+            pointbook.Point(dishes=[pointbook._dish(n, "영상 설명에 나온 음식") for n in names]),
+            None,
+            out.title,
+        )
+        joined = "·".join(names)
+        say = f"영상 정보를 보면 {joined}{_ida(joined)}. 몇 인분으로 정리해 드릴까요?"
+    elif k == "animal" and meta.get("animals"):
+        names = meta["animals"][:2]
+        say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}."
+    elif k in ("story", "other") and meta.get("summary"):
+        say = meta["summary"]
+    else:
+        return None
+    if ep is not None:
+        ep.program_id = out.program_id
+    return out.model_copy(
+        update={
+            "status": "found",
+            "say": say,
+            "names": names,
+            "episode": ep or (out.episode if k not in ("place", "food") else None),
+            "seen_from": "meta",
+            "sample": False,
+        }
+    )
 
 
 def _title_word(out: FeatureAnswer, video_title: str, fast: bool = False) -> FeatureAnswer:
@@ -545,7 +642,8 @@ def places(session: Session, sid: str) -> PlacesResponse:
         .where(ZonePlace.senior_id == sid, ZonePlace.active.is_(True))
         .order_by(ZonePlace.saved_at)
     ).all()
-    out = [_saved(r) for r in rows]
+    # 12/15 사용자: 예전 오답('전설'·'방어')이 저장돼 남아 홈 띠에 뜸 → 곳 이름 규칙을 못 넘는 저장은 목록·띠에서 뺌 (지우진 않음)
+    out = [_saved(r) for r in rows if placename.not_word(r.name)]
     lines = ["[가고 싶은 곳]"] + [
         f"· {p.name}"
         + (f" ({p.region})" if p.region else "")
@@ -782,18 +880,47 @@ def _book_guide(topic: str) -> Guide:
     return Guide(topic=g["name"], steps=list(g["steps"]), prep=list(g["prep"]), record_tip=g["record_tip"])
 
 
-def hobby(session: Session, sid: str, topic: str) -> HobbyGuide:
-    """취미 가이드. 건강·병 이야기 방송은 따라 하기를 만들지 않고(12/10: 건강은 답 대신 안내), 모르는 주제는 없다고 알림."""
+def _card_text(card: dict | None) -> str:
+    if not card:
+        return ""
+    names = [n for k in ("places", "animals", "foods", "people", "songs") for n in card.get(k) or []]
+    return " ".join([card.get("summary", ""), *names])
+
+
+def _guide_for(title: str, card: dict | None) -> Guide:
+    """12/15 팀원 피드백 3(취미 가이드 내용): 제목 낱말 하나로 고르던 것 → 제목 + 영상 정보 카드(설명 요약)에서
+    사전 취미 낱말이 가장 많이 걸리는 것 (제목은 두 배). 카드가 없으면 예전처럼 제목만."""
+    text = _card_text(card)
+    best, top = None, 0
+    for name, g in GUIDES.items():
+        hit = sum(2 * title.count(k) + text.count(k) for k in g["keys"])
+        if hit > top:
+            best, top = name, hit
+    if best is None:
+        return _book_guide(title)
+    g = GUIDES[best]
+    return Guide(topic=best, steps=list(g["steps"]), prep=list(g["prep"]), record_tip=g["record_tip"])
+
+
+def hobby(session: Session, sid: str, topic: str, video_id: str | None = None) -> HobbyGuide:
+    """취미 가이드. 건강·병 이야기 방송은 따라 하기를 만들지 않고(12/10: 건강은 답 대신 안내), 모르는 주제는 없다고 알림.
+    video_id(또는 제목)로 영상 정보 카드가 있으면 그 방송 내용에 맞는 취미 + 방송 한 줄(about)."""
+    from . import vidmeta
+
     _senior(session, sid)
     topic = topic.strip()
     if HEALTH.search(topic):
         return HobbyGuide(topic=topic, steps=[], prep=[], record_tip="", label=NO_GUIDE_HEALTH)
+    card = vidmeta.get(video_id) or vidmeta.by_title(topic)
+    about = (card or {}).get("summary", "")
+    if card is None and video_id:
+        vidmeta.ensure([{"id": video_id, "title": topic}])
     ai = make_ai()
-    key = (getattr(ai, "name", ""), topic)
+    key = (getattr(ai, "name", ""), topic, about)
     if key not in _guides:
         # 긴 글 = 영상 제목 → AI 에게 '이 제목을 취미로 시작하는 법'을 시키지 않고 사전(guides.json)에서만 찾음
         # 12/15: 사전(guides.json)에 있는 취미는 AI 를 기다리지 않고 바로 (AWS Haiku 5~7초 → 밀리초). 없는 것만 AI
-        g = _book_guide(topic)
+        g = _guide_for(topic, card)
         if not g.steps and len(topic) <= HOBBY_NAME_MAX:
             g = ai.hobby_guide(topic)
         _guides[key] = HobbyGuide(
@@ -802,6 +929,7 @@ def hobby(session: Session, sid: str, topic: str) -> HobbyGuide:
             prep=g.prep,
             record_tip=g.record_tip,
             image=hobby_image(g.topic),
+            about=about if g.steps else "",
             **({} if g.steps else {"label": NO_GUIDE}),
         )
     return _guides[key]

@@ -66,6 +66,9 @@ def _llm():
     return None if settings.profile == "test" or settings.llm_provider == "fake" else make_llm(settings)
 
 
+PREVIEW_MIN = 4  # 미리보기('이런 방송이 들어 있어요')가 꽉 차 보이게 최소 칸 (화면엔 3칸)
+
+
 async def tv_make(session: Session, viewer: str, req: TvMakeRequest, llm=None) -> TvMakeResponse:
     keys, via = await wish.understand(req.text, llm, settings.llm_timeout_s)
     if not keys:
@@ -83,8 +86,17 @@ async def tv_make(session: Session, viewer: str, req: TvMakeRequest, llm=None) -
     with loaded(session, viewer, req) as ctx:
         screen = Screen(ctx.day, ctx.themes)  # 칸 제목과 같은 영상만 (tv/plan 과 같은 규칙)
         items = _zone_items(session, ctx.view, r, ctx.at, ctx.lg_rows, screen=screen)
-        if not items and ctx.at is not None:  # 채울 영상도 없는 주제 → 그날 전체
-            items = _zone_items(session, ctx.view, r, None, ctx.lg_rows, screen=screen)
+        real = [x for x in items if x.source != "ad"]
+        if (
+            len(real) < PREVIEW_MIN and ctx.at is not None
+        ):  # 12/15 사용자: 늘 2개만 → 그날 전체에서 같은 주제로 채움
+            seen = {x.title for x in real}
+            more = [
+                x
+                for x in _zone_items(session, ctx.view, r, None, ctx.lg_rows, screen=screen)
+                if x.source != "ad" and x.title not in seen and not seen.add(x.title)
+            ]
+            items = items + more[: PREVIEW_MIN - len(real)]
     names = [BY_KEY[k].short or BY_KEY[k].name for k in sorted(parts, key=lambda k: k != main)]
     if not [x for x in items if x.source != "ad"]:
         return TvMakeResponse(

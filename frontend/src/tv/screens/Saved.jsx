@@ -15,17 +15,17 @@ const Dot = () => <span className="mx-[14px]">•</span>
 
 export default function Saved() {
   const { st, focus } = useTv()
-  const { all, tags, tag, list, cur } = svView(st, focus, mpPlace, mpHead)
+  const { tags, name, list, cur } = svView(st, focus, mpPlace, mpHead)
   return (
     <>
       <div className="absolute inset-0 bg-[#08090B]" />
       <FigHead narrow />
       <FT x={81} base={200} px={53} w={600}>저장한 정보</FT>
       <FB id="more" x={495} y={150} w={311} h={61} kind="pri" px={24}>저장 한도 늘리기</FB>
-      {/* 주제 칩 (전체·여행·요리… 있는 주제만, 피그마 정렬 칸과 같은 높이·둥글기) */}
-      {tags.reduce((a, t, i) => { const w = 34 + t.length * 27 + (i ? 0 : 34), x = a.x; a.out.push(
-        <span key={t}><FBox id={'t' + i} x={x} y={258} w={w} h={46} r={12} bg={t === tag ? '#C5D6F2' : '#373737'} />
-          <FT x={x + 17} base={291} px={27} w={600} color={t === tag ? '#253043' : '#FFFFFF'}>{i ? t : `전체 ${all.length}`}</FT></span>); a.x += w + 12; return a }, { x: 81, out: [] }).out}
+      {/* 12/15 팀원: ZONE 이름 토글 (확인 = 다음 ZONE, 마지막에 본 ZONE 기억). 정렬 칸과 같은 높이·둥글기 */}
+      <FBox id="tz" x={81} y={258} w={575} h={46} r={12} bg="#C5D6F2" />
+      <FE x={98} base={291} wd={tags.length > 1 ? 470 : 540} px={27} w={600} color="#253043">{name}</FE>
+      {tags.length > 1 && <FT x={583} base={291} px={24} w={600} color="#253043">⇄ {tags.length}</FT>}
       <FBox id="sort" x={672} y={258} w={st.svOld ? 175 : 140} h={46} r={12} />
       <FT x={688} base={291} px={31} w={600}>{st.svOld ? '오래된순' : '최신순'}</FT>
       <Ico src={icChev} x={st.svOld ? 815 : 783} y={273} />

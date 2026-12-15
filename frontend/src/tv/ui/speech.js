@@ -13,6 +13,9 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
   const q = new URLSearchParams(win.location.search), synth = 'speechSynthesis' in win ? win.speechSynthesis : null
   let on = q.get('speech') !== 'off' && win.localStorage.getItem('tvSpeech') !== 'off'
   let koVoice = null, koPitch = 1, koRate = 0.9, seq = 0, audio = null, studioOn = !!zapi && q.get('tts') !== 'browser'
+  // 12/15: 부스 PC 의 내 목소리 WAV 서버(backend/scripts/voice_local.py). ?voice=local 로 켜면 이 브라우저가 기억, ?voice=off 로 끔
+  const vq = q.get('voice'); if (vq === 'local' || vq === 'off') try { win.localStorage.setItem('tvVoiceLocal', vq === 'local' ? '1' : '') } catch { /* 기억 못 해도 이번엔 씀 */ }
+  const local = (vq === 'local' || (vq !== 'off' && win.localStorage.getItem('tvVoiceLocal') === '1')) ? 'http://127.0.0.1:3901/speak' : ''
   const pickVoice = () => {
     const vs = synth.getVoices().filter(v => /^ko/i.test(v.lang))
     const male = vs.find(v => MALE_KO.test(v.name) && /natural|online/i.test(v.name)) || vs.find(v => MALE_KO.test(v.name))
@@ -34,10 +37,12 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
     if (audio) { audio.pause(); audio = null }
     const plain = String(text || '').replace(/\s*\([^)]*\)/g, '').replace(/[‘’“”"]/g, '').trim()   // 괄호 속 시연 안내는 읽지 않음
     if (!on || !plain) { restore(); return false }
-    if (!studioOn) return browserSpeak(plain)
+    if (!studioOn && !local) return browserSpeak(plain)
     const ctl = new AbortController(), t0 = performance.now(), cut = setTimeout(() => ctl.abort(), 7000)
-    fetch(`/api/zones/${enc(zapi)}/voice/speak`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: plain }), signal: ctl.signal })
-      .then(r => { if (r.headers.get('x-tts') === 'off') studioOn = false; return r.status === 200 ? r.blob() : null }).catch(() => null)
+    const ask = url => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: plain }), signal: ctl.signal })
+    const mine = local ? ask(local).then(r => (r.status === 200 ? r.blob() : null)).catch(() => null) : Promise.resolve(null)   // 내 목소리 WAV 먼저 (없으면 원래 길)
+    mine.then(b => b || (!studioOn ? null : ask(`/api/zones/${enc(zapi)}/voice/speak`)
+      .then(r => { if (r.headers.get('x-tts') === 'off') studioOn = false; return r.status === 200 ? r.blob() : null }).catch(() => null)))
       .then(b => {
         clearTimeout(cut)
         if (my !== seq || !on) return   // 그사이 새 대답·버튼·소리 끔 → 이 소리는 안 틂

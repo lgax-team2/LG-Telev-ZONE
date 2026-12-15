@@ -83,7 +83,7 @@ describe('TV 화면 (React)', () => {
   it('ZONE 기능(fx): 서버 없이 열면 안내 글 + 뒤로 = ZONE', async () => {
     setup()
     act(() => { window.TVRemote.press('home') })
-    for (const b of ['down', 'down', 'right', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 추억 ZONE(06) → 기능(fx)
+    for (const b of ['down', 'right', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 추억 ZONE(06) → 기능(fx)
     expect(window.TVRemote.state().screen).toBe('fx')
     expect(window.TVRemote.state().ported).toBe(true)
     expect(await screen.findByText(/서버 없이 연 화면이라 기능 결과를 못 불러와요/)).toBeTruthy()
@@ -91,12 +91,13 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s06')
   })
 
-  it('폰으로 말하는 동안 TV 아래 자막 바에 들리는 대로 (손 떼면 알아들은 말)', async () => {
+  it('폰으로 말하는 동안 My Point 판이 먼저 열리고 질문 칸에 들리는 대로 (12/15 팀원)', async () => {
     setup()
     act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소' } }) })
     expect(screen.getByText('듣고 있어요…')).toBeTruthy(); expect(screen.getByText('저 장소')).toBeTruthy()
     act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소 어디야', done: true } }) })
-    expect(screen.getByText('알아들은 말')).toBeTruthy(); expect(screen.getByText('저 장소 어디야')).toBeTruthy()
+    expect(screen.getByText('알아들었어요. 찾고 있어요…')).toBeTruthy(); expect(screen.getByText('저 장소 어디야')).toBeTruthy()
+    expect(screen.getByText('My Point')).toBeTruthy()
   })
 
   it('11 → 12 → 13: 결제 없이 넘어가고 방송으로', () => {
@@ -116,14 +117,14 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s03')
   })
 
-  it('04 홈: 나의 ZONE 칸과 편성표 보기 → 05', () => {
+  it('04 홈: 편성표 보기 → 아래 나의 ZONE 첫 칸으로 (12/15 팀원)', () => {
     setup()
     act(() => { window.TVRemote.press('home') })
     expect(screen.getByText('나의 ZONE')).toBeTruthy()
     expect(screen.getByText('편성표 보기')).toBeTruthy()
     act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
-    expect(window.TVRemote.state().screen).toBe('s05')
-    expect(screen.getByText('오늘의 편성표')).toBeTruthy()
+    expect(window.TVRemote.state().screen).toBe('s04')
+    expect(window.TVRemote.state().focus).toMatch(/^z/)
   })
 
   it('음량·채널 옆 단추: 알림이 뜨고 번호로 바로 틂', () => {

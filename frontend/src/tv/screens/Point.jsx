@@ -53,11 +53,26 @@ function SharePreview({ st }) {
   )
 }
 
+// 12/15 팀원: 말하기 시작하면 아래 자막 바 대신 My Point 판이 오른쪽에 먼저 열리고, 질문 칸에 들리는 대로 바로 찍힘
+export function MpListen({ h }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-40">
+      <div className="absolute left-[956px] top-[146px] h-[789px] w-[844px] rounded-3xl bg-[#313131]" style={{ boxShadow: '0 8px 40px rgba(0,0,0,.5)' }} />
+      <FT x={1036} base={258} px={40} w={600}>My Point</FT>
+      <FT x={1036} base={311} px={26} color="#C8C8C8">리모컨 마이크로 편하게 질문하세요.</FT>
+      <div className="absolute left-[1036px] top-[361px] h-20 w-[684px] rounded-[20px] bg-[#454545]" style={{ boxShadow: 'inset 0 0 0 2px #F43F5E' }} />
+      <MicIcon />
+      <FE x={1124} base={411} wd={580} px={28}>{h.text || '말씀해 주세요'}</FE>
+      <FT x={1036} base={513} px={32} w={600} color="#F9A8B8">{h.look ? '화면 보는 중…' : h.done ? '알아들었어요. 찾고 있어요…' : '듣고 있어요…'}</FT>
+    </div>
+  )
+}
+
 // 10 My Point (피그마 07 무료 질문 답변): 방송 그림 + 검정 20% · 오른쪽 판 844×789
 export default function Point({ video }) {
   const { st, tv } = useTv()
   const zapi = tv.zapiOn, dish = mpDish(st), place = mpPlace(st), bare = mpBare(st, zapi), zi = progZone(st)
-  const qz = (st.mp && st.mp.q) || (dish ? '이 음식은 뭐예요?' : place || !zapi ? '저 마을은 어디예요?' : '지금 보는 건 뭐예요?')
+  const qz = (st.hear && st.hear.text) || (st.mp && st.mp.q) || (dish ? '이 음식은 뭐예요?' : place || !zapi ? '저 마을은 어디예요?' : '지금 보는 건 뭐예요?')
   // 서버가 그 곳 실제 사진(/api/zones/photos/…)을 주면 방송 그림 대신 배경으로 + 왼쪽 아래 출처
   const phImg = place && /^\/api\//.test(place.image || '') ? place.image : ''
   return (

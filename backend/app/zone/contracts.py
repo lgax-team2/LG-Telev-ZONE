@@ -258,8 +258,10 @@ class FeatureAnswer(BaseModel):
         default=None, description="음식·장소 질문이면 회차 정보 (지도·레시피 버튼에 씀)"
     )
     sample: bool = False
-    seen_from: Literal["screen", "thumbnail"] | None = Field(
-        default=None, description="seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면"
+    seen_from: Literal["screen", "thumbnail", "meta"] | None = Field(
+        default=None,
+        description="seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면 · "
+        "meta 영상 정보 카드(제목·설명·태그를 미리 읽어 둔 것)로 답함 (화면 답보다 먼저)",
     )
     sure: Literal["yes", "maybe"] | None = Field(
         default=None, description="seen 일 때 확신 (maybe 면 '~처럼 보여요')"
@@ -465,6 +467,10 @@ class HobbyRequest(BaseModel):
         max_length=200,
         description="취미·방송 이름 또는 영상 제목 (긴 제목은 AI 에 안 보내고 사전에서만 찾음)",
     )
+    video_id: str | None = Field(
+        default=None,
+        description="지금 영상 id — 있으면 그 영상 정보 카드(설명 요약)로 이 방송에 맞는 취미를 고름",
+    )
 
 
 class HobbyGuide(BaseModel):
@@ -477,6 +483,7 @@ class HobbyGuide(BaseModel):
         default="",
         description="사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
     )
+    about: str = Field(default="", description="이 방송 한 줄 (영상 정보 카드 요약, 없으면 빈 글자)")
 
 
 class GameItem(BaseModel):

@@ -2,13 +2,15 @@ import { CHANGE, PG } from '../data/demo.js'
 import { pgOf } from '../state/tv.js'
 import { useTv } from '../ui/context.js'
 import { Dotted, FB, FigHead, FT, useFocusable } from '../ui/figma.jsx'
-import { FE, Img, PLATC, genreOf, platOf, spanOf } from '../ui/parts.jsx'
+import { FE, Img, PLATC, genreOf, platOf } from '../ui/parts.jsx'
 import { PlayPanel } from './Play.jsx'
 import { FH1 } from './Schedule.jsx'
 
 export function PTag({ x, y, name, px = 12, h = 28 }) {
   return <div className="absolute flex items-center whitespace-nowrap text-white" style={{ left: x, top: y, height: h, padding: `0 ${Math.round(h * 0.43)}px`, borderRadius: h / 2, background: PLATC[name] || 'rgba(255,255,255,.2)', fontSize: px, fontWeight: px >= 14 ? 500 : 400 }}>{name}</div>
 }
+
+const blurb = pg => (pg.about && pg.about.length <= 11 ? pg.about : (pg.kw || []).slice(0, 3).join(' · ')) || pg.sub || ''
 
 function Choice({ id, x, a, b, st }) {
   const it = CHANGE[id].items.find(v => v[1] === '새롭게 추가') || CHANGE[id].items[0], n = it[0], pg = pgOf(n)
@@ -22,7 +24,8 @@ function Choice({ id, x, a, b, st }) {
       <FT x={x + 64} base={606} px={24} color="#C7CBD3" w={500}>다음에 볼 프로그램</FT>
       <Img x={x + 64} y={632} w={443} h={237} r={16} k={pg.img} />
       <PTag x={x + 547} y={666} name={platOf(n)} px={14} h={32} />
-      <FT x={x + 547} base={735} px={23} w={500}>{spanOf(n, (it[2] || '').split(' · ')[1])}</FT>
+      {/* 12/15 팀원: 고르는 화면이라 시간 대신 한 줄 소개 (영상 정보 카드). 칸을 넘으면 낱말 2~3개 */}
+      <FE x={x + 547} base={735} wd={250} px={23} w={500}>{blurb(pg)}</FE>
       <FE x={x + 547} base={791} wd={240} px={34.5} w={700}>{n}</FE>
       <div className="absolute whitespace-nowrap text-[23px] font-medium leading-[1.19] text-[#C6C6C6]" style={{ left: x + 547, top: 829 - 23 * 0.95 }}><Dotted text={[genreOf(n, PG), '약 60분'].filter(Boolean).join(' · ')} /></div>
     </>
@@ -52,7 +55,7 @@ export default function Ask() {
       <div className="absolute inset-0 bg-tv" />
       <FigHead />
       <FH1 a="다음 편성을 어떻게 바꿔볼까요?" b="취향에 맞게 이어서 볼 수 있어요. 아무것도 선택하지 않으면 지금 편성대로 재생해요." />
-      <Choice id="deeper" x={80} a="취향 더하기" b="좋아하는 방송과 닮은 프로그램을 추천해요." st={st} />
+      <Choice id="deeper" x={80} a="취향 더하기" b="좋아하는 방송과 비슷한 프로그램을 추천해요." st={st} />
       <Choice id="wider" x={989} a="취향 넓히기" b="익숙한 방송에서 새로운 분야로 이어드려요." st={st} />
       <FB id="keep" x={1361.5} y={134.5} w={198} h={54}>기존 편성으로 보기</FB>
       {st.auto && <SkipBtn cd={st.cd} />}

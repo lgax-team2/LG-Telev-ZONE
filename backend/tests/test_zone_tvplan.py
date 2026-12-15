@@ -357,5 +357,14 @@ def test_stand_in_first_then_real_plan(client, tmp_path, monkeypatch):
     assert fast["stand_in"] is True and fast["lite"] is True
     assert real["stand_in"] is False and real["lite"] is False
     assert real["seed"] != fast["seed"]
+    # 12/15: full 을 짜는 길에 고른 대로 짠 lite 를 먼저 기억 → 화면이 lite 를 다시 부르면 대신 편성이 아님 (취향 더하기만 빠짐)
+    again = client.post("/api/zones/demo1/tv/plan", json={**body, "lite": True}).json()
+    assert again["stand_in"] is False and again["seed"] == real["seed"] and again["day"] == real["day"]
+    assert [z["items"] for z in again["zones"]] == [z["items"] for z in real["zones"]]
+    got = []
+    s = next(client.app.dependency_overrides[get_session]())
+    full = tvplan.tv_plan(s, "demo1", tvplan.TvPlanRequest(**body), on_lite=got.append)
+    assert got[0].lite is True and full.lite is False and got[0].day == full.day
+    assert all(z.deeper is None for z in got[0].zones) and any(z.deeper for z in full.zones)
     tvplan._stand.clear()
     assert tvplan._warm_load(next(client.app.dependency_overrides[get_session]()), "아님") is False

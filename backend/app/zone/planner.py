@@ -62,6 +62,15 @@ def _why(slot: Slot, parts: list[Theme], signals: list[Signal]) -> str:
     return f"{parts[0].name} 방송이에요" if len(parts) == 1 else "좋아하시는 주제의 방송이에요"
 
 
+def major(channel_id: str) -> float:
+    """공중파·종편 가산 (12/15 사용자 승인: ZONE 이 작은 케이블로 쏠리고 공중파가 적음). 팀 엔진 표는 읽기만."""
+    from ..engine_v2.config import CHANNEL_TIER
+
+    if channel_id in CHANNEL_TIER:
+        return config.MAJOR_BOOST * CHANNEL_TIER[channel_id]
+    return config.MAJOR_BOOST * 0.5 if channel_id.startswith(config.MAJOR_FAMILY) else 0.0
+
+
 def rank(
     view: DayView, parts: list[Theme], signals: list[Signal] = (), now: datetime | None = None
 ) -> list[Slot]:
@@ -92,6 +101,9 @@ def rank(
         )
         if sig:
             boosts["signal"] = sig
+        m = major(p.channel_id or "")
+        if m:
+            boosts["major"] = m
         if len(parts) > 1 and len(hit) >= 2:
             boosts["bridge"] = config.BRIDGE_BOOST * (len(hit) - 1)
         out.append(Slot(c, c.score + sum(boosts.values()), [t.key for t in hit], boosts=boosts))
@@ -158,9 +170,18 @@ def _balanced(pool: list[Slot], parts: list[Theme]) -> list[Slot]:
     return best
 
 
-def fits(x: Slot) -> bool:
-    """ZONE 편성의 실시간 칸으로 넣을 만한가 (테마는 rank 가 이미 거름)."""
-    return x.score >= config.FIT_MIN_SCORE and x.minutes >= config.FIT_MIN_MIN
+def fit_min_score(parts: list[Theme]) -> float:
+    """실시간 칸으로 넣을 최소 점수. ZONE 하나만 열었고 따로 정해 둔 값이 있으면 그것, 아니면(조합 ZONE 포함) 기본."""
+    if len(parts) == 1:
+        return config.FIT_MIN_SCORE_BY_ZONE.get(parts[0].key, config.FIT_MIN_SCORE)
+    return config.FIT_MIN_SCORE
+
+
+def fits(x: Slot, min_score: float | None = None) -> bool:
+    """ZONE 편성의 실시간 칸으로 넣을 만한가 (테마는 rank 가 이미 거름). min_score 를 안 주면 기본 기준선."""
+    floor = config.FIT_MIN_SCORE if min_score is None else min_score
+    fit = x.score - x.boosts.get("major", 0.0)  # 채널 가산은 순서만 (맞는 방송인지 기준선엔 안 씀)
+    return fit >= floor and x.minutes >= config.FIT_MIN_MIN
 
 
 def keys_of_slot(x: Slot) -> list[tuple[str, str]]:
@@ -194,7 +215,8 @@ def build(
     """실시간 칸만. fit=True 면 적합 기준선을 넘는 방송만 (ZONE 편성표. 조합 ZONE 제안은 기본값 그대로)."""
     pool = rank(view, parts, signals, now)
     if fit:
-        pool = [x for x in pool if fits(x)]
+        floor = fit_min_score(parts)
+        pool = [x for x in pool if fits(x, floor)]
     while True:
         chosen = _balanced(pool, parts)
         seen: dict[str, Slot] = {}

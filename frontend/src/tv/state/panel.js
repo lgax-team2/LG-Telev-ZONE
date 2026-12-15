@@ -65,14 +65,19 @@ export function makePanel(c) {
   // ── 나의 ZONE 목록: 추천으로 더한 ZONE · 말로 올리거나 만든 ZONE · 기본 ZONE (홈 앞줄과 같은 순서) ──
   const zoneAt = k => (k === 'new' ? NEWZONE : ZONES[k])
   const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => !ZONES[i].hidden && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone).filter((x, i, a) => a.findIndex(y => zname(y.z) === zname(x.z)) === i) }   // 같은 이름은 한 번만
-  const drawerRows = () => { const slots = [...mine().map(x => String(x.k)), '+'], rows = []; for (let i = 0; i < slots.length; i += 2) rows.push(slots.slice(i, i + 2)); return rows }
+  // 12/15 팀원: 드로어 = ZONE 3칸 + 오른쪽 아래 '새 ZONE 만들기' 고정 (내리지 않아도 보임). 3칸 = 방금 만든 것 → 자주 본 것(시청 기록 분) → 요리·여행 먼저
+  const FAV = ['food', 'travel']
+  const seen = z => ((ENG.plan && ENG.plan.history) || []).reduce((n, h) => n + ((h.themes || []).some(t => String(z.key || '').split('+').includes(t)) ? h.minutes || 0 : 0), 0)
+  const shown = () => mine().map((x, i) => ({ ...x, i, m: x.k === 'new' || x.z.made ? 1e9 : seen(x.z), f: FAV.indexOf(String(x.z.key || '').split('+')[0]) }))
+    .sort((a, b) => b.m - a.m || (a.f < 0) - (b.f < 0) || a.f - b.f || a.i - b.i).slice(0, 3)
+  const drawerRows = () => { const slots = [...shown().map(x => String(x.k)), '+'], rows = []; for (let i = 0; i < slots.length; i += 2) rows.push(slots.slice(i, i + 2)); return rows }
   const slotIds = s => (s === '+' ? ['zf:new'] : ['zf:z' + s, 'zf:e' + s, 'zf:d' + s])
   const hasSuggest = () => !st().added && !!NEWZONE
 
   // ── 드로어 ──
   function openDrawer(badge, focus) {
     if (c.setup()) return false
-    const list = mine()
+    const list = shown()
     openPanel({ kind: 'drawer', f: focus || (list.length ? 'zf:z' + list[0].k : 'zf:new'), badge: badge || '', confirm: null, top: 0 })
     c.api('ZONE 사이드 드로어 = 나의 ZONE(홈 앞줄 · 말로 만든 ZONE) + 새 ZONE 만들기 + 추천 ZONE (목록 = GET /api/zones/{senior_id})')
     return true
@@ -117,11 +122,11 @@ export function makePanel(c) {
       else if (z.made) { z.gone = true; s.pinned = s.pinned.filter(i => i !== k); c.say(`‘${nm}’${eul(nm)} 나의 ZONE에서 뺐어요. ‘새 ZONE 만들기’로 다시 만들 수 있어요.`); c.api('말로 만든 ZONE 빼기 · 실제 앱은 DELETE /api/zones/{senior_id}/zone:{id}') }
       else if (z.hidden) { s.pinned = s.pinned.filter(i => i !== k); c.say(`‘${nm}’${eul(nm)} 나의 ZONE에서 뺐어요. “${KO[z.key] || nm} 좋아해”라고 말씀하시면 다시 넣어 드려요.`); c.api(`DELETE /api/zones/{senior_id}/theme:${z.key}/show → 숨김 ZONE 을 앞줄에서 내림`) }
       else { s.dropped = [...s.dropped, k]; c.say(`‘${nm}’${eul(nm)} 나의 ZONE에서 뺐어요. “${KO[z.key] || nm} 좋아해”라고 말씀하시면 다시 넣어 드려요.`); c.api(`기본 ZONE ‘${nm}’ 을 홈 앞줄에서 내림 (말로 되돌림)`) }
-      const now = mine(); p.f = now.length ? 'zf:z' + now[0].k : 'zf:new'
+      const now = shown(); p.f = now.length ? 'zf:z' + now[0].k : 'zf:new'
     }
   }
   function drawerVm() {
-    const p = open(), list = mine(), rows = drawerRows(), sug = hasSuggest() ? NEWZONE : null
+    const p = open(), list = shown(), rows = drawerRows(), sug = hasSuggest() ? NEWZONE : null
     const fr = rows.findIndex(row => row.some(x => slotIds(x).includes(p.f)))
     if (fr >= 0) { if (fr < p.top) p.top = fr; if (fr > p.top + 1) p.top = fr - 1 }
     p.top = Math.max(0, Math.min(p.top, rows.length - 2))

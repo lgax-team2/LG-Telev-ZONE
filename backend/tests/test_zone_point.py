@@ -267,3 +267,26 @@ def test_no_hollow_hobby_guide(client, topic, label):
 def test_senior_hobby_book_answers(client, topic):
     r = client.post(url("hobby"), json={"topic": topic}).json()
     assert r["steps"] and r["prep"]
+
+
+def test_hobby_guide_follows_video_card(client, monkeypatch):
+    """12/15 팀원 피드백 3: 제목만으론 모르는 방송도 영상 정보 카드(설명 요약)에 맞는 취미 + 방송 한 줄."""
+    from app.zone import vidmeta
+
+    card = {
+        "title": "골목 끝 작은 교실 [동네 한 바퀴]",
+        "summary": "장구와 사물놀이를 배우는 어르신들 이야기",
+    }
+    monkeypatch.setattr(vidmeta, "get", lambda vid: card if vid == "v1" else None)
+    r = client.post(url("hobby"), json={"topic": card["title"], "video_id": "v1"}).json()
+    assert r["topic"] == "국악 장단" and r["steps"] and r["about"] == card["summary"]
+    r = client.post(url("hobby"), json={"topic": card["title"]}).json()  # 카드 없음 = 예전처럼
+    assert r["steps"] == [] and r["about"] == ""
+
+
+def test_harsh_titles_never_scheduled():
+    from app.zone.video_filter import harsh
+
+    assert harsh("뻑가요") and harsh("100분 토론") and harsh("불륜 치정극")
+    for ok in ("가요무대", "미스터트롯", "KBS 뉴스9", "한국기행", "흙에 물을 흠뻑 주는 법", "전국노래자랑"):
+        assert not harsh(ok)
