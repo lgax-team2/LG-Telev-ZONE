@@ -300,8 +300,12 @@ def _warm(titles: list[str]) -> None:
         return
 
     def run() -> None:
+        from . import vidmeta
+
         for t in titles:
-            _, status = ytsearch.find(t)
+            hit, status = ytsearch.find(t)
+            if hit:
+                vidmeta.ensure([{"id": hit.id, "title": hit.title, "channel": hit.channel}])
             if status in ("cap", "off", "error"):
                 break
 
@@ -1180,6 +1184,9 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
     finally:
         gen.close()
     print(f"미리 계산 끝: 처음 설정 후보 + 장르 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
+    from . import vidmeta
+
+    vidmeta.ensure(vidmeta.pool_videos())  # 영상 정보 카드가 없는 영상만 뒤에서 (키·유료 스위치 있을 때만)
 
 
 @asynccontextmanager

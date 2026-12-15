@@ -322,6 +322,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const late = Date.now() - t0 >= WAIT
       // 공유 화면이 없어 서버가 유튜브 썸네일(다른 시점 장면)로 본 답은 제목 답보다 뒤 (12/15: '박서진' 썸네일이 지금 화면 '성리'를 덮음)
       const thumb = full && full.seen_from === 'thumbnail'
+      // 12/15 사용자: 영상 정보 카드(제목·설명을 Claude 가 미리 읽어 둔 것) 답이 오면 그게 제일 먼저 (화면 답·제목 낱말보다 정확)
+      if (good(fast) && fast.seen_from === 'meta') return lock(fast, '영상 정보 답')
+      if (good(full) && full.seen_from === 'meta') return lock(full, '영상 정보 답')
       if (good(full) && !thumb) return lock(full, '화면 답')
       if (good(fast) && (late || (thumb && fullDone))) return lock(fast, thumb ? '제목 답 (화면 답이 썸네일이라 뒤로)' : '제목 답 (1.5초 안에 화면 답 없음)')
       if (good(full) && thumb && fastDone) return lock(full, '썸네일 답 (제목 답 없음)')
@@ -337,7 +340,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (a.status === 'seen' && a.say && ep && !ep.say.includes(a.say)) ep.say = `${ep.say} ${a.say}`
       emit()
     }
-    zf('look', { method: 'POST', body: { q, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } })
+    zf('look', { method: 'POST', body: { q, video_id: body.video_id, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } })
       .then(a => { fast = a }).catch(() => {}).finally(() => { fastDone = true; if (st.mp === mp) decide() })
     zf('look', { method: 'POST', body })
       .then(a => { full = a; if (locked) enrich(a) }).catch(() => {}).finally(() => { fullDone = true; if (st.mp === mp) decide() })

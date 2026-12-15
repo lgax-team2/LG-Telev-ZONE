@@ -81,10 +81,12 @@ export function engLearn(x) {
 }
 export const engAt = () => (ENG.plan && ENG.plan.at ? ENG.plan.at : '')
 export const engWhen = (x, i) => `${engSrcName(x) || (i ? '이어서' : x.start <= engAt() ? '지금 방송' : '다음 방송')} · ${engHm(x.start)}`
-// ZONE 카드 3칸 = 광고는 빼고 앞에서부터. LG 채널 칸이 뒤에 있으면 세 번째 칸으로 당김
+// ZONE 카드 3칸 = 광고는 빼고, 방송 중 아래 띠(engBand)와 같은 편성·같은 순서로 지금 시각 칸부터
+// (12/15 사용자: ZONE 화면 '이 ZONE의 편성'이 틀었을 때 띠와 달랐음 — 예전엔 맨 앞 칸부터 + LG 채널 칸을 세 번째로 당김)
+const engFrom = xs => { const now = xs.findIndex(x => String(x.end) > engAt()); return Math.min(Math.max(0, now), Math.max(0, xs.length - 3)) }
 export const engItems = all => {
-  const xs = all.filter(x => engSrc(x) !== 'ad'), k = xs.findIndex(x => engSrc(x) === 'lg'), pick = k >= 3 ? [xs[0], xs[1], xs[k]] : xs.slice(0, 3)
-  return pick.map((x, i) => [engShort(x.title), engWhen(x, i), !!x.changed])
+  const xs = all.filter(x => engSrc(x) !== 'ad'), from = engFrom(xs)
+  return xs.slice(from, from + 3).map((x, i) => [engShort(x.title), engWhen(x, i), !!x.changed])
 }
 // 방송 시각 'HH:MM – HH:MM' (ZONE 에서 보는 중이면 그 ZONE 편성 칸 시각 먼저). 모르면 ''
 export function engSpan(n, st) {
@@ -132,7 +134,7 @@ export function engSync(st) {
     CHANGE[d] = !e ? clone(ENG_CHANGE0[d]) : t
       ? { label: ENG_CHANGE0[d].label, why: t.why, items: t.items.slice(0, 3).map((x, i) => [engShort(x.title), x.changed ? '새롭게 추가' : '그대로 유지', engWhen(x, i)]),
         // 반영한 뒤 ZONE 편성 전체 (07·08 화면은 3칸만, 방송 아래 띠·편성은 다 씀 — 12/14 사용자: 넓히기 뒤 2칸만 보임)
-        all: t.items.filter(x => x.source !== 'ad').map((x, i) => [engShort(x.title), x.changed ? '새롭게 추가' : '그대로 유지', engWhen(x, i)]) }
+        all: ((xs) => xs.slice(engFrom(xs)))(t.items.filter(x => x.source !== 'ad')).map((x, i) => [engShort(x.title), x.changed ? '새롭게 추가' : '그대로 유지', engWhen(x, i)]) }
       : { label: ENG_CHANGE0[d].label, why: '오늘은 더 넣을 방송이 없어 지금 편성 그대로예요.', items: z.items.map(([n, w]) => [n, '그대로 유지', w]) }
   }
   const m = ENG.plan.mixes.find(x => x.key === NEWZONE.key)

@@ -42,7 +42,40 @@ STOP = {
     "미식", "식도락", "열차", "버스", "배", "시니어", "어르신", "방송", "영상", "특집", "스페셜", "본방", "다시",
     "같이", "함께", "여기", "저기", "거기", "어디", "구독", "좋아요", "자전거", "등산", "낚시", "골프", "크루즈", "배낭",
     "신혼", "효도", "패키지", "자유", "기차역", "역시", "당시", "동시", "잠시", "그때", "요즘", "추억", "한국",
+    "여행", "기행", "투어", "나들이", "브이로그", "일주", "산책", "축제", "남부", "북부", "전설", "선물",
 }  # fmt: skip
+# 끝말로 안 드러나는 이름난 곳 (나라·해외 도시·국내 시군). '이탈리아 남부의 전설' 처럼 제목에 나라만 있어도 곳으로 읽음 (12/15)
+KNOWN = (
+    "이탈리아|프랑스|스페인|포르투갈|그리스|튀르키예|터키|영국|아일랜드|독일|스위스|오스트리아|네덜란드|벨기에|체코|"
+    "헝가리|폴란드|크로아티아|슬로베니아|노르웨이|스웨덴|핀란드|덴마크|아이슬란드|러시아|일본|중국|대만|홍콩|마카오|"
+    "베트남|태국|라오스|캄보디아|미얀마|필리핀|인도네시아|말레이시아|싱가포르|인도|네팔|부탄|스리랑카|몽골|"
+    "우즈베키스탄|카자흐스탄|키르기스스탄|조지아|아르메니아|이란|이스라엘|요르단|이집트|모로코|튀니지|케냐|탄자니아|"
+    "남아프리카공화국|남아공|마다가스카르|에티오피아|미국|캐나다|멕시코|쿠바|페루|볼리비아|칠레|아르헨티나|브라질|"
+    "콜롬비아|에콰도르|호주|뉴질랜드|하와이|알래스카|발리|괌|사이판|몰디브|두바이|"
+    "파리|로마|베네치아|베니스|피렌체|나폴리|밀라노|시칠리아|토스카나|돌로미티|아말피|포지타노|런던|에든버러|"
+    "바르셀로나|마드리드|세비야|리스본|포르투|아테네|산토리니|이스탄불|카파도키아|프라하|부다페스트|"
+    "잘츠부르크|인터라켄|체르마트|베를린|뮌헨|암스테르담|도쿄|오사카|교토|나라|후쿠오카|삿포로|홋카이도|"
+    "오키나와|규슈|가고시마|나가사키|벳푸|유후인|하코네|닛코|베이징|상하이|시안|청두|구이린|장가계|하얼빈|"
+    "타이베이|하노이|호치민|다낭|하롱베이|사파|방콕|치앙마이|푸껫|루앙프라방|앙코르와트|세부|보라카이|"
+    "쿠알라룸푸르|코타키나발루|뉴욕|샌프란시스코|로스앤젤레스|라스베이거스|시카고|그랜드캐니언|밴쿠버|"
+    "토론토|퀘벡|시드니|멜버른|오클랜드|퀸스타운|울란바토르|사마르칸트|카이로|마라케시|쿠스코|마추픽추|"
+    "우유니|파타고니아|"
+    "경주|전주|안동|통영|여수|강릉|속초|남해|거제|순천|목포|담양|단양|춘천|포항|고흥|완도|진도|신안|보성|"
+    "하동|구례|남원|군산|부안|고창|영광|해남|강진|장흥|영덕|울진|울릉도|독도|삼척|동해|정선|평창|영월|"
+    "태백|인제|양양|고성|철원|가평|양평|파주|강화도|강화|태안|서산|당진|보령|공주|부여|논산|청주|충주|제천|"
+    "괴산|문경|봉화|청송|의성|합천|남원|거창|함양|산청|밀양|창녕|진주|사천|김해|양산|기장|서귀포|우도|마라도|"
+    "흑산도|홍도|백령도|청산도|외도|지리산|설악산|한라산|내장산|덕유산|오대산|북한산|속리산|월출산"
+)
+KNOWN_SET = frozenset(KNOWN.split("|"))
+COUNTRIES = frozenset(
+    KNOWN.split("|파리|")[0].split("|")
+)  # 나라는 넓어서 같은 제목에 도시가 있으면 도시 먼저
+# 곳도 되고 음식·동물도 되는 낱말은 곳 답에서 뺌 ('방어'·'전어' = 생선). 대구·영덕(대게)처럼 지명이 먼저인 건 제외
+FISH = (
+    "방어|전어|참치|고등어|갈치|명태|꽁치|광어|우럭|도미|참돔|조기|굴비|과메기|민어|농어|숭어|삼치|가자미|"
+    "아귀|대게|홍게|꽃게|새우|대하|전복|소라|홍합|멍게|해삼|낙지|주꾸미|쭈꾸미|꼬막|바지락|미역|김|매생이|톳"
+)
+FISH_SET = frozenset(FISH.split("|"))
 TAG = re.compile(r"#\S+|\[[^\]]*\]|【[^】]*】|\([^)]*\)|[|ㅣ·~!?.,:;'\"“”‘’<>《》「」]")
 
 
@@ -52,7 +85,22 @@ def _clean(text: str) -> str:
 
 def _ok(name: str) -> bool:
     n = PARTICLE.sub("", name.strip())
-    return 2 <= len(n) <= 12 and n not in STOP and not re.fullmatch(r"[0-9]+", n)
+    return 2 <= len(n) <= 12 and n not in STOP and n not in FISH_SET and not re.fullmatch(r"[0-9]+", n)
+
+
+def placey(name: str) -> bool:
+    """곳 이름처럼 생겼나 (AI·영상 설명에서 나온 이름 거르기). '전설'·'방어'·'겨울 바다' 같은 낱말은 X."""
+    n = PARTICLE.sub("", (name or "").strip())
+    if not _ok(n) or animals(n) or foods(n):
+        return False
+    words = n.split()
+    return (
+        n in KNOWN_SET
+        or any(w in KNOWN_SET for w in words)
+        or bool(re.match(rf"(?:{PROVINCES})(?:\s|$)", n))
+        or bool(re.search(rf"(?:{SUFFIX})$", n))
+        or bool(by_rules(n))
+    )
 
 
 def by_rules(text: str) -> list[str]:
@@ -69,11 +117,19 @@ def by_rules(text: str) -> list[str]:
         found.append((m.start(), m.group(1)))
     for m in re.finditer(rf"(?<![가-힣0-9])([가-힣]{{2,8}}?)(?={AFTER})", t):
         found.append((m.start(), m.group(1)))
+    # 이름난 곳은 뒤에 '의·에서'·쉼표·끝·여행 말이 올 때만 ('프랑스 메츠 오케스트라'·'전주 기접놀이' 는 X)
+    trip = r"여행|기행|남부|북부|동부|서부|한\s?달|\d+박|브이로그|편|특집|일주|투어"
+    for m in re.finditer(
+        rf"(?<![가-힣0-9])({KNOWN})(?=$|[^가-힣\s]|의|에서|에|으로|로|\s?(?:{trip})|\s[가-힣]+\s(?:{trip}))",
+        t,
+    ):
+        found.append((m.start(), m.group(1)))
     out: list[str] = []
     for _, n in sorted(found):
         n = PARTICLE.sub("", n)
         if _ok(n) and not any(n in o or o in n for o in out):
             out.append(n)
+    out.sort(key=lambda n: n in COUNTRIES)  # '포르투갈 리스본' → 리스본, 포르투갈
     return out[:MAX_NAMES]
 
 
@@ -159,7 +215,17 @@ def by_ai(text: str, kind: str = "place") -> list[str] | None:
         log.warning("제목 낱말 AI 실패: %s", e)
         return None
     names = [str(x).strip() for x in d.get("names", []) if isinstance(x, str)]
-    return [n for n in names if n and n in text and len(n) <= 12][:MAX_NAMES]  # 제목에 그대로 있는 것만
+    names = [n for n in names if n and n in text and len(n) <= 12]  # 제목에 그대로 있는 것만
+    return [n for n in names if valid(n, kind)][:MAX_NAMES]
+
+
+def valid(name: str, kind: str) -> bool:
+    """AI 가 뽑은 이름 거르기 (12/15: 한국기행 고흥 → '방어', 이탈리아 → '전설' 같은 오답 막기)."""
+    if kind == "place":
+        return placey(name)
+    if kind == "food":
+        return PARTICLE.sub("", name) not in KNOWN_SET and not re.match(rf"(?:{PROVINCES})(?:\s|$)", name)
+    return True
 
 
 def quick(text: str, kind: str = "place") -> tuple[str, ...]:
@@ -170,8 +236,13 @@ def quick(text: str, kind: str = "place") -> tuple[str, ...]:
 
 @lru_cache(maxsize=1024)
 def from_title(text: str, kind: str = "place") -> tuple[str, ...]:
-    """제목 → 그 종류 낱말 (최대 2개). AI 가 답했으면 그 답(빈 목록 포함), 아니면 규칙."""
+    """제목 → 그 종류 낱말 (최대 2개). 규칙이 찾으면 그것(밀리초·확실), 못 찾을 때만 AI(거른 답).
+
+    12/15: AI 먼저였더니 '전남 고흥, … 방어' 에서 '방어'를 곳으로 답함 → 규칙 먼저 + AI 답 검사."""
     if not text or not text.strip():
         return ()
-    got = by_ai(text, kind)
-    return tuple(got) if got is not None else quick(text, kind)
+    got = quick(text, kind)
+    if got:
+        return got
+    ai = by_ai(text, kind)
+    return tuple(ai) if ai else ()

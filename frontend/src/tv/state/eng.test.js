@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTv, homeOrder } from './tv.js'
-import { ENG, resetEng } from './eng.js'
+import { ENG, engItems, resetEng } from './eng.js'
 import { DAY, LIST, ZONES } from '../data/demo.js'
 import { KEYMAP } from '../remote/remote.js'
 
@@ -81,5 +81,19 @@ describe('하루표 엔진 (POST …/tv/plan)', () => {
     tv.reset()
     expect(ENG.plan).toBe(null)
     expect(DAY[0]).toEqual(['10:00', '걸어서 세계속으로'])
+  })
+})
+
+describe('ZONE 카드 = 방송 중 띠와 같은 순서 (12/15)', () => {
+  afterEach(() => { ENG.plan = null })
+  it('지금 시각 칸부터 차례로, LG 채널 칸을 앞으로 당기지 않음', () => {
+    ENG.plan = { at: at(11, 30) }
+    const xs = [item('가', 9, KBS1), item('나', 10, KBS1), item('다', 11, KBS1), item('라', 12, MBC), item('마', 13, MBC), item('LG 트로트', 14, LG, { kind: 'lg' })]
+    expect(engItems(xs).map(x => x[0])).toEqual(['다', '라', '마'])
+  })
+  it('끝 무렵이면 마지막 세 칸', () => {
+    ENG.plan = { at: at(12, 30) }
+    const xs = [item('가', 9, KBS1), item('나', 10, KBS1), item('다', 11, KBS1), item('라', 12, MBC)]
+    expect(engItems(xs).map(x => x[0])).toEqual(['나', '다', '라'])
   })
 })

@@ -324,9 +324,74 @@ def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
             status="none",
             say="",
         )
-        return _title_word(base, req.video_title, fast=True)
+        return _meta_word(base, req.video_id, req.video_title) or _title_word(
+            base, req.video_title, fast=True
+        )
     frame = scene.frame_of(req.image, req.video_id, req.t, req.duration)
-    return _title_word(ask.look(session, p, req.q, frame, req.video_title), req.video_title)
+    out = ask.look(session, p, req.q, frame, req.video_title)
+    return _meta_word(out, req.video_id, req.video_title) or _title_word(out, req.video_title)
+
+
+META_SRC = "영상 설명에 나온 곳"
+
+
+def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> FeatureAnswer | None:
+    """12/15 사용자: 영상 정보 카드(vidmeta, 제목·설명·태그를 Claude 가 한 번 읽어 둔 것)가 있으면 그게 먼저.
+    화면 답·제목 낱말보다 앞 (설명에 글로 적힌 사실이라 더 정확). 카드가 없거나 그 종류가 비었으면 None → 기존 길.
+    카드가 없는 영상은 뒤에서 만들어 둠 (다음 질문부터 씀)."""
+    from . import vidmeta
+
+    meta = vidmeta.get(video_id) or vidmeta.by_title(video_title)
+    if meta is None:
+        if video_id:
+            vidmeta.ensure([{"id": video_id, "title": video_title}])
+        return None
+    k = out.kind
+    ep, names, say = None, [], ""
+    if k == "place" and meta.get("places"):
+        names = meta["places"][:2]
+        hit = pointbook.Point(
+            places=[pointbook._place(pointbook.place_named(n) or {"name": n}, META_SRC) for n in names]
+        )
+        ep = _point_episode(hit, None, out.title)
+        lead = ep.places[0].lead
+        say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}." + (
+            f" {lead}" if lead else " 가고 싶은 곳 지도에 저장할까요?"
+        )
+    elif k == "food" and meta.get("foods"):
+        names = meta["foods"][:2]
+        ep = _point_episode(
+            pointbook.Point(dishes=[pointbook._dish(n, "영상 설명에 나온 음식") for n in names]),
+            None,
+            out.title,
+        )
+        joined = "·".join(names)
+        say = f"영상 정보를 보면 {joined}{_ida(joined)}. 몇 인분으로 정리해 드릴까요?"
+    elif k == "animal" and meta.get("animals"):
+        names = meta["animals"][:2]
+        say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}."
+    elif k == "who" and meta.get("people"):
+        names = meta["people"][:3]
+        say = f"영상 정보를 보면 {', '.join(names)} 님이 나와요."
+    elif k == "song" and meta.get("songs"):
+        names = meta["songs"][:2]
+        say = f"영상 정보를 보면 ‘{names[0]}’{'' if len(names) == 1 else f', ‘{names[1]}’'} 노래예요."
+    elif k in ("story", "other") and meta.get("summary"):
+        say = meta["summary"]
+    else:
+        return None
+    if ep is not None:
+        ep.program_id = out.program_id
+    return out.model_copy(
+        update={
+            "status": "found",
+            "say": say,
+            "names": names,
+            "episode": ep or (out.episode if k not in ("place", "food") else None),
+            "seen_from": "meta",
+            "sample": False,
+        }
+    )
 
 
 def _title_word(out: FeatureAnswer, video_title: str, fast: bool = False) -> FeatureAnswer:

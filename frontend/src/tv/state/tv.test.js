@@ -466,6 +466,11 @@ describe('화면 보고 답하기: 1.5초 경주 후 한 번만 확정 (12/15)',
     await vi.advanceTimersByTimeAsync(300)
     expect(tv.view().mp.ep.places[0].name).toBe('후쿠오카')
   })
+  it('영상 정보 카드 답(meta)은 1.5초 안 화면 답보다도 먼저 (12/15)', async () => {
+    const tv = await run({ ...ans('found', '전남 고흥', '영상 정보'), seen_from: 'meta' }, ans('seen', '방어', '화면'), 200)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(tv.view().mp.ep.places[0].name).toBe('전남 고흥')
+  })
   it('제목에 낱말이 없으면 화면 답을 기다림 (자막 바 화면 보는 중)', async () => {
     const tv = await run({ status: 'none', kind: 'place', names: [], say: '' }, ans('seen', '나카스', '화면'), 3000)
     await vi.advanceTimersByTimeAsync(1600)

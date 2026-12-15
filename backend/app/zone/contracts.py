@@ -258,8 +258,10 @@ class FeatureAnswer(BaseModel):
         default=None, description="음식·장소 질문이면 회차 정보 (지도·레시피 버튼에 씀)"
     )
     sample: bool = False
-    seen_from: Literal["screen", "thumbnail"] | None = Field(
-        default=None, description="seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면"
+    seen_from: Literal["screen", "thumbnail", "meta"] | None = Field(
+        default=None,
+        description="seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면 · "
+        "meta 영상 정보 카드(제목·설명·태그를 미리 읽어 둔 것)로 답함 (화면 답보다 먼저)",
     )
     sure: Literal["yes", "maybe"] | None = Field(
         default=None, description="seen 일 때 확신 (maybe 면 '~처럼 보여요')"
