@@ -1079,9 +1079,9 @@ export interface components {
             sample: boolean;
             /**
              * Seen From
-             * @description seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면
+             * @description seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면 · meta 영상 정보 카드(제목·설명·태그를 미리 읽어 둔 것)로 답함 (화면 답보다 먼저)
              */
-            seen_from?: ("screen" | "thumbnail") | null;
+            seen_from?: ("screen" | "thumbnail" | "meta") | null;
             /**
              * Sure
              * @description seen 일 때 확신 (maybe 면 '~처럼 보여요')
