@@ -1,6 +1,6 @@
 // 자동 생성: cd backend && uv run python -m app.zone.demo_video (원본 backend/app/zone/demo_videos.json). 손으로 고치지 말 것
 window.DEMO_VIDEOS = {
- "notice": "시연용 대체 영상 · 실제 방송 아님",
+ "notice": "시연용 대체 영상(실제 방송 아님)",
  "videos": [
   {
    "zone": "food",
