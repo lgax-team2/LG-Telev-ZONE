@@ -280,10 +280,21 @@ export function makeEngine(c) {
       }
       c.emit()
       // 취향 더하기·넓히기가 오면 채움. stand_in(서버가 막 켜져 장르 하나짜리 대신 편성) 이면 고른 대로 짠 편성으로 바꿔 끼움 — 그대로 보고 있으면 지금 방송도
+      // 12/15: 대신 편성이면 1초마다 lite 를 다시 받아 고른 대로 짠 편성(서버가 2초쯤에 기억)으로 먼저 바꿈 — full(11초) 을 기다리지 않음
+      if (p.stand_in) {
+        const url = `/api/zones/${enc(c.zapi)}/tv/plan`, swap = (f, n) => {
+          if (my !== tok || ENG.raw !== p) return
+          if (!f || f.stand_in) { if (n < 15) c.setTimer(() => c.fetchJson(url, { method: 'POST', body: { ...r, lite: true } }).then(g => swap(g, n + 1), () => swap(null, n + 1)), 1000); return }
+          const s1 = st(), was = ENG.hero && ENG.hero.title; apply(f)
+          if (s1.s === 's03' && !s1.fromZone && s1.prog === was && ENG.hero) { s1.prog = ENG.hero.title; s1.info = true }
+          c.emit()
+        }
+        swap(null, 0)
+      }
       if (p.lite) whole(r).then(f => {
         if (!f || f.lite || my !== tok) return
-        const s1 = st(), was = ENG.hero && ENG.hero.title; apply(f)
-        if (p.stand_in && s1.s === 's03' && !s1.fromZone && s1.prog === was && ENG.hero) { s1.prog = ENG.hero.title; s1.info = true }
+        const s1 = st(), was = ENG.hero && ENG.hero.title, stood = ENG.raw === p; apply(f)
+        if (p.stand_in && stood && s1.s === 's03' && !s1.fromZone && s1.prog === was && ENG.hero) { s1.prog = ENG.hero.title; s1.info = true }
         c.emit()
       })
     }).catch(e => {

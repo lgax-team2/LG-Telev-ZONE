@@ -140,15 +140,17 @@ def clean(answer: str | None) -> str | None:
     return out if re.search(r"[.!?~]$", out) else out + "."
 
 
-async def chat(text: str, llm, timeout_s: float = 3.0) -> str | None:
-    """상식·잡담 → Haiku 한두 문장. llm 없음·늦음·오류·이상한 답이면 None."""
+async def chat(text: str, llm, timeout_s: float = 3.0, history: list[tuple[str, str]] = ()) -> str | None:
+    """상식·잡담 → Haiku 한두 문장. llm 없음·늦음·오류·이상한 답이면 None.
+    history = 앞 대화 (12/15 이어 묻기: "왜?" "더 알려 줘"가 앞 말에 이어짐)."""
     c = voice.compact(text)
     if llm is None or len(c) < 4 or voice._has(R_COMMANDISH, c):
         return None
     from ..llm.base import Message
 
     try:
-        answer = await asyncio.wait_for(llm.reply(SYSTEM, [Message("user", text[:200])]), timeout_s)
+        msgs = [Message(r, m[:300]) for r, m in history] + [Message("user", text[:200])]
+        answer = await asyncio.wait_for(llm.reply(SYSTEM, msgs), timeout_s)
     except Exception:  # noqa: BLE001  늦거나 오류 → 원래 안내
         return None
     return clean(answer)
@@ -161,6 +163,7 @@ async def answer(
     llm=None,
     now: datetime | None = None,
     timeout_s: float = 3.0,
+    history: list[tuple[str, str]] = (),
 ) -> voice.Parsed | None:
     """명령이 아니었던 말에 대한 대답. 답할 게 없으면 None (호출한 쪽의 안내 문장 그대로)."""
     now = now or datetime.now(KST)
@@ -172,5 +175,5 @@ async def answer(
         if news is None:
             return voice.Parsed("answer", [], "answer", SAY_NEWS_PLAIN)
         return voice.Parsed("confirm", [voice.Action("zone_on", zone=news, sure=False)], "answer", SAY_NEWS)
-    say = await chat(text, llm, timeout_s)
+    say = await chat(text, llm, timeout_s, history)
     return voice.Parsed("answer", [], "llm", say) if say else None

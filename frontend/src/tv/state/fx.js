@@ -180,12 +180,13 @@ export function makeFx(c) {
   }
   async function fxHobby(t) {
     const full = fullOf(t)
-    const r = await c.zf('hobby', { method: 'POST', body: { topic: full } }), p = picOf(r.image, 'hobby_craft')
-    const v = { kind: 'hobby', r, pic: p, ex: p.ex, page: 0, acts: [], why: `${watching(full) ? '지금 보신' : '즐겨 보시는 배움 방송'} ‘${full}’, 오늘 10분만 따라 해 보세요`, note: `POST …/features/hobby {topic: ${full}}` }
+    const vid = c.vid ? c.vid(full) : null   // 12/15 팀원 피드백 3: 그 영상 정보 카드(설명 요약)에 맞는 취미로
+    const r = await c.zf('hobby', { method: 'POST', body: { topic: full, ...(vid ? { video_id: vid } : {}) } }), p = picOf(r.image, 'hobby_craft')
+    const v = { kind: 'hobby', r, pic: p, ex: p.ex, page: 0, acts: [], why: `${watching(full) ? '지금 보신' : '즐겨 보시는 배움 방송'} ‘${full}’, 오늘 10분만 따라 해 보세요`, note: `POST …/features/hobby {topic: ${full}${vid ? ', video_id: ' + vid : ''}}${r.about ? ' · 영상 정보 카드' : ''}` }
     if (r.steps.length > 3) v.acts.push(['다음 순서 ›', () => { v.page = (v.page + 1) % Math.ceil(r.steps.length / 3); c.emit() }])
     v.lg = ['LG 이지 TV로 더 해 보기', { kind: 'easy' }]
     if (!r.steps.length) return none(t, r, v)
-    if (r.topic !== full) v.why = `이 방송과 이어지는 ‘${r.topic}’, 오늘 10분만 따라 해 보세요`
+    if (r.topic !== full) v.why = r.about ? `${r.about} — 그래서 ‘${r.topic}’, 오늘 10분만 따라 해 보세요` : `이 방송과 이어지는 ‘${r.topic}’, 오늘 10분만 따라 해 보세요`
     return v
   }
   function fxWatch(a) {
@@ -231,7 +232,7 @@ export function makeFx(c) {
     const acts = (v.acts || []).map(([label], i) => ({ id: 'a' + i, label: String(label) })), other = acts.find(a => /^다른 방송/.test(a.label))
     const rest = acts.filter(a => a !== other && !/순서|단계|인분으로/.test(a.label)).map(a => ({ ...a, label: a.label.replace(/\s*›$/, ''), ...(/✦/.test(a.label) ? { sub: paySub, paid: 1 } : {}) }))
     const paid = rest.filter(a => a.paid), free = rest.filter(a => !a.paid)
-    const lgPaid = v.kind === 'recipe', lg = v.lg ? [{ id: 'lg', label: v.lg[0] + (lgPaid ? ' ✦' : ''), icon: 'home', ...(lgPaid ? { sub: paySub, paid: 1 } : {}) }] : []
+    const lgPaid = v.kind === 'recipe', lg = v.lg ? [{ id: 'lg', label: v.lg[0] + (lgPaid ? ' ✦' : ''), icon: 'home', ...(lgPaid ? { sub: paySub, paid: 1 } : v.kind === 'hobby' ? { sub: '무료 · 추후 LG 제휴' } : {}) }] : []
     const share = v.share ? [{ id: 'share', label: v.shareLabel || '내 폰으로 보내기', icon: 'phone', sub: '무료' }] : []
     if (v.kind === 'recipe') { const r = v.r; return { pic: v.pic, name: r.dish, sub: `${r.servings}인분 · 일반 요리법`, side: ['레시피 스마트 기능', '요리 시작하기'], btns: [...lg, ...share.map(b => ({ ...b, sub: `무료 · 장보기 목록·레시피 · ${r.servings}인분` })), ...paid, ...free], other } }
     if (v.kind === 'hobby') { const r = v.r; return { pic: v.pic, name: r.topic, sub: (r.prep || []).length ? '준비물 · ' + r.prep.slice(0, 3).join(', ') : '오늘 10분이면 돼요', side: ['취미 가이드', '오늘 따라 해 보기'], btns: [{ id: 'steps', label: '따라 하는 순서 보기', sub: `${r.steps.length}단계 · 10분` }, ...paid, ...lg, ...share, ...free], other } }

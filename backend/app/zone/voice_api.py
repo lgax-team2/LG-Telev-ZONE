@@ -19,13 +19,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..api.schedules import get_session
+from ..api.schedules import DEMO_DATE, get_session
 from ..engine.service import SeniorNotFound
 from ..llm import make_llm
 from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
-from . import clef, flowtalk, service, smalltalk, speak, stt, voice
+from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice
 
 router = APIRouter(tags=["zones"])
 DB = Annotated[Session, Depends(get_session)]
@@ -127,6 +127,11 @@ class VoiceRequest(BaseModel):
     candidates: list[str] = Field(
         default_factory=list, description="화면이 아는 음성 문장 목록 (TVRemote.state().voice)"
     )
+    recent: list[followup.Turn] = Field(
+        default_factory=list,
+        max_length=5,
+        description="최근 대화 2~3턴 (이어 묻기: '거기 뭐 먹어?' 의 거기 = 앞에서 찾은 곳)",
+    )
     date: str | None = None
     clock: str | None = Field(
         default=None,
@@ -222,6 +227,19 @@ def _match(action: voice.Action, candidates: list[str], zones: list[voice.ZoneNa
 _AIRED: list = [-1e9, set(), ""]
 
 
+def _aired_ids(session: Session) -> set[str]:
+    """화면 채널표(tv/plan channels 중 now 있는 것)와 같은 기준 = 시연일에 편성이 있는 채널. 그날 편성이 없으면 아무 날."""
+    from datetime import timedelta
+
+    day0 = datetime.combine(DEMO_DATE, datetime.min.time())
+    q = select(Program.channel_id).distinct()
+    got = {
+        cid
+        for (cid,) in session.execute(q.where(Program.end > day0, Program.start < day0 + timedelta(days=1)))
+    }
+    return got or {cid for (cid,) in session.execute(q)}
+
+
 def _real_channels(session: Session) -> dict[int, str]:
     """셋톱에 실제로 있는 채널 = DB 채널표(번호 있고 편성이 있는 것) + LG 채널(101~). DB 에 번호가 하나도 없으면 빈 표(= 검사 안 함).
 
@@ -235,7 +253,7 @@ def _real_channels(session: Session) -> dict[int, str]:
     ):  # 편성 있는 채널 = 10분 기억 (말마다 표 전체를 훑지 않게)
         _AIRED[:] = [
             time.monotonic(),
-            {cid for (cid,) in session.execute(select(Program.channel_id).distinct())},
+            _aired_ids(session),
             db,
         ]
     aired = _AIRED[1]
@@ -273,6 +291,9 @@ async def _answer(
     되물음에 대한 답("응")은 늘 받음. Clef 는 원래 판단과 함께 돌려서 기다리는 시간을 늘리지 않음."""
     if req.pending is not None:
         return await _decide(session, senior_id, req, stt_ms)
+    said = followup.resolve(req.text, req.recent)
+    if said != req.text:  # 12/15 이어 묻기: '거기' → 앞에서 찾은 곳
+        req = req.model_copy(update={"text": said})
     gate = asyncio.create_task(clef.ask(req.text, screen=req.screen, program=req.program))
     try:
         out = await _decide(session, senior_id, req, stt_ms)
@@ -333,7 +354,17 @@ async def _decide(
         now = datetime.now(smalltalk.KST)
         if req.clock:
             now = now.replace(hour=int(req.clock[:2]) % 24, minute=int(req.clock[3:]) % 60)
-        p = await smalltalk.answer(req.text, zones, llm=llm, now=now, timeout_s=settings.llm_timeout_s) or p
+        p = (
+            await smalltalk.answer(
+                req.text,
+                zones,
+                llm=llm,
+                now=now,
+                timeout_s=settings.llm_timeout_s,
+                history=followup.history(req.recent),
+            )
+            or p
+        )
     p = no_channel(p, await asyncio.to_thread(_real_channels, session))
     return VoiceResponse(
         heard=req.text,

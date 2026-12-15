@@ -543,3 +543,11 @@ def test_travel_facet_cap_leaves_room_when_raised(monkeypatch):
     low, high = minutes(0.35), minutes(0.45)
     assert low <= 0.35 * 16 * 60 and high <= 0.45 * 16 * 60
     assert high > low
+
+
+def test_major_channel_wins_same_slot():
+    """12/15 사용자 승인: 같은 시각·같은 점수면 작은 케이블보다 공중파·종편, 계열 케이블은 절반 가산. 기준선엔 안 씀."""
+    small, big = live("small", 9, 0, 60), live("big", 9, 0, 60)
+    small.program.channel_id = "한국낚시방송"
+    assert [s.program.id for s in planner.build(view([small, big]), FOOD, fit=True)] == ["big"]
+    assert planner.major("KBS드라마") == planner.major("KBS1") / 2 and planner.major("BBC Lifestyle") == 0

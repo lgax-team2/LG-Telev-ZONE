@@ -164,7 +164,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   const say = t => { st.toast = t; said++; if (t && Date.now() < voiceUntil) speech.out(t) }
   // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
   const fx = makeFx({ st: () => st, zf, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { api = t }, grid: () => grid(),
-    buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), pay: () => ({ ...st.pass, gate: st.gate ? st.gate.label : null }) })
+    buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), vid: t => { try { return (pickVideo(t, curTheme(st)) || {}).id || null } catch { return null } }, pay: () => ({ ...st.pass, gate: st.gate ? st.gate.label : null }) })
   // 나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 판 (옛 flows.js)
   const engReq = () => eng.req()
   const panel = makePanel({ st: () => st, setTimer: (f, ms) => setTimer(f, ms), clearTimer: t => clearTimer(t), zapi, fetchJson, emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), say: t => say(t), api: t => { api = t },
@@ -314,7 +314,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const lock = (a, how) => {
       if (locked || st.mp !== mp) return
       locked = a; clearTimer(lookT); if (st.hear && st.hear.look) st.hear = null
-      if (a) { mp.ep = epOf(a); mpSpeak(mp); api = `POST …/features/look → ${how} · ${a.kind} · ${a.status}${nameOf(a) ? ' · ' + nameOf(a) : ''} · ${Date.now() - t0}ms` } else { mp.ask = q; mpAsk(mp, t, th) }
+      if (a) { mp.ep = epOf(a); talkAdd(q, a.say || '', nameOf(a), a.kind); mpSpeak(mp); api = `POST …/features/look → ${how} · ${a.kind} · ${a.status}${nameOf(a) ? ' · ' + nameOf(a) : ''} · ${Date.now() - t0}ms` } else { mp.ask = q; mpAsk(mp, t, th) }
       emit()
     }
     const decide = () => {   // 지금 확정할 수 있나
@@ -607,6 +607,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 말 한 마디 (폰 리모컨 · TVRemote.voice). 서버가 있으면 음성 API 가 알아듣고, 없으면 예시 문장과 똑같을 때만
   let voicePending = null
+  // 12/15 사용자 '티키타카': 최근 대화 3턴(물은 말·답·대상). "저기 어디야"→고흥 뒤 "거기 뭐 먹어?" = 서버가 '거기'를 고흥으로 바꿔 알아들음
+  const TALK = []
+  function talkAdd(q, a, subject, kind) {
+    if (!q) return
+    TALK.push({ q: String(q).slice(0, 120), a: String(a).slice(0, 200), subject: String(subject || '').slice(0, 40), kind: kind || '' }); TALK.splice(0, Math.max(0, TALK.length - 3))
+  }
   async function voiceText(text, alts = []) {
     let r
     const y0 = zapi && st.s === 's03' ? ytNow() : null, shot0 = y0 && y0.shot ? y0.shot() : ''   // 말한 순간의 화면 (서버 답을 기다리는 1초 사이 장면이 바뀌지 않게)
@@ -614,13 +620,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const v = VOICE.find(([t]) => squash(t) === squash(text))
       r = { heard: text, status: v ? 'do' : 'guide', actions: [], say: v ? '' : '이 화면은 서버 없이 열려서 목록에 있는 문장만 알아들어요.', match: v ? v[0] : null }
     } else {
-      const ask = t => fetchJson(`/api/zones/${enc(zapi)}/voice`, { method: 'POST', body: { text: t, pending: voicePending, screen: st.s, program: st.prog || null, zone_ref: st.fromZone ? 'theme:' + curTheme(st) : null, candidates: VOICE.map(([x]) => x) } })
+      const ask = t => fetchJson(`/api/zones/${enc(zapi)}/voice`, { method: 'POST', body: { text: t, pending: voicePending, screen: st.s, program: st.prog || null, zone_ref: st.fromZone ? 'theme:' + curTheme(st) : null, candidates: VOICE.map(([x]) => x), recent: TALK.slice(-3) } })
       try {
         r = await ask(text)
         if (['guide', 'retry'].includes(r.status)) for (const alt of alts.filter(a => a && a !== text).slice(0, 2)) { const again = await ask(alt); if (['do', 'confirm'].includes(again.status)) { r = again; break } }   // 받아쓰기 다른 후보
       } catch { r = { heard: text, status: 'retry', actions: [], say: '지금은 대답을 가져오지 못했어요. 잠시 뒤에 다시 말씀해 주세요.' } }
     }
     voicePending = r.status === 'confirm' ? r.actions[0] : null   // 되물음이면 다음 말에 같이 보냄
+    if (r.status === 'answer') { const l = TALK[TALK.length - 1]; talkAdd(text, r.say || '', l ? l.subject : '', l ? l.kind : '') }   // 이어 묻기 (12/15): 대상은 새로 찾기 전까지 이어 감
     if (st.hear && st.hear.done && !st.hear.look) { clearTimer(hearT); st.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
       speech.drop(); api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`

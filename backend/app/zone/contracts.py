@@ -467,6 +467,10 @@ class HobbyRequest(BaseModel):
         max_length=200,
         description="취미·방송 이름 또는 영상 제목 (긴 제목은 AI 에 안 보내고 사전에서만 찾음)",
     )
+    video_id: str | None = Field(
+        default=None,
+        description="지금 영상 id — 있으면 그 영상 정보 카드(설명 요약)로 이 방송에 맞는 취미를 고름",
+    )
 
 
 class HobbyGuide(BaseModel):
@@ -479,6 +483,7 @@ class HobbyGuide(BaseModel):
         default="",
         description="사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
     )
+    about: str = Field(default="", description="이 방송 한 줄 (영상 정보 카드 요약, 없으면 빈 글자)")
 
 
 class GameItem(BaseModel):

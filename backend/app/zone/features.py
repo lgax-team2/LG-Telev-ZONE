@@ -33,6 +33,7 @@ from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program, Senior, WatchLog
 from . import eats, episode, pointbook, taste
 from .adapters import (
+    GUIDES,
     SAMPLES,
     SENIOR_SINGERS,
     Concert,
@@ -847,18 +848,47 @@ def _book_guide(topic: str) -> Guide:
     return Guide(topic=g["name"], steps=list(g["steps"]), prep=list(g["prep"]), record_tip=g["record_tip"])
 
 
-def hobby(session: Session, sid: str, topic: str) -> HobbyGuide:
-    """취미 가이드. 건강·병 이야기 방송은 따라 하기를 만들지 않고(12/10: 건강은 답 대신 안내), 모르는 주제는 없다고 알림."""
+def _card_text(card: dict | None) -> str:
+    if not card:
+        return ""
+    names = [n for k in ("places", "animals", "foods", "people", "songs") for n in card.get(k) or []]
+    return " ".join([card.get("summary", ""), *names])
+
+
+def _guide_for(title: str, card: dict | None) -> Guide:
+    """12/15 팀원 피드백 3(취미 가이드 내용): 제목 낱말 하나로 고르던 것 → 제목 + 영상 정보 카드(설명 요약)에서
+    사전 취미 낱말이 가장 많이 걸리는 것 (제목은 두 배). 카드가 없으면 예전처럼 제목만."""
+    text = _card_text(card)
+    best, top = None, 0
+    for name, g in GUIDES.items():
+        hit = sum(2 * title.count(k) + text.count(k) for k in g["keys"])
+        if hit > top:
+            best, top = name, hit
+    if best is None:
+        return _book_guide(title)
+    g = GUIDES[best]
+    return Guide(topic=best, steps=list(g["steps"]), prep=list(g["prep"]), record_tip=g["record_tip"])
+
+
+def hobby(session: Session, sid: str, topic: str, video_id: str | None = None) -> HobbyGuide:
+    """취미 가이드. 건강·병 이야기 방송은 따라 하기를 만들지 않고(12/10: 건강은 답 대신 안내), 모르는 주제는 없다고 알림.
+    video_id(또는 제목)로 영상 정보 카드가 있으면 그 방송 내용에 맞는 취미 + 방송 한 줄(about)."""
+    from . import vidmeta
+
     _senior(session, sid)
     topic = topic.strip()
     if HEALTH.search(topic):
         return HobbyGuide(topic=topic, steps=[], prep=[], record_tip="", label=NO_GUIDE_HEALTH)
+    card = vidmeta.get(video_id) or vidmeta.by_title(topic)
+    about = (card or {}).get("summary", "")
+    if card is None and video_id:
+        vidmeta.ensure([{"id": video_id, "title": topic}])
     ai = make_ai()
-    key = (getattr(ai, "name", ""), topic)
+    key = (getattr(ai, "name", ""), topic, about)
     if key not in _guides:
         # 긴 글 = 영상 제목 → AI 에게 '이 제목을 취미로 시작하는 법'을 시키지 않고 사전(guides.json)에서만 찾음
         # 12/15: 사전(guides.json)에 있는 취미는 AI 를 기다리지 않고 바로 (AWS Haiku 5~7초 → 밀리초). 없는 것만 AI
-        g = _book_guide(topic)
+        g = _guide_for(topic, card)
         if not g.steps and len(topic) <= HOBBY_NAME_MAX:
             g = ai.hobby_guide(topic)
         _guides[key] = HobbyGuide(
@@ -867,6 +897,7 @@ def hobby(session: Session, sid: str, topic: str) -> HobbyGuide:
             prep=g.prep,
             record_tip=g.record_tip,
             image=hobby_image(g.topic),
+            about=about if g.steps else "",
             **({} if g.steps else {"label": NO_GUIDE}),
         )
     return _guides[key]
