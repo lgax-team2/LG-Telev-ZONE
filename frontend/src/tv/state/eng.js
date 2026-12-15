@@ -74,7 +74,8 @@ export function engLearn(x) {
   if (v) Object.keys(ZN).forEach(k => setVideo(n, k, { ...v, title: x.title, channel: x.channel_id, zone: k, checked: 1 }))
   // 그림은 그 방송 것: 유튜브·광고 칸은 제 영상, 방송·LG 칸은 같은 프로그램 영상(how=program)일 때만 썸네일
   const yid = v ? v.id : x.video && x.video.how === 'program' ? x.video.id : ''
-  PG[n] = { img: yid ? ytPic(yid) : old && (old.yt || !old.eng) ? old.img : engImg(x), yt: !!yid || !!(old && old.yt), sub: [where, (x.genres || [])[0]].filter(Boolean).join(' · '), eng: 1 }
+  PG[n] = { img: yid ? ytPic(yid) : old && (old.yt || !old.eng) ? old.img : engImg(x), yt: !!yid || !!(old && old.yt), sub: [where, (x.genres || [])[0]].filter(Boolean).join(' · '), eng: 1,
+    about: x.summary || (old && old.about) || '', kw: (x.keywords && x.keywords.length ? x.keywords : old && old.kw) || [] }   // 12/15 영상 정보 카드 한 줄 소개·낱말
   if (!ENG.item[n] || (src !== 'live' && engSrc(ENG.item[n]) === 'live')) ENG.item[n] = x   // 하루표 칸 먼저
   THEME_OF[n] = engKey(x); if (x.channel_number) ENG.chOf[n] = x.channel_number; if (x.series_key) ENG.sk[n] = x.series_key
   return n

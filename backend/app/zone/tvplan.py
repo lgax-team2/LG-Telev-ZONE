@@ -130,6 +130,13 @@ class TvItem(BaseModel):
         default=None,
         description="방송·LG 채널 칸에서 틀 영상. 유튜브·광고 칸은 embed_url 이 제 영상이라 비어 있음",
     )
+    summary: str = Field(
+        default="",
+        description="틀 영상의 한 줄 소개 (영상 정보 카드 vidmeta, 제목·설명에 쓰인 사실만). 카드가 아직 없으면 빈 문자열",
+    )
+    keywords: list[str] = Field(
+        default=[], description="한 줄 소개가 칸에 안 들어갈 때 쓸 낱말 (영상 정보 카드의 곳·음식·동물·출연자, 최대 3)"
+    )
     swapped: str = Field(
         default="",
         description="맞는 영상이 없어 유튜브 영상 칸으로 바꾼 원래 칸 제목 (화면 밖 기록용, 12/11 사용자: 제목과 화면이 어긋나지 않게)",
@@ -1341,6 +1348,29 @@ def get_setup_search(
 
 
 @router.post("/{viewer}/tv/plan", response_model=TvPlanResponse, include_in_schema=False)
+def _with_summary(r: TvPlanResponse) -> TvPlanResponse:
+    """칸마다 영상 정보 카드의 한 줄 소개 (12/15 팀원: 취향 더하기·넓히기 카드에 시간 대신 한 줄 소개).
+    기억해 둔 편성에도 새로 만든 카드가 보이게 응답 직전에 붙임 (밀리초)."""
+    from . import vidmeta
+
+    def fill(items: list[TvItem]) -> None:
+        for x in items:
+            vid = x.video.id if x.video else (re.search(r"embed/([\w-]{11})", x.embed_url or "") or [None, None])[1]
+            meta = vidmeta.get(vid) if vid else None
+            if meta:
+                x.summary = meta.get("summary", "")
+                kw = [w for k in ("places", "foods", "animals", "people") for w in meta.get(k) or []]
+                x.keywords = list(dict.fromkeys(kw))[:3]
+
+    fill(r.day)
+    for z in r.zones:
+        fill(z.items)
+        for t in (z.deeper, z.wider):
+            if t is not None:
+                fill(t.items)
+    return r
+
+
 def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     bad = [g for g in req.genres if g not in SETUP_GENRES]
     if bad:
@@ -1349,7 +1379,7 @@ def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     with _memo_lock:
         _busy[0] += 1
     try:
-        return _plan(viewer, req, session, key)
+        return _with_summary(_plan(viewer, req, session, key))
     finally:
         with _memo_lock:
             _busy[0] -= 1

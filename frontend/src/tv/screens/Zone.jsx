@@ -3,7 +3,7 @@ import { pic } from '../data/pics.js'
 import { ALBUM } from '../state/fx.js'
 import { FX_NAME, pgOf, zmore, zoneOf } from '../state/tv.js'
 import { useTv } from '../ui/context.js'
-import { Dotted, FB, FigHead, FT, Pill, VBar } from '../ui/figma.jsx'
+import { Dotted, FB, FigHead, Pill } from '../ui/figma.jsx'
 import { FE } from '../ui/parts.jsx'
 import { zname } from './Home.jsx'
 import { FBox } from './Schedule.jsx'
@@ -29,9 +29,8 @@ export default function Zone() {
       <FE x={160} base={390} wd={1000} px={28} color="#BFBFBF">{z.line}</FE>
       <FB id="start" x={160} y={433} w={210} h={56} kind="pri"><svg width="11" height="14" viewBox="1698 361 11 14"><path d="M1698 361V375L1709 368L1698 361Z" fill="#2F2F2F" /></svg>ZONE 방송 시작</FB>
       {zmore(st) && <FB id="more" x={394} y={433} w={200} h={56} kind="g">{FX_NAME[z.key.split('+')[0]] || '이 ZONE 기능'}</FB>}
-      <FT x={80} base={592} px={28} color="#D6DBE8" w={700}>이 ZONE의 편성</FT>
-      <VBar x={282} y={575.5} />
-      <FE x={299} base={592} wd={1300} px={28} color="#ABB0BC" w={500}>{ch ? `✦ ${CHANGE[ch].label}를 반영했어요` : `맞춤 기준: ${z.personal}`}</FE>
+      {/* 12/15 팀원: '이 ZONE의 편성' → 'ZONE 이름의 편성표', 맞춤 기준 줄은 화면에서 뺌 (취향 반영했을 때만 한 줄) */}
+      <FE x={80} base={592} wd={1760} px={28} color="#D6DBE8" w={700}>{nm}의 편성표{ch && <span className="font-medium text-[#ABB0BC]">{` · ✦ ${CHANGE[ch].label}를 반영했어요`}</span>}</FE>
       {z.items.slice(0, 3).map(([n, when, chg], i) => (
         <FBox key={i} id={'c' + i} x={80 + i * 595} y={623} w={571} h={409} r={28} bg={`#2A2D34 url('${pic(pgOf(n).img)}') center/cover`}>
           <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(6,7,10,.12),rgba(8,10,13,.02) 40%,rgba(8,10,13,.82) 72%,rgba(8,10,13,.98))' }} />

@@ -101,14 +101,14 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s03')
   })
 
-  it('04 홈: 나의 ZONE 칸과 편성표 보기 → 05', () => {
+  it('04 홈: 편성표 보기 → 아래 나의 ZONE 첫 칸으로 (12/15 팀원)', () => {
     setup()
     act(() => { window.TVRemote.press('home') })
     expect(screen.getByText('나의 ZONE')).toBeTruthy()
     expect(screen.getByText('편성표 보기')).toBeTruthy()
     act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
-    expect(window.TVRemote.state().screen).toBe('s05')
-    expect(screen.getByText('오늘의 편성표')).toBeTruthy()
+    expect(window.TVRemote.state().screen).toBe('s04')
+    expect(window.TVRemote.state().focus).toMatch(/^z/)
   })
 
   it('음량·채널 옆 단추: 알림이 뜨고 번호로 바로 틂', () => {
