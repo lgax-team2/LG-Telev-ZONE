@@ -1,5 +1,5 @@
-import { PG } from '../data/demo.js'
 import { mpHead, mpPlace } from '../state/tv.js'
+import { svView } from '../state/saved.js'
 import { useTv } from '../ui/context.js'
 import { FB, FigHead, FT } from '../ui/figma.jsx'
 import { FE, FW, Img } from '../ui/parts.jsx'
@@ -9,39 +9,23 @@ import icLock from '../assets/figma/ic_lock.svg'
 import icChev from '../assets/figma/ic_chev.svg'
 import planIll from '../assets/figma/plan_ill.svg'
 
-// 피그마 07.1 MyPoint 정보 저장 (저장한 정보). 좌표·색·크기는 SVG 값 그대로 (글자 기준선 = 위 + 0.79×크기)
-const DEF = [
-  { q: '포지타노는 어디에 있나요?', prog: '걸어서 세계 속으로', tag: '여행', when: '오늘 저장', img: 'cinque',
-    head: '이탈리아 포지타노 편', ask: '저 마을은 어디예요?', ans: '포지타노는 이탈리아 아말피 해안에 위치한 마을이에요. 절벽을 따라 이어지는 알록달록한 집들과 아름다운 해변 풍경으로 유명해요.',
-    plan: ['이 정보로 여행 계획도 만들 수 있어요', 'AI가 여행 일정과 이동 경로, 방문지 추천, 준비물까지 나에게 맞게 정리해 드려요.'] },
-  { q: '방송에 나온 요리는?', prog: '한국인의 밥상', tag: '요리', when: '어제 저장', img: 'food2',
-    head: '한국인의 밥상', ask: '저 음식은 뭐예요?', ans: '방송에 나온 된장찌개예요. 집된장과 제철 채소로 끓여 구수한 맛이 나요.',
-    plan: ['이 정보로 요리 준비도 할 수 있어요', 'AI가 재료와 만드는 순서를 식구 수에 맞게 정리해 드려요.'] },
-]
+// 피그마 07.1 MyPoint 정보 저장 (저장한 정보). 좌표·색·크기는 SVG 값 그대로 (글자 기준선 = 위 + 0.79×크기). 목록·칩 = state/saved.js
 const Ico = ({ src, x, y }) => <img src={src} alt="" className="absolute select-none" style={{ left: x, top: y }} draggable={false} />
 const Dot = () => <span className="mx-[14px]">•</span>
 
-// 지금 My Point 에서 저장한 것 = 첫 칸 (서버가 있으면 그 방송·곳, 없으면 피그마 예시)
-function items(st) {
-  const e = st.mp && st.mp.ep, p = mpPlace(st)
-  if (!e) return DEF
-  const first = { ...DEF[0], q: p ? `${p.name}${/[가-힣]$/.test(p.name) && (p.name.charCodeAt(p.name.length - 1) - 0xac00) % 28 ? '은' : '는'} 어디에 있나요?` : (st.mp.q || DEF[0].q),
-    prog: e.title || st.prog, img: (PG[st.prog] || {}).img || DEF[0].img, head: mpHead(e) || e.title || st.prog, ask: st.mp.q || DEF[0].ask,
-    ans: p ? [p.note, `${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`].filter(Boolean).join(' ') : String(e.say || DEF[0].ans) }
-  return [first, DEF[1]]
-}
-
 export default function Saved() {
   const { st, focus } = useTv()
-  const all = items(st), list = st.svOld ? [...all].reverse() : all
-  const cur = list[/^i\d$/.test(focus) ? +focus.slice(1) : st.svi || 0] || list[0]
+  const { all, tags, tag, list, cur } = svView(st, focus, mpPlace, mpHead)
   return (
     <>
       <div className="absolute inset-0 bg-[#08090B]" />
       <FigHead narrow />
       <FT x={81} base={200} px={53} w={600}>저장한 정보</FT>
       <FB id="more" x={495} y={150} w={311} h={61} kind="pri" px={24}>저장 한도 늘리기</FB>
-      <FT x={81} base={291} px={31} w={600}>총 {list.length}개</FT>
+      {/* 주제 칩 (전체·여행·요리… 있는 주제만, 피그마 정렬 칸과 같은 높이·둥글기) */}
+      {tags.reduce((a, t, i) => { const w = 34 + t.length * 27 + (i ? 0 : 34), x = a.x; a.out.push(
+        <span key={t}><FBox id={'t' + i} x={x} y={258} w={w} h={46} r={12} bg={t === tag ? '#C5D6F2' : '#373737'} />
+          <FT x={x + 17} base={291} px={27} w={600} color={t === tag ? '#253043' : '#FFFFFF'}>{i ? t : `전체 ${all.length}`}</FT></span>); a.x += w + 12; return a }, { x: 81, out: [] }).out}
       <FBox id="sort" x={672} y={258} w={st.svOld ? 175 : 140} h={46} r={12} />
       <FT x={688} base={291} px={31} w={600}>{st.svOld ? '오래된순' : '최신순'}</FT>
       <Ico src={icChev} x={st.svOld ? 815 : 783} y={273} />
@@ -54,7 +38,7 @@ export default function Saved() {
             <FE x={360} base={y + 74} wd={420} px={36} w={600}>{it.q}</FE>
             <Ico src={icTv} x={359} y={y + 110} />
             <FE x={404} base={y + 132} wd={380} px={28}>{it.prog}</FE>
-            <FT x={360} base={y + 179} px={27} color="#CBCBCB">{it.tag}<Dot />{it.when}</FT>
+            <FT x={360} base={y + 179} px={27} color="#CBCBCB">{it.tag}<Dot />{it.when ? `${it.when} 저장` : '저장함'}</FT>
           </span>
         )
       })}

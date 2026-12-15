@@ -1,7 +1,8 @@
 import { ICON, FICON } from '../data/icons.js'
 import { NEWZONE, TILE, TILE_KEY, ZONES } from '../data/demo.js'
 import { pic } from '../data/pics.js'
-import { HOME_HERO, homeOrder } from '../state/tv.js'
+import { HOME_HERO, homeOrder, mpHead, mpPlace } from '../state/tv.js'
+import { svBand } from '../state/saved.js'
 import { ENG } from '../state/eng.js'
 import { useTv } from '../ui/context.js'
 import { Dotted, FB, FigHead, FT, Pill, VBar, useFocusable } from '../ui/figma.jsx'
@@ -66,6 +67,15 @@ function AllLink() {
     </div>
   )
 }
+// 최근 시청 이어보기 (12/15: 아래 띠 자리를 '저장한 정보'에 내주고 검색창 왼쪽 작은 버튼으로). 검색창과 같은 높이·둥글기
+function Resume() {
+  const { on, props } = useFocusable('resume')
+  return (
+    <div {...props} className={`absolute left-[1124px] top-12 flex h-12 w-[156px] cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#222D3D] text-[20px] font-semibold text-[#F3F3F3] ${on ? 'tv-focus' : ''}`}>
+      <svg width="12" height="14" viewBox="0 0 11 14"><path d="M0 0V14L11 7L0 0Z" fill="#F3F3F3" /></svg>이어보기
+    </div>
+  )
+}
 const RB = ({ x, y, w, h, r, bg }) => <div className="absolute" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: bg }} />
 
 export default function Home() {
@@ -75,6 +85,7 @@ export default function Home() {
     <>
       <div className="absolute inset-0" style={{ background: 'linear-gradient(150.6deg,#0B1120,#111827)' }} />
       <FigHead />
+      <Resume />
       <RB x={1292} y={48} w={388} h={48} r={12} bg="#222D3D" />
       <svg className="absolute left-[1306px] top-[62px]" width="20" height="20" viewBox="1306 62 20 20"><path d="M1314.33 63.75C1310.7 63.75 1307.75 66.6975 1307.75 70.3333C1307.75 73.9692 1310.7 76.9167 1314.33 76.9167C1315.88 76.9167 1317.3 76.3826 1318.43 75.4886L1322.55 79.6136C1322.85 79.9065 1323.32 79.9065 1323.61 79.6136C1323.91 79.3207 1323.91 78.8459 1323.61 78.553L1319.49 74.4279C1320.38 73.3039 1320.92 71.881 1320.92 70.3333C1320.92 66.6975 1317.97 63.75 1314.33 63.75ZM1309.25 70.3333C1309.25 67.5259 1311.53 65.25 1314.33 65.25C1317.14 65.25 1319.42 67.5259 1319.42 70.3333C1319.42 73.1408 1317.14 75.4167 1314.33 75.4167C1311.53 75.4167 1309.25 73.1408 1309.25 70.3333Z" fillRule="evenodd" fill="#F3F3F3" /></svg>
       <FT x={1332} base={78} px={16} color="#F3F3F3">검색어를 입력해주세요.</FT>
@@ -100,17 +111,17 @@ export default function Home() {
       <div className="absolute left-[70px] top-[613px] h-[240px] w-[1780px] overflow-hidden">
         <div className="absolute left-[-70px] top-2.5">{HO.map((k, i) => <ZoneTile key={k} k={k} i={i} off={off} />)}</div>
       </div>
-      {/* 나만의 편성표 · 최근 시청 이어보기 */}
+      {/* 나만의 편성표 · 저장한 정보 (12/15 사용자: 최근 시청 이어보기 자리 → 저장한 정보 = ZONE 유료 기능 입구, 문구는 최근 저장한 것으로 매번 바뀜) */}
       <FT x={80} base={905} px={28} color="#D6DBE8" w={700}>나만의 편성표</FT>
       <VBar x={248} y={888.5} />
       <FT x={265} base={905} px={28} color="#ABB0BC" w={500}>취향에 딱 맞는 프로그램으로 편성표를 구성해드릴게요.</FT>
       <RB x={80} y={928} w={1760} h={104} r={28} bg="#253043" />
       <RB x={120} y={948} w={64} h={64} r={18} bg="rgba(63,84,120,.8)" />
       <svg className="absolute left-[132px] top-[962px]" width="40" height="40" viewBox="132 962 40 40"><path d="M152 973.333C146.483 973.333 142 977.817 142 983.333C142 986.517 143.467 988.217 144.867 989.883C145.4 990.5 145.95 991.15 146.45 991.9C146.75 992.35 146.967 992.85 147.117 993.333H145.333V996.667H158.667V993.333H156.883C157.05 992.85 157.25 992.35 157.55 991.9C158.05 991.167 158.583 990.517 159.117 989.9C160.533 988.233 162 986.5 162 983.333C162 977.817 157.517 973.333 152 973.333ZM156.567 987.733C156 988.4 155.367 989.133 154.767 990.033C154.05 991.1 153.65 992.283 153.417 993.317H150.55C150.317 992.283 149.917 991.1 149.2 990.033C148.583 989.117 147.95 988.367 147.383 987.7C146.133 986.233 145.317 985.267 145.317 983.317C145.317 979.633 148.3 976.65 151.983 976.65C155.667 976.65 158.65 979.633 158.65 983.317C158.65 985.25 157.817 986.233 156.55 987.717L156.567 987.733ZM150.333 967.083V970H153.667V964.167H150.333V967.083ZM136.25 971.95L135.333 973.333L134.417 974.717L136.917 976.383L139.417 978.05L140.333 976.667L141.25 975.283L138.75 973.617L136.25 971.95ZM143.383 965.75L142 966.667L140.617 967.583L142.283 970.083L143.95 972.583L145.333 971.667L146.717 970.75L145.05 968.25L143.383 965.75ZM167.75 971.95L165.25 973.617L162.75 975.283L163.667 976.667L164.583 978.05L167.083 976.383L169.583 974.717L168.667 973.333L167.75 971.95ZM158.95 968.25L157.283 970.75L158.667 971.667L160.05 972.583L161.717 970.083L163.383 967.583L162 966.667L160.617 965.75L158.95 968.25Z" fill="#fff" /></svg>
-      <FT x={216} base={990} px={28} color="#D6DBE8" w={700}>최근 시청 이어보기</FT>
-      <VBar x={439} y={973} />
-      <FE x={456} base={990} wd={1150} px={28} color="#ABB0BC" w={500}>{`어제 보던 ‘${st.prog}’ 이어서 보세요`}</FE>
-      <FB id="resume" x={1666} y={952} w={134} h={56} kind="l">바로 보기</FB>
+      <FT x={216} base={990} px={28} color="#D6DBE8" w={700}>저장한 정보</FT>
+      <VBar x={378} y={973} />
+      <FE x={395} base={990} wd={1240} px={28} color="#ABB0BC" w={500}>{svBand(st, mpPlace, mpHead)}</FE>
+      <FB id="svgo" x={1666} y={952} w={134} h={56} kind="l">바로 보기</FB>
     </>
   )
 }

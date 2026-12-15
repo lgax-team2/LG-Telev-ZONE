@@ -15,6 +15,7 @@ export const TOAST_MS = 5000
 export const CAP_MS = 8000
 
 import { PORTED } from './ported.js'
+import { svView } from './saved.js'
 export { PORTED }
 export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
 
@@ -97,7 +98,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
     case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
-    case 's04': return [['nmic'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['resume']]
+    case 's04': return [['resume', 'nmic'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
     case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
     case 's06': return [['start', ...(zmore(st) ? ['more'] : [])], zoneOf(st).items.map((_, i) => 'c' + i)]   // 12/14 사용자: 취향 확인(07)은 버튼 X, 방송이 끝나면 조건 맞을 때 저절로 (endShow)
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
@@ -108,7 +109,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
-    case 'sv': return [['more'], ['sort'], ['i0', 'plan'], ['i1']]
+    case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], [...v.tags.map((_, i) => 't' + i), 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // 주제 칩 = 있는 주제만
     default: return [['noop']]
   }
 }
@@ -213,14 +214,19 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     listeners.forEach(fn => fn(s))
   }
 
-  function go(s, f = s === 's09' || (s === 's13' && s13New(st)) ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad(); if (s === 's04' || s === 's06') fxPre() }
+  function go(s, f = s === 's09' || (s === 's13' && s13New(st)) ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad(); if (s === 's04' || s === 's06') fxPre(); if (s === 's04' || s === 'sv') svLoad() }
+  // 저장한 정보 = 서버에 저장한 곳 (최근 것 먼저). 홈 띠 문구·07.1 목록이 씀. GET 은 1분 기억, 저장하면 비워져 새로 받음
+  function svLoad() {
+    if (!zapi) return
+    zf('places').then(l => { st.svPlaces = ((l && l.places) || []).slice().reverse(); emit() }).catch(() => {})
+  }
   // 홈·ZONE 화면에 들어오면 ZONE 기능이 쓸 읽기 답을 미리 받아 둠 (1분 기억) → 기능 버튼을 누르면 바로
   function fxPre() {
     if (!zapi || !zf.pre) return
     const at = ENG.plan && ENG.plan.at ? `?date=${ENG.plan.date}&at=${enc(ENG.plan.at)}` : ''
     zf.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
   }
-  const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch') }
+  const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch'); svLoad() }
   function play(name, fromZone = false) { st.demo = null; st.other = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
   function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
@@ -664,6 +670,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); api = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
       else if (id === 'sched') go('s05')
       else if (id === 'resume') play(st.prog)
+      else if (id === 'svgo') go('sv')   // 저장한 정보 띠 → 07.1
       else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “요리 ZONE 열어줘”')
       else if (id === 'all') {
         if (!st.added) { go('s09'); api = 'GET /api/zones/{senior_id} → mix_suggestion (취향 조합 ZONE)' }
@@ -722,8 +729,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'trip') say('여행 상품은 LG Travel+ 연결 자리예요. (시연)')
       else if (id === 'thinq') { st.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { st.s = 's03'; st.f = 0; st.info = true }
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
-      if (id === 'plan') { if (premOpen()) { st.s = 's12'; st.f = 0 } else if (zapi) svPlan(); else { go('s12'); st.f = 0 } }
+      const v = svView(st, null, mpPlace, mpHead)
+      if (id === 'plan') {
+        const pl = v.cur && v.cur.place   // 고른 칸의 곳으로 계획 (12/15)
+        if (pl) { st.prem = { kind: 'travel', place: pl, dish: null, ep: { places: [pl] }, result: null, loading: false, sent: null }; go('s12') }
+        else if (premOpen()) { st.s = 's12'; st.f = 0 } else if (zapi) svPlan(); else { go('s12'); st.f = 0 }
+      }
       else if (id === 'sort') st.svOld = !st.svOld
+      else if (/^t\d$/.test(id)) { st.svTag = v.tags[+id.slice(1)]; st.svi = 0 }   // 주제 칩: 그 주제만
       else if (id === 'more') go('s12')
       else { st.s = 's10'; st.f = 0 }
     } else if (s === 's09') {
@@ -744,7 +757,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 07.1 저장한 정보: 왼쪽 어느 칸에서든 → = 오른쪽 계획 카드, 계획에서 ← = 마지막에 고른 칸 (보던 정보로 계획)
   function svKey(k) {
     const g = grid(), id = foc(), at = x => g.flat().indexOf(x)
-    if (k === 'ArrowRight' && id !== 'plan') st.f = at('plan')
+    if (k === 'ArrowRight' && id !== 'plan' && !/^t\d$/.test(id)) st.f = at('plan')   // 칩 줄은 옆 칩으로
     else if (k === 'ArrowLeft' && id === 'plan') st.f = at('i' + (st.svi || 0))
     else st.f = moveFocus(g, st.f, k)
     const now = foc(); if (/^i\d$/.test(now)) st.svi = +now.slice(1)
@@ -801,6 +814,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (k === 'Enter') { if (st.s === 's03' && !st.info) st.info = true; else act(foc()) }
     else if (st.s === 's03' && !st.info) st.info = true
     else if (st.s === 'sv') svKey(k)
+    else if (st.s === 's04' && k === 'ArrowUp' && ['watch', 'sched'].includes(foc())) st.f = grid().flat().indexOf('nmic')   // 위 = 검색(마이크) 먼저, ← 하면 이어보기
     else st.f = moveFocus(grid(), st.f, k)
     emit()
     infoArm()   // 키를 누를 때마다 정보 띠 숨김 시간을 다시 잼

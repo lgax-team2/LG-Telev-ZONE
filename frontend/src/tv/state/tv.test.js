@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
+import { svBand, svView } from './saved.js'
 import { createTv, homeOrder, TOAST_MS } from './tv.js'
 import { ZONES } from '../data/demo.js'
 import { KEYMAP } from '../remote/remote.js'
@@ -300,12 +301,27 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home', 'down', 'down', 'right', 'ok')   // 여행 ZONE
     tv.click('more'); expect(tv.state().screen).toBe('sv')
-    press(tv, 'down'); expect(tv.state().focus).toBe('sort')   // 최신순 필터도 리모컨으로
+    await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
+    press(tv, 'down'); expect(tv.state().focus).toBe('t0')   // 주제 칩 (전체·여행·요리)
+    press(tv, 'right', 'right', 'right'); expect(tv.state().focus).toBe('sort')   // 칩 줄 끝 = 최신순 필터
     press(tv, 'down', 'down', 'right'); expect(tv.state().focus).toBe('plan')
     press(tv, 'left'); expect(tv.state().focus).toBe('i1')
-    tv.click('plan')
+    tv.click('plan')   // 고른 칸(i1 = 먼저 저장한 포지타노)으로 계획
     await vi.waitFor(() => expect(tv.state().screen).toBe('s12'))
-    expect(tv.view().prem.place.name).toBe('전남 고흥')
+    expect(tv.view().prem.place.name).toBe('포지타노')
+  })
+
+  it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, 주제 칩으로 거름, 이어보기 = 검색 왼쪽 (12/15)', async () => {
+    const calls = [], base = server(calls)
+    const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
+    press(tv, 'home')
+    await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
+    expect(svBand(tv.view(), () => null)).toBe('저장한 ‘전남 고흥’으로 여행 계획 짜 볼까요?')
+    press(tv, 'up'); expect(tv.state().focus).toBe('nmic')
+    press(tv, 'left'); expect(tv.state().focus).toBe('resume')
+    tv.click('svgo'); expect(tv.state().screen).toBe('sv')
+    tv.click('t2')   // 요리 칩
+    expect(svView(tv.view(), null, () => null).list.map(x => x.tag)).toEqual(['요리'])
   })
 
   it('My Point AI 맞춤 서비스: 곳이 있으면 11 (이용권 없으면 12)', async () => {
