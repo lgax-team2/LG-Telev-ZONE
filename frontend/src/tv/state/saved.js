@@ -57,9 +57,13 @@ export function svView(st, focus, mpPlace, mpHead) {
   return { all, tags, tag, list, cur: list[at] || list[0] }
 }
 
-// 홈 띠 한 줄: 최근 저장한 것 하나 + 그걸로 할 수 있는 일 (매번 바뀜)
+// 홈 띠 한 줄 (12/15 사용자 스크린샷): '포지타노 위치와 방송 속 요리 정보를 다시 확인해보세요.' = 저장한 곳 이름(2곳까지) + 다른 주제 정보
+const waGwa = w => (batchim(w) ? '과' : '와'), eulReul = w => (batchim(w) ? '을' : '를')
 export function svBand(st, mpPlace, mpHead) {
-  const it = svAll(st, mpPlace, mpHead)[0], nm = it.name, when = it.when ? `${it.when} 저장한` : '저장한'
-  if (it.tag === '요리') return `${when} ‘${nm}’, 식구 수에 맞게 레시피 정리해 볼까요?`
-  return `${when} ‘${nm}’${euroRo(nm)} 여행 계획 짜 볼까요?`
+  const all = svAll(st, mpPlace, mpHead), places = [...new Set(all.filter(x => x.tag === '여행').map(x => x.name))].slice(0, 2)
+  const parts = [...(places.length ? [`${places.join('·')} 위치`] : []), ...SV_TAGS.filter(t => t !== '여행' && all.some(x => x.tag === t)).map(t => `방송 속 ${t} 정보`)].slice(0, 2)
+  const line = parts.length > 1 ? `${parts[0]}${waGwa(parts[0])} ${parts[1]}` : parts[0]
+  return `${line}${eulReul(line)} 다시 확인해보세요.`
 }
+// 홈 띠의 개수 칸 ('2개')
+export const svCount = (st, mpPlace, mpHead) => svAll(st, mpPlace, mpHead).length

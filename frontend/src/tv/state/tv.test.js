@@ -323,14 +323,14 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('i0'); expect(tv.state()).toMatchObject({ screen: 's03', program: '걸어서 세계속으로' })
   })
 
-  it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, 주제 칩으로 거름, 이어보기 = 검색 왼쪽 (12/15)', async () => {
+  it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, 주제 칩으로 거름, 이어서 보기 = 검색 오른쪽 (12/15)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    expect(svBand(tv.view(), () => null)).toBe('저장한 ‘전남 고흥’으로 여행 계획 짜 볼까요?')
+    expect(svBand(tv.view(), () => null)).toBe('전남 고흥·포지타노 위치와 방송 속 요리 정보를 다시 확인해보세요.')
     press(tv, 'up'); expect(tv.state().focus).toBe('nmic')
-    press(tv, 'left'); expect(tv.state().focus).toBe('resume')
+    press(tv, 'right'); expect(tv.state().focus).toBe('resume')
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     tv.click('t2')   // 요리 칩
     expect(svView(tv.view(), null, () => null).list.map(x => x.tag)).toEqual(['요리'])

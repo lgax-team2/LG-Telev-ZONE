@@ -98,7 +98,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
     case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
-    case 's04': return [['resume', 'nmic'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
+    case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 상단바 = 검색창 · 이어서 보기(오른쪽), 아래 띠 = 저장한 정보
     case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
     case 's06': return [['start', ...(zmore(st) ? ['more'] : [])], zoneOf(st).items.map((_, i) => 'c' + i)]   // 12/14 사용자: 취향 확인(07)은 버튼 X, 방송이 끝나면 조건 맞을 때 저절로 (endShow)
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
@@ -834,7 +834,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (k === 'Enter') { if (st.s === 's03' && !st.info) st.info = true; else act(foc()) }
     else if (st.s === 's03' && !st.info) st.info = true
     else if (st.s === 'sv') svKey(k)
-    else if (st.s === 's04' && k === 'ArrowUp' && ['watch', 'sched'].includes(foc())) st.f = grid().flat().indexOf('nmic')   // 위 = 검색(마이크) 먼저, ← 하면 이어보기
+    else if (st.s === 's04' && k === 'ArrowUp' && ['watch', 'sched'].includes(foc())) st.f = grid().flat().indexOf('nmic')   // 위 = 검색 먼저, → 하면 이어서 보기
     else if (st.s === 's04' && k === 'ArrowDown' && ['resume', 'nmic'].includes(foc())) st.f = grid().flat().indexOf('watch')   // 맨 위 줄에서 아래 = 지금 시청하기
     else st.f = moveFocus(grid(), st.f, k)
     emit()
