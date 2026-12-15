@@ -1175,7 +1175,11 @@ async def understand(
             for a in judged:
                 if a.intent == "other_mood" and not _has(R_MOOD, compact(text)):
                     a.intent = "other_now"  # 12/10 규칙: 분위기·느낌·종류를 말 안 한 '다른 거'는 이번 칸만 (하루표는 그대로)
-                if a.intent == "more_like" and _has("보여", compact(text)) and not _has(R_KIND, compact(text)):
+                if (
+                    a.intent == "more_like"
+                    and _has("보여", compact(text))
+                    and not _has(R_KIND, compact(text))
+                ):
                     a.intent = "zone_side"  # 12/10 규칙: 종류('이런·비슷한')를 말 안 한 "더 보여줘"는 이 방송 ZONE 옆 판
                 if a.intent == "volume":
                     a.count = vol_steps(compact(text))
