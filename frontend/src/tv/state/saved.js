@@ -71,3 +71,13 @@ export function svBand(st, mpPlace, mpHead) {
   if (it.tag === '요리') return `${when} ‘${nm}’, 식구 수에 맞게 레시피 정리해 볼까요?`
   return `${when} ‘${nm}’${euroRo(nm)} 여행 계획 짜 볼까요?`
 }
+
+// 홈 '나의 저장 정보' 띠 (12/15 사용자 시안): 개수 + 실제 저장한 것으로 만든 한 줄 ('포지타노 위치와 방송 속 요리 정보를 다시 확인해보세요.')
+export function svSummary(st, mpPlace, mpHead) {
+  const all = svAll(st, mpPlace, mpHead), place = all.find(x => x.tag === '여행'), dish = all.find(x => x.tag === '요리')
+  const line = place && dish ? `${place.name} 위치와 방송 속 요리 정보를 다시 확인해보세요.`
+    : place ? `${place.name} 위치와 방송 속 여행 정보를 다시 확인해보세요.`
+    : dish ? `방송 속 ${dish.name} 요리 정보를 다시 확인해보세요.`
+    : `${all[0].name} 정보를 다시 확인해보세요.`
+  return { count: all.length, line }
+}

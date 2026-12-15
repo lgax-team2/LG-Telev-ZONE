@@ -166,9 +166,17 @@ def ask(q: str, program: str = "", history: list[tuple[str, str]] = (), ai=None)
     cost = getattr(ai.gate, "last", 0.0)
     _spent_today(cost)
     # 지어내지 않기: 출처가 붙은 문장만 이어 붙여 읽음 (출처 없는 이름·숫자는 거기서 빠짐)
-    say = _speakable(_grounded(res)) if "찾지 못" not in res.text else None
-    why = "" if say else ("no_source" if not res.supports else "not_polite")
-    ids = sorted({i for _, ix in res.supports for i in ix})
+    miss = "찾지 못" in res.text or "못 찾" in res.text
+    say = None if miss else _speakable(_grounded(res))
+    if say is None and not miss and not res.supports and res.sources:
+        # 12/15 배포 실측: 검색 도구가 출처 목록은 주는데 문장 인용을 안 붙이는 때가 있음 → 출처가 있는 검색 답 글만 (지시문이 '검색 결과에 근거해서만')
+        say = _speakable(res.text)
+    why = (
+        ""
+        if say
+        else f"{'miss' if miss else 'no_cite' if not res.supports else 'not_polite'} q{len(res.queries)} s{len(res.sources)}"
+    )
+    ids = sorted({i for _, ix in res.supports for i in ix}) or list(range(len(res.sources)))
     src = [{"url": res.sources[i].uri, "title": res.sources[i].title} for i in ids if i < len(res.sources)]
     out = WebAnswer(
         "found" if say else "none",
