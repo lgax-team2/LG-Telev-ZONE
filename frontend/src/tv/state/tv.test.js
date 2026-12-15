@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { svSummary, svView } from './saved.js'
-import { createTv, homeOrder, TOAST_MS } from './tv.js'
+import { createTv, homeOrder, nextItems, TOAST_MS } from './tv.js'
 import { ZONES } from '../data/demo.js'
 import { KEYMAP } from '../remote/remote.js'
 
@@ -162,13 +162,16 @@ describe('03 자동 재생', () => {
 
 describe('06 ZONE · 07 취향 묻기 · 09 추천 ZONE', () => {
   const later = (tv, ...bs) => bs.map(b => { vi.advanceTimersByTime(400); return press(tv, b)[0] })
-  const toZone = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok'); return tv }
+  const toZone = () => { vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home'); tv.say('요리 ZONE 열어줘'); return tv }
 
-  it('홈 첫 ZONE 칸 → 06 음식 ZONE, 방송 시작 → ZONE 방송', () => {
-    const tv = toZone()
-    expect(tv.state()).toMatchObject({ screen: 's06', focus: 'start' })
-    later(tv, 'ok')
+  it('홈 첫 ZONE 칸 → 바로 그 ZONE 방송 (아래 = 그 ZONE 편성), 뒤로 = 진짜 바로 전 화면 (12/15)', () => {
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home', 'down', 'ok')
     expect(tv.state()).toMatchObject({ screen: 's03', program: '요리 대결 서바이벌', fromZone: true })
+    expect(nextItems(tv.view()).length).toBeGreaterThan(0)
+    later(tv, 'back', 'back'); expect(tv.state().screen).toBe('s04')   // 첫 뒤로 = 정보 닫기, 다음 = 홈 (ZONE 홈 아님)
+    tv.say('요리 ZONE 열어줘'); expect(tv.state()).toMatchObject({ screen: 's06', focus: 'start' })
+    later(tv, 'ok'); expect(tv.state()).toMatchObject({ screen: 's03', program: '요리 대결 서바이벌', fromZone: true })
+    later(tv, 'back', 'back'); expect(tv.state().screen).toBe('s06')   // ZONE 홈에서 틀었으면 ZONE 홈으로
     vi.useRealTimers()
   })
 
@@ -301,7 +304,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
   it('여행 ZONE 기능 = 07.1 저장한 정보 → 여행 계획 카드 = 12 이용권, 곳 = 마지막 저장한 곳 (12/14)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
-    press(tv, 'home', 'down', 'right', 'ok')   // 여행 ZONE
+    press(tv, 'home', 'down', 'right', 'ok'); tv.goto('s06')   // 여행 ZONE 카드 = 바로 방송 (12/15) → 그 ZONE 화면
     tv.click('more'); expect(tv.state().screen).toBe('sv')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
     press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // ZONE 이름 토글 (12/15 팀원)
