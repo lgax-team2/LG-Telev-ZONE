@@ -623,7 +623,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     voicePending = r.status === 'confirm' ? r.actions[0] : null   // 되물음이면 다음 말에 같이 보냄
     if (st.hear && st.hear.done && !st.hear.look) { clearTimer(hearT); st.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
-      speech.drop(); api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`; emit()
+      speech.drop(); api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`
+      st.toast = '혹시 TV에게 하신 말씀이면 한 번 더 말씀해 주세요.'; emit()   // 12/15: 반응이 없으면 고장으로 보임 → 읽지는 않고 글자만 짧게
       reply({ heard: r.heard || text, status: r.status, say: '' }); return r
     }
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)

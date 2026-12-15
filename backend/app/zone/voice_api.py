@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
 from ..llm import make_llm
-from ..models.db import Channel
+from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
 from . import clef, flowtalk, service, smalltalk, speak, stt, voice
@@ -219,12 +219,30 @@ def _match(action: voice.Action, candidates: list[str], zones: list[voice.ZoneNa
     return None
 
 
+_AIRED: list = [-1e9, set(), ""]
+
+
 def _real_channels(session: Session) -> dict[int, str]:
-    """셋톱에 실제로 있는 채널 = DB 채널표(번호 있는 것) + LG 채널(101~). DB 에 번호가 하나도 없으면 빈 표(= 검사 안 함)."""
+    """셋톱에 실제로 있는 채널 = DB 채널표(번호 있고 편성이 있는 것) + LG 채널(101~). DB 에 번호가 하나도 없으면 빈 표(= 검사 안 함).
+
+    12/15: 배포 DB 에 편성 없는 999번 칸이 있어 서버는 "돌릴게요", 화면은 "셋톱에 없는 채널" 로 엇갈림
+    → 화면(편성 있는 채널만)과 같게 편성 없는 번호는 없는 채널로."""
+    import time
+
+    db = str(session.get_bind().url)
+    if (
+        time.monotonic() - _AIRED[0] > 600 or _AIRED[2] != db
+    ):  # 편성 있는 채널 = 10분 기억 (말마다 표 전체를 훑지 않게)
+        _AIRED[:] = [
+            time.monotonic(),
+            {cid for (cid,) in session.execute(select(Program.channel_id).distinct())},
+            db,
+        ]
+    aired = _AIRED[1]
     got = {
         n: name or cid
         for cid, n, name in session.execute(select(Channel.id, Channel.number, Channel.name))
-        if n is not None
+        if n is not None and (cid in aired or not aired)
     }
     if got:
         got |= {n: st for n, st, _, _ in chtable.CHANNELS if st == "LG Channels"}
