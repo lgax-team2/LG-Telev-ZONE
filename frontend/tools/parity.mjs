@@ -71,6 +71,10 @@ const SERVER_RUNS = {
 // 피그마 새 화면 (12/14): 07.1 저장한 정보(sv)는 옛 화면에 없고, 13 여행 결과는 07.3 새 틀(버튼 가로·여행 상품 보기)
 //   → 새 화면이 그 화면으로 가면 그 순서는 거기서 비교 끝 (그 화면 동작은 단위 테스트가 봄)
 const NEW_ONLY = ['sv', 's13']
+// 사용자가 없앤 옛 버튼 (12/14: ZONE 화면 '취향 더하기·넓히기'(fork) 버튼 없앰 → 07 은 방송이 끝나면 저절로) → 옛 화면이 그 칸에 가면 비교 끝
+const GONE = ['fork']
+// 이름만 바뀐 칸 (12/15 사용자: 홈 아래 띠 '최근 시청 이어보기'(resume) 자리 = '저장한 정보'(svgo), 이어보기는 검색창 왼쪽 resume 으로)
+const SAME_ID = { svgo: 'resume' }
 const KNOWN = { '06 ZONE 방송 → 끝 → 07 더하기': [9], '드로어 → 새 ZONE 만들기 → 지금 시청': [9], '새 ZONE 만들기 말로 · 뒤로': [9], '드로어 편집 → 07 · 만든 ZONE 다시 만들기': [11] }
 // 전체보기(04 'all')·마이크는 옛 화면에서 flows.js 판(드로어·찾기)이 열림 → 그 판을 옮길 때 09 순서를 더함
 
@@ -121,6 +125,8 @@ for (const [name, keys] of Object.entries(SERVER ? SERVER_RUNS : RUNS).filter(([
       else { const [ka, kb = ka] = k.split('|'); await old.page.evaluate(run, ka); for (const x of kb.split('+')) await neu.page.evaluate(run, x); await neu.page.waitForTimeout(/^(voice|say):/.test(k) ? 300 : k === 'ok' ? 350 : 120) }   // 확인 두 번 빠르게(0.3초) = 03 사이드바라, 확인 사이는 띄움
     }
     const a = await stateOf(old.page), b = await stateOf(neu.page)
+    if (SAME_ID[b.focus]) b.focus = SAME_ID[b.focus]
+    if (GONE.includes(a.focus) && b.focus !== a.focus) { report.push(`· [${name}] ${k} → 옛 ${a.screen}/${a.focus} (사용자가 없앤 버튼) · 여기서 비교 끝`); break }
     if (NEW_ONLY.includes(b.screen)) { report.push(`· [${name}] ${k} → 새 ${b.screen} (피그마 새 화면, 옛 화면 없음) · 여기서 비교 끝`); break }
     // 안 옮긴 화면은 화면 id 만 맞춤 (포커스·안내는 옮길 때 맞춤)
     const loose = (KNOWN[name] || []).includes(i)

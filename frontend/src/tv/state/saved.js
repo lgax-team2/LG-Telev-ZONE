@@ -3,12 +3,14 @@
 import { PG } from '../data/demo.js'
 
 export const SV_DEF = [
-  { name: '포지타노', q: '포지타노는 어디에 있나요?', prog: '걸어서 세계 속으로', tag: '여행', when: '오늘', img: 'cinque',
+  { name: '포지타노', show: '걸어서 세계속으로', q: '포지타노는 어디에 있나요?', prog: '걸어서 세계 속으로', tag: '여행', when: '오늘', img: 'cinque',
     head: '이탈리아 포지타노 편', ask: '저 마을은 어디예요?', ans: '포지타노는 이탈리아 아말피 해안에 위치한 마을이에요. 절벽을 따라 이어지는 알록달록한 집들과 아름다운 해변 풍경으로 유명해요.',
-    plan: ['이 정보로 여행 계획도 만들 수 있어요', 'AI가 여행 일정과 이동 경로, 방문지 추천, 준비물까지 나에게 맞게 정리해 드려요.'] },
-  { name: '된장찌개', q: '방송에 나온 요리는?', prog: '한국인의 밥상', tag: '요리', when: '어제', img: 'food2',
+    plan: ['이 정보로 여행 계획도 만들 수 있어요', 'AI가 여행 일정과 이동 경로, 방문지 추천, 준비물까지 나에게 맞게 정리해 드려요.'],
+    place: { name: '포지타노', region: '이탈리아', kind: '마을', note: '', sources: [], sights: [] } },   // 예시 칸도 저장 없이 바로 계획 (12/15 사용자)
+  { name: '된장찌개', show: '한국인의 밥상', q: '방송에 나온 요리는?', prog: '한국인의 밥상', tag: '요리', when: '어제', img: 'food2',
     head: '한국인의 밥상', ask: '저 음식은 뭐예요?', ans: '방송에 나온 된장찌개예요. 집된장과 제철 채소로 끓여 구수한 맛이 나요.',
-    plan: ['이 정보로 요리 준비도 할 수 있어요', 'AI가 재료와 만드는 순서를 식구 수에 맞게 정리해 드려요.'] },
+    plan: ['이 정보로 요리 준비도 할 수 있어요', 'AI가 재료와 만드는 순서를 식구 수에 맞게 정리해 드려요.'],
+    dish: { name: '된장찌개', sources: [] } },
 ]
 // 주제 칩 순서 (있는 것만 보임)
 export const SV_TAGS = ['여행', '요리', '동물', '배움']
@@ -31,7 +33,7 @@ function nowItem(st, mpPlace, mpHead) {
   const e = st.mp && st.mp.ep, p = mpPlace(st)
   if (!e || (!p && !st.saved)) return null
   const d = SV_DEF[0]
-  return { ...d, name: p ? p.name : e.title || st.prog, when: '오늘', q: p ? `${p.name}${eunNeun(p.name)} 어디에 있나요?` : (st.mp.q || d.q),
+  return { ...d, show: st.prog, name: p ? p.name : e.title || st.prog, when: '오늘', q: p ? `${p.name}${eunNeun(p.name)} 어디에 있나요?` : (st.mp.q || d.q),
     prog: e.title || st.prog, img: (PG[st.prog] || {}).img || d.img, head: mpHead(e) || e.title || st.prog, ask: st.mp.q || d.ask,
     ans: p ? [p.note, `${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`].filter(Boolean).join(' ') : String(e.say || d.ans),
     place: p || null }

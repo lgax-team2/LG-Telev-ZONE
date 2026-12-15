@@ -345,6 +345,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     st.mp = { ep: null, share: '', preview: false, q: mpLookQ || mpAskQ, voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false   // q = 말한 그대로 보임
     if (!zapi) return
     const t = st.prog, mp = st.mp, it = mpItem(t), th = THEME_OF[t] || '', k = MP_WANT.includes(th) ? th : ''
+    // 어느 길이든 6초 안에 답이 없으면 편성표로 아는 것으로 확정 ('찾는 중이에요…'에 멈추지 않게)
+    setTimer(() => { if (st.mp === mp && !mp.ep) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: mpLocal(t) }; api = 'My Point: 6초 안에 답 없음 → 편성표 정보로 답'; emit() } }, 6000)
     const lq = mpLookQ || mp.ask; mpLookQ = ''
     if (lq && mpVideo()) return mpLook(mp, t, th, lq)
     if (mp.ask) return mpAsk(mp, t, th)
@@ -741,16 +743,17 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'trip') say('여행 상품은 LG Travel+ 연결 자리예요. (시연)')
       else if (id === 'thinq') { st.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { st.s = 's03'; st.f = 0; st.info = true }
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
-      const v = svView(st, null, mpPlace, mpHead)
+      const v = svView(st, null, mpPlace, mpHead), cur = v.cur || {}
       if (id === 'plan') {
-        const pl = v.cur && v.cur.place   // 고른 칸의 곳으로 계획 (12/15)
-        if (pl) { st.prem = { kind: 'travel', place: pl, dish: null, ep: { places: [pl] }, result: null, loading: false, sent: null }; go('s12') }
+        // 고른 칸으로 바로 계획 (12/15 사용자: 예시 칸도 따로 저장 없이). 곳 = 여행 계획, 음식 = 요리 정리
+        const pl = cur.place, dish = cur.dish
+        if (pl || dish) { st.prem = { kind: pl ? 'travel' : 'food', place: pl || null, dish: dish || null, ep: { places: pl ? [pl] : [], dishes: dish ? [dish] : [] }, result: null, loading: false, sent: null }; go('s12') }
         else if (premOpen()) { st.s = 's12'; st.f = 0 } else if (zapi) svPlan(); else { go('s12'); st.f = 0 }
       }
       else if (id === 'sort') st.svOld = !st.svOld
       else if (/^t\d$/.test(id)) { st.svTag = v.tags[+id.slice(1)]; st.svi = 0 }   // 주제 칩: 그 주제만
       else if (id === 'more') go('s12')
-      else { st.s = 's10'; st.f = 0 }
+      else if (/^i\d$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
     } else if (s === 's09') {
       if (id === 'add') { st.added = true; st.zone = 'new'; go('s06'); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); api = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
       else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
@@ -828,6 +831,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (st.s === 's03' && !st.info) st.info = true
     else if (st.s === 'sv') svKey(k)
     else if (st.s === 's04' && k === 'ArrowUp' && ['watch', 'sched'].includes(foc())) st.f = grid().flat().indexOf('nmic')   // 위 = 검색(마이크) 먼저, ← 하면 이어보기
+    else if (st.s === 's04' && k === 'ArrowDown' && ['resume', 'nmic'].includes(foc())) st.f = grid().flat().indexOf('watch')   // 맨 위 줄에서 아래 = 지금 시청하기
     else st.f = moveFocus(grid(), st.f, k)
     emit()
     infoArm()   // 키를 누를 때마다 정보 띠 숨김 시간을 다시 잼

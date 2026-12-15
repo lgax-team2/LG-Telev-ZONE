@@ -313,6 +313,16 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     expect(tv.view().prem.place.name).toBe('포지타노')
   })
 
+  it('07.1 예시 칸: 저장 없이 바로 계획, 칸을 누르면 그 방송 재생 (My Point 안 띄움) (12/15)', async () => {
+    const calls = [], base = server(calls)
+    const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [] }) : base(u, o) })
+    press(tv, 'home'); tv.click('svgo'); expect(tv.state().screen).toBe('sv')
+    tv.click('plan'); expect(tv.state().screen).toBe('s12')
+    expect(tv.view().prem).toMatchObject({ kind: 'travel', place: { name: '포지타노' } })
+    press(tv, 'back'); expect(tv.state().screen).toBe('sv')
+    tv.click('i0'); expect(tv.state()).toMatchObject({ screen: 's03', program: '걸어서 세계속으로' })
+  })
+
   it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, 주제 칩으로 거름, 이어보기 = 검색 왼쪽 (12/15)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
