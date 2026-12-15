@@ -263,6 +263,33 @@ FOREIGN_SUSPECT = False
 FOREIGN_SUSPECT_AIRINGS = 3
 FOREIGN_SUSPECT_GENRES = ("드라마", "영화")
 
+# ── B3: 이미 본 회차의 재방 감점 ──
+# 시청 기록에는 회차 칸이 없어, 기록의 (채널·시각)으로 편성표를 찾아 (시리즈, 회차)를 알아낸다.
+# 그 회차가 오늘 재방(is_rerun)으로 또 나오면 점수에서 SEEN_RERUN_PENALTY 를 뺀다 (후보에는 남아, 다른 후보가 없으면 그대로 뽑힘).
+# 회차를 알 수 없으면 기존 동작 그대로. None 이면 감점 대신 후보에서 뺌(하드 제외).
+# 감점으로 한 이유: 회차 표기가 겹칠 수 있어 오판해도 되돌릴 수 있고, 하드 제외는 bench 조정용 ±60분·낭비를 나쁘게 했음 (0.30 과 0.50 결과가 같아 0.30)
+SKIP_SEEN_RERUN = True
+SEEN_RERUN_PENALTY: float | None = 0.30
+SEEN_EPISODE_LOOKBACK_DAYS = (
+    60  # 편성표를 이만큼 거슬러 올라가 찾음 (기록이 더 오래돼도 그 이전 회차는 모름 → 그대로 둠)
+)
+
+# ── B2: 매일 같은 시각 프로 고정 ──
+# 정기 프로 판정: (a) 시청 기록에서 같은 (채널·시리즈)를 REGULAR_LOG_MIN_DAYS 일 이상 시작 시각 ±REGULAR_TOLERANCE_MIN 분 안에서 봄
+#                 (b) 초기 선택(seed_prefs)에 든 시리즈가 최근 편성표(REGULAR_SCHEDULE_DAYS 일)의 평일 REGULAR_SEED_MIN_DAYS 일 이상 같은 채널·시각(±분)에 편성
+# 그날 그 시각(±분)에 실제 편성돼 있으면 점수와 무관하게 먼저 넣는다. 하루 최대 REGULAR_MAX_PER_DAY 칸 (겹치면 점수 높은 쪽)
+REGULAR_SLOTS = True  # 정기 프로 판정(Profile.regular_slots 채우기)
+REGULAR_PIN = True  # 판정된 정기 프로를 그날 그 시각에 고정 (False 면 판정만 하고 배치는 기존 방식)
+REGULAR_TOLERANCE_MIN = 15
+REGULAR_LOG_MIN_DAYS = 2
+REGULAR_SEED_MIN_DAYS = 4
+REGULAR_SCHEDULE_DAYS = 7
+REGULAR_SEED_MAX_AIRINGS_PER_DAY = 2  # (b) 한 채널에서 하루 이 횟수보다 많이 반복 편성되는 시리즈는 "정해진 시각"이 아니라 채움 편성이라 제외
+REGULAR_SEED_MAX_SLOTS = (
+    3  # (b) 한 시리즈의 정기 시각이 이보다 많으면 어느 것이 평소 보던 것인지 알 수 없어 모두 제외
+)
+REGULAR_MAX_PER_DAY = 4
+
 SWITCHES = (
     "FILTER_UNFIT", "ONE_AIRING_PER_SERIES", "PERSONAL_FIRST", "GUARANTEE_BY_BUDGET", "BINGE",
     "BINGE_UNKNOWN_EPISODES", "FILL_WITH_CANDIDATES", "FOREIGN_3H", "PRIOR_3H", "SATURATE_TASTE",

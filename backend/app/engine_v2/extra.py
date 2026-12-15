@@ -10,8 +10,10 @@ import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import column, inspect, select, table
+from sqlalchemy import DateTime, column, inspect, select, table
 from sqlalchemy.orm import Session
+
+from ..engine.config import MIN_WATCH_MIN
 
 PROGRAM_COLS = ("episode", "part", "is_rerun", "rating", "cast_roles", "description")
 CHANNEL_COLS = ("category", "is_foreign", "is_kids", "foreign_share", "foreign_matched")
@@ -83,6 +85,63 @@ def _schema(session: Session) -> tuple[set[str], dict[str, set[str]]]:
 def _have(session: Session, name: str, wanted: tuple[str, ...]) -> list[str]:
     cols = _schema(session)[1].get(name, set())
     return [c for c in wanted if c in cols]
+
+
+def load_seen_episodes(
+    session: Session, logs: list, day_start: datetime, lookback_days: int
+) -> set[tuple[str, str]]:
+    """시청 기록이 '어느 회차'였는지 알아낸다 (기록에는 회차 칸이 없음).
+    기록의 (채널, 시작 시각)이 그 채널·같은 시리즈 방송 시간대 안에 있으면 그 방송의 회차를 본 것으로 본다.
+    programs.episode 칸이 없거나 편성표가 남아 있지 않으면 빈 집합 → 기존 동작 그대로. 돌려주는 값: {(series_key, episode)}."""
+    if not _have(session, "programs", ("episode",)):
+        return set()
+    watched = [
+        lg
+        for lg in logs
+        if not lg.cancelled
+        and lg.watched_min >= MIN_WATCH_MIN
+        and lg.started_at >= day_start - timedelta(days=lookback_days)
+    ]
+    if not watched:
+        return set()
+    t = table(
+        "programs",
+        column("channel_id"),
+        column("series_key"),
+        column("start", DateTime),
+        column("end", DateTime),
+        column("episode"),
+    )
+    keys = sorted({lg.series_key for lg in watched})
+    lo = min(lg.started_at for lg in watched) - timedelta(hours=12)
+    hi = max(lg.started_at for lg in watched)
+    airs: dict[tuple[str, str], list[tuple[datetime, datetime, str]]] = {}
+    for i in range(0, len(keys), 500):  # IN 목록이 너무 길어지지 않게
+        q = select(t.c.channel_id, t.c.series_key, t.c.start, t.c.end, t.c.episode).where(
+            t.c.series_key.in_(keys[i : i + 500]), t.c.episode.is_not(None), t.c.start >= lo, t.c.start <= hi
+        )
+        for ch, key, start, end, ep in session.execute(q):
+            airs.setdefault((ch, key), []).append((start, end, str(ep)))
+    seen: set[tuple[str, str]] = set()
+    for lg in watched:
+        for start, end, ep in airs.get((lg.channel_id, lg.series_key), ()):
+            if start <= lg.started_at < end:
+                seen.add((lg.series_key, ep))
+                break
+    return seen
+
+
+def load_schedule_rows(
+    session: Session, series_keys: list[str], start: datetime, end: datetime
+) -> list[tuple[str, str, datetime]]:
+    """편성표에서 이 시리즈들의 (시리즈, 채널, 시작 시각) — 정기 프로 판정(초기 선택 시리즈)용. [start, end) 기간."""
+    if not series_keys:
+        return []
+    t = table("programs", column("channel_id"), column("series_key"), column("start", DateTime))
+    q = select(t.c.series_key, t.c.channel_id, t.c.start).where(
+        t.c.series_key.in_(sorted(set(series_keys))), t.c.start >= start, t.c.start < end
+    )
+    return [(k, ch, st) for k, ch, st in session.execute(q)]
 
 
 def load_extra(session: Session, day_start: datetime) -> Extra:
