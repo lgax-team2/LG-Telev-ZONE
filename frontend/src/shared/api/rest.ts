@@ -1331,6 +1331,12 @@ export interface components {
              * @default
              */
             image: string;
+            /**
+             * About
+             * @description 이 방송 한 줄 (영상 정보 카드 요약, 없으면 빈 글자)
+             * @default
+             */
+            about: string;
         };
         /** HobbyRequest */
         HobbyRequest: {
@@ -1339,6 +1345,11 @@ export interface components {
              * @description 취미·방송 이름 또는 영상 제목 (긴 제목은 AI 에 안 보내고 사전에서만 찾음)
              */
             topic: string;
+            /**
+             * Video Id
+             * @description 지금 영상 id — 있으면 그 영상 정보 카드(설명 요약)로 이 방송에 맞는 취미를 고름
+             */
+            video_id?: string | null;
         };
         /** Ingredient */
         Ingredient: {
@@ -1908,6 +1919,33 @@ export interface components {
              */
             end: string;
         };
+        /** Turn */
+        Turn: {
+            /**
+             * Q
+             * @description 어르신이 한 말
+             * @default
+             */
+            q: string;
+            /**
+             * A
+             * @description TV 대답
+             * @default
+             */
+            a: string;
+            /**
+             * Subject
+             * @description 그 대답의 대상 (찾은 곳·사람·음식 이름, 없으면 빈 글자)
+             * @default
+             */
+            subject: string;
+            /**
+             * Kind
+             * @description 대상 종류: place · who · food · animal · song …
+             * @default
+             */
+            kind: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2011,6 +2049,11 @@ export interface components {
              * @description 화면이 아는 음성 문장 목록 (TVRemote.state().voice)
              */
             candidates?: string[];
+            /**
+             * Recent
+             * @description 최근 대화 2~3턴 (이어 묻기: '거기 뭐 먹어?' 의 거기 = 앞에서 찾은 곳)
+             */
+            recent?: components["schemas"]["Turn"][];
             /** Date */
             date?: string | null;
             /**

@@ -497,14 +497,14 @@ describe('TV 말소리 (말로 물었을 때만 읽음) · Clef 무시', () => {
     await vi.waitFor(() => expect(said).toContain('반가워요.'))
     expect(tv.view().cap).toMatchObject({ heard: '안녕', say: '반가워요.' })   // 대답 글은 자막 줄로
   })
-  it('TV 에게 한 말이 아니면(ignore) 실행도 대답도 안 함', async () => {
+  it('TV 에게 한 말이 아니면(ignore) 실행·읽기 없이 글자 한 줄만', async () => {
     const { tv, said } = make({ heard: '내일 병원 가야지', status: 'ignore', actions: [], say: '', via: 'clef' })
     const replies = []; tv.onReply(d => replies.push(d))
     tv.voice('내일 병원 가야지')
     await vi.waitFor(() => expect(replies.length).toBe(1))
     expect(said).toEqual(['drop'])
     expect(replies[0]).toMatchObject({ status: 'ignore', say: '' })
-    expect(tv.state().toast).toBe(null)
+    expect(tv.state().toast).toContain('한 번 더 말씀해 주세요')   // 12/15: 글자로만 짧게 (읽지 않음)
   })
   it('리모컨 버튼 결과는 읽지 않음', () => {
     const { tv, said } = make({})

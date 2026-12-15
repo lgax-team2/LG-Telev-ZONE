@@ -567,3 +567,25 @@ def test_voice_api_keeps_commands_and_answers_general_questions(client):
     assert r["status"] == "confirm" and r["actions"][0]["zone_ref"] == "theme:news"
     r = post({"text": "응", "pending": r["actions"][0]})
     assert r["status"] == "do" and r["actions"][0]["intent"] == "zone_on"
+
+
+def test_channel_without_program_on_demo_day_is_not_real(tmp_path):
+    """12/15: 배포 DB 999번 = 다른 날에만 편성 → 서버도 화면(그날 편성 있는 채널)처럼 '없는 채널'."""
+    from datetime import datetime
+
+    from app.models.db import Channel, Program
+    from app.zone import voice_api
+
+    s = next(open_session(tmp_path / "ch.db"))
+    s.add(Channel(id="X999", number=999, name="딴날채널"))
+    t = datetime(2026, 11, 20, 9)
+    s.add(
+        Program(
+            id="x1", channel_id="X999", title="딴날", series_key="x", genre="교양", genres=[], start=t, end=t
+        )
+    )
+    s.commit()
+    voice_api._AIRED[0] = -1e9
+    real = voice_api._real_channels(s)
+    assert 999 not in real and real
+    voice_api._AIRED[0] = -1e9

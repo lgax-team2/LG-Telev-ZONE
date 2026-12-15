@@ -188,7 +188,7 @@ def recipe(senior_id: str, req: RecipeRequest, session: DB) -> RecipeResponse:
 
 @router.post("/hobby", response_model=HobbyGuide)
 def hobby(senior_id: str, req: HobbyRequest, session: DB) -> HobbyGuide:
-    return _run(f.hobby, session, senior_id, req.topic)
+    return _run(f.hobby, session, senior_id, req.topic, req.video_id)
 
 
 @router.get("/favorites", response_model=FavoritesResponse)

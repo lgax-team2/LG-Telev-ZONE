@@ -4095,6 +4095,12 @@
             "title": "Image",
             "description": "사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
             "default": ""
+          },
+          "about": {
+            "type": "string",
+            "title": "About",
+            "description": "이 방송 한 줄 (영상 정보 카드 요약, 없으면 빈 글자)",
+            "default": ""
           }
         },
         "type": "object",
@@ -4114,6 +4120,18 @@
             "minLength": 1,
             "title": "Topic",
             "description": "취미·방송 이름 또는 영상 제목 (긴 제목은 AI 에 안 보내고 사전에서만 찾음)"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id",
+            "description": "지금 영상 id — 있으면 그 영상 정보 카드(설명 요약)로 이 방송에 맞는 취미를 고름"
           }
         },
         "type": "object",
@@ -5080,6 +5098,40 @@
         "title": "ThemeAiring",
         "description": "편성표의 방송 한 편 (동물 ZONE 기능 카드). 전부 편성표 칸 그대로."
       },
+      "Turn": {
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Q",
+            "description": "어르신이 한 말",
+            "default": ""
+          },
+          "a": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "A",
+            "description": "TV 대답",
+            "default": ""
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Subject",
+            "description": "그 대답의 대상 (찾은 곳·사람·음식 이름, 없으면 빈 글자)",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Kind",
+            "description": "대상 종류: place · who · food · animal · song …",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Turn"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -5351,6 +5403,15 @@
             "type": "array",
             "title": "Candidates",
             "description": "화면이 아는 음성 문장 목록 (TVRemote.state().voice)"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Recent",
+            "description": "최근 대화 2~3턴 (이어 묻기: '거기 뭐 먹어?' 의 거기 = 앞에서 찾은 곳)"
           },
           "date": {
             "anyOf": [

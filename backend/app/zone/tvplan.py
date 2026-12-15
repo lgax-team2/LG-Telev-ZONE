@@ -1037,7 +1037,9 @@ def loaded(session: Session, viewer: str, req: TvPlanRequest) -> Iterator[Simple
         )
 
 
-def tv_plan(session: Session, viewer: str, req: TvPlanRequest) -> TvPlanResponse:
+def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> TvPlanResponse:
+    """on_lite: full 을 짤 때 취향 더하기·넓히기(가장 오래 걸림) 전에 lite 답을 먼저 넘겨받을 곳
+    (12/15: 처음 고른 조합이 대신 편성으로 11초 머물던 것 → 고른 대로 짠 lite 를 2초 안에 기억해 둠)."""
     with loaded(session, viewer, req) as ctx:
         x, view, day, at = ctx.x, ctx.view, ctx.day, ctx.at
         seed, themes, history, lg_rows = ctx.seed, ctx.themes, ctx.history, ctx.lg_rows
@@ -1068,17 +1070,43 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest) -> TvPlanResponse
                     items=screen.playable([_slot_item(s) for s in slots], list(parts)),
                 )
             )  # 조합 제안은 실시간만 (맞는 영상이 없는 칸은 그 주제 영상 칸으로)
-        if not req.lite:
-            for z in zones:
-                _tastes(session, view, z, lg_rows, screen)
         suggest = _suggest(themes, zones)
         if history:
             got = mix.suggest(view, set(), {}, at)
             suggest = mix.mix_key(got.parts) if got else suggest
         titles = {p.series_key: p.title for p in x.programs}  # 세션을 닫기 전에 (닫으면 다시 읽음)
+        if not req.lite:
+            if on_lite is not None:
+                lite_zones = [z.model_copy(deep=True) for z in zones]
+                on_lite(
+                    _response(
+                        True,
+                        day,
+                        at,
+                        seed,
+                        order,
+                        day_items,
+                        lite_zones,
+                        mixes,
+                        suggest,
+                        channels,
+                        history,
+                        titles,
+                    )
+                )
+            for z in zones:
+                _tastes(session, view, z, lg_rows, screen)
+    return _response(
+        req.lite, day, at, seed, order, day_items, zones, mixes, suggest, channels, history, titles
+    )
+
+
+def _response(
+    lite, day, at, seed, order, day_items, zones, mixes, suggest, channels, history, titles
+) -> TvPlanResponse:
     return TvPlanResponse(
         date=day.isoformat(),
-        lite=req.lite,
+        lite=lite,
         at=at,
         seed=seed,
         themes=order,
@@ -1269,6 +1297,13 @@ def _memoized(session: Session, key: str, make):
         done.set()
 
 
+def _remember(session: Session, key: str, out) -> None:
+    import time as _t
+
+    with _memo_lock:
+        _memo[_memo_key(session, key)] = (_t.monotonic(), out)
+
+
 def _later(session: Session, key: str, make) -> None:
     """응답을 보낸 뒤 뒤에서 계산해 기억해 둠 (자기 세션으로, 요청 세션은 곧 닫힘)."""
     if _peek(session, key) is not None:
@@ -1401,8 +1436,12 @@ def _plan(viewer: str, req: TvPlanRequest, session: Session, key: str) -> TvPlan
         stand = next((_stand[g] for g in req.genres if g in _stand), None)
         if (
             stand is not None
-        ):  # 아직 안 짠 취향 → 고른 장르 하나짜리 편성을 바로 주고, 고른 대로 짠 편성은 뒤에서 (화면이 이어 받아 바꿈)
-            _later(session, key, lambda s: tv_plan(s, viewer, whole))
+        ):  # 아직 안 짠 취향 → 고른 장르 하나짜리 편성을 바로 주고, 고른 대로 짠 편성은 뒤에서 (화면이 lite 를 다시 불러 바꿈)
+            _later(
+                session,
+                key,
+                lambda s: tv_plan(s, viewer, whole, on_lite=lambda r: _remember(s, "lite" + key, r)),
+            )
             return stand.model_copy(update={"lite": True, "stand_in": True})
     out = _memoized(session, "lite" + key, lambda: tv_plan(session, viewer, req))
     _later(session, key, lambda s: tv_plan(s, viewer, whole))

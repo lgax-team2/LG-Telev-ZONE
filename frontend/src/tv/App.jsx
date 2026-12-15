@@ -41,6 +41,7 @@ export default function App({ tv }) {
         {st.cap && st.s !== 's10' && !st.hear && <Caption cap={st.cap} />}
         {st.hear && st.s !== 's10' && <MpListen h={st.hear} />}   {/* 12/15 팀원: 말하는 동안 My Point 판에 바로 (s10 은 판 안 질문 칸에) */}
         <Osd st={st} />
+        {st.wsug && st.s === 's03' && <WatchSuggest g={st.wsug} />}
         <EngBand st={st} />
         <EngWait st={st} />
         {st.panel && <Panel />}
@@ -50,3 +51,12 @@ export default function App({ tv }) {
   )
 }
 
+// 12/15: 직접 튼 방송 보호 중 제안 띠 (서버 watch API). 한 번에 메시지 하나, 확인·뒤로로만 답함
+function WatchSuggest({ g }) {
+  return (
+    <div className="absolute bottom-[60px] left-1/2 z-50 flex max-w-[1500px] -translate-x-1/2 items-center gap-8 rounded-[24px] bg-black/85 px-10 py-6 text-white" style={{ boxShadow: '0 8px 40px rgba(0,0,0,.5)' }}>
+      <span className="text-[36px] font-bold leading-tight">{g.text}</span>
+      <span className="whitespace-nowrap text-[28px] text-[#C9CCD2]">확인 = {g.title ? '틀기' : '네'} · 뒤로 = 그대로</span>
+    </div>
+  )
+}

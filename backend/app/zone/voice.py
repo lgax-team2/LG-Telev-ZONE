@@ -194,6 +194,11 @@ R_BACK = (
     r"보던(거|걸|것|방송|기로|데로)|보고있던|직전(방송|거|걸|프로)|이전(방송|거|걸|프로)|하던거|(돌아가|되돌아가)(줘|주|자|서|랑께|도$|라$|요$|$)"
 )
 R_BACK_NOT = r"사람|누구|뭐라|돌아가(셨|신|시)"  # "아까 그 사람 누구였더라", "돌아가셨어"
+# 편성에서 통째로 뺄 수 있는 갈래 낱말 ("트로트 그만 나오게 해", "뉴스는 빼 줘")
+OFF_KINDS = (
+    "트로트", "뉴스", "드라마", "사극", "예능", "스포츠", "야구", "축구", "골프", "당구", "요리", "먹방", "여행", "다큐",
+    "시사", "토론", "홈쇼핑", "만화", "애니", "영화", "연애", "동물", "낚시", "바둑", "경제", "정치", "종교", "국악", "가요",
+)  # fmt: skip
 R_EXCLUDE = (
     r"빼(줘|주|라|뿌|삐|부러|불|버려|도$|요$|$)|뺄수(있|없)|제외|삭제|안볼래|안볼란|안볼랑|안본다|보기싫|치워(줘|라|$)|치아라|"
     r"없애(줘|라|주)|안나오게|나오지않게|그만나오|지워(줘|라|주|줬으면)|"
@@ -588,7 +593,9 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
             return Action("recipe")
         return Action("recipe", sure=False) if len(c) <= SHORT else None
     if _has(R_EXCLUDE, c):
-        return Action("exclude")
+        # 12/15: "트로트 그만 나오게 해" = 지금 방송 하나가 아니라 그 갈래 전체 (topic = 그 낱말)
+        kind = next((w for w in OFF_KINDS if compact(w) in c), None)
+        return Action("exclude", topic=kind)
     zone = find_zone(c, zones)
     negated = _has(r"말고|빼고|그만|누가|누구|중에", c)
     # ZONE 이름 속 묻는 말("오늘 무슨 일 있었지? ZONE")은 질문으로 안 셈
@@ -968,7 +975,7 @@ def question(a: Action) -> str:
         + ("에서 내릴까요?" if a.value == "off" else "에 올려 드릴까요?"),
         "more_like": "이런 방송을 더 넣어 드릴까요?",
         "other_mood": "다른 분위기 방송으로 바꿔 드릴까요?",
-        "exclude": "이 방송을 편성에서 뺄까요?",
+        "exclude": f"‘{a.topic}’ 방송은 앞으로 편성에서 뺄까요?" if a.topic else "이 방송을 편성에서 뺄까요?",
         "go_back": "아까 보시던 방송으로 돌아갈까요?",
         "help": "이 화면 쓰는 법을 알려 드릴까요?",
         "caption": "자막을 켜 드릴까요?" if a.value != "off" else "자막을 끌까요?",
@@ -1018,7 +1025,7 @@ def done(a: Action, screen: str | None, program: str | None) -> str:
         else f"좋아하시는군요. {a.zone.name if a.zone else 'ZONE'}을 홈 앞줄에 올려 드릴게요.",
         "more_like": "이런 방송을 더 넣어 드릴게요.",
         "other_mood": "다른 분위기 방송을 찾아 드릴게요.",
-        "exclude": f"{this}을 편성에서 뺄게요.",
+        "exclude": f"‘{a.topic}’ 방송은 앞으로 편성에서 뺄게요." if a.topic else f"{this}을 편성에서 뺄게요.",
         "go_back": "아까 보시던 방송으로 돌아갈게요.",
         "help": _help(a, screen, program),
         "caption": "자막을 켰어요." if a.value != "off" else "자막을 껐어요.",

@@ -19,13 +19,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..api.schedules import get_session
+from ..api.schedules import DEMO_DATE, get_session
 from ..engine.service import SeniorNotFound
 from ..llm import make_llm
-from ..models.db import Channel
+from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
-from . import clef, flowtalk, service, smalltalk, speak, stt, voice
+from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice
 
 router = APIRouter(tags=["zones"])
 DB = Annotated[Session, Depends(get_session)]
@@ -127,6 +127,11 @@ class VoiceRequest(BaseModel):
     candidates: list[str] = Field(
         default_factory=list, description="화면이 아는 음성 문장 목록 (TVRemote.state().voice)"
     )
+    recent: list[followup.Turn] = Field(
+        default_factory=list,
+        max_length=5,
+        description="최근 대화 2~3턴 (이어 묻기: '거기 뭐 먹어?' 의 거기 = 앞에서 찾은 곳)",
+    )
     date: str | None = None
     clock: str | None = Field(
         default=None,
@@ -219,12 +224,43 @@ def _match(action: voice.Action, candidates: list[str], zones: list[voice.ZoneNa
     return None
 
 
+_AIRED: list = [-1e9, set(), ""]
+
+
+def _aired_ids(session: Session) -> set[str]:
+    """화면 채널표(tv/plan channels 중 now 있는 것)와 같은 기준 = 시연일에 편성이 있는 채널. 그날 편성이 없으면 아무 날."""
+    from datetime import timedelta
+
+    day0 = datetime.combine(DEMO_DATE, datetime.min.time())
+    q = select(Program.channel_id).distinct()
+    got = {
+        cid
+        for (cid,) in session.execute(q.where(Program.end > day0, Program.start < day0 + timedelta(days=1)))
+    }
+    return got or {cid for (cid,) in session.execute(q)}
+
+
 def _real_channels(session: Session) -> dict[int, str]:
-    """셋톱에 실제로 있는 채널 = DB 채널표(번호 있는 것) + LG 채널(101~). DB 에 번호가 하나도 없으면 빈 표(= 검사 안 함)."""
+    """셋톱에 실제로 있는 채널 = DB 채널표(번호 있고 편성이 있는 것) + LG 채널(101~). DB 에 번호가 하나도 없으면 빈 표(= 검사 안 함).
+
+    12/15: 배포 DB 에 편성 없는 999번 칸이 있어 서버는 "돌릴게요", 화면은 "셋톱에 없는 채널" 로 엇갈림
+    → 화면(편성 있는 채널만)과 같게 편성 없는 번호는 없는 채널로."""
+    import time
+
+    db = str(session.get_bind().url)
+    if (
+        time.monotonic() - _AIRED[0] > 600 or _AIRED[2] != db
+    ):  # 편성 있는 채널 = 10분 기억 (말마다 표 전체를 훑지 않게)
+        _AIRED[:] = [
+            time.monotonic(),
+            _aired_ids(session),
+            db,
+        ]
+    aired = _AIRED[1]
     got = {
         n: name or cid
         for cid, n, name in session.execute(select(Channel.id, Channel.number, Channel.name))
-        if n is not None
+        if n is not None and (cid in aired or not aired)
     }
     if got:
         got |= {n: st for n, st, _, _ in chtable.CHANNELS if st == "LG Channels"}
@@ -255,9 +291,13 @@ async def _answer(
     되물음에 대한 답("응")은 늘 받음. Clef 는 원래 판단과 함께 돌려서 기다리는 시간을 늘리지 않음."""
     if req.pending is not None:
         return await _decide(session, senior_id, req, stt_ms)
+    said = followup.resolve(req.text, req.recent)
+    followed = said != req.text
+    if followed:  # 12/15 이어 묻기: '거기' → 앞에서 찾은 곳
+        req = req.model_copy(update={"text": said})
     gate = asyncio.create_task(clef.ask(req.text, screen=req.screen, program=req.program))
     try:
-        out = await _decide(session, senior_id, req, stt_ms)
+        out = await _decide(session, senior_id, req, stt_ms, followed)
     except BaseException:
         gate.cancel()
         raise
@@ -274,9 +314,11 @@ async def _answer(
 
 
 async def _decide(
-    session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None
+    session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None, followed: bool = False
 ) -> VoiceResponse:
-    zones = _zones(session, senior_id)
+    # 12/15: 배포 DB 는 멀어서 ZONE 목록 읽기가 ~1초 → 이벤트 루프에서 돌리면 연달아 말할 때 줄줄이 밀려 504.
+    # DB 읽기는 스레드로 (같은 세션을 한 번에 한 스레드만 씀)
+    zones = await asyncio.to_thread(_zones, session, senior_id)
     pending = None
     if req.pending:
         zone = next((z for z in zones if z.ref == req.pending.zone_ref), None)
@@ -307,14 +349,26 @@ async def _decide(
         llm=llm,
         timeout_s=settings.llm_timeout_s,
     )
-    if (
-        p.status == "guide" and p.say == voice.GUIDE
+    # 12/15 이어 묻기: '거기'를 앞 대상으로 바꾼 말은 지금 화면이 아니라 그 대상을 묻는 것 → 화면 찾기(where) 대신 일반 질문으로
+    asks_screen = p.status == "do" and len(p.actions) == 1 and p.actions[0].intent == "where"
+    if (p.status == "guide" and p.say == voice.GUIDE) or (
+        followed and asks_screen
     ):  # 명령이 아니었고 따로 안내할 말도 없을 때만 일반 질문으로
         now = datetime.now(smalltalk.KST)
         if req.clock:
             now = now.replace(hour=int(req.clock[:2]) % 24, minute=int(req.clock[3:]) % 60)
-        p = await smalltalk.answer(req.text, zones, llm=llm, now=now, timeout_s=settings.llm_timeout_s) or p
-    p = no_channel(p, _real_channels(session))
+        p = (
+            await smalltalk.answer(
+                req.text,
+                zones,
+                llm=llm,
+                now=now,
+                timeout_s=settings.llm_timeout_s,
+                history=followup.history(req.recent),
+            )
+            or p
+        )
+    p = no_channel(p, await asyncio.to_thread(_real_channels, session))
     return VoiceResponse(
         heard=req.text,
         status=p.status,
