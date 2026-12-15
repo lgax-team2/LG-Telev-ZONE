@@ -56,7 +56,7 @@ function Hear({ h }) {
     <div className="absolute bottom-[60px] left-1/2 z-50 flex max-w-[1500px] -translate-x-1/2 items-center gap-5 rounded-[24px] bg-black/80 px-10 py-6 text-white" style={{ boxShadow: '0 8px 40px rgba(0,0,0,.5)' }}>
       <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={h.done ? '#9CA3AF' : '#F43F5E'} strokeWidth="2"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
       <div className="flex flex-col">
-        <span className="text-[26px] font-semibold text-[#C9CCD2]">{h.done ? '알아들은 말' : '듣고 있어요…'}</span>
+        <span className="text-[26px] font-semibold text-[#C9CCD2]">{h.look ? '화면 보는 중…' : h.done ? '알아들은 말' : '듣고 있어요…'}</span>
         <span className="text-[44px] font-bold leading-tight">{h.text || '말씀해 주세요'}</span>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, afterEach } from 'vitest'
 import { createTv, homeOrder, TOAST_MS } from './tv.js'
 import { ZONES } from '../data/demo.js'
 import { KEYMAP } from '../remote/remote.js'
@@ -396,5 +396,49 @@ describe('TVRemote.state() 는 옛 화면과 같은 칸을 돌려줌', () => {
     const v = tv.state().video
     expect(v).toMatchObject({ id: expect.any(String), playing: false, notice: '시연용 대체 영상 · 실제 방송 아님' })
     expect(tv.state().video.id).toBe(v.id)  // 다시 물어도 같은 영상 (새로 고르지 않음)
+  })
+})
+
+describe('화면 보고 답하기: 1.5초 경주 후 한 번만 확정 (12/15)', () => {
+  const run = async (fast, full, fullMs) => {
+    vi.useFakeTimers()
+    const look = vi.fn()
+    const fetchJson = async (u, opt) => {
+      if (u.endsWith('/features/who')) return { senior_id: 's1' }
+      if (u.includes('/tv/')) throw new Error('offline')
+      if (u.endsWith('/voice')) return { heard: '저기가 어디', status: 'do', actions: [{ intent: 'where', topic: 'ask' }], say: '' }
+      if (u.endsWith('/features/look')) { look(opt.body.fast); return opt.body.fast ? fast : new Promise(r => setTimeout(() => r(full), fullMs)) }
+      if (u.includes('/features/')) return { status: 'none', places: [], dishes: [], say: '' }
+      throw new Error(u)
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    press(tv, 'home', 'back')
+    tv.setYtHook(() => ({ playing: true, get cur() { return (tv.video() || {}).id } }))
+    await tv.voice('저기가 어디')
+    return tv
+  }
+  const ans = (status, name, say) => ({ status, kind: 'place', names: [name], say, episode: { status: 'found', places: [{ name }], dishes: [] } })
+  afterEach(() => vi.useRealTimers())
+
+  it('화면 답이 1.5초 안에 오면 화면 답', async () => {
+    const tv = await run(ans('found', '후쿠오카', '제목'), ans('seen', '나카스', '화면'), 500)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(tv.view().mp.ep.places[0].name).toBe('나카스')
+  })
+  it('늦으면 제목 답으로 확정, 다른 대상의 늦은 화면 답은 버림', async () => {
+    const tv = await run(ans('found', '후쿠오카', '제목'), ans('seen', '나카스', '화면'), 3000)
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(tv.view().mp.ep.places[0].name).toBe('후쿠오카')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(tv.view().mp.ep.places[0].name).toBe('후쿠오카')
+    expect(tv.view().mp.ep.say).toBe('제목')
+  })
+  it('제목에 낱말이 없으면 화면 답을 기다림 (자막 바 화면 보는 중)', async () => {
+    const tv = await run({ status: 'none', kind: 'place', names: [], say: '' }, ans('seen', '나카스', '화면'), 3000)
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(tv.view().hear).toMatchObject({ look: true })
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(tv.view().mp.ep.places[0].name).toBe('나카스')
+    expect(tv.view().hear).toBeNull()
   })
 })

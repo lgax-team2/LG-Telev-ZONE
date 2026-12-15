@@ -99,7 +99,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
     case 's04': return [['nmic'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['resume']]
     case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
-    case 's06': return [['start', 'fork', ...(zmore(st) ? ['more'] : [])], zoneOf(st).items.map((_, i) => 'c' + i)]
+    case 's06': return [['start', ...(zmore(st) ? ['more'] : [])], zoneOf(st).items.map((_, i) => 'c' + i)]   // 12/14 사용자: 취향 확인(07)은 버튼 X, 방송이 끝나면 조건 맞을 때 저절로 (endShow)
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
     case 's08': return [['undo', 'apply']]
     case 's09': return [['later', 'add']]
@@ -213,7 +213,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     listeners.forEach(fn => fn(s))
   }
 
-  function go(s, f = s === 's09' || (s === 's13' && s13New(st)) ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad() }
+  function go(s, f = s === 's09' || (s === 's13' && s13New(st)) ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad(); if (s === 's04' || s === 's06') fxPre() }
+  // 홈·ZONE 화면에 들어오면 ZONE 기능이 쓸 읽기 답을 미리 받아 둠 (1분 기억) → 기능 버튼을 누르면 바로
+  function fxPre() {
+    if (!zapi || !zf.pre) return
+    const at = ENG.plan && ENG.plan.at ? `?date=${ENG.plan.date}&at=${enc(ENG.plan.at)}` : ''
+    zf.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
+  }
   const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch') }
   function play(name, fromZone = false) { st.demo = null; st.other = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
   function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
@@ -250,7 +256,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   const openFx = (...a) => fx.openFx(...a)
   // ── My Point(10) "저게 뭐야?": 첫 대답 = 무슨 방송인지, 그다음 방송 속 곳·음식 (출처 있는 회차 정보만, 없으면 없다고) ──
-  let mpAskQ = '', mpLookQ = '', mpLookShot = '', hearT = 0
+  let mpAskQ = '', mpLookQ = '', mpLookShot = '', hearT = 0, lookT = 0
   const MP_WANT = ['food', 'travel', 'culture']
   // 서버 편성표에 없는 칸(LG 채널·유튜브·예시 방송): 화면에 이미 보이는 정보(어디서 하는지·전체 제목)만으로 한 줄
   const mpLocal = t => { const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() : '') || t, where = ((PG[t] || {}).sub || '').split(' · ')[0]; return `지금 보시는 건 ${where ? where + ' ' : ''}‘${n}’${ida(n)}.` }
@@ -276,16 +282,50 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function mpLook(mp, t, th, q) {
     const y = ytNow() || {}, v = pickVideo(st.prog, curTheme(st)), it = mpItem(t), live = it && engSrc(it) === 'live' && it.program_id, shot = mpLookShot; mpLookShot = ''
     const p = y.pos ? y.pos() : {}, body = { q, image: shot || null, video_id: v.id, t: p.t ?? null, duration: p.dur || v.duration_sec || null, video_title: mpVideo(), ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }) }
-    zf('look', { method: 'POST', body }).then(a => {
-      if (st.mp !== mp) return
+    const epOf = a => {
       const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general', 'seen'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
-      // 12/14 사용자: 화면 보고 찾은 곳도 저장·여행 계획이 그곳으로 (이미지 AI 가 말한 이름 그대로, 지역은 서버가 좌표로 찾음)
+      // 화면 보고 찾은 곳도 저장·여행 계획이 그곳으로 (이미지 AI 가 말한 이름 그대로, 지역은 서버가 좌표로 찾음)
       const seenAt = a.status === 'seen' && a.kind === 'place' && (a.names || [])[0]
       if (seenAt && !ep.places.length) ep.places = [{ name: seenAt, region: '', kind: '', note: '', sources: [], sights: [] }]
       if (!ep.program_id && a.program_id) ep.program_id = a.program_id
-      api = `POST …/features/look {q:'${q}', ${shot ? '지금 화면 한 장' : '유튜브 장면 ' + v.id}} → ${a.kind} · ${a.status}${a.seen_from ? ' · ' + a.seen_from : ''}`
-      mp.ep = ep; emit()
-    }).catch(() => { if (st.mp === mp) { mp.ask = q; mpAsk(mp, t, th) } })   // 서버가 못 보면 원래 질문 길
+      return ep
+    }
+    // 12/15 사용자 확정: 답은 한 번만 나오고 안 바뀜. 화면 인식(Haiku)과 제목 낱말(fast)을 같이 돌려 1.5초 경주 →
+    // 그 안에 화면 답이 오면 그것, 아니면 제목 답으로 확정. 제목에 낱말이 없을 때만 화면 답을 최대 5초 기다림(자막 바 '화면 보는 중…').
+    // 확정 뒤 늦게 온 화면 답: 같은 대상이면 사진·설명만 덧붙이고, 다르면 버림. 장소·동물·음식 모두 같은 규칙
+    const t0 = Date.now(), WAIT = 1500, MAX = 5000
+    let fast = null, fastDone = false, full = null, fullDone = false, locked = null
+    const good = a => a && (a.status === 'seen' || a.status === 'found')
+    const nameOf = a => ((a && a.names) || [])[0] || ''
+    const lock = (a, how) => {
+      if (locked || st.mp !== mp) return
+      locked = a; clearTimer(lookT); if (st.hear && st.hear.look) st.hear = null
+      if (a) { mp.ep = epOf(a); api = `POST …/features/look → ${how} · ${a.kind} · ${a.status}${nameOf(a) ? ' · ' + nameOf(a) : ''} · ${Date.now() - t0}ms` } else { mp.ask = q; mpAsk(mp, t, th) }
+      emit()
+    }
+    const decide = () => {   // 지금 확정할 수 있나
+      if (locked) return
+      const late = Date.now() - t0 >= WAIT
+      if (good(full)) return lock(full, '화면 답')
+      if (late && good(fast)) return lock(fast, '제목 답 (1.5초 안에 화면 답 없음)')
+      if (fullDone && fastDone) return lock(good(fast) ? fast : full && full.status !== 'none' ? full : null, '둘 다 받음')
+      if (late && fastDone && !good(fast) && !(st.hear && st.hear.look)) { st.hear = { text: '', done: true, look: true }; emit() }   // 제목에 낱말 없음 → 화면 답 기다림
+    }
+    const enrich = a => {   // 확정 뒤 늦게 온 화면 답: 같은 대상일 때 사진·설명만
+      if (st.mp !== mp || !locked || !good(a) || a === locked) return
+      const n = nameOf(locked), m = nameOf(a)
+      if (!n || !m || !(n.includes(m) || m.includes(n))) return
+      const ep = mp.ep, p0 = ep && ep.places && ep.places[0], p1 = a.episode && a.episode.places && a.episode.places[0]
+      if (p0 && p1) { if (!p0.image && p1.image) Object.assign(p0, { image: p1.image, image_credit: p1.image_credit }); if (!p0.note && p1.note) p0.note = p1.note }
+      if (a.status === 'seen' && a.say && ep && !ep.say.includes(a.say)) ep.say = `${ep.say} ${a.say}`
+      emit()
+    }
+    zf('look', { method: 'POST', body: { q, video_title: body.video_title, ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }), fast: true } })
+      .then(a => { fast = a }).catch(() => {}).finally(() => { fastDone = true; if (st.mp === mp) decide() })
+    zf('look', { method: 'POST', body })
+      .then(a => { full = a; if (locked) enrich(a) }).catch(() => {}).finally(() => { fullDone = true; if (st.mp === mp) decide() })
+    clearTimer(lookT)
+    lookT = setTimer(() => { decide(); lookT = setTimer(() => { if (!locked) lock(good(fast) ? fast : null, '5초 넘음') }, MAX - WAIT) }, WAIT)
   }
   function mpLoad() {
     st.mp = { ep: null, share: '', preview: false, q: mpLookQ || mpAskQ, voice: false, ask: mpAskQ, sentDone: false }; mpAskQ = ''; st.saved = false   // q = 말한 그대로 보임
@@ -295,7 +335,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (lq && mpVideo()) return mpLook(mp, t, th, lq)
     if (mp.ask) return mpAsk(mp, t, th)
     // LG 채널·유튜브 칸은 방송 회차가 아니라 서버에 묻지 않음 (회차 정보로 곳·음식을 찾는 건 편성표 방송만)
-    const u = it && engSrc(it) === 'live' && it.program_id ? `where?program_id=${enc(it.program_id)}` : !it ? `where?title=${enc(t)}&theme=${k || th || 'travel'}` : ''
+    // 영상이 나오는 중이면 그 영상 제목도 같이 (…/point: 회차 정보 → 제목에 쓰인 지명·음식, 사전에 없는 지명도 뽑음)
+    const vt = mpVideo(), q0 = it && engSrc(it) === 'live' && it.program_id ? `program_id=${enc(it.program_id)}` : !it || vt ? `title=${enc(t)}&theme=${k || th || 'travel'}` : ''
+    const u = !q0 ? '' : vt ? `point?${q0}&video=${enc(vt.slice(0, 300))}${q0.includes('theme=') ? '' : '&theme=' + (k || th || 'travel')}` : `where?${q0}`
     // 시연용 대체 영상이 나오는 중이면 화면에 보이는 건 그 영상 → 곳·음식을 못 찾았을 때 영상 제목(사실)으로 덧붙임
     const done = e => { const v = mpVideo(); if (v && !(e.places || []).length && !(e.dishes || []).length) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; mp.ep = e; emit() }
     if (!u) { api = `My Point: ${t} = ${engSrcName(it) || '편성표 밖'} 칸 → 화면 정보로 답 (서버 안 부름)`; done({ status: 'not_topic', places: [], dishes: [], about: null, say: mpLocal(t) }); return }

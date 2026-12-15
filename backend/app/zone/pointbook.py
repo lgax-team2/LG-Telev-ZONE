@@ -123,7 +123,7 @@ def _dish(name: str, src: str) -> dict:
     return {"name": name, "recipe_url": "", "sources": [{"url": "", "title": src}]}
 
 
-def find(video: str, title: str, theme: str, sample_ok: bool = False) -> Point | None:
+def find(video: str, title: str, theme: str, sample_ok: bool = False, ai: bool = True) -> Point | None:
     """지금 나오는 영상 제목(video)·방송 제목(title)에서 곳·음식을 찾음. 없으면 None.
 
     - 음식 ZONE 은 음식만, 여행·배움 ZONE 은 곳만 (음식 영상 제목의 '지리산 소금'을 곳으로 읽지 않게)
@@ -136,11 +136,20 @@ def find(video: str, title: str, theme: str, sample_ok: bool = False) -> Point |
     for text in (t for t in (video, title) if t):  # 1) 제목이 말한 것
         if theme == "food":
             dishes = [_dish(d["name"], SRC_DISH) for d in _hits(book["dishes"], text)]
+            if not dishes:  # 사전에 없는 음식도 제목에 쓰여 있으면
+                from .placename import from_title, quick
+
+                dishes = [_dish(n, SRC_DISH) for n in (from_title if ai else quick)(text, "food")]
             if dishes:
                 return Point(dishes=dishes[:2])
         else:
             rows = [p for p in book["places"] if theme in p.get("themes", THEMES)]
             places = [_place(p, SRC_TITLE) for p in _hits(rows, text)]
+            if not places:  # 사전에 없는 곳도 제목에 쓰여 있으면 (12/14 사용자: 특정 곳만 X, 어디든)
+                from .placename import from_title, quick
+
+                names = (from_title if ai else quick)(text, "place")
+                places = [_place(place_named(n) or {"name": n}, SRC_TITLE) for n in names]
             if places:
                 return Point(places=places[:2])
     if not sample_ok or not title:

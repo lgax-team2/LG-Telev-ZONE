@@ -23,11 +23,24 @@ export const engShort = t => { const c = String(t).replace(/^(\[[^\]]*\]\s*)+/, 
 
 // ZONE 기능 API (backend/app/zone/features_api.py). 어르신 id 는 …/features/who 로 받음 (DB 에 없는 id 면 DB 첫 어르신)
 export const OFFLINE = '서버 없이 연 화면이라 기능 결과를 못 불러와요. 백엔드를 켜고 http://localhost:8000/api/zones/demo1/voice/tv 로 열어 주세요.'
+// 읽기(GET) 답은 1분 기억 + 미리 받기(zf.pre): 12/15 사용자 '기능 화면 불러오는 중 없이' — ZONE 화면에 들어갈 때 그 기능이 쓸 걸 미리 받아 둠.
+// 쓰기(POST·PUT·DELETE)가 있으면 기억을 비움 (저장한 곳·좋아하는 가수가 바로 보이게)
+const GET_TTL = 60000
 export function makeZf(zapi, fetchJson = jfetch) {
   let who = null
-  return async (path, opt) => {
+  const memo = new Map()
+  const zf = async (path, opt) => {
     if (!zapi) throw new Error(OFFLINE)
     if (!who) who = (await fetchJson(`/api/zones/${enc(zapi)}/features/who`)).senior_id
-    return fetchJson(`/api/zones/${enc(who)}/features/${path}`, opt)
+    const u = `/api/zones/${enc(who)}/features/${path}`
+    if (opt && opt.method && opt.method !== 'GET') { memo.clear(); return fetchJson(u, opt) }
+    const hit = memo.get(u)
+    if (hit && Date.now() - hit.at < GET_TTL) return hit.p
+    const p = fetchJson(u, opt)
+    memo.set(u, { at: Date.now(), p })
+    p.catch(() => memo.delete(u))
+    return p
   }
+  zf.pre = paths => { if (zapi) paths.forEach(x => zf(x).catch(() => {})) }
+  return zf
 }
