@@ -3,7 +3,7 @@
 > 12/14: 따로 있던 앱 `frontend/zone-tv` 를 `frontend` 앱 안(`src/tv/`)으로 합침. 화면 코드 `src/tv/`, 사진 `public/img/`, 나란히 비교 `compare.html`·`tools/parity.mjs`, 설정은 `frontend/` 의 `package.json`·`vite.config.ts` 하나. 옛 WebSocket 뼈대(`App.tsx`)는 `legacy/ws-app/`.
 
 옛 확인 화면 `frontend/legacy/zone-flow/index.html`(한 파일, 그리기를 글자로 이어 붙임)을 **React + Tailwind + JavaScript** 로 옮긴 TV 화면.
-옮긴 화면은 **옛 화면과 같은 키를 눌렀을 때 상태·그림이 같아야** 한다 (CI `pnpm parity` 가 옛 화면과 나란히 비교하므로 옛 `index.html` 은 지우지 않는다).
+12/15: 모든 화면을 옮겼고 옛 화면과 같은 것을 확인해서(서버 없이·서버 편성 둘 다 "모두 같음"), CI 의 옛 화면 비교(`pnpm parity`)는 뺐다. 이제 React 판이 기준이라 옛 화면과 달라져도 된다. 옛 `index.html` 은 참고용으로 남김 (`old.html` · `/voice/tv-old`), `pnpm parity` 는 손으로 돌려 볼 수 있다.
 
 ## 배포 (12/14 부터 React 판이 기본)
 | 어디 | React 판 | 옛 한 파일 화면 (비상용) |
