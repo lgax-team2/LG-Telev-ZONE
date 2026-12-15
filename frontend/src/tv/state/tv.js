@@ -213,7 +213,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     listeners.forEach(fn => fn(s))
   }
 
-  function go(s, f = s === 's09' || (s === 's13' && s13New(st)) ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad() }
+  function go(s, f = s === 's09' || (s === 's13' && s13New(st)) ? 1 : 0) { st.hist.push(st.s); st.s = s; st.f = f; st.toast = ''; if (s === 's10') mpLoad(); if (s === 's04' || s === 's06') fxPre() }
+  // 홈·ZONE 화면에 들어오면 ZONE 기능이 쓸 읽기 답을 미리 받아 둠 (1분 기억) → 기능 버튼을 누르면 바로
+  function fxPre() {
+    if (!zapi || !zf.pre) return
+    const at = ENG.plan && ENG.plan.at ? `?date=${ENG.plan.date}&at=${enc(ENG.plan.at)}` : ''
+    zf.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
+  }
   const homeFocus = () => { st.s = 's04'; st.f = grid().flat().indexOf('watch') }
   function play(name, fromZone = false) { st.demo = null; st.other = null; st.prog = name; st.fromZone = fromZone; st.info = true; go('s03') }
   function backTo() { if (st.fromZone) return 's06'; for (let i = st.hist.length - 1; i >= 0; i--) if (st.hist[i] === 's04' || st.hist[i] === 's05') return st.hist[i]; return 's04' }
