@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { svBand, svView } from './saved.js'
+import { svSummary, svView } from './saved.js'
 import { createTv, homeOrder, TOAST_MS } from './tv.js'
 import { ZONES } from '../data/demo.js'
 import { KEYMAP } from '../remote/remote.js'
@@ -328,9 +328,9 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    expect(svBand(tv.view(), () => null)).toBe('전남 고흥·포지타노 위치와 방송 속 요리 정보를 다시 확인해보세요.')
-    press(tv, 'up'); expect(tv.state().focus).toBe('nmic')
-    press(tv, 'right'); expect(tv.state().focus).toBe('resume')
+    expect(svSummary(tv.view(), () => null)).toEqual({ count: 3, line: '전남 고흥 위치와 방송 속 요리 정보를 다시 확인해보세요.' })   // 12/15 사용자 시안: 최근 저장한 곳으로
+    press(tv, 'up'); expect(tv.state().focus).toBe('nmic')   // 프로그램 검색하기
+    press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행', name: '리모컨 들고 세계 일주' })   // 최근 저장한 ZONE 먼저
     tv.click('tz')   // 토글 = 다음 ZONE (이름으로)

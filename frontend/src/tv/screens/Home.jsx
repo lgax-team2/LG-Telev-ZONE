@@ -2,14 +2,11 @@ import { ICON, FICON } from '../data/icons.js'
 import { NEWZONE, TILE, TILE_KEY, ZONES } from '../data/demo.js'
 import { pic } from '../data/pics.js'
 import { HOME_HERO, homeOrder, mpHead, mpPlace } from '../state/tv.js'
-import { svBand, svCount } from '../state/saved.js'
+import { svSummary } from '../state/saved.js'
 import { ENG } from '../state/eng.js'
 import { useTv } from '../ui/context.js'
 import { FB, FigHead, FT, Pill, VBar, useFocusable } from '../ui/figma.jsx'
 import { FE } from '../ui/parts.jsx'
-import iconSearch from '../../../public/icon/icon_search.svg'
-import iconPlay from '../../../public/icon/icon_play.svg'
-import iconBookmark from '../../../public/icon/icon_bookmark.svg'
 
 // 04 서비스 메인 홈 (피그마 03 LG 테레비 ZONE 메인홈, 좌표·색·글자 그대로)
 export const tileOf = k => (k === 'new' ? TILE.new : TILE[k] || TILE_KEY[ZONES[k].key] || TILE.new)
@@ -56,12 +53,12 @@ function ZoneTile({ k, i, off }) {
   )
 }
 
-// 프로그램 검색 (12/15 사용자 피그마 상단바: 검색창 + 흰 '이어서 보기'). 누르면 말로 찾기 판 (id 는 예전 마이크 'nmic' 그대로)
+// 12/15 사용자 시안: 오른쪽 위 = '프로그램 검색하기'(어두운 버튼) + '이어서 보기'(흰 버튼). 검색창·마이크·프로필 동그라미 없음
 function Search() {
   const { on, props } = useFocusable('nmic')
   return (
-    <div {...props} className={`absolute left-[1417px] top-10 flex h-16 w-[219px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#222D3D] text-[20px] font-medium text-[#F3F3F3] ${on ? 'tv-focus' : ''}`}>
-      <img src={iconSearch} width={24} height={20} alt="" />프로그램 검색하기
+    <div {...props} className={`absolute left-[1424px] top-[48px] flex h-[60px] w-[214px] cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#222D3D] text-[20px] font-semibold text-[#F3F3F3] ${on ? 'tv-focus' : ''}`}>
+      <svg width="20" height="20" viewBox="1306 62 20 20"><path d="M1314.33 63.75C1310.7 63.75 1307.75 66.6975 1307.75 70.3333C1307.75 73.9692 1310.7 76.9167 1314.33 76.9167C1315.88 76.9167 1317.3 76.3826 1318.43 75.4886L1322.55 79.6136C1322.85 79.9065 1323.32 79.9065 1323.61 79.6136C1323.91 79.3207 1323.91 78.8459 1323.61 78.553L1319.49 74.4279C1320.38 73.3039 1320.92 71.881 1320.92 70.3333C1320.92 66.6975 1317.97 63.75 1314.33 63.75ZM1309.25 70.3333C1309.25 67.5259 1311.53 65.25 1314.33 65.25C1317.14 65.25 1319.42 67.5259 1319.42 70.3333C1319.42 73.1408 1317.14 75.4167 1314.33 75.4167C1311.53 75.4167 1309.25 73.1408 1309.25 70.3333Z" fillRule="evenodd" fill="#F3F3F3" /></svg>프로그램 검색하기
     </div>
   )
 }
@@ -73,20 +70,21 @@ function AllLink() {
     </div>
   )
 }
-// 최근 시청 이어서 보기 (12/15 사용자 피그마 상단바: 검색창 오른쪽 흰 버튼)
 function Resume() {
   const { on, props } = useFocusable('resume')
   return (
-    <div {...props} className={`absolute left-[1654px] top-10 flex h-16 w-[186px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white text-[20px] font-semibold text-[#253043] ${on ? 'tv-focus' : ''}`}>
-      <img src={iconPlay} width={24} height={24} alt="" />이어서 보기
+    <div {...props} className={`absolute left-[1658px] top-[48px] flex h-[60px] w-[182px] cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-white text-[20px] font-semibold text-[#111827] ${on ? 'tv-focus' : ''}`}>
+      <svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9.5" fill="none" stroke="#111827" strokeWidth="1.6" /><path d="M8.5 6.8V15.2L15.2 11L8.5 6.8Z" fill="#111827" /></svg>이어서 보기
     </div>
   )
 }
+// 배너 오른쪽 사진 = 앞줄 첫 ZONE 의 대표 사진 (없으면 지금 추천 방송 사진)
+const heroPic = HO => { const z = ZONES[HO.find(k => k !== 'new')]; return (z && z.hero) || (ENG.hero ? ENG.hero.img : 'homehero') }
 const RB = ({ x, y, w, h, r, bg }) => <div className="absolute" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: bg }} />
 
 export default function Home() {
   const { st } = useTv()
-  const HO = homeOrder(st), off = Math.min(st.homeOff || 0, Math.max(0, HO.length - 4))
+  const HO = homeOrder(st), off = Math.min(st.homeOff || 0, Math.max(0, HO.length - 4)), band = svSummary(st, mpPlace, mpHead)
   return (
     <>
       <div className="absolute inset-0" style={{ background: 'linear-gradient(150.6deg,#0B1120,#111827)' }} />
@@ -95,13 +93,14 @@ export default function Home() {
       <Resume />
       {/* 큰 화면 (80,133 1759×397 둥글기 40): 그림 + 왼쪽 검정 그라데이션 */}
       <div className="absolute left-20 top-[133px] h-[397px] w-[1759px] overflow-hidden rounded-[40px] bg-black">
-        <div className="absolute inset-y-0 left-[640px] right-0 bg-cover bg-center" style={{ backgroundImage: `url('${pic(ENG.hero ? ENG.hero.img : 'homehero')}')` }} />
+        <div className="absolute inset-y-0 left-[640px] right-0 bg-cover bg-center" style={{ backgroundImage: `url('${pic(heroPic(HO))}')` }} />
         <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#000 0,#000 36%,rgba(0,0,0,.55) 52%,rgba(0,0,0,0) 72%)' }} />
       </div>
-      <Pill x={160} y={175} w={128}>나만의 편성표</Pill>
-      <FT x={160} base={262} px={28} w={500}>오늘은 이런 방송 어떠세요?</FT>
-      <FE x={160} base={331} wd={900} px={53} w={700}>{ENG.hero ? ENG.hero.title : HOME_HERO.title}</FE>
-      <FE x={160} base={390} wd={900} px={28} color="#BFBFBF">{ENG.hero ? ENG.hero.line : HOME_HERO.line}</FE>
+      {/* 12/15 사용자: 배너 글은 시안 그대로 고정, 오른쪽 사진만 취향(앞줄 첫 ZONE)에 따라 */}
+      <Pill x={160} y={175} w={196}>AI 맞춤 전체 편성표</Pill>
+      <FT x={160} base={262} px={28} w={500}>오늘의 방송을 준비했어요.</FT>
+      <FE x={160} base={331} wd={900} px={53} w={700}>좋아하는 방송부터 새로운 발견까지</FE>
+      <FE x={160} base={390} wd={900} px={28} color="#BFBFBF">요리·여행·교양까지, 내 취향을 반영해 오늘의 방송을 편성했어요.</FE>
       <FB id="watch" x={160} y={433} w={166} h={56} kind="pri"><svg width="11" height="14" viewBox="184 454 11 14"><path d="M184 454V468L195 461L184 454Z" fill="#2F2F2F" /></svg>지금 시청하기</FB>
       <FB id="sched" x={350} y={433} w={131} h={56} kind="g">편성표 보기</FB>
       {/* 나의 ZONE */}
@@ -112,18 +111,18 @@ export default function Home() {
       <div className="absolute left-[70px] top-[613px] h-[240px] w-[1780px] overflow-hidden">
         <div className="absolute left-[-70px] top-2.5">{HO.map((k, i) => <ZoneTile key={k} k={k} i={i} off={off} />)}</div>
       </div>
-      {/* 나의 저장 정보 (12/15 사용자 스크린샷): 북마크 아이콘 · '저장한 정보' · 개수 · 저장한 것으로 바뀌는 한 줄 · '저장한 정보 보기' */}
+      {/* 12/15 사용자 시안: '나의 저장 정보' 띠 = 북마크 · 저장한 정보 · 개수 · 실제 저장한 것으로 만든 한 줄 · 저장한 정보 보기 */}
       <FT x={80} base={905} px={28} color="#D6DBE8" w={700}>나의 저장 정보</FT>
-      <VBar x={255} y={888.5} />
-      <FT x={272} base={905} px={28} color="#ABB0BC" w={500}>방송을 보며 궁금했던 내용을 모아 두었어요.</FT>
+      <VBar x={268} y={888.5} />
+      <FT x={285} base={905} px={28} color="#ABB0BC" w={500}>방송을 보며 궁금했던 내용을 모아 두었어요.</FT>
       <RB x={80} y={928} w={1760} h={104} r={28} bg="#253043" />
       <RB x={120} y={948} w={64} h={64} r={18} bg="rgba(63,84,120,.8)" />
-      <img className="absolute left-[136px] top-[964px]" src={iconBookmark} width={32} height={32} alt="" />
+      <svg className="absolute left-[136px] top-[964px]" width="32" height="32" viewBox="0 0 24 24"><path d="M6 3.5h12a.5.5 0 0 1 .5.5v16.2l-6.5-4.1-6.5 4.1V4a.5.5 0 0 1 .5-.5Z" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" /></svg>
       <FT x={216} base={990} px={28} color="#D6DBE8" w={700}>저장한 정보</FT>
-      <div className="absolute left-[372px] top-[962px] flex h-9 items-center rounded-[18px] bg-[#3E5C9E] px-3.5 text-[20px] font-semibold text-white">{svCount(st, mpPlace, mpHead)}개</div>
-      <VBar x={448} y={973} />
-      <FE x={465} base={990} wd={1120} px={28} color="#ABB0BC" w={500}>{svBand(st, mpPlace, mpHead)}</FE>
-      <FB id="svgo" x={1612} y={952} w={188} h={56} kind="l">저장한 정보 보기</FB>
+      <div className="absolute left-[372px] top-[962px] flex h-9 items-center rounded-[18px] bg-[#3B5BA5] px-4 text-[22px] font-semibold text-white">{band.count}개</div>
+      <VBar x={(band.count > 9 ? 470 : 456)} y={973} />
+      <FE x={(band.count > 9 ? 487 : 473)} base={990} wd={1150} px={28} color="#ABB0BC" w={500}>{band.line}</FE>
+      <FB id="svgo" x={1610} y={952} w={190} h={56} kind="l">저장한 정보 보기</FB>
     </>
   )
 }
