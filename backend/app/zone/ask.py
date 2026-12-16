@@ -165,12 +165,9 @@ GENERAL_SYSTEM = """당신은 어르신 댁 TV '테레비:ZONE'의 도우미입�
 
 def _llm():
     """팀 LLM (smalltalk 와 같은 것). test 프로필·fake 면 없음."""
-    from ..llm import make_llm
-    from ..settings import settings
+    from . import voicellm
 
-    if settings.profile == "test" or settings.llm_provider == "fake":
-        return None
-    return make_llm(settings)
+    return voicellm.get()  # 12/16: 짧은 답용 (생각 끔·effort low)
 
 
 def general(question: str, title: str, about=None) -> str | None:

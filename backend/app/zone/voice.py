@@ -259,7 +259,7 @@ R_OTHER = (
 R_OTHER_NOT = r"채널|소리|음량|볼륨|번(으로|틀|좀|$)|[0-9]"
 # '다른 거' 중 분위기·느낌을 말하면 앞으로의 편성(other_mood), 아니면 이번 칸만 다른 방송(other_now)
 R_MOOD = (
-    r"분위기|느낌|기분|스타일|장르|무드|종류|색다른|새로운|새롭게|지겹|질린|질렸|질려|맨날똑같|똑같은.{0,4}만|"
+    r"분위기|부[니늬]기|분[이의]기|불[이의]기|느낌|기분|스타일|장르|무드|종류|색다른|새로운|새롭게|지겹|질린|질렸|질려|맨날똑같|똑같은.{0,4}만|"
     r"편성|신나는|밝은|쪽으로|칙칙|우울|처지|가라앉"
 )
 R_NEXT = (
@@ -1173,6 +1173,14 @@ async def understand(
             for a in judged:  # 빼기는 되돌리기 어려움 → 규칙도 빼기로 봤을 때만 바로 실행
                 a.sure = a.sure and not veto and (a.intent != "exclude" or _key(a) in seen)
             for a in judged:
+                if a.intent == "other_mood" and not _has(R_MOOD, compact(text)):
+                    a.intent = "other_now"  # 12/10 규칙: 분위기·느낌·종류를 말 안 한 '다른 거'는 이번 칸만 (하루표는 그대로)
+                if (
+                    a.intent == "more_like"
+                    and _has("보여", compact(text))
+                    and not _has(R_KIND, compact(text))
+                ):
+                    a.intent = "zone_side"  # 12/10 규칙: 종류('이런·비슷한')를 말 안 한 "더 보여줘"는 이 방송 ZONE 옆 판
                 if a.intent == "volume":
                     a.count = vol_steps(compact(text))
                 if a.intent == "help":
