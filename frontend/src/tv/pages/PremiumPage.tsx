@@ -6,7 +6,7 @@ import s13Bg from '../assets/figma/s13_bg.webp'
 import s13Trip from '../assets/figma/s13_trip.webp'
 import { B,SHADE,T } from '../components/kit.tsx'
 import { FB,FT,Page } from '../components/layout.tsx'
-import { FE,Img } from '../components/media.tsx'
+import { FE,FW,Img } from '../components/media.tsx'
 import { PG } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
@@ -140,7 +140,7 @@ function S13Travel() {
             {m && m.loading ? <div className="flex h-[616px] items-center justify-center"><Spin /></div>
               : days.map((d, j) => (
                 <div key={j} className="relative flex h-[288px] rounded-3xl bg-[rgba(46,46,46,0.2)] px-[40px] pt-[51px]">
-                  <img src={dots} alt="" className="absolute left-[166px] top-[75px] select-none" draggable={false} />
+                  <div className="absolute left-[166px] right-10 top-[75px] h-2 overflow-hidden"><img src={dots} alt="" className="max-w-none select-none" draggable={false} /></div>   {/* 12/16 사용자: 점선이 상자 밖으로 안 나가게 */}
                   <div className="flex w-[200px] shrink-0 flex-col">
                     <div className="relative flex h-[55px] w-fit min-w-[112px] items-center justify-center whitespace-nowrap rounded-[27.5px] bg-white px-[26px] text-[22px] font-bold text-[#0E0E0E]">{d.label}</div>
                     {d.title && <Lines px={30} lh={49} w={600} text={d.title} className="mt-[22px]" />}
@@ -164,6 +164,17 @@ function S13Travel() {
           </div>
         </div>
       </Page>
+      {/* 12/16 사용자: 여행 상품 보기 = LG Travel+ 로 넘어가는 자리 (시연은 연동 중 창, 확인·뒤로 = 닫기) */}
+      {st.trip && (
+        <div role="dialog" aria-label="LG Travel+ 연동" className="absolute inset-0 z-40 flex items-center justify-center bg-[rgba(0,0,0,.72)]">
+          <div className="flex w-[760px] flex-col items-center gap-7 rounded-[28px] bg-[#1E2128] px-16 py-14 text-center">
+            <Spin />
+            <FT px={40} w={700}>LG Travel+ 연결 중이에요</FT>
+            <FW wd={620} px={28} color="#C7CBD3" lines={3} lh={42}>{`‘${place}’ 여행 상품을 LG Travel+에서 이어서 보여 드려요.`}</FW>
+            <FT px={22} color="#8E939C">시연: 실제 이동·예약은 제휴 뒤 · 확인이나 뒤로를 누르면 닫혀요</FT>
+          </div>
+        </div>
+      )}
     </>
   )
 }
@@ -173,7 +184,51 @@ const ga = w => (fin(w) ? '이' : '가')
 
 export function S13() {
   const { st } = useTv()
-  return s13New(st) ? <S13Travel /> : <S13Old />
+  return s13New(st) ? <S13Travel /> : st.prem && st.prem.kind === 'food' ? <S13Food /> : <S13Old />
+}
+
+// 12/16 사용자: 요리 결과 = 글 줄이고 한눈에 (요리 이름 · 재료 칩 · 순서 5줄 · 오른쪽 ThinQ). 방송 레시피인 척 하지 않고 출처 한 줄
+function S13Food() {
+  const { st } = useTv()
+  const m = st.prem, r = (m && m.result) || {}, vm = premVm(st, 's13'), sd = vm ? vm.side : S13_DEF.side
+  const ing = (r.ing || []).slice(0, 8), steps = (r.steps || []).slice(0, 5)
+  return (
+    <Page right="My Point+ · AI 레시피 정리">
+      <div className="mt-[30px] flex flex-col gap-3">
+        <FE wd={1776} px={48} color="#FAFAFB" w={700}>{m && m.loading ? '정리하고 있어요…' : r.error ? '정리하지 못했어요.' : r.title || (m && m.dish ? m.dish.name : '')}</FE>
+        <FE wd={1776} px={24} color="#A3A6AB">{r.error || r.sub || ''}</FE>
+      </div>
+      <div className="mt-[34px] flex min-h-0 flex-1 gap-7 pb-10">
+        <div className="flex min-w-0 flex-[2] flex-col rounded-[22px] bg-[#202226] px-12 py-11">
+          {m && m.loading ? <div className="flex flex-1 items-center justify-center"><Spin /></div> : !r.error && (
+            <>
+              <FT px={30} color="#C7CBD3" w={600}>재료</FT>
+              <div className="mt-4 flex flex-wrap gap-3">{ing.map((t, i) => <div key={i} className="flex h-[52px] items-center rounded-[26px] bg-[#2E3238] px-6 text-[28px] text-white">{t}</div>)}</div>
+              <div className="mt-10"><FT px={30} color="#C7CBD3" w={600}>만드는 순서</FT></div>
+              <div className="mt-4 flex flex-col gap-4">
+                {steps.map((t, i) => (
+                  <div key={i} className="flex items-center gap-5">
+                    <div className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-white text-[26px] font-bold text-[#202226]">{i + 1}</div>
+                    <FE wd={1000} px={30}>{t}</FE>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col rounded-[22px] bg-[#202226] px-[42px] pb-12 pt-12">
+          <FT px={32} w={700}>LG ThinQ로 보내기</FT>
+          <div className="mt-5"><FW wd={480} px={26} color="#D0D2D5" lines={3} lh={40}>재료는 장보기 목록으로, 순서는 폰에서 한 단계씩 볼 수 있게 보내 드려요.</FW></div>
+          {sd.status && <div className="mt-6"><FW wd={480} px={24} color="#FAFAFB" lines={2} lh={34}>{sd.status}</FW></div>}
+          <div className="mt-auto flex flex-col gap-[22px]">
+            <B id={sd.save.id} w="100%" h={70} kind="pri s13p" px={26}>{sd.save.label}</B>
+            <B id={sd.back.id} w="100%" h={70} kind="s13o" px={26}>{sd.back.label}</B>
+          </div>
+          <div className="mt-6"><FT px={19} color="#A3A6AB">※ ThinQ 연동은 제휴 자리 · 지금은 LG 버디로 내 폰에 보내요</FT></div>
+        </div>
+      </div>
+    </Page>
+  )
 }
 
 function S13Old() {

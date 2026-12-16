@@ -18,7 +18,7 @@ export function premVm(st, s) {
   const save = { id: 'thinq', label: arrived ? '내 폰에 도착했어요' : m.sent ? '다시 보내기' : t ? 'ThinQ에 저장' : 'ThinQ로 레시피 보내기' }
   const side = t ? { title: '저장해서 이어보기', lines: ['TV에서 찾은 내용을', '내 폰에서도', '확인할 수 있어요.'], save, back: { id: 'tv', label: '방송으로 돌아가기' }, status: sent, note: '※ ThinQ 직접 저장은 LG 연동 자리 · 지금은 LG 버디로 내 폰에 보내요' }
     : { title: 'LG 스마트 가전이 있으면', lines: ['ThinQ로 레시피를 보내 두면', '불 세기와 시간을 가전이 맞춰 줘요.', '없으면 이 순서대로 따라 하세요.'], save, back: { id: 'tv', label: '방송으로 돌아가기' },
-      status: sent || (r.cook || [])[0] || '', note: '※ 가전 연동은 LG ThinQ 연결 제안 자리 · 지금은 LG 버디로 내 폰에 보내요' }
+      status: sent, note: '※ 가전 연동은 LG ThinQ 연결 제안 자리 · 지금은 LG 버디로 내 폰에 보내요' }
   return { head: t ? 'My Point+ · AI 나들이 플래너' : 'My Point+ · AI 레시피 정리', loading: !m.result, error: r.error || '',
     title: !m.result ? '만들고 있어요…' : r.error ? '만들지 못했어요.' : r.title, sub: !m.result ? '잠시만 기다려 주세요.' : r.error || r.sub,
     name: r.name || '', note: r.note || '', days: r.days || [], side,

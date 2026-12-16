@@ -7,7 +7,7 @@ import { FB,FT,Page } from '../components/layout.tsx'
 import { FE,FW,Img } from '../components/media.tsx'
 import { useEffect,useRef } from 'react'
 import { useTv } from '../lib/context.ts'
-import { svQuota,svView } from '../state/saved.ts'
+import { svMenu,svQuota,svView } from '../state/saved.ts'
 import { mpHead,mpPlace } from '../state/tv.ts'
 
 // 피그마 07.1 MyPoint 정보 저장 (저장한 정보). 좌표·색·크기는 SVG 값 그대로 (글자 기준선 = 위 + 0.79×크기). 목록·칩 = state/saved.js
@@ -17,9 +17,8 @@ const Dot = () => <span className="mx-[14px]">•</span>
 export default function Saved() {
   const { st, focus } = useTv()
   const { tags, tag, list, cur } = svView(st, focus, mpPlace, mpHead), quota = svQuota(st, mpPlace, mpHead)
-  // 12/16 사용자: 토글 대신 주제 탭 (← → 로 바로 바뀜) + 아래 목록 주르륵 (고른 칸이 보이게 스크롤)
-  const tabsRef = useRef<HTMLDivElement>(null), listRef = useRef<HTMLDivElement>(null), at = /^i\d+$/.test(String(focus || '')) ? +String(focus).slice(1) : st.svi || 0
-  useEffect(() => { const el = tabsRef.current && tabsRef.current.querySelector('[data-on="1"]') as HTMLElement | null; if (el && tabsRef.current) tabsRef.current.scrollLeft = Math.max(0, el.offsetLeft - 160) }, [tag])
+  const listRef = useRef<HTMLDivElement>(null), at = /^i\d+$/.test(String(focus || '')) ? +String(focus).slice(1) : st.svi || 0
+  const menu = svMenu(tags), cur0 = menu.find(m => m.key === tag) || menu[0]
   useEffect(() => { const box = listRef.current, el = box && box.children[at] as HTMLElement | undefined; if (box && el) box.scrollTop = Math.max(0, el.offsetTop - box.offsetTop - (box.clientHeight - el.offsetHeight) / 2) }, [at, tag])
   return (
     <Page bg="bg-[#08090B]">
@@ -29,19 +28,30 @@ export default function Saved() {
             <FT px={53} w={600}>저장한 정보</FT>
             <FB id="more" w={311} h={61} kind="pri" px={24}>{st.pass && st.pass.sub ? 'ZONE+ 이용 중' : '저장 한도 늘리기'}</FB>
           </div>
-          {/* 12/15 팀원: ZONE 이름 토글 (확인 = 다음 ZONE, 마지막에 본 ZONE 기억). 정렬 칸과 같은 높이·둥글기 */}
-          <div className="mt-[47px] flex gap-4">
-            <FBox id="tz" w={575} h={56} r={14} className="flex items-center">
-              <div ref={tabsRef} className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden px-1">
-                {tags.map(t => (
-                  <div key={t} data-on={t === tag ? '1' : ''} className={`flex h-[46px] shrink-0 items-center rounded-[23px] px-5 text-[28px] font-semibold ${t === tag ? 'bg-[#C5D6F2] text-[#253043]' : 'text-[#C7CBD3]'}`}>{t}</div>
-                ))}
-              </div>
+          {/* 12/16 사용자: 칩 대신 펼침 목록. 확인 = 아래로 주르륵 (ZONE 이름 · 기능), ↑↓ 고르고 확인, 뒤로 = 닫기 */}
+          <div className="relative mt-[47px] flex gap-4">
+            <FBox id="tz" w={575} h={56} r={14} className="flex items-center justify-between px-6">
+              <div className="min-w-0 truncate text-[28px] font-semibold">{cur0.zone ? <>{cur0.zone}<span className="text-[#C7CBD3]"> · {cur0.label}</span></> : cur0.label}</div>
+              <img src={icChev} alt="" className={`shrink-0 select-none ${st.svMenu ? 'rotate-180' : ''}`} draggable={false} />
             </FBox>
             <FBox id="sort" w={st.svOld ? 175 : 140} h={46} r={12} className="flex items-center gap-2 px-4">
               <FT px={31} w={600}>{st.svOld ? '오래된순' : '최신순'}</FT>
               <img src={icChev} alt="" className="select-none" draggable={false} />
             </FBox>
+            {st.svMenu && (
+              <div role="menu" className="absolute left-0 top-[66px] z-30 w-[575px] rounded-[14px] border border-[#4A4F5A] bg-[#1E2128] py-2 shadow-[0_12px_32px_rgba(0,0,0,.6)]">
+                {menu.map((m, i) => (
+                  <div key={m.key}>
+                    <div role="menuitem" aria-selected={i === (st.svMenuI || 0)} className={`mx-2 flex h-[60px] items-center gap-3 rounded-[10px] px-5 text-[28px] ${i === (st.svMenuI || 0) ? 'bg-[#C5D6F2] text-[#253043]' : 'text-white'}`}>
+                      <span className="font-semibold">{m.zone || m.label}</span>
+                      {m.zone && <span className={i === (st.svMenuI || 0) ? 'text-[#3E4A60]' : 'text-[#A9AEB8]'}>{m.label}</span>}
+                      {m.key === tag && <span className="ml-auto text-[24px]">✓</span>}
+                    </div>
+                    {m.sep && i < menu.length - 1 && <div className="mx-4 my-2 h-px bg-[#3A3F4A]" />}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div ref={listRef} className="mb-6 mt-[22px] flex min-h-0 flex-1 flex-col gap-[20px] overflow-hidden p-[10px] -mx-[10px]">
             {list.map((it, i) => (
@@ -55,13 +65,16 @@ export default function Saved() {
               </FBox>
             ))}
           </div>
-          <div className="flex h-[170px] shrink-0 items-center gap-[22px] rounded-[23.5px] border border-dashed border-[#A4A4A4] bg-[#2A2A2A] px-14">
-            <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-full bg-[#5F5F5F]"><img src={icLock} alt="" draggable={false} /></div>
-            <div className="flex flex-col gap-[14px]">
-              <FT px={32} w={600}>{quota[0]}</FT>
-              <FT px={28} color="#C7CBD3">{quota[1]}</FT>
-            </div>
-          </div>
+          {/* 12/16 사용자: 무료 2칸 아래 = 잠금 칸 (확인 = ZONE+ 구독 안내) */}
+          {!(st.pass && st.pass.sub) && (
+            <FBox id="lock" h={170} r={23.5} bg="#2A2A2A" className="flex shrink-0 items-center gap-[22px] border border-dashed border-[#A4A4A4] px-14">
+              <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-full bg-[#5F5F5F]"><img src={icLock} alt="" draggable={false} /></div>
+              <div className="flex flex-col gap-[14px]">
+                <FT px={32} w={600}>{quota[0]}</FT>
+                <FT px={28} color="#C7CBD3">{quota[1]}</FT>
+              </div>
+            </FBox>
+          )}
         </div>
 
         <div className="relative min-w-0 flex-1 overflow-hidden rounded-[24px] bg-[rgba(147,147,147,0.2)]">

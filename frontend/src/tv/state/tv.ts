@@ -125,6 +125,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (fi >= 0) snapshot.homeOff = Math.min(Math.max(0, HO.length - 4), Math.max(fi - 3, Math.min(snapshot.homeOff || 0, fi)))
     }
     if (snapshot.s === 's13' && snapshot.prem) premRun()
+    if (snapshot.s !== 's13') snapshot.trip = false   // Travel+ 연동 창은 13 에서만
     toastArm()
     snapshot = { ...snapshot }   // 새 객체 → React 가 바뀐 걸 앎
     engCtx.st = snapshot
@@ -511,7 +512,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       lastApi = `이용 방식 선택: ${{ o0: 'ad', o1: 'buy', o2: 'subscribe' }[id]} (시연: 결제 없음)`
       if (id === 'o0') { snapshot.s = 'ad'; snapshot.ad = AD_SEC; adTick() } else { go('s13'); say(id === 'o1' ? '시연: 결제 없이 넘어가요.' : '시연: 구독 없이 넘어가요.') }
     } else if (s === 's13') {
-      if (id === 'trip') say('여행 상품은 LG Travel+ 연결 자리예요. (시연)')
+      if (id === 'trip') snapshot.trip = !snapshot.trip
       else if (id === 'thinq') { snapshot.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { snapshot.s = 's03'; snapshot.f = 0; snapshot.info = true }
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
       const v = svView(snapshot, null, mpPlace, mpHead), cur = v.cur || {}
@@ -523,8 +524,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         else if (premOpen()) { snapshot.s = 's12'; snapshot.f = 0 } else if (zapi) svPlan(); else { go('s12'); snapshot.f = 0 }
       }
       else if (id === 'sort') snapshot.svOld = !snapshot.svOld
-      else if (id === 'tz') { snapshot.svTag = v.tags[(v.tags.indexOf(v.tag) + 1) % v.tags.length]; snapshot.svi = 0 }   // 토글: 다음 기능 주제 (12/15 사용자)
-      else if (id === 'more') go('sub')   // 12/16 사용자: 저장 한도 늘리기 = ZONE+ 구독 안내
+      else if (id === 'tz') {   // 12/16 사용자: 펼침 목록 — 확인 = 열기, 열린 채 확인 = 그 주제로 바꾸고 닫기
+        if (!snapshot.svMenu) { snapshot.svMenu = true; snapshot.svMenuI = Math.max(0, v.tags.indexOf(v.tag)) }
+        else { snapshot.svTag = v.tags[snapshot.svMenuI || 0]; snapshot.svi = 0; snapshot.svMenu = false }
+      }
+      else if (id === 'more' || id === 'lock') go('sub')   // 저장 한도 늘리기 · 잠금 칸 = ZONE+ 구독 안내   // 12/16 사용자: 저장 한도 늘리기 = ZONE+ 구독 안내
       else if (/^i\d+$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
     } else if (s === 'sub') {   // ZONE+ 구독 안내 (시연: 결제 없음)
       if (id === 'go' && !snapshot.pass.sub) { snapshot.pass.sub = true; lastApi = '구독 시작 (시연: 결제 없음)'; say('ZONE+ 구독을 시작했어요. 이제 마음껏 저장하세요.') }
@@ -547,10 +551,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 07.1 저장한 정보: 왼쪽 어느 칸에서든 → = 오른쪽 계획 카드, 계획에서 ← = 마지막에 고른 칸 (보던 정보로 계획)
   function svKey(k) {
     const g = grid(), id = focusedId(), at = x => g.flat().indexOf(x)
-    if (id === 'tz' && (k === 'ArrowLeft' || k === 'ArrowRight')) {   // 12/16 사용자: 주제 탭 = ← → 로 바로 바뀜, 끝에서 → = 정렬
-      const v = svView(snapshot, null, mpPlace, mpHead), i = v.tags.indexOf(v.tag), j = i + (k === 'ArrowRight' ? 1 : -1)
-      if (j >= v.tags.length) snapshot.f = at('sort')
-      else if (j >= 0) { snapshot.svTag = v.tags[j]; snapshot.svi = 0 }
+    if (snapshot.svMenu) {   // 펼친 목록 안: ↑↓ = 고르기, ← → = 닫기
+      const n = svView(snapshot, null, mpPlace, mpHead).tags.length
+      if (k === 'ArrowUp' || k === 'ArrowDown') snapshot.svMenuI = Math.min(n - 1, Math.max(0, (snapshot.svMenuI || 0) + (k === 'ArrowDown' ? 1 : -1)))
+      else snapshot.svMenu = false
       return
     }
     if (k === 'ArrowRight' && id !== 'plan' && id !== 'sort') snapshot.f = at('plan')
@@ -573,7 +577,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (s === 's07') { if (snapshot.auto) { act('skip7'); return } snapshot.s = snapshot.fromZone ? 's03' : 's04' }
     else if (s === 's08') snapshot.s = 's07'
     else if (s === 'sub') snapshot.s = snapshot.hist.pop() || 'sv'
-    else if (s === 'sv') { snapshot.s = 's10'; snapshot.f = 1; return }
+    else if (s === 's13') {   // 12/16 사용자: AI 결과에서 뒤로 = 방송이 아니라 직전 화면 (이용권·광고 단계는 건너뜀)
+      if (snapshot.trip) { snapshot.trip = false; return }
+      let to = snapshot.hist.pop(); while (to && ['s11', 's12', 's13', 'ad'].includes(to)) to = snapshot.hist.pop()
+      snapshot.prem = null; snapshot.s = to || 's03'; snapshot.f = 0; if (snapshot.s === 's04') homeFocus(); return
+    }
+    else if (s === 'sv') { if (snapshot.svMenu) { snapshot.svMenu = false; return } snapshot.s = 's10'; snapshot.f = 1; return }
     else if (s === 'mpp') { snapshot.plus = null; snapshot.s = snapshot.hist.pop() || 's03' }   // My Point+ → 연 곳(ZONE 기능 화면)
     else if ((s === 's12' || s === 's11') && snapshot.hist.includes('sv')) { while (snapshot.hist.length && snapshot.hist[snapshot.hist.length - 1] !== 'sv') snapshot.hist.pop(); snapshot.s = snapshot.hist.pop() || 'sv'; snapshot.f = 0; return }   // 07.1 에서 온 07.2 → 뒤로 = 07.1
     else if (s === 's10') { if (snapshot.mp && snapshot.mp.preview) { snapshot.mp.preview = false; snapshot.f = 0; return } snapshot.s = 's03' }

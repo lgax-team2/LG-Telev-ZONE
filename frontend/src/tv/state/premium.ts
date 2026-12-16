@@ -89,6 +89,12 @@ export function createPremiumController(context: PremiumContext) {
             share: [r.share_text, ...(sights.length ? [`■ ‘${m.place.name}’ 둘러볼 곳 (널리 알려진 곳 · 방송 일정 아님)`, ...sights.map(x => '· ' + x)] : [])].filter(Boolean).join('\n') }
           context.lastApi = `POST …/features/places ×${places.length} → GET …/features/outing${r.region ? '?region=' + r.region : ''} → ${r.stops.length}곳 (가까운 순서, AI 안 씀)${r.sample ? ' · sample=true' : ''}`; emit()
         }).catch(fail)
+    } else if (m.dish && m.dish.recipe) {   // 12/16 사용자: 요리 프로그램에 실제 나온 요리 예시 = 기사에 나온 재료·순서 그대로 (서버·AI 안 거침)
+      const rc = m.dish.recipe; m.loading = false
+      m.result = { title: m.dish.name, sub: rc.from, name: m.dish.name, note: rc.from, ing: rc.ingredients, steps: rc.steps, cook: [], shareTitle: `${m.dish.name} 요리 준비`,
+        days: [{ label: '재료', items: rc.ingredients }, { label: '만드는 순서', items: rc.steps }],
+        share: [`[요리 준비] ${m.dish.name}`, `(${rc.from})`, '■ 재료', ...rc.ingredients.map(x => '· ' + x), '■ 만드는 순서', ...rc.steps.map((x, i) => `${i + 1}. ${x}`)].join('\n') }
+      context.lastApi = `요리 예시 ‘${m.dish.name}’ = 기사 출처 재료 ${rc.ingredients.length} · 순서 ${rc.steps.length} (서버 안 부름)`; emit()
     } else {
       zf('recipe', { method: 'POST', body: { dish: m.dish.name, ...(m.ep.program_id ? { program_id: m.ep.program_id } : {}) } }).then(r => {
         if (context.state.prem !== m) return
@@ -101,7 +107,7 @@ export function createPremiumController(context: PremiumContext) {
         const tip = r.steps.filter(x => /^(싱겁게|덜 맵게|부드럽게|간단하게):/.test(x)), base = r.steps.filter(x => !tip.includes(x))
         const share = [`[요리 준비] ${r.dish} ${cond}`, '■ 재료', ...ing.map(x => '· ' + x), '■ 만드는 순서', ...r.steps.map((x, i) => `${i + 1}. ${x}`),
           ...(cook.length ? ['■ LG 스마트 가전이 있으면 (ThinQ 연동 자리)', ...cook.map(x => '· ' + x)] : []), `(${r.label})`].join('\n')
-        m.result = { title: '우리 집에 맞춘 요리 준비예요.', sub: r.label, name: `${r.dish} (${cond})`, note: '우리 집 조건에 맞춘 재료와 만드는 순서예요.',
+        m.result = { title: r.dish, sub: r.label, ing: r.ingredients.map(i => i.name), steps: base.slice(0, 5), name: `${r.dish} (${cond})`, note: '우리 집 조건에 맞춘 재료와 만드는 순서예요.',
           days: [{ label: `재료 (${r.servings}인분)`, items: pack(ing, 7) }, { label: '만드는 순서', items: [...base.slice(0, 7 - tip.length).map((x, i) => `${NUM[i]} ${x}`), ...tip.map(x => '· ' + x)] }], cook, shareTitle: `${r.dish} 요리 준비`, share }
         context.lastApi = `POST …/features/recipe {dish: ${r.dish}} → 재료 ${r.ingredients.length} · 순서 ${r.steps.length} · 가전 설정 제안 ${cook.length} (${r.label})`; emit()
       }).catch(fail)
@@ -119,7 +125,7 @@ export function createPremiumController(context: PremiumContext) {
     }
     if (s === 's12') { if (id === 'o2') context.state.pass.sub = true; return false }
     if (s === 's13') {
-      if (id === 'trip') { say('여행 상품은 LG Travel+ 연결 자리예요. (시연)'); return true }
+      if (id === 'trip') { context.state.trip = !context.state.trip; context.lastApi = '여행 상품 보기 = LG Travel+ 연동 자리 (시연, 실제 이동 없음)'; return true }   // 12/16 사용자: 'LG Travel+ 연동 중' 창
       if (id === 'thinq') {
         const r = m && m.result; if (!r || r.error || !r.share) { say('아직 보낼 내용이 없어요.'); return true }
         m.sent = r.shareTitle; buddySend(r.shareTitle, r.share)
