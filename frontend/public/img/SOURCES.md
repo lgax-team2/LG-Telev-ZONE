@@ -35,3 +35,5 @@ CC BY·CC BY-SA 는 저작자 표시가 조건 → 이 표가 표시. 화면 밖
 | dish-galchijorim.webp | [Korean braised cutlass fish-Galchi jorim-02.jpg](https://commons.wikimedia.org/wiki/File:Korean_braised_cutlass_fish-Galchi_jorim-02.jpg) | (Commons 원본 페이지 표기) | CC BY-SA 3.0 | 레시피 '갈치조림' 결과·폰 카드 (가로 1280) |
 | dish-samgyeopsal.webp | [Korean barbeque-Samgyeopsal-05.jpg](https://commons.wikimedia.org/wiki/File:Korean_barbeque-Samgyeopsal-05.jpg) | Satomi Abe | CC BY-SA 2.0 | 레시피 '고추장 삼겹살 (구운 삼겹살 사진)' 결과·폰 카드 (가로 1280) |
 | dish-muneo.webp | [Korean cuisine-Muneo sukhoe-01.jpg](https://commons.wikimedia.org/wiki/File:Korean_cuisine-Muneo_sukhoe-01.jpg) | egg (Hong, Yun Seon) | CC BY 2.0 | 레시피 '문어 숙회' 결과·폰 카드 (가로 1280) |
+| ph-parkgolf.webp | [ParkGolf-Eniwa swing.JPG](https://commons.wikimedia.org/wiki/File:ParkGolf-Eniwa_swing.JPG) | Keith Blayney | CC BY-SA 3.0 | My Point+ 체험 예약 오른쪽 사진 — 파크골프 (아래쪽 잘라 냄) |
+| ph-aqua.webp | [Aqua Aerobics.JPG](https://commons.wikimedia.org/wiki/File:Aqua_Aerobics.JPG) | www.localfitness.com.au | CC BY-SA 3.0 | My Point+ 체험 예약 오른쪽 사진 — 아쿠아로빅 |
