@@ -18,10 +18,11 @@ GET      …/features/exercise?date=&at=         오늘 남은 운동 방송 + �
 GET      …/features/animals?date=&at=          동물: 오늘 남은 동물 방송을 제목의 동물로 묶어 보기 (12/10)
 """
 
+import logging
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from ..api.schedules import get_session
@@ -50,6 +51,7 @@ from .contracts import (
 )
 from .day import demo_day
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/{senior_id}/features", tags=["zone-features"])
 DB = Annotated[Session, Depends(get_session)]
 Day = Annotated[date | None, Query(alias="date")]
@@ -173,8 +175,18 @@ def outing(senior_id: str, session: DB, region: Annotated[str | None, Query()] =
 
 
 @router.post("/places", response_model=SavedPlace, status_code=201)
-def save_place(senior_id: str, req: PlaceSaveRequest, session: DB) -> SavedPlace:
-    return _run(f.save_place, session, senior_id, req)
+def save_place(senior_id: str, req: PlaceSaveRequest, session: DB, bg: BackgroundTasks) -> SavedPlace:
+    saved = _run(f.save_place, session, senior_id, req)
+    # 저장하는 순간 그곳 2일 일정을 뒤에서 미리 짜 둠 → 계획 누르면 바로 (어느 곳이든 같은 규칙)
+    bg.add_task(_trip_warm, saved.name, saved.region)
+    return saved
+
+
+def _trip_warm(place: str, region: str) -> None:
+    try:
+        trip.plan(trip.TripRequest(place=place, region=region))
+    except Exception:  # 미리 짜기 실패는 계획 누를 때 다시
+        log.debug("trip warm 실패: %s", place, exc_info=True)
 
 
 @router.delete("/places/{place_id}", status_code=204)

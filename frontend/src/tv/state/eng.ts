@@ -313,12 +313,13 @@ export function makeEngine(c) {
     c.api(`${how} → ${ch.number}번 ${ch.name} ‘${n}’ (DB 채널표 · ${engHm(engAt())} 방송) · 직접 돌린 채널 → 그 시간대 자동 편성 멈춤 (실제 셋톱 전환은 연동 몫)`)
     watchEvent('channel', { channel_number: ch.number, program_id: ch.now.program_id || '' })
   }
-  // 12/15: 직접 시청 보호·제안 (서버 watch API) 을 화면에 연결. 직접 돌리면 알림 → 서버가 '보호 중'·제안(1분에 3번 넘김 / 직접 튼 방송 끝 2분 전)을 돌려줌
+  // 12/15: 직접 시청 보호·제안 (서버 watch API) 을 화면에 연결. 직접 돌리면 알림 → 서버가 '보호 중'·제안(1분에 5번 넘김 = 취향 더하기·넓히기 카드 / 직접 튼 방송 끝 2분 전)을 돌려줌
   const wAt = () => `${(ENG.plan && ENG.plan.date) || ''}T${kst().hm}:00`
   function wState(r) {
     if (!r) return; ENG.watchMode = r.mode
     const g = r.suggest, s = st(); if (!g || ENG.sugSeen.has(g.id) || s.s !== 's03') return
     ENG.sugSeen.add(g.id)
+    if (g.kind === 'browsing' && c.browseAsk && c.browseAsk()) { watchEvent('suggest_shown', { ref: g.id }, true); return }
     const title = g.slot ? engShort(g.slot.title) : ENG.hero ? ENG.hero.title : ''
     const text = g.slot || !title ? g.text : g.text.replace('오늘 편성표 방송', `‘${title}’`)
     s.wsug = { id: g.id, kind: g.kind, text, title, until: Date.now() + 15000 }

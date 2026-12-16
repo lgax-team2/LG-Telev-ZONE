@@ -26,7 +26,7 @@ from .env import env
 from .models import ZoneEvent
 
 # 임시값 (12/14 코디네이터 제안·사용자 승인). 시범 데이터로 다시 정할 것
-BROWSE_HOPS = 3
+BROWSE_HOPS = 5  # 12/15 사용자: 3번은 너무 적음 → 5번 (취향 더하기·넓히기 카드)
 BROWSE_WINDOW_SEC = 60
 BROWSE_COOLDOWN_MIN = 5
 END_LEAD_MIN = 2  # 직접 튼 방송이 끝나기 이만큼 전부터 '이어서' 제안

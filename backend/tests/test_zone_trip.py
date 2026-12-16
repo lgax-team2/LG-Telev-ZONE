@@ -1,7 +1,19 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.zone import trip
+
+
+@pytest.fixture(autouse=True)
+def _clean_book(monkeypatch, tmp_path):
+    monkeypatch.setattr(trip, "LIVE", tmp_path / "book.json")
+    monkeypatch.setattr(trip, "BOOK", tmp_path / "none.json")
+    for d in (trip._LIVE_BOOK, trip._REPO, trip._memo):
+        d.clear()
+    yield
+    for d in (trip._LIVE_BOOK, trip._REPO, trip._memo):
+        d.clear()
 
 
 def test_trip_always_two_days_three_stops():
@@ -24,18 +36,30 @@ def test_trip_ai_bad_shape_falls_back(monkeypatch):
     class Bad(trip.ClaudeAI):
         def __init__(self):
             self.name = "bad"
+            self.llm = None  # 검색 없음 → 실패해도 기본 일정
 
         def _json(self, prompt, schema):
-            return {
-                "days": [
-                    {"title": "x", "stops": [{"title": "너무너무너무너무 긴 제목입니다요", "desc": "a"}] * 3}
-                ]
-                * 2
+            st = {
+                "kind": "sight",
+                "name": "너무너무너무너무 긴",
+                "title": "너무너무너무너무 긴 제목입니다요",
+                "desc": "a",
             }
+            return {"area": True, "days": [{"title": "x", "stops": [st] * 3}] * 2}
 
     monkeypatch.setattr(trip, "make_ai", Bad)
     j = trip.plan(trip.TripRequest(place="제주"))
     assert j.source == "basic" and len(j.days) == 2
+
+
+def _two(title, day):
+    """DAY 2 는 다른 곳 (같은 곳 두 번은 검사에서 빠짐)."""
+    again = [{**x, "name": x["name"] + "2", "title": x["title"] + "2"} for x in day]
+    return [{"title": title, "stops": day}, {"title": title, "stops": again}]
+
+
+def _stop(kind, name, title, desc="바다를 따라 걷는 힐링 코스"):
+    return {"kind": kind, "name": name, "title": title, "desc": desc}
 
 
 def test_trip_ai_good(monkeypatch):
@@ -44,15 +68,96 @@ def test_trip_ai_good(monkeypatch):
             self.name = "good"
 
         def _json(self, prompt, schema):
-            assert "이름은 절대 쓰지" in prompt
-            st = {"title": "해안 산책로", "desc": "바다를 따라 걷는 힐링 코스"}
-            return {"days": [{"title": "바다를\n걷는 날", "stops": [st] * 3}] * 2}
+            assert "이름은 절대 쓰지" in prompt and "이름 없는 칸은 절대 안 됨" in prompt
+            day = [_stop("sight", "포지타노 해변", "포지타노 해변"), _stop("meal", "레몬 파스타", "레몬 파스타 점심"),
+                   _stop("sight", "아말피 대성당", "아말피 대성당")]  # fmt: skip
+            return {"area": True, "days": _two("바다를\n걷는 날", day)}
 
     monkeypatch.setattr(trip, "make_ai", Good)
     j = trip.plan(trip.TripRequest(place="아말피"))
     assert j.source == "ai" and j.days[0].stops[0].desc == "바다를 따라\n걷는 힐링 코스"
-    assert j.days[1].stops[0].time == "오전 9:30"
+    assert j.days[1].stops[0].time == "오전 9:30" and len(j.days[0].stops) == 3
+
+
+class _Res:
+    def __init__(self, text):
+        self.text, self.sources, self.supports = text, ["https://x"], [(text, "https://x")]
+
+
+def test_trip_generic_stops_go_to_web_then_named_only(monkeypatch):
+    """12/15 사용자: '호수 산책'·'현지 해산물 점심' 같은 이름 없는 칸 X → 웹 검색 자료에 나온 이름만으로 다시, 그래도 이름 없는 칸은 뺌."""
+    calls = []
+
+    class Llm:
+        def search(self, q):
+            calls.append(q)
+            return _Res("교토에는 기요미즈데라와 금각사가 유명하다. 향토 음식으로 유도후가 있다.")
+
+    class Vague(trip.ClaudeAI):
+        def __init__(self):
+            self.name = "vague"
+            self.llm = Llm()
+
+        def _json(self, prompt, schema):
+            if "자료:" not in prompt:
+                day = [_stop("sight", "호수", "호수 산책"), _stop("meal", "교토 해산물", "교토 해산물 점심"),
+                       _stop("sight", "해변", "해변 걷기")]  # fmt: skip
+            else:
+                day = [
+                    _stop("sight", "기요미즈데라", "기요미즈데라"),
+                    _stop("meal", "유도후", "유도후 점심"),
+                    _stop("sight", "가짜절", "가짜절 관람"),
+                ]  # fmt: skip  (자료에 없는 이름 → 뺌)
+            return {"area": True, "days": _two("절과\n골목", day)}
+
+    monkeypatch.setattr(trip, "make_ai", Vague)
+    j = trip.plan(trip.TripRequest(place="교토", region="일본"))
+    titles = [s.title for d in j.days for s in d.stops]
+    assert calls and j.source == "ai" and "가짜절 관람" not in titles
+    assert titles[:2] == ["기요미즈데라", "유도후 점심"]
+
+
+def test_trip_saved_spot_always_in(monkeypatch):
+    """한 장소(area=false)인데 AI 가 그곳을 안 넣으면 DAY 1 첫 칸을 그곳으로."""
+
+    class Skip(trip.ClaudeAI):
+        def __init__(self):
+            self.name = "skip"
+
+        def _json(self, prompt, schema):
+            day = [_stop("sight", "성산일출봉", "성산일출봉"), _stop("meal", "흑돼지", "흑돼지 점심"),
+                   _stop("sight", "만장굴", "만장굴 탐방")]  # fmt: skip
+            return {"area": False, "days": _two("동쪽\n바다", day)}
+
+    monkeypatch.setattr(trip, "make_ai", Skip)
+    j = trip.plan(trip.TripRequest(place="섭지코지", region="제주"))
+    assert j.days[0].stops[0].title == "섭지코지" and j.days[0].stops[0].time == "오전 10:00"
+    assert len(j.days[0].stops) == 3
 
 
 def test_trip_empty_place():
     assert TestClient(app).post("/api/zones/demo1/features/trip", json={"place": " "}).status_code == 422
+
+
+def test_trip_book_first_and_saved(monkeypatch, tmp_path):
+    """사전에 있으면 AI 안 부르고 바로, 사전 밖 곳은 한 번 짜면 사전에 들어감."""
+    calls = []
+
+    class Good(trip.ClaudeAI):
+        def __init__(self):
+            self.name = "good"
+
+        def _json(self, prompt, schema):
+            calls.append(prompt)
+            day = [_stop("sight", "성산일출봉", "성산일출봉"), _stop("meal", "흑돼지", "흑돼지 점심"),
+                   _stop("sight", "만장굴", "만장굴 탐방")]  # fmt: skip
+            return {"area": True, "days": _two("동쪽\n바다", day)}
+
+    monkeypatch.setattr(trip, "make_ai", Good)
+    a = trip.plan(trip.TripRequest(place="제주"))
+    assert a.source == "ai" and len(calls) == 1 and "제주" in trip.dump()["places"]
+    trip._memo.clear()
+    b = trip.plan(trip.TripRequest(place="제주", region="제주도"))
+    assert b == a and len(calls) == 1
+    trip._LIVE_BOOK.clear()
+    assert trip.book_get("제주") == a  # 파일에서 다시 읽음
