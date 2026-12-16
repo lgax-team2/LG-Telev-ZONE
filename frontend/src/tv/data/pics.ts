@@ -3,6 +3,7 @@ const F: Record<string, string> = {
   coast: 'new-coast', coast2: 'new-coast2', coastcard: 'new-coast_card', seaside: 'new-seaside', solo: 'new-solo',
   village: 'fig-village_hd', alley: 'img-alley', cinque: 'img-cinque', homehero: 'fig-hero_hd', sports: 'fig-sports', jog: 'fig-jog', dog: 'fig-dog', table: 'fig-table',
   amalfi: 'fig-amalfi', hanok: 'fig-hanok', mic74: 'fig-mic74', mic62: 'fig-mic62', easyhome: 'p-easyhome',
+  concert: 'ph-concert', concert2: 'ph-concert_seat', golfsim: 'ph-screengolf',   // My Point+ (public/img/SOURCES.md)
 }
 const PHOTO = ['doenjang', 'baekban', 'bibimbap', 'gimjang', 'seorak', 'seorak2', 'palace', 'hwaseong', 'hanok_st', 'oldseoul', 'yeosu', 'seoul', 'baseball', 'baduk', 'lion', 'orchestra', 'vinyl_r']
 PHOTO.forEach(k => { F[k] = k })

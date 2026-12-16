@@ -275,18 +275,19 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     throw new Error(u)
   })
 
-  it('My Point+ 활동 플래너: 운동 기능 → 유료 문 → 1회 이용권 → 결과 화면, 보내기·제휴 자리·뒤로', async () => {
+  it('My Point+ 체험 예약: 운동 기능 → 유료 문 → 1회 이용권 → 고르기·예약 자리·보내기·뒤로', async () => {
     const fetchJson = vi.fn(async u => { if (u.includes('/features/exercise')) return { say: '이번 주 기록', record: { days: 1, minutes: 30, week: [] }, airings: [] }; if (u.endsWith('/features/who')) return { senior_id: 's1' }; if (u.includes('/tv/setup')) return { genres: [] }; throw new Error(u) })
     const tv = createTv({ zapi: 'demo1', fetchJson })
     press(tv, 'home', 'back'); tv.fx.openFx('exercise', [])
     await vi.waitFor(() => expect(tv.view().fx.view.kind).toBe('exercise'))
-    expect(tv.view().fx.view.acts[0][0]).toBe('My Point+ AI 활동 플래너 ✦')
+    expect(tv.view().fx.view.acts[0][0]).toBe('My Point+ AI 체험 예약 ✦')
     tv.fx.fxAct('a0'); expect(tv.state().screen).toBe('s12')
     press(tv, 'right', 'ok')
-    expect(tv.state()).toMatchObject({ screen: 'mpp', focus: 'send' })
-    expect(tv.view().plus.view.days).toHaveLength(2)
-    press(tv, 'ok'); expect(tv.view().plus.sent).toBe(true)
-    press(tv, 'down', 'ok'); expect(tv.view().plus.done.p2).toBe(true)
+    expect(tv.state()).toMatchObject({ screen: 'mpp', focus: 'p2' })
+    press(tv, 'left', 'ok'); expect(tv.view().plus.sel).toEqual([2, 0])   // 아쿠아로빅
+    expect(tv.view().plus.view.cta(tv.view().plus.sel).label).toBe('아쿠아로빅 수요일 예약하기')
+    press(tv, 'right', 'ok'); expect(tv.view().plus.done.p2).toBe(true)
+    press(tv, 'up', 'ok'); expect(tv.view().plus.sent).toBe(true)
     press(tv, 'back'); expect(tv.state().screen).toBe('fx')
   })
 

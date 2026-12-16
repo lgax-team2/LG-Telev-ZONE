@@ -28,6 +28,7 @@ export function openPath(tv, path) {
   if (z) return tv.playZone(z[1])
   if (p === 'zone-home') { tv.goto('s06'); return true }   // 이전 주소도 ZONE 방송으로 연결
   if (p === 'play') { tv.goto('s03'); return true }
+  if (p === 'mypoint-plus/activity') { tv.goto('mpp'); return true }   // My Point+ 체험 예약 예시 (tv.goto 가 주소를 봄)
   const s = SCREEN_OF[p]
   if (!s) return false
   tv.goto(s); return true

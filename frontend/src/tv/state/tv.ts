@@ -560,14 +560,17 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // ── My Point+ (12/16 사용자: ZONE 안 유료 추가 기능 이름 통일). 결과 = data/plus.ts 시연 내용, 돈 문(gate) 지난 뒤 열림 ──
   function plusOpen(kind, o: any = {}) {
     const view = kind === 'music' ? musicPlan(o.artist, o.concerts || []) : activityPlan()
-    snapshot.plus = { kind, view, done: {}, sent: false }; go('mpp'); lastApi = view.note; emit()
+    snapshot.plus = { kind, view, sel: [0, 0], done: {}, sent: false }; go('mpp', 5); lastApi = view.note; emit()   // 처음 포커스 = 제휴 랜딩(p2)
   }
   function plusAct(id) {
     const p = snapshot.plus; if (!p) { snapshot.s = snapshot.hist.pop() || 's03'; snapshot.f = 0; return }
+    const v = p.view
     if (id === 'tv') { snapshot.plus = null; snapshot.s = 's03'; snapshot.f = 0; return }
-    if (id === 'send') { p.sent = true; buddySend(p.view.shareTitle, p.view.share); lastApi = `My Point+ → LG 버디로 내 폰에 보냄 (중계 buddy.note) · ${p.view.note}`; return }
-    const a = p.view.side.acts.find(x => x.id === id); if (!a) return
-    p.done[id] = true; say(a.say); lastApi = `My Point+ ‘${a.label}’ = 연동 자리 (시연, 실제 알림·예약 없음)`
+    if (id === 'send') { p.sent = true; buddySend(v.shareTitle, v.share(p.sel)); lastApi = `My Point+ → LG 버디로 내 폰에 보냄 (중계 buddy.note) · ${v.note}`; return }
+    if (/^[kj]\d$/.test(id)) { p.sel[id[0] === 'k' ? 0 : 1] = +id[1]; p.done.p2 = false; p.sent = false; return }   // 고르면 예매 버튼 글이 바뀜
+    if (id === 'p2') { const c = v.cta(p.sel); p.done.p2 = true; say(c.say); lastApi = `My Point+ ‘${c.label}’ = 제휴사 랜딩 자리 (시연, 실제 예매·예약 없음)`; return }
+    const a = v.acts.find(x => x.id === id); if (!a) return
+    p.done[id] = true; say(a.say); lastApi = `My Point+ ‘${a.label}’ = 연동 자리 (시연, 실제 알림·결제 없음)`
   }
 
   function home() {
@@ -697,7 +700,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     fromVoice(r, text) { asVoice(() => zoneVoice(r), text); emit() },   // 다른 창의 {tvVoice: 응답}
     speak(text) { asVoice(null, text); emit() },                          // 대답만 ({speak} · {tvSpeak})
     // 확인용: 화면 바로 열기 (옛 화면 비교 도구가 서버 없이 못 가는 화면 11~13·광고를 볼 때)
-    goto(s) { if (s === 's06') { play(zoneOf(snapshot).items[0][0], true); emit(); return } snapshot.s = PORTED.includes(s) ? s : 's04'; snapshot.f = 0; if (s === 'ad') snapshot.ad = 3; if (s === 'mpp' && !snapshot.plus) { const view = musicPlan('임영웅'); snapshot.plus = { kind: 'music', view, done: {}, sent: false }; snapshot.f = 1 } emit() },   // 주소로 바로 열면 시연 예시(최애 모음)
+    goto(s) { if (s === 's06') { play(zoneOf(snapshot).items[0][0], true); emit(); return } snapshot.s = PORTED.includes(s) ? s : 's04'; snapshot.f = 0; if (s === 'ad') snapshot.ad = 3; if (s === 'mpp' && !snapshot.plus) { const view = /activity/.test(String(globalThis.location && location.hash)) ? activityPlan() : musicPlan('임영웅'); snapshot.plus = { kind: view.kind, view, sel: [0, 0], done: {}, sent: false }; snapshot.f = 5 } emit() },   // 주소로 바로 열면 시연 예시(최애 모음)
     // 주소 #/zone/{key} 로 바로 들어올 때 (12/15: 화면마다 주소). 홈 ZONE 카드와 같음 = 그 ZONE 첫 칸 바로 재생
     playZone(key) {
       if (key === 'new') { if (!snapshot.added) return false; snapshot.zone = 'new' } else { const zi = ZONES.findIndex(z => z.key === key); if (zi < 0) return false; snapshot.zone = null; snapshot.zi = zi }

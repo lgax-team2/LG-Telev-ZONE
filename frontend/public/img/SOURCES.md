@@ -22,3 +22,5 @@ CC BY·CC BY-SA 는 저작자 표시가 조건 → 이 표가 표시. 화면 밖
 | gimjang.webp | [Gimjang in Gaemi Village, 1 December 2012.jpg](https://commons.wikimedia.org/wiki/File:Gimjang_in_Gaemi_Village,_1_December_2012.jpg) | USAG- Humphreys | CC BY 2.0 | 제목에 김치·김장 |
 | vinyl_r.webp | [Das Vinyl dreht sich.jpg](https://commons.wikimedia.org/wiki/File:Das_Vinyl_dreht_sich.jpg) | Sulamith Sallmann | CC BY-SA 4.0 | 추억 ZONE 큰 화면·'옛 드라마·추억' |
 | hwaseong.webp | [Hwaseong Fortress, Suwon, Gyeonggi-do, Republic of Korea (2).jpg](https://commons.wikimedia.org/wiki/File:Hwaseong_Fortress,_Suwon,_Gyeonggi-do,_Republic_of_Korea_(2).jpg) | Lance Vanlewen | CC BY-SA 4.0 | 사극·드라마 |
+| ph-concert.webp · ph-concert_seat.webp | [A large crowd enjoys a music concert illuminated by colorful lights and a stunning stage display.jpg](https://commons.wikimedia.org/wiki/File:A_large_crowd_enjoys_a_music_concert_illuminated_by_colorful_lights_and_a_stunning_stage_display.jpg) | Shixart1985 | CC BY 2.0 | My Point+ 최애 모음(공연 예매) 배경·좌석 시야 (seat = 가운데 잘라 냄) |
+| ph-screengolf.webp | [Golf simulator.jpg](https://commons.wikimedia.org/wiki/File:Golf_simulator.jpg) | (Commons) | CC0 | My Point+ 체험 예약 배경 (가로로 잘라 냄) |
