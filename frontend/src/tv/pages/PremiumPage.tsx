@@ -194,30 +194,30 @@ function S13Food() {
   const m = st.prem, r = (m && m.result) || {}, vm = premVm(st, 's13'), sd = vm ? vm.side : S13_DEF.side
   const sent = m && m.sent, img = r.img || (m && m.dish && m.dish.img) || 'table'
   const title = m && m.loading ? '정리하고 있어요…' : r.error ? '정리하지 못했어요.' : r.title || (m && m.dish ? m.dish.name : '')
+  // 12/16 사용자: 여행 결과(포지타노)처럼 사진을 오른쪽 위에 깔고 왼쪽으로 어둡게 번지게
   return (
-    <Page right="My Point+ · AI 레시피">
-      <div className="mt-[30px] flex min-h-0 flex-1 gap-7 pb-10">
-        <div className="relative min-w-0 flex-[3] overflow-hidden rounded-[24px]">
-          <Img k={img} w="100%" h="100%" r={24} className="absolute inset-0" />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.82) 100%)' }} />
-          <div className="absolute bottom-12 left-12 right-12 flex flex-col gap-4">
-            {!r.error && r.sub && <div className="self-start rounded-[28px] bg-black/60 px-6 py-2"><FT px={28} color="#FAFAFB">{r.sub}</FT></div>}
-            <FE wd={1000} px={72} color="#FFFFFF" w={700}>{title}</FE>
-          </div>
-          {m && m.loading && <div className="absolute inset-0 flex items-center justify-center"><Spin /></div>}
-        </div>
-        <div className="flex min-w-0 flex-[2] flex-col rounded-[24px] bg-[#202226] px-12 pb-12 pt-14">
-          <FT px={48} w={700}>TV에서 보던 그 맛,</FT>
-          <div className="mt-3"><FT px={48} w={700}>우리 집 식탁으로</FT></div>
-          <div className="mt-7"><FW wd={620} px={30} color="#C7CBD3" lines={3} lh={44}>{r.error ? r.error : '재료와 만드는 순서를 폰으로 보내 드려요. ThinQ 가전이 있으면 가전에도 바로 가요.'}</FW></div>
-          {sent && <div className="mt-8"><FW wd={620} px={28} color="#9FD3A8" lines={2} lh={38}>{sd.status}</FW></div>}
-          <div className="mt-auto flex flex-col gap-[22px]">
-            <B id={sd.save.id} w="100%" h={84} kind="pri s13p" px={32}>{sent ? sd.save.label : 'ThinQ로 보내기'}</B>
-            <B id={sd.back.id} w="100%" h={84} kind="s13o" px={30}>{sd.back.label}</B>
-          </div>
-        </div>
+    <>
+      <div className="absolute inset-0 bg-tv" />
+      <div className="absolute right-0 top-0 h-[941px] w-[1672px]">
+        <Img w="100%" h="100%" r={0} k={img} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.85) 30%,rgba(8,9,11,.2) 70%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 45%)' }} />
       </div>
-    </Page>
+      <Page bg="" sub="My Point+ · AI 레시피">
+        <div className="mt-[170px] flex w-[860px] flex-col">
+          {!r.error && r.sub && <div className="self-start rounded-[28px] bg-white/15 px-6 py-2"><FT px={28} color="#FAFAFB">{r.sub}</FT></div>}
+          <div className="mt-6"><FE wd={860} px={80} color="#FFFFFF" w={700}>{title}</FE></div>
+          <div className="mt-14"><FT px={44} w={600}>TV에서 보던 그 맛,</FT></div>
+          <div className="mt-2"><FT px={44} w={600}>우리 집 식탁으로</FT></div>
+          <div className="mt-6"><FW wd={760} px={30} color="#C7CBD3" lines={3} lh={44}>{r.error ? r.error : '재료와 만드는 순서를 폰으로 보내 드려요.'}</FW></div>
+          {sent && <div className="mt-6"><FW wd={760} px={28} color="#9FD3A8" lines={2} lh={38}>{sd.status}</FW></div>}
+          <div className="mt-14 flex gap-6">
+            <B id={sd.save.id} w={360} h={84} kind="pri s13p" px={30}>{sent ? sd.save.label : 'ThinQ로 보내기'}</B>
+            <B id={sd.back.id} w={360} h={84} kind="s13o" px={30}>{sd.back.label}</B>
+          </div>
+        </div>
+        {m && m.loading && <div className="absolute inset-0 flex items-center justify-center"><Spin /></div>}
+      </Page>
+    </>
   )
 }
 
