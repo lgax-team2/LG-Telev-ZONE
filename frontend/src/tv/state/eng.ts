@@ -9,18 +9,21 @@ import { enc,engShort } from './server.ts'
 import { delVideo,setVeto,setVideo } from './video.ts'
 
 // 엔진 결과엔 사진이 없어서 주제·장르별 그림을 붙임
-export const ENG_IMG = { food: ['table', 'doenjang', 'baekban', 'bibimbap'], travel: ['coast', 'seaside', 'seorak', 'seorak2', 'yeosu', 'hanok_st', 'amalfi'], memory: ['mic62', 'mic74', 'vinyl'],
-  culture: ['village', 'hanok_st', 'palace', 'hobby_garden', 'hobby_music', 'hobby_calligraphy', 'hobby_craft'], drama: ['palace', 'hwaseong', 'hanok_st'], variety: ['mic74', 'mic62'], animal: ['animal_farm', 'animal_dog', 'animal_cat', 'animal_wild', 'animal_bird', 'animal_sea'], love: ['love_walk', 'love_bouquet', 'love_teatable'],
+export const ENG_IMG = { food: ['gimjang', 'doenjang', 'baekban', 'bibimbap'], travel: ['coast', 'seaside', 'seorak', 'seorak2', 'yeosu', 'hanok_st', 'amalfi'], memory: ['concert', 'vinyl_r', 'orchestra', 'radio'],
+  culture: ['palace', 'oldseoul', 'hanok_st', 'hwaseong', 'radio', 'seoul'], drama: ['palace', 'hwaseong', 'hanok_st'], variety: ['concert', 'market', 'alley'],
+  // 12/16 사용자 '맞는 썸네일': 다큐는 고양이 대신 실제 풍경 사진, 트로트는 AI 마이크 대신 실제 공연 사진
+  docu: ['seorak', 'seorak2', 'mountain2', 'lighthouse', 'jeju', 'yeosu'], animal: ['animal_farm', 'animal_dog', 'animal_cat', 'animal_wild', 'animal_bird', 'animal_sea'], love: ['love_walk', 'love_bouquet', 'love_teatable'],
   news: ['seoul'], sports: ['baseball', 'sports'], exercise: ['jog', 'seorak2'] }
 // 제목 낱말 → 그 장면 그림 (주제 묶음보다 먼저). 그림 키가 없으면 건너뜀
 const ENG_KW: [RegExp, string][] = [[/바둑|장기/, 'baduk'], [/야구|KBO|프로야구/, 'baseball'], [/축구|K리그|월드컵|풋볼/, 'sports'], [/뉴스|news|시사|브리핑/i, 'seoul'],
-  [/트로트|가요|노래|콘서트|가수|음악|명곡/, 'mic62'], [/추억|그 시절|옛날|레코드|LP/, 'vinyl_r'], [/옛 서울|그때 그|서울의 옛|60년대|70년대/, 'oldseoul'], [/클래식|오케스트라|교향|열린음악회/, 'orchestra'], [/피아노/, 'hobby_music'], [/사극|역사|조선|왕조|궁궐|고궁/, 'palace'],
+  [/트로트|가요|노래|콘서트|가수|음악|명곡/, 'concert'], [/추억|그 시절|옛날|레코드|LP/, 'vinyl_r'], [/옛 서울|그때 그|서울의 옛|60년대|70년대/, 'oldseoul'], [/클래식|오케스트라|교향|열린음악회/, 'orchestra'], [/피아노/, 'hobby_music'], [/사극|역사|조선|왕조|궁궐|고궁/, 'palace'],
   [/밥상|백반|찌개|한식|맛|요리|식당|먹/, 'baekban'], [/김치|김장/, 'gimjang'], [/비빔밥|전주/, 'bibimbap'], [/등산|산행|명산|산이 좋다|영상앨범 산|트레킹|국립공원/, 'seorak'],
+  [/휴먼|러빙|공감다큐|사노라면|인간극장|이웃/, 'market_old'], [/시장|장터/, 'market'], [/사이언스|과학|기술|우주/, 'seoul'],
   [/바다|섬|어촌|항구|여수|포구/, 'seaside'], [/한옥|골목|마을|고향/, 'hanok_st'], [/정원|텃밭|농사|귀농|원예/, 'hobby_garden'], [/서예|붓/, 'hobby_calligraphy'],
   [/뜨개|공예|만들기/, 'hobby_craft'], [/고양이|냥/, 'animal_cat'], [/강아지|개는|반려견|댕댕/, 'animal_dog'], [/철새|두루미|새들|조류/, 'animal_bird'],
   [/바다 생물|고래|돌고래|수족관/, 'animal_sea'], [/동물농장|농장|목장/, 'animal_farm'], [/동물의 왕국|사자|야생|사파리|초원/, 'lion'], [/걷기|체조|운동|건강/, 'jog']]
 const ENG_GENRE = { 요리: 'food', 트로트: 'memory', 가요: 'memory', 드라마: 'drama', 사극: 'drama', 영화: 'drama', 예능: 'variety', 뉴스: 'news', 시사: 'news',
-  스포츠: 'sports', 다큐: 'animal', 교양: 'culture', 취미: 'culture', 건강: 'culture' }
+  스포츠: 'sports', 다큐: 'docu', 교양: 'culture', 취미: 'culture', 건강: 'culture' }
 
 const clone = x => JSON.parse(JSON.stringify(x))
 // 처음 값 (resetEng 이 되돌림)
@@ -57,7 +60,7 @@ export function ytPic(id) {
 }
 export const engImg = x => {
   const kw = ENG_KW.find(([re, k]) => hasPic(k) && re.test(x.title || '')); if (kw) return kw[1]
-  const l = (ENG_IMG[engKey(x)] || ENG_IMG.culture).filter(hasPic); return l.length ? l[engHash(x.title) % l.length] : 'village'
+  const l = (ENG_IMG[engKey(x)] || ENG_IMG.culture).filter(hasPic); return l.length ? l[engHash(x.title) % l.length] : 'hanok_st'
 }
 export const engHm = t => String(t).slice(11, 16)
 export const engLgName = x => /VOD/.test(x.channel_id || '') ? 'LG VOD' : 'LG 채널'

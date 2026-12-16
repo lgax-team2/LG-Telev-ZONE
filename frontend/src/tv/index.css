@@ -16,6 +16,8 @@
 @layer base {
   html, body { margin: 0; background: var(--color-tv); color: var(--color-ink); overflow: hidden; }
   body { font: 16px/1.5 var(--font-sans); }
+  /* 12/16 사용자: 리모컨(키보드)으로 누를 때 화면 글자에 깜빡이는 커서가 보임 → TV 화면엔 글 고르기·커서 없음 */
+  html, body, body * { caret-color: transparent; -webkit-user-select: none; user-select: none; }
   *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 }
 

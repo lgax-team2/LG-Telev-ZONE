@@ -528,7 +528,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
       const v = svView(snapshot, null, mpPlace, mpHead), cur = v.cur || {}
       if ((id === 'plan' || /^i\d+$/.test(id)) && cur.fx) openFx(cur.fx, [], null, true)   // 기능 주제 칸 = 그 기능 화면
-      else if (id === 'plan') {
+      // 12/16 사용자: 저장한 곳·음식 칸을 눌러도 방송(여행 ZONE 편성)이 아니라 유료 기능(AI 여행 계획·요리 정리)으로
+      else if (id === 'plan' || (/^i\d+$/.test(id) && (cur.place || cur.dish))) {
         // 고른 칸으로 바로 계획 (12/15 사용자: 예시 칸도 따로 저장 없이). 곳 = 여행 계획, 음식 = 요리 정리
         const pl = cur.place, dish = cur.dish
         if (pl || dish) { snapshot.prem = { kind: pl ? 'travel' : 'food', place: pl || null, dish: dish || null, ep: { places: pl ? [pl] : [], dishes: dish ? [dish] : [] }, result: null, loading: false, sent: null }; go('s12') }
