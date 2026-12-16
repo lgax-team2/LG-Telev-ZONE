@@ -1,7 +1,7 @@
 // 12/16 사용자: TV 에서 'ThinQ로 우리 집에 보내기'·'여행 계획 내 폰에 보내기' 한 것이 글 주르륵이 아니라
 // 폰에서 바로 쓰기 좋은 카드로 보이게. 레시피 = 장보기 체크 + 한 단계씩 넘기기, 여행 = 날짜별 시간표 + 지도
 import { useState } from 'react'
-import type { NoteCard as Card, RecipeCard, TripCard } from './connection'
+import type { NoteCard as Card, RecipeCard, TicketCard, TripCard } from './connection'
 
 const ACCENT = '#FFC98A'
 const keyOf = (id: string) => 'tz_chk_' + id
@@ -23,54 +23,56 @@ function Hero({ img, over, title, note }: { img?: string; over?: string; title: 
 
 function Recipe({ id, c }: { id: string; c: RecipeCard }) {
   const [chk, setChk] = useState<number[]>(() => loadChk(id))
+  const [open, setOpen] = useState(false)   // 12/16 사용자: 장보기 목록은 접었다 폈다
   const [step, setStep] = useState(0)
   const toggle = (i: number) => setChk(v => { const n = v.includes(i) ? v.filter(x => x !== i) : [...v, i]; try { localStorage.setItem(keyOf(id), JSON.stringify(n)) } catch { /* 저장 못 해도 화면은 됨 */ } return n })
   const n = c.steps.length, s = Math.min(step, n - 1)
   return (
     <>
       <Hero img={c.img} over={c.sub} title={c.title} />
-      <section className="mb-5">
-        <div className="mb-2 flex items-baseline justify-between">
-          <h3 className="text-[18px] font-bold">장보기 목록</h3>
-          <span className="text-[14px] text-sub">{chk.length}/{c.ingredients.length} 담았어요</span>
-        </div>
-        <ul className="flex flex-col gap-1.5">
-          {c.ingredients.map((t, i) => {
-            const on = chk.includes(i)
-            return (
-              <li key={i}>
-                <button className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[17px] ${on ? 'bg-chip text-sub line-through' : 'bg-chip-press/60'}`} onClick={() => toggle(i)} aria-pressed={on}>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-[14px] font-bold" style={{ borderColor: on ? ACCENT : '#777', background: on ? ACCENT : 'transparent', color: '#121317' }}>{on ? '✓' : ''}</span>
-                  {t}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+      <section className="mb-4 rounded-xl bg-chip">
+        <button className="flex h-14 w-full items-center justify-between px-4" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <span className="text-[17px] font-bold">장보기 목록 <span className="ml-1 text-[15px] font-medium text-sub">{chk.length}/{c.ingredients.length} 담음</span></span>
+          <span className="text-[15px] text-sub">{open ? '접기 ▲' : '펼치기 ▼'}</span>
+        </button>
+        {open && (
+          <ul className="flex flex-col gap-1 px-2 pb-2">
+            {c.ingredients.map((t, i) => {
+              const on = chk.includes(i)
+              return (
+                <li key={i}>
+                  <button className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-[16px] ${on ? 'text-sub line-through' : ''}`} onClick={() => toggle(i)} aria-pressed={on}>
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-[14px] font-bold" style={{ borderColor: on ? ACCENT : '#777', background: on ? ACCENT : 'transparent', color: '#121317' }}>{on ? '✓' : ''}</span>
+                    {t}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </section>
       {n > 0 && (
-        <section className="mb-4">
-          <div className="mb-2 flex items-baseline justify-between">
-            <h3 className="text-[18px] font-bold">한 단계씩 따라 하기</h3>
-            <span className="text-[14px] text-sub">{s + 1} / {n}</span>
+        <section className="rounded-xl bg-chip p-3">
+          <div className="flex items-center gap-1.5">
+            <span className="mr-1 text-[15px] font-bold">따라 하기</span>
+            {c.steps.map((_, i) => <span key={i} className="h-1.5 flex-1 rounded-full" style={{ background: i <= s ? ACCENT : '#3a3d47' }} />)}
           </div>
-          <div className="rounded-2xl bg-chip p-4">
-            <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-full text-[17px] font-extrabold text-[#121317]" style={{ background: ACCENT }}>{s + 1}</div>
-            <p className="min-h-[56px] text-[20px] font-semibold leading-snug">{c.steps[s]}</p>
-            <div className="mt-3 flex gap-2">
-              <button className="h-12 flex-1 rounded-full bg-chip-press text-[16px] font-bold disabled:opacity-40" disabled={s === 0} onClick={() => setStep(s - 1)}>이전</button>
-              <button className="h-12 flex-[2] rounded-full text-[16px] font-bold text-[#121317] disabled:opacity-40" style={{ background: ACCENT }} disabled={s === n - 1} onClick={() => setStep(s + 1)}>{s === n - 1 ? '끝! 맛있게 드세요' : '다음 단계'}</button>
-            </div>
+          <div className="mt-2.5 flex items-start gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[15px] font-extrabold text-[#121317]" style={{ background: ACCENT }}>{s + 1}</span>
+            <p className="text-[17px] font-semibold leading-snug">{c.steps[s]}</p>
+          </div>
+          <div className="mt-2.5 flex gap-2">
+            <button className="h-10 w-20 rounded-full bg-chip-press text-[15px] font-bold disabled:opacity-40" disabled={s === 0} onClick={() => setStep(s - 1)}>‹ 이전</button>
+            <button className="h-10 flex-1 rounded-full text-[15px] font-bold text-[#121317] disabled:opacity-60" style={{ background: ACCENT }} disabled={s === n - 1} onClick={() => setStep(s + 1)}>{s === n - 1 ? '완성! 맛있게 드세요' : '다음 ›'}</button>
           </div>
         </section>
       )}
       {!!c.tips?.length && (
-        <section className="mb-2 rounded-xl border border-line p-3">
+        <section className="mt-3 rounded-xl border border-line p-3">
           <h3 className="mb-1 text-[15px] font-bold">LG 가전이 있으면</h3>
           {c.tips.map((t, i) => <p key={i} className="text-[15px] text-sub">· {t}</p>)}
         </section>
       )}
-      <p className="text-[12px] text-sub">LG ThinQ 연동 자리 · 지금은 LG 버디로 내 폰에 보내요</p>
     </>
   )
 }
@@ -106,6 +108,33 @@ function Trip({ c }: { c: TripCard }) {
   )
 }
 
+// 공연·체험 = 표 한 장처럼 (12/16 사용자: 문화생활도 비슷하게)
+function Ticket({ c }: { c: TicketCard }) {
+  const map = c.map ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(c.map) : null
+  return (
+    <>
+      <Hero img={c.img} over={c.over} title={c.title} />
+      <div className="grid grid-cols-2 gap-2">
+        {c.when && <div className="rounded-xl bg-chip p-3"><div className="text-[13px] text-sub">언제</div><div className="text-[17px] font-bold leading-snug">{c.when}</div></div>}
+        {c.where && <div className="rounded-xl bg-chip p-3"><div className="text-[13px] text-sub">어디서</div><div className="text-[17px] font-bold leading-snug">{c.where}</div></div>}
+      </div>
+      <div className="relative my-3 border-t-2 border-dashed border-line">
+        <span className="absolute -left-6 -top-2.5 h-5 w-5 rounded-full bg-bg" /><span className="absolute -right-6 -top-2.5 h-5 w-5 rounded-full bg-bg" />
+      </div>
+      <dl className="flex flex-col gap-2">
+        {c.rows.map(([k, v], i) => (
+          <div key={i} className="flex gap-3">
+            <dt className="w-[72px] shrink-0 text-[15px] text-sub">{k}</dt>
+            <dd className="text-[16px] font-semibold leading-snug">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {c.open && <div className="mt-3 rounded-xl px-3 py-2.5 text-[15px] font-bold text-[#121317]" style={{ background: ACCENT }}>🔔 {c.open}</div>}
+      {map && <a className="mt-3 inline-block text-[14px] font-semibold text-white underline" href={map} target="_blank" rel="noreferrer">가는 길 지도에서 보기 ›</a>}
+    </>
+  )
+}
+
 export function NoteCard({ id, card }: { id: string; card: Card }) {
-  return card.kind === 'recipe' ? <Recipe id={id} c={card} /> : <Trip c={card} />
+  return card.kind === 'recipe' ? <Recipe id={id} c={card} /> : card.kind === 'trip' ? <Trip c={card} /> : <Ticket c={card} />
 }

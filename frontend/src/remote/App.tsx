@@ -320,7 +320,6 @@ export default function App() {
         <div className="fixed inset-0 z-10 flex flex-col bg-bg px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)]">
           <div className="flex items-center border-b-[1.5px] border-line pb-3.5">
             <strong className="text-[18px] font-bold">TV에서 보낸 글</strong>
-            <span className="ml-2 text-[13px] text-sub">LG 버디 연동 자리</span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto py-3">
             {notes.map((n, i) => (
