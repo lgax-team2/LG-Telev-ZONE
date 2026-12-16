@@ -36,6 +36,27 @@ jobs:
 
       # 12/11: 서버 키 = 저장소 Settings → Secrets and variables → Actions 의 BACKEND_ENV (여러 줄 KEY=값).
       # 그 줄에 있는 키만 EC2 ~/app/backend/.env 에서 덮어쓰고 나머지 줄은 그대로 둠. 비어 있으면 건너뜀. 로그엔 키 이름만 찍음
+      # 12/16 사용자: 내 목소리 WAV(정해진 문장 196개)를 서버에서도. 공개 저장소엔 암호로 잠근 파일만 두고(backend/voice_pack.tgz.enc),
+      # 열쇠는 Secret VOICE_KEY. 열쇠 없으면 건너뜀(브라우저 목소리). 끄기 = BACKEND_ENV 에 ZONE_TTS=browser (이 단계 뒤에 덮어씀)
+      - name: 내 목소리 WAV (VOICE_KEY 로 풀어 EC2 에만)
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+          VOICE_KEY: ${{ secrets.VOICE_KEY }}
+        run: |
+          if [ -z "$VOICE_KEY" ] || [ ! -f backend/voice_pack.tgz.enc ]; then echo "VOICE_KEY 없음 → 건너뜀"; exit 0; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in backend/voice_pack.tgz.enc -out voice.tgz -pass env:VOICE_KEY
+          scp -i key.pem -o StrictHostKeyChecking=accept-new voice.tgz ubuntu@"$HOST":voice.tgz
+          rm -f voice.tgz
+          ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST" '
+            set -e
+            trap "rm -f ~/voice.tgz" EXIT
+            mkdir -p ~/app/voice && tar xzf ~/voice.tgz -C ~/app/voice
+            mkdir -p ~/app/backend && touch ~/app/backend/.env && chmod 600 ~/app/backend/.env
+            sed -i "/^ZONE_TTS=/d;/^ZONE_TTS_WAV_DIR=/d" ~/app/backend/.env
+            printf "ZONE_TTS=voicestudio\nZONE_TTS_WAV_DIR=%s\n" "$HOME/app/voice/baked" >> ~/app/backend/.env
+            echo "내 목소리 WAV: $(ls ~/app/voice/baked/*.wav | wc -l)개"
+          '
+
       - name: 서버 키 반영 (BACKEND_ENV → backend/.env)
         env:
           HOST: ${{ secrets.EC2_HOST }}
