@@ -642,6 +642,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   let voicePending = null
   // 12/15 사용자 '티키타카': 최근 대화 3턴(물은 말·답·대상). "저기 어디야"→고흥 뒤 "거기 뭐 먹어?" = 서버가 '거기'를 고흥으로 바꿔 알아들음
   const TALK = []
+  let lastKeys = null   // 마지막으로 말로 누른 리모컨 버튼 ("한 번 더" 용)
   function talkAdd(q, a, subject, kind) {
     if (!q) return
     TALK.push({ q: String(q).slice(0, 120), a: String(a).slice(0, 200), subject: String(subject || '').slice(0, 40), kind: kind || '' }); TALK.splice(0, Math.max(0, TALK.length - 3))
@@ -667,7 +668,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       st.toast = '혹시 TV에게 하신 말씀이면 한 번 더 말씀해 주세요.'; emit()   // 12/15: 반응이 없으면 고장으로 보임 → 읽지는 않고 글자만 짧게
       reply({ heard: r.heard || text, status: r.status, say: '' }); return r
     }
+    // 12/16 "한 번 더"·"조금 더": 서버가 못 알아들었고 30초 안에 리모컨 버튼 같은 말(소리·채널)을 했으면 그걸 한 번 더
+    if (!['do', 'confirm'].includes(r.status) && lastKeys && Date.now() - lastKeys.at < 30000 && /^(한번만?더|조금만?더|좀더|더|하나더|또|또해|더해)(줘|주세요|해줘|해)?$/.test(squash(text)))
+      r = { ...r, status: 'do', actions: lastKeys.actions, say: lastKeys.say, via: 'again' }
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
+    lastKeys = r.status === 'do' && keys.length && keys.length === r.actions.length ? { actions: r.actions, say: speak, at: Date.now() } : (r.status === 'do' ? null : lastKeys)
     if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(st.s)) { mpLookQ = r.heard || text; const y = ytNow(); mpLookShot = shot0 || (y && y.shot ? y.shot() : '') }   // 영상이 나오면 화면 보고 답하기
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(st.s)) { mpAskQ = r.heard || text; asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
@@ -680,6 +685,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 판을 여는 말 (서버가 알아들은 뜻)
     if (a0 && r.status === 'do') { if (a0.intent === 'zone_list') panel.openDrawer(); else if (a0.intent === 'zone_make') panel.openMake(null, false) }
     api = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ${r.status} ${r.actions.map(a => a.intent).join('+')}`
+    // 12/16 이어 말하기: 시킨 말도 대화에 남김 (대상 = 지금 틀어진 방송). "그거 언제 끝나?"·"왜 이거 틀었어?"가 앞 말을 앎
+    if (r.status === 'do' && !(a0 && a0.intent === 'where')) talkAdd(text, speak, st.prog || '', st.prog ? 'show' : '')
     emit()
     reply({ heard: r.heard || text, status: r.status, say: st.toast || speak })
     if (r.web) webAsk(r.heard || text)

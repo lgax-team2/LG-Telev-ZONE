@@ -572,3 +572,39 @@ describe('01 장르 카드 사진 (12/15)', () => {
     expect(new Set(files).size).toBe(GEN.length)
   })
 })
+
+describe('이어 말하기: 시킨 말도 대화에 남김 (12/16)', () => {
+  it('볼륨을 키운 뒤 다음 말에 앞 말이 같이 감', async () => {
+    const bodies = []
+    const fetchJson = async (u, opt) => {
+      if (u.endsWith('/voice')) {
+        bodies.push(opt.body)
+        return { heard: opt.body.text, status: 'do', actions: [{ intent: 'volume', value: 'up', press: 'volUp', count: 1 }], say: '소리를 키웠어요.', via: 'rule' }
+      }
+      throw new Error('offline')
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    await tv.voice('소리 키워줘')
+    await tv.voice('조금 더')
+    expect(bodies[0].recent).toEqual([])
+    expect(bodies[1].recent).toHaveLength(1)
+    expect(bodies[1].recent[0]).toMatchObject({ q: '소리 키워줘', a: '소리를 키웠어요.' })
+  })
+})
+
+describe('"한 번 더" = 방금 말로 누른 버튼 한 번 더 (12/16)', () => {
+  it('소리 키워줘 → 한 번 더 → 두 칸 오름', async () => {
+    const fetchJson = async (u, opt) => {
+      if (!u.endsWith('/voice')) throw new Error('offline')
+      if (opt.body.text === '소리 키워줘') return { heard: '소리 키워줘', status: 'do', actions: [{ intent: 'volume', value: 'up', press: 'volUp', count: 1 }], say: '소리를 키웠어요.', via: 'rule' }
+      return { heard: opt.body.text, status: 'guide', actions: [], say: '아직 그건 도와드리기 어려워요.', via: 'none' }
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    const v0 = tv.state().volume
+    await tv.voice('소리 키워줘')
+    const v1 = tv.state().volume
+    await tv.voice('한 번 더')
+    expect(v1).toBeGreaterThan(v0)
+    expect(tv.state().volume).toBeGreaterThan(v1)
+  })
+})

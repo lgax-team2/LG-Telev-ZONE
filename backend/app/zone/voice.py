@@ -266,6 +266,7 @@ R_NEXT = (
     r"다음(방송|프로그램|프로|거|꺼|걸|것|순서|차례)(으로|로|을|를|이|좀)?(좀)?(틀|보여|볼래|보자|봐|켜|가|넘어|넘겨|줘|$)|"
     r"다음으로(넘어|넘겨|가|$)"
 )
+R_AND = r"(빼|뺘|알려|틀|켜|꺼|키우|키|줄이|줄|보여|담아|바꿔)(주|줘|뿌)?고"  # 두 가지를 잇는 말 ("빼고 …", "알려 주고 …")
 R_KIND = r"(이런|요런|이거랑|이것과)|비슷|같은"  # 종류를 가리키는 말
 # 종류를 말하지 않은 짧은 "더 보여줘" = 이 방송의 ZONE 사이드바 ("이런 거 더"는 more_like)
 R_SIDE = (
@@ -1160,6 +1161,17 @@ async def understand(
             return Parsed("guide", [], "llm", GUIDE)
         else:
             seen = [_key(a) for a in actions]
+            got = [_key(a) for a in judged]
+            if (
+                len(actions) == 2
+                and all(a.sure for a in actions)
+                and len(got) < 2
+                and set(got) <= set(seen)
+                and _has(R_AND, compact(text))
+            ):
+                judged = (
+                    actions  # 12/16 실측: 생각 끈 Claude 가 두 명령 중 하나만 답함 → 규칙이 또렷이 본 둘을 씀
+                )
             agree = sorted(map(_key, judged)) == sorted(seen)
             if agree:
                 judged = sorted(judged, key=lambda a: seen.index(_key(a)))  # 순서는 규칙이 본 말 순서
