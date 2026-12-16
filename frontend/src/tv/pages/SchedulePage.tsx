@@ -1,0 +1,49 @@
+import { FBox } from '../components/kit.tsx'
+import { FB,FT,Page,Pill,Title } from '../components/layout.tsx'
+import { FE,Img,PRow } from '../components/media.tsx'
+import { LIST,PG } from '../data/demo.ts'
+import { useTv } from '../lib/context.ts'
+import { genreOf,platOf,spanOf } from '../lib/program.ts'
+import { ENG } from '../state/eng.ts'
+import { pgOf } from '../state/tv.ts'
+
+const SmallDot = () => <i className="mx-3 inline-block h-[5px] w-[5px] rounded-full bg-[#D9D9D9] align-middle" />
+
+// 05 전체 편성표 상세 (피그마 06 틀로 초안): 지금 방송 + 이어서 볼 방송 4개
+// 12/15 반응형: 왼쪽 지금 방송 판 · 오른쪽 목록이 너비를 반씩, 왼쪽 판은 남는 높이까지
+export default function Schedule() {
+  useTv()
+  const n0 = LIST[0][1], pg = pgOf(n0)
+  return (
+    <Page right={ENG.plan ? ENG.today : '오늘 · 12월 8일'}>
+      <Title className="mt-[26px]" a="오늘의 편성표" b="지금 보고 있는 방송과 이어서 볼 방송을 확인하세요."
+        right={<FB id="watch" w={183} h={55} kind="pri"><svg width="11" height="14" viewBox="0 0 11 14"><path d="M0 0V14L11 7L0 0Z" fill="#2F2F2F" /></svg>지금 시청하기</FB>} />
+      <div className="mt-[50px] flex min-h-0 flex-1 gap-[58px]">
+        <div className="flex min-w-0 flex-1 flex-col rounded-[23.25px] bg-[#313131] px-[93px] pb-[60px] pt-10 shadow-[inset_0_0_0_1.5px_#818181]">
+          <Pill w={104}>지금 방송</Pill>
+          <div className="mt-[27px]"><FE wd="100%" px={48} w={700}>{n0}</FE></div>
+          <div className="mt-[11px]"><FE wd="100%" px={28} color="#C7CBD3">{pg.sub || ''}</FE></div>
+          <div className="mt-[14px]"><PRow name={platOf(n0)} time={spanOf(n0, LIST[0][0])} px={14} h={32} tpx={23} /></div>
+          <Img w="100%" h={undefined} r={0} k={pg.img} style={{ marginTop: 24, flex: 1, minHeight: 300 }} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <FT px={36} w={600}>이어서 볼 방송</FT>
+          <div className="mt-[34px] flex flex-col gap-4">
+            {LIST.slice(1, 5).map(([t, n], j) => {
+              const p = pgOf(n), bits = [spanOf(n, t), genreOf(n, PG)].filter(Boolean)
+              return (
+                <FBox key={n} id={'l' + (j + 1)} h={140} r={24} bg="#454545" className="flex items-center gap-8 px-8">
+                  <Img w={156} h={104} r={14} k={p.img} />
+                  <div className="flex min-w-0 flex-col gap-[14px]">
+                    <FE wd="100%" px={32} w={600}>{n}</FE>
+                    <div className="whitespace-nowrap text-[24px] leading-[1.19] text-[#C7CBD3]">{bits.map((b, i) => <span key={i}>{i > 0 && <SmallDot />}{b}</span>)}</div>
+                  </div>
+                </FBox>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </Page>
+  )
+}

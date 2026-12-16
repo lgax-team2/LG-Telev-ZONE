@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { installRemote } from './remote.js'
-import { installRelay, relayList } from './relay.js'
-import { createTv } from '../state/tv.js'
+import { installRemote } from './remote.ts'
+import { installRelay, relayList } from './relay.ts'
+import { createTv } from '../state/tv.ts'
 
 class FakeWs {
   static all = []

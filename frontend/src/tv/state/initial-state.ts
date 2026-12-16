@@ -1,0 +1,11 @@
+// TV 상태의 초기값. 새로 시작할 때마다 독립된 객체를 만든다.
+export const createInitialState = () => ({
+  hear: null as { text: string; done: boolean; look?: boolean } | null,
+  svPlaces: undefined, svOld: false, svTag: undefined, svi: 0, wsug: undefined,
+  s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
+  prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
+  pinned: [], dropped: [], added: false, homeOff: 0,
+  auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null, mp: null, saved: false, other: null,
+  pass: { free: 0, sub: false }, called: [], fresh: false, ff: null, engOsd: null, gate: null, panel: null, osd: null, tuned: null, prem: null, ad: 0, saved13: false, buddy: null,
+})
+

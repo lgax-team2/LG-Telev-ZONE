@@ -1,0 +1,98 @@
+// 화면에 표시할 값과 리모컨 포커스 목록을 계산한다. 상태를 변경하지 않는다.
+import { CHANGE,DAY,LIST,NEWZONE,PG,SIDE_ZONE,THEME_OF,ZONES } from '../data/demo.ts'
+import { BYGEN,EZ_ROW2,EZ_TILES,GEN,HOME_DEF,ONB_MAX } from '../data/setup.ts'
+import { ENG,engBand } from './eng.ts'
+import { svView } from './saved.ts'
+export const ONB_COLS = 4
+export const ONB_ROWS = 2
+export const TOAST_MS = 5000
+export const CAP_MS = 8000
+
+export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
+
+// 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
+export function zoneOf(st) {
+  const z = st.zone === 'new' ? NEWZONE : ZONES[st.zi]
+  const ch = st.zone !== 'new' && st.applied[st.zi]
+  return ch ? { ...z, items: (CHANGE[ch].all || CHANGE[ch].items).map(([t, tag, w], i) => [t, w || ['지금 방송 · 10:00', '다음 방송 · 11:00', '이어서 · 12:00'][i], tag === '새롭게 추가']) } : z
+}
+// 오늘 취향 더하기·넓히기를 반영한 ZONE 을 보고 있으면 (정보 띠에 바뀐 칸 + 되돌리기)
+export const changed = st => !!(st.fromZone && st.zone !== 'new' && st.applied[st.zi])
+// 지금 방송의 장르 (대체 영상 고르기)
+export function curTheme(st) {
+  if (st.demo) return st.demo
+  if (!st.fromZone) return THEME_OF[st.prog] || 'travel'
+  const z = zoneOf(st), parts = z.key.split('+'), own = THEME_OF[st.prog]
+  return parts.includes(own) ? own : parts[Math.max(0, z.items.findIndex(x => x[0] === st.prog)) % parts.length]
+}
+// 정보 띠 다음 3칸: ZONE 에서 틀었으면 그 ZONE 편성, 아니면 하루표 [이름, 시각, 바뀜]
+export function nextItems(st) {
+  const band = st.fromZone && engBand(st); if (band) return band.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch, was]) => [n, when.split(' · ')[1] || '', ch, was])
+  return st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch])
+    : DAY.filter(([, n]) => n !== st.prog).slice(0, 3).map(([t, n]) => [n, t, false])
+}
+// 04 홈 '나의 ZONE' 줄: 고정한 ZONE 먼저, 숨은·뺀 ZONE 빼고 6개 (새로 만든 ZONE 이 있으면 맨 앞)
+export function homeOrder(st, order = ENG.order || HOME_DEF) {
+  const base = order.filter(i => !ZONES[i].hidden && !st.pinned.includes(i) && !st.dropped.includes(i))
+  // 12/14 사용자: 홈 앞줄에 같은 이름 ZONE 이 두 번 나오면 안 됨 → 이름(ZONE 뗀 것)이 같으면 앞의 것만
+  const seen = new Set(), uniq = k => { const z = k === 'new' ? NEWZONE : ZONES[k]; const n = z && z.name.replace(/\s*ZONE$/, ''); if (!z || seen.has(n)) return false; seen.add(n); return true }
+  const o = [...(st.added ? ['new'] : []), ...new Set([...st.pinned, ...base])].filter(k => k === 'new' || !ZONES[k].gone).filter(uniq); return o.slice(0, 6)
+}
+export const HOME_HERO = { title: '요리 대결의 맛있고 짜릿한 순간', line: '즐겨 보신 요리 서바이벌 취향을 담았어요', prog: '요리 대결 서바이벌' }
+// ZONE 기능 열쇠 (state/fx.js 의 FX 와 같은 순서)
+export const FX_KEYS = ['food', 'travel', 'memory', 'culture', 'note', 'animal', 'sports', 'exercise']
+// 06 ZONE 화면의 기능 단추: 요리 ZONE 은 없음(레시피는 My Point·음성으로), 기능이 없는 ZONE 도 없음
+export const zmore = st => { const k = zoneOf(st).key.split('+')[0]; return k !== 'food' && FX_KEYS.includes(k) }
+export const FX_NAME = { travel: '가고 싶은 곳 지도', memory: '최애·공연 일정', culture: '취미 가이드' }
+export const eul = t => { const c = String(t).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (c - 0xAC00) % 28 ? '을' : '를' }
+// My Point(10) 도움 (옛 mpPlace · mpDish · MP_BARE · mpHead · ida)
+export const ida = w => { const c = (w || ' ').slice(-1); return c >= '가' && c <= '힣' && (c.charCodeAt(0) - 0xAC00) % 28 === 0 ? '예요' : '이에요' }
+export const mpPlace = st => st.mp && st.mp.ep && st.mp.ep.places[0]
+export const mpDish = st => st.mp && st.mp.ep && !mpPlace(st) && (st.mp.ep.dishes || [])[0]
+// 답을 못 찾았을 때만 '닫기' 하나 (12/14 사용자: 답이 있으면 피그마 07 처럼 나에게 보내기·정보 저장하기)
+export const mpBare = (st, zapi) => !!(zapi && st.mp && st.mp.ep && !mpPlace(st) && !mpDish(st) && ['none', 'error', 'not_topic'].includes(st.mp.ep.status))
+export const mpHead = e => e && e.about ? `${e.about.number ? e.about.number + '번 ' : ''}${e.about.channel} ‘${e.title}’${e.about.rerun ? ' 재방송' : e.about.live ? ' 생방송' : ''}` : ''
+// 지금 방송의 ZONE (My Point → ZONE 들어가기)
+export const progZone = st => { const k = curTheme(st); return ZONES.findIndex(z => !z.hidden && z.key === (SIDE_ZONE[k] || k)) }
+export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
+
+// 01-2 후보: 고른 장르의 프로그램을 장르마다 번갈아 섞음 (최대 ONB_MAX). [제목, 사진 열쇠, 장르]
+export function onbAll(st, bygen = BYGEN) {
+  const lists = st.genres.map(g => bygen[g].map(([t, k]) => [t, k, GEN[g][0]])), out = [], seen = new Set()
+  for (let r = 0; out.length < ONB_MAX && lists.some(l => r < l.length); r++)
+    for (const l of lists) if (r < l.length && !seen.has(l[r][0]) && out.length < ONB_MAX) { seen.add(l[r][0]); out.push(l[r]) }
+  return out
+}
+// 말로 찾기 중이면 찾은 프로그램이 카드 목록
+export const onbList = (st, bygen) => st.q && st.q.list ? st.q.list : onbAll(st, bygen)
+
+// 말 → 찾을 낱말 (서버 setup_search.words_of 와 같은 생각, 서버 없이 열 때만)
+const ONB_DROP = /(이|가|을|를|은|는|도)?(나오는|나온|출연하는|하는|하던|보던|봤던|본)?(거|것|프로그램|프로|방송)?(좀)?(찾아|보여|틀어|검색해)?(줘|주세요|봐)?$/
+export const onbWords = t => String(t).toLowerCase().split(/[\s.,!?~“”"‘’'·]+/).map(w => w.replace(ONB_DROP, '')).filter(w => w && !/^(나오는|거|것|좀|그|그거|찾아줘|보여줘|틀어줘|프로그램|방송)$/.test(w))
+export const squash = t => String(t || '').replace(/[\s.,!?~“”"‘’]/g, '')
+const cardRows = (n, pre) => { const rows = []; for (let r = 0; r * ONB_COLS < n; r++) rows.push([...Array(ONB_COLS).keys()].map(c => r * ONB_COLS + c).filter(i => i < n).map(i => pre + i)); return rows }
+
+// 피그마 07.3 새 결과 화면 = 여행(또는 서버 없이 연 기본). 음식 결과는 옛 틀
+export const s13New = st => !(st.prem && st.prem.kind !== 'travel')
+
+export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
+  switch (st.s) {
+    case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
+    case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
+    case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
+    case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
+    case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
+    case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
+    case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
+    case 's08': return [['undo', 'apply']]
+    case 's09': return [['later', 'add']]
+    case 's10': return st.mp && st.mp.preview ? [['pclose']] : mpBare(st, zapi) ? [['close'], ['adv']] : [['kakao', 'save'], ['adv']]
+    case 'fx': return fx && st.fx ? fx.fxGrid(st) : [['close']]
+    case 's11': return [['make', 'skip']]
+    case 's12': return [['o0', 'o1', 'o2']]
+    case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
+    case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // tz = ZONE 이름 토글
+    default: return [['noop']]
+  }
+}
+
