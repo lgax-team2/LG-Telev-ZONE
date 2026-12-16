@@ -136,14 +136,20 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s03')
   })
 
-  it('04 홈: 편성표 보기 → 아래 나의 ZONE 첫 칸으로 (12/15 팀원)', () => {
+  it('04 홈: 편성표 보기 → 오늘 하루표 전체(05), ZONE 칸 제목 = ZONE 이름 (12/16 사용자)', () => {
     setup()
     act(() => { window.TVRemote.press('home') })
     expect(screen.getByText('나의 ZONE')).toBeTruthy()
     expect(screen.getByText('편성표 보기')).toBeTruthy()
     act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
-    expect(window.TVRemote.state().screen).toBe('s04')
-    expect(window.TVRemote.state().focus).toMatch(/^z/)
+    expect(window.TVRemote.state().screen).toBe('s05')
+  })
+
+  it('04 홈: ZONE 칸 제목 = 레트로 이름, 장르 꼬리표 아님 (12/16 사용자)', () => {
+    const { container } = setup()
+    act(() => { window.TVRemote.press('home') })
+    expect(container.textContent).toContain('금강산도 식후경')
+    expect(container.textContent).not.toContain('음식 ZONE')
   })
 
   it('음량·채널 옆 단추: 알림이 뜨고 번호로 바로 틂', () => {

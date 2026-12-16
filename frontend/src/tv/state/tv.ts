@@ -453,7 +453,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else snapshot.info = !snapshot.info
     } else if (s === 's04') {
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); lastApi = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
-      else if (id === 'sched') { const g = grid().flat(), z = g.findIndex(x => /^z/.test(x)); if (z >= 0) snapshot.f = z; else go('s05') }   // 12/15 팀원: 편성표 보기 = 아래 나의 ZONE 고르기로 바로 (전체 보기는 그 줄 오른쪽 위)
+      else if (id === 'sched') go('s05')   // 12/16 사용자: 편성표 보기 = 오늘 하루표 전체(05). 12/15 'ZONE 줄로 초점만 옮김'은 되돌림
       else if (id === 'resume') play(snapshot.prog)
       else if (id === 'svgo') go('sv')   // 저장한 정보 띠 → 07.1
       else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “요리 ZONE 열어줘”')
