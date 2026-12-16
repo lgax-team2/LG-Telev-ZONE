@@ -10,6 +10,7 @@ export interface TvRemote {
   goto(screen: string): void
   fastForward(): unknown
   fastForwardUndo(): unknown
+  tasteDemo(): void
   subscribe(listener: (state: RemoteSnapshot) => void): () => void
   fromOutside(message: unknown): void
 }

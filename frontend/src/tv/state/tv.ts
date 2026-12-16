@@ -77,7 +77,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     zonePlay: zi => { snapshot.zone = null; snapshot.zi = zi; play(zoneOf(snapshot).items[0][0], true) } })
   // 하루표 엔진 (POST …/tv/plan). 서버가 없으면 아무것도 안 함
   const engine = makeEngine({ st: () => snapshot, zapi, fetchJson, setTimer: (f, ms) => setTimer(f, ms), clearTimer: t => clearTimer(t), emit: () => emit(), say: t => say(t), api: t => { lastApi = t },
-    play: (n, z) => play(n, z), setup: () => SETUP(snapshot.s) })
+    play: (n, z) => play(n, z), setup: () => SETUP(snapshot.s), browseAsk })
 
   const { tripPre, gate, gateAct, adTick, premOpen, travelPlan, premRun, premAct } = createPremiumController({
     get state() { return snapshot }, set lastApi(message) { lastApi = message },
@@ -178,6 +178,34 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else { const i = DAY.findIndex(d => d[1] === snapshot.prog); play(DAY[(i + 1) % DAY.length][1]); say('다음 편성 방송으로 이어서 볼게요.') }
     emit()
   }
+  // 서버가 잦은 채널 전환을 감지하면 취향 카드로 안내한다. 묻지 않는 조건이면 기존 한 줄 제안을 사용한다.
+  function browseAsk() {
+    if (snapshot.s !== 's03' || snapshot.askOff || snapshot.askDone || snapshot.skips >= 2 || !ZONES.length) return false
+    snapshot.fromZone = true
+    if (snapshot.zone === 'new') snapshot.zone = null
+    snapshot.zi = Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
+    startAsk()
+    say('채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
+    lastApi = 'POST …/watch/event channel ×5 (1분) → suggest browsing → 취향 더하기·넓히기 (07)'
+    emit()
+    return true
+  }
+
+  // 진행자 Shift+T: 기존 시연용 취향 카드 바로 열기. 처음 설정 중에는 실행하지 않는다.
+  function tasteDemo() {
+    if (SETUP(snapshot.s)) return
+    if (snapshot.s !== 's03') {
+      snapshot.zone = null
+      snapshot.zi = snapshot.zi || 0
+      play(zoneOf(snapshot).items[0][0], true)
+    }
+    snapshot.fromZone = true
+    startAsk()
+    say('(시연) ZONE 방송을 끝까지 보시면 이렇게 여쭤봐요.')
+    lastApi = '[진행자 Shift+T] 방송 끝 조건(1시간↑ 90%↑ 시청·10분↑, 서버 should_ask) 대신 바로 07'
+    emit()
+  }
+
   const openFx = (...a: Parameters<typeof featuresController.openFx>) => featuresController.openFx(...a)
   let hearT: ReturnType<typeof setTimeout>
   let ytNow = () => null
@@ -668,7 +696,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) snapshot.f = i; act(id); emit() },
     reset() { dropMade(); resetEng(); engine.reset(); snapshot = createInitialState(); lastApi = ''; emit() },
-    fastForward: () => engine.fastForward(), fastForwardUndo: () => engine.ffUndo(), tick: () => engine.tick(),
+    fastForward: () => engine.fastForward(), fastForwardUndo: () => engine.ffUndo(), tasteDemo, tick: () => engine.tick(),
     onReply(fn) { sendVoiceReply = fn },
     state,
     view: () => snapshot,

@@ -40,6 +40,22 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s00')
   })
 
+  it('진행자 Shift+T와 TVRemote.tasteDemo로 취향 카드를 열고, 처음 설정 중에는 열지 않는다', () => {
+    const { tv } = setup()
+    const showTaste = () => fireEvent.keyDown(window, { key: 'T', code: 'KeyT', shiftKey: true })
+    act(showTaste)
+    expect(tv.state().screen).toBe('s00')
+    act(() => window.TVRemote.press('home'))
+    act(showTaste)
+    expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper', fromZone: true })
+    expect(tv.view()).toMatchObject({ auto: true, cd: 30 })
+    expect(screen.getByText('다음 편성을 어떻게 바꿔볼까요?')).toBeTruthy()
+    act(() => window.TVRemote.press('home'))
+    act(() => window.TVRemote.tasteDemo())
+    expect(tv.state().screen).toBe('s07')
+    act(() => window.TVRemote.press('home'))
+  })
+
   it('크롬 ← 버튼 = 리모컨 뒤로 (더 갈 데가 없으면 크롬처럼 이전 페이지로)', () => {
     setup()
     const back = window.history.back

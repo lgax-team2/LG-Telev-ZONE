@@ -130,7 +130,7 @@ describe('직접 시청 보호·제안 = 서버 watch API 연결 (12/15)', () =>
 })
 
 describe('채널 1분 5번 넘김 = 취향 더하기·넓히기 카드 (12/15 사용자)', () => {
-  it('서버가 browsing 을 주면 한 줄 제안 대신 07 카드, 진행자 Shift+T 도 바로 07', async () => {
+  it('서버가 browsing 을 주면 한 줄 제안 대신 07 카드', async () => {
     const calls = []
     const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => {
       calls.push([u, o && o.body]); if (u.includes('/tv/plan')) return structuredClone(PLAN); if (u.includes('/tv/setup')) return { genres: [] }
