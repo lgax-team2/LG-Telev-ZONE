@@ -49,7 +49,7 @@ export function createPointController(context: PointContext) {
     zf(u).then(a => {
       if (context.state.mp !== mp) return
       const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
-      if (ep.status === 'none') { const v = currentVideoTitle(); if (v) ep.say += ` 지금 화면엔 ‘${v}’ 영상이 나와요.` }
+      if (ep.status === 'none') { const v = currentVideoTitle(), sum = it && it.summary ? String(it.summary) : ''; if (v) ep.say += ` 지금 화면엔 ‘${v}’ 영상이 나와요.`; if (sum && !ep.say.includes(sum)) ep.say += ` ${sum}` }
       context.lastApi = `GET …/features/${decodeURIComponent(u)} → ${a.kind} · ${a.status}${(a.names || []).length ? ' · ' + a.names.join(', ') : ''}`
       mp.ep = ep; emit(); speakPoint(mp)
     }).catch(() => { if (context.state.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: localProgramAnswer(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit(); speakPoint(mp) } })
@@ -123,11 +123,12 @@ export function createPointController(context: PointContext) {
     const vt = currentVideoTitle(), q0 = it && engSrc(it) === 'live' && it.program_id ? `program_id=${enc(it.program_id)}` : !it || vt ? `title=${enc(t)}&theme=${k || th || 'travel'}` : ''
     const u = !q0 ? '' : vt ? `point?${q0}&video=${enc(vt.slice(0, 300))}${q0.includes('theme=') ? '' : '&theme=' + (k || th || 'travel')}` : `where?${q0}`
     // 시연용 대체 영상이 나오는 중이면 화면에 보이는 건 그 영상 → 곳·음식을 못 찾았을 때 영상 제목(사실)으로 덧붙임
-    const done = e => { const v = currentVideoTitle(); if (v && !(e.places || []).length && !(e.dishes || []).length) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; mp.ep = e; emit(); speakPoint(mp) }
+    // 12/16: 곳·음식을 못 찾았으면 영상 정보 카드의 한 줄 소개(vidmeta, 제목·설명에 쓰인 것만)를 덧붙여 '모른다'로 끝나지 않게
+    const done = e => { const v = currentVideoTitle(), bare = !(e.places || []).length && !(e.dishes || []).length, sum = bare && it && it.summary ? String(it.summary) : ''; if (v && bare) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; if (sum && !e.say.includes(sum)) e.say = `${e.say} ${sum}`; mp.ep = e; emit(); speakPoint(mp) }
     if (!u) { context.lastApi = `My Point: ${t} = ${engSrcName(it) || '편성표 밖'} 칸 → 화면 정보로 답 (서버 안 부름)`; done({ status: 'not_topic', places: [], dishes: [], about: null, say: localProgramAnswer(t) }); return }
     zf(u).then(e => {
       if (context.state.mp !== mp) return
-      if (!e.about && e.status !== 'found') e.say = localProgramAnswer(t) + (k ? ' 오늘 나온 곳·음식은 방송 정보에 없어요.' : '')
+      if (!e.about && e.status !== 'found') e.say = localProgramAnswer(t) + (k ? ' 이 회차에 나온 곳·음식 정보는 아직 없어요.' : '')
       context.lastApi = `GET …/features/${decodeURIComponent(u)} → ${e.status}${e.about ? ' · about' : ''}`
       done(e)
     }).catch(() => { if (context.state.mp === mp) done({ status: 'error', places: [], dishes: [], about: null, say: localProgramAnswer(t) }) })   // 서버가 못 찾아도 화면이 아는 건 답함

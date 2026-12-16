@@ -325,7 +325,8 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('adv'); expect(tv.state().screen).toBe('sv')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
     press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // 기능 주제 토글 (12/15 사용자)
-    press(tv, 'right'); expect(tv.state().focus).toBe('sort')   // 옆 = 최신순 필터
+    press(tv, 'right'); expect(tv.state().focus).toBe('tz'); expect(svView(tv.view(), null, () => null).tag).toBe('여행')   // 12/16 사용자: 주제 탭 ← → = 바로 전환
+    press(tv, 'left'); expect(svView(tv.view(), null, () => null).tag).toBe('전체')
     press(tv, 'down', 'down', 'right'); expect(tv.state().focus).toBe('plan')
     press(tv, 'left'); expect(tv.state().focus).toBe('i1')
     tv.click('plan')   // 고른 칸(i1 = 먼저 저장한 포지타노)으로 계획
@@ -355,17 +356,26 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     expect(r.share).toContain('· 오전 10:00 골목 산책 — 천천히 걷기')
   })
 
+  it('저장 한도 늘리기 = ZONE+ 구독 안내 → 구독 시작하면 저장함으로 돌아가 제한 없음 (12/16)', () => {
+    const tv = createTv({ zapi: 'demo1', fetchJson: server([]) })
+    press(tv, 'home'); tv.click('svgo'); expect(tv.state().screen).toBe('sv')
+    tv.click('more'); expect(tv.state().screen).toBe('sub')
+    tv.click('later'); expect(tv.state().screen).toBe('sv'); expect(tv.view().pass.sub).toBe(false)
+    tv.click('more'); tv.click('go')
+    expect(tv.state().screen).toBe('sv'); expect(tv.view().pass.sub).toBe(true)
+  })
+
   it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, ZONE 이름 토글·마지막 본 ZONE 기억, 이어서 보기 = 검색 오른쪽 (12/15)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    expect(svSummary(tv.view(), () => null)).toEqual({ count: 3, line: '전남 고흥 위치와 방송 속 요리 정보를 다시 확인해보세요.' })   // 12/15 사용자 시안: 최근 저장한 곳으로
+    expect(svSummary(tv.view(), () => null)).toEqual({ count: 2, line: '전남 고흥 위치와 방송 속 요리 정보를 다시 확인해보세요.' })   // 12/15 사용자 시안: 최근 저장한 곳으로 · 12/16 개수 = 실제 저장만(예시 칸 뺌)
     press(tv, 'up'); expect(tv.state().focus).toBe('nmic')   // 프로그램 검색하기
     press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '전체', name: '저장한 정보 전체' })   // 12/15 사용자: 기본 = 저장한 것 2개
-    expect(svView(tv.view(), null, () => null).list).toHaveLength(2)
+    expect(svView(tv.view(), null, () => null).list).toHaveLength(3)   // 12/16 사용자: 목록 주르륵 (저장 2 + 요리 예시)
     tv.click('tz')   // 토글 = 다음 기능 주제
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행' })
     tv.click('tz'); tv.click('tz')
@@ -592,5 +602,63 @@ describe('01 장르 카드 사진 (12/15)', () => {
     const { GEN } = await import('../data/setup.ts'), { pic } = await import('../data/pics.ts')
     const files = GEN.map(([, k]) => pic(k))
     expect(new Set(files).size).toBe(GEN.length)
+  })
+})
+
+const say = async (tv, t) => { tv.voice(t); for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)) }   // voice() 는 기다리지 않음 → 서버 답 처리까지 흘려보냄
+
+describe('이어 말하기: 시킨 말도 대화에 남김 (12/16)', () => {
+  it('볼륨을 키운 뒤 다음 말에 앞 말이 같이 감', async () => {
+    const bodies = []
+    const fetchJson = async (u, opt) => {
+      if (u.endsWith('/voice')) {
+        bodies.push(opt.body)
+        return { heard: opt.body.text, status: 'do', actions: [{ intent: 'volume', value: 'up', press: 'volUp', count: 1 }], say: '소리를 키웠어요.', via: 'rule' }
+      }
+      throw new Error('offline')
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    await say(tv, '소리 키워줘')
+    await say(tv, '조금 더')
+    expect(bodies[0].recent).toEqual([])
+    expect(bodies[1].recent).toHaveLength(1)
+    expect(bodies[1].recent[0]).toMatchObject({ q: '소리 키워줘', a: '소리를 키웠어요.' })
+  })
+})
+
+describe('"한 번 더" = 방금 말로 누른 버튼 한 번 더 (12/16)', () => {
+  it('소리 키워줘 → 한 번 더 → 두 칸 오름', async () => {
+    const fetchJson = async (u, opt) => {
+      if (!u.endsWith('/voice')) throw new Error('offline')
+      if (opt.body.text === '소리 키워줘') return { heard: '소리 키워줘', status: 'do', actions: [{ intent: 'volume', value: 'up', press: 'volUp', count: 1 }], say: '소리를 키웠어요.', via: 'rule' }
+      return { heard: opt.body.text, status: 'guide', actions: [], say: '아직 그건 도와드리기 어려워요.', via: 'none' }
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    const v0 = tv.state().volume
+    await say(tv, '소리 키워줘')
+    const v1 = tv.state().volume
+    await say(tv, '한 번 더')
+    expect(v1).toBeGreaterThan(v0)
+    expect(tv.state().volume).toBeGreaterThan(v1)
+  })
+})
+
+describe('꺼 줘 = 화면 암전 · 볼 거 없어 = ZONE (12/16)', () => {
+  const server = (intent, value) => async (u, opt) => {
+    if (!u.endsWith('/voice')) throw new Error('offline')
+    return { heard: opt.body.text, status: 'do', actions: [{ intent, value }], say: '', via: 'rule' }
+  }
+  it('꺼 줘 → 검은 화면, 아무 버튼 → 다시 켜짐', async () => {
+    const tv = createTv({ zapi: 'demo1', fetchJson: server('power', 'off') })
+    await say(tv, '꺼 줘')
+    expect(tv.view().off).toBe(true)
+    tv.key('Enter')
+    expect(tv.view().off).toBe(false)
+  })
+  it('볼 거 없어 → 방송이 아니면 ZONE 목록', async () => {
+    const tv = createTv({ zapi: 'demo1', fetchJson: server('browse') })
+    tv.goto('s04')
+    await say(tv, '볼 거 없어')
+    expect(tv.view().panel && tv.view().panel.kind).toBe('drawer')
   })
 })

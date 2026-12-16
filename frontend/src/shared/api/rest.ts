@@ -1037,6 +1037,12 @@ export interface components {
              * @description 앞으로 7일 방송
              */
             airings?: components["schemas"]["FavoriteAiring"][];
+            /**
+             * Thumb
+             * @description 그 방송 공식 유튜브 영상 ID (카드 사진 = i.ytimg.com 썸네일, 없으면 빈 칸)
+             * @default
+             */
+            thumb: string;
         };
         /** FavoritesResponse */
         FavoritesResponse: {
@@ -2000,7 +2006,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "zone_on" | "more_like" | "other_mood" | "exclude" | "go_back" | "help" | "caption" | "where" | "recipe" | "volume" | "channel" | "home" | "screen_back" | "next_program" | "other_now" | "zone_side" | "save" | "share" | "zone_like" | "zone_make" | "zone_list" | "search" | "singer_like";
+            intent: "zone_on" | "more_like" | "other_mood" | "exclude" | "go_back" | "help" | "caption" | "where" | "recipe" | "volume" | "channel" | "home" | "screen_back" | "next_program" | "other_now" | "zone_side" | "save" | "share" | "zone_like" | "zone_make" | "zone_list" | "search" | "singer_like" | "power" | "browse";
             /**
              * Zone Ref
              * @description zone_on 일 때 틀 ZONE (theme:trot | zone:3)

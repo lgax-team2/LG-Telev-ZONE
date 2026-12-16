@@ -72,7 +72,7 @@ def test_where_no_info_is_said_not_invented(client):
     assert r["about"]["channel"] and r["say"].startswith(
         f"지금 보시는 건 {r['about']['channel']} ‘{r['title']}’"
     )
-    assert r["say"].endswith("오늘 나온 곳·음식은 방송 정보에 없어요.")
+    assert r["say"].endswith("이 회차에 나온 곳·음식 정보는 아직 없어요.")
     n = client.get(url("where"), params={"program_id": NEWS}).json()
     assert n["status"] == "not_topic" and n["places"] == [] and "방송 정보에 없어요" not in n["say"]
     assert n["say"].startswith("지금 보시는 건") and n["about"]["end"][2] == ":"

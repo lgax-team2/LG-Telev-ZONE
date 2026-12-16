@@ -481,16 +481,44 @@ def _about(session: Session, p: Program) -> ProgramAbout | None:
     ch = session.get(Channel, p.channel_id) if p.channel_id else None
     if ch is None:
         return None
+    end = _run_end(session, p)
     return ProgramAbout(
         channel=ch.name,
         number=ch.number,
         genre=genre_of(p),
         start=p.start.strftime("%H:%M"),
-        end=p.end.strftime("%H:%M"),
+        end=end.strftime("%H:%M"),
         cast=[c for c in (p.cast or []) if c][:3],
         live=bool(p.is_live),
         rerun=bool(episode.RERUN.search(p.title or "")),
     )
+
+
+RUN_GAP = timedelta(minutes=10)  # tvplan.MERGE_GAP 과 같음 (화면이 한 칸으로 합치는 기준)
+
+
+def _run_end(session: Session, p: Program) -> datetime:
+    """같은 채널에서 같은 제목이 바로 이어지면(10분 안) 그 끝까지. 화면 하루표가 그렇게 한 칸으로 합쳐 보여 줘서
+    '저게 뭐야?' 대답의 끝나는 시각이 화면과 다르던 것(12/16 점검: 화면 10:55 · 음성 10:40)을 맞춤."""
+    end = p.end
+    try:
+        nxt = session.scalars(
+            select(Program)
+            .where(
+                Program.channel_id == p.channel_id,
+                Program.start >= p.end,
+                Program.start <= p.end + timedelta(hours=6),
+            )
+            .order_by(Program.start)
+            .limit(12)
+        ).all()
+    except Exception:  # noqa: BLE001 — 끝 시각 늘리기는 덤
+        return end
+    for x in nxt:
+        if x.title != p.title or x.start - end > RUN_GAP:
+            break
+        end = max(end, x.end)
+    return end
 
 
 def _ida(word: str) -> str:
@@ -532,7 +560,7 @@ def _episode(session: Session, p: Program, kinds: tuple[str, ...] | None) -> Fea
         # 회차 정보가 없어도 편성표에 있는 방송이면 '무슨 방송인지'는 답함. 방송 속 곳·음식은 지어내지 않음
         if about is None:
             return FeatureEpisode(**base, status=status, say=NO_INFO)
-        tail = " 오늘 나온 곳·음식은 방송 정보에 없어요." if status != "not_topic" else ""
+        tail = " 이 회차에 나온 곳·음식 정보는 아직 없어요." if status != "not_topic" else ""
         return FeatureEpisode(**base, status=status, say=say_about(title, about) + tail)
 
     if ep is None:
@@ -1033,6 +1061,19 @@ def _concerts_by_artist(
     return found, failed
 
 
+def _show_thumb(title: str, day: date) -> str:
+    from . import vmatch, ytsearch
+
+    try:
+        pick = vmatch.for_title(title, day)
+        if pick and pick.how == "program":
+            return pick.id
+        hit = ytsearch.cached(title)
+        return hit.id if hit else ""
+    except Exception:  # noqa: BLE001 — 사진은 덤, 실패해도 목록은 그대로
+        return ""
+
+
 def demo_artists(day: date, days: int = 31) -> list[str]:
     """좋아하는 가수를 안 골랐을 때 보여 줄 가수: 설정값 → 받아 둔 실제 일정이 있는 분 → 후보 목록."""
     first = [env.demo_artist] if env.demo_artist else []
@@ -1111,6 +1152,8 @@ def favorites(session: Session, sid: str, day: date, at: datetime | None = None)
     out = list(items.values())
     if not out:
         return FavoritesResponse(items=[], people=people, say="오늘 남은 추억 방송이 편성표에 없어요.")
+    for it in out:  # 12/16 사용자: 카드 사진 = 그 방송 사진 (같은 프로그램 공식 영상일 때만)
+        it.thumb = _show_thumb(it.title, day)
     nxt = min((a for it in out for a in it.airings), key=lambda a: a.start, default=None)
     head = (
         "아직 자주 보신 방송이 없어서, 오늘 하는 추억 방송을 모았어요."

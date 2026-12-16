@@ -4,7 +4,7 @@ import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { svView } from './saved.ts'
-import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -16,7 +16,7 @@ import { BYGEN,GEN,NAMES } from '../data/setup.ts'
 import { ENG,engAt,engCtx,engSync,makeEngine,resetEng } from './eng.ts'
 import { ALBUM,makeFx } from './fx.ts'
 import { focusId,moveFocus } from './grid.ts'
-import { dropMade,makePanel } from './panel.ts'
+import { dropMade,makePanel,zname } from './panel.ts'
 import { enc,engShort,jfetch,makeZf,zapiFrom } from './server.ts'
 import { DV,dvNext,curVideo as pickVideo,setVideo } from './video.ts'
 
@@ -180,13 +180,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     emit()
   }
   // 서버가 잦은 채널 전환을 감지하면 취향 카드로 안내한다. 묻지 않는 조건이면 기존 한 줄 제안을 사용한다.
-  function browseAsk() {
+  function browseAsk(byVoice = false) {
     if (snapshot.s !== 's03' || snapshot.askOff || snapshot.askDone || snapshot.skips >= 2 || !ZONES.length) return false
     snapshot.fromZone = true
     if (snapshot.zone === 'new') snapshot.zone = null
     snapshot.zi = Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
     startAsk()
-    say('채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
+    say(byVoice ? '우리 ZONE에서 취향에 맞춰 골라 드릴까요?' : '채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
     lastApi = 'POST …/watch/event channel ×5 (1분) → suggest browsing → 취향 더하기·넓히기 (07)'
     emit()
     return true
@@ -287,6 +287,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   let osdT = 0, volHook: (unmute: boolean) => void = () => {}
   function osd(o) { snapshot.osd = { ...o, until: Date.now() + OSD_MS }; clearTimer(osdT); osdT = setTimer(() => { snapshot.osd = null; emit() }, OSD_MS + 100) }
   function side(b) {
+    if (snapshot.off) { snapshot.off = false; emit(); return }
     if (engine.surf(b)) { emit(); return }   // 엔진 채널표가 있으면 셋톱 번호순
     const d = RC_SIDE[b]
     if (/^vol/.test(b)) {
@@ -345,19 +346,27 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function talkAdd(question: string, answer: string, subject: string, kind: string) {
     voiceSession.remember(question, answer, subject, kind)
   }
+  let lastKeys = null   // 마지막으로 말로 누른 리모컨 버튼 ("한 번 더" 용)
   async function voiceText(text, alts = []) {
     const y0 = zapi && snapshot.s === 's03' ? ytNow() : null, shot0 = y0 && y0.shot ? y0.shot() : ''   // 말한 순간의 화면 (서버 답을 기다리는 1초 사이 장면이 바뀌지 않게)
-    const r = await voiceSession.request(text, alts)
+    let r = await voiceSession.request(text, alts)
     if (snapshot.hear && snapshot.hear.done && !snapshot.hear.look) { clearTimer(hearT); snapshot.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
       speech.drop(); lastApi = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`
       snapshot.toast = '혹시 TV에게 하신 말씀이면 한 번 더 말씀해 주세요.'; emit()   // 12/15: 반응이 없으면 고장으로 보임 → 읽지는 않고 글자만 짧게
       reply({ heard: r.heard || text, status: r.status, say: '' }); return r
     }
+    // 12/16 "한 번 더"·"조금 더": 서버가 못 알아들었고 30초 안에 리모컨 버튼 같은 말(소리·채널)을 했으면 그걸 한 번 더
+    if (!['do', 'confirm'].includes(r.status) && lastKeys && Date.now() - lastKeys.at < 30000 && /^(한번만?더|조금만?더|좀더|더|하나더|또|또해|더해)(줘|주세요|해줘|해)?$/.test(squash(text)))
+      r = { ...r, status: 'do', actions: lastKeys.actions, say: lastKeys.say, via: 'rule' }
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
+    lastKeys = r.status === 'do' && keys.length && keys.length === r.actions.length ? { actions: r.actions, say: speak, at: Date.now() } : (r.status === 'do' ? null : lastKeys)
     if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(snapshot.s)) { const y = ytNow(); point.prepareLook(r.heard || text, shot0 || (y && y.shot ? y.shot() : '')) }   // 영상이 나오면 화면 보고 답하기
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(snapshot.s)) { point.prepareAsk(r.heard || text); asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
+    // 12/16 "꺼 줘" = 화면 암전(진짜 전원 아님) / "볼 거 없어" = 우리 ZONE 으로 (방송 중이면 취향 카드, 아니면 ZONE 목록)
+    else if (a0 && a0.intent === 'power') asVoice(() => { snapshot.off = a0.value !== 'on' }, speak)
+    else if (a0 && a0.intent === 'browse') asVoice(() => { if (!browseAsk(true) && !SETUP(snapshot.s)) panel.openDrawer() }, speak)
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
     else if (a0 && a0.intent === 'exclude' && a0.topic) asVoice(() => engine.off(a0.topic), speak)   // 12/15: 갈래 통째로 빼기
     else if (num) asVoice(() => tune(num.number), speak)
@@ -367,6 +376,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 판을 여는 말 (서버가 알아들은 뜻)
     if (a0 && r.status === 'do') { if (a0.intent === 'zone_list') panel.openDrawer(); else if (a0.intent === 'zone_make') panel.openMake(null, false) }
     lastApi = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ${r.status} ${r.actions.map(a => a.intent).join('+')}`
+    // 12/16 이어 말하기: 시킨 말도 대화에 남김 (대상 = 지금 틀어진 방송). "그거 언제 끝나?"·"왜 이거 틀었어?"가 앞 말을 앎
+    if (r.status === 'do' && !(a0 && a0.intent === 'where')) talkAdd(text, speak, snapshot.prog || '', snapshot.prog ? 'show' : '')
     emit()
     reply({ heard: r.heard || text, status: r.status, say: snapshot.toast || speak })
     if (r.web) webAsk(r.heard || text)
@@ -480,7 +491,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'kakao') { snapshot.mp.sentDone = true; point.save(true) }
       else if (id === 'close') { snapshot.s = 's03'; snapshot.f = 0 }
       else if (id === 'adv') {
-        if (progZone(snapshot) >= 0) {
+        if (mpBare(snapshot, zapi) && progZone(snapshot) >= 0) {   // 12/16: 정보 없는 방송 → 그 ZONE 에서 비슷한 방송 (저장함으로 안 감)
+          snapshot.zone = null; snapshot.zi = progZone(snapshot)
+          const z = zoneOf(snapshot); say(`‘${zname(z)}’에서 비슷한 방송을 틀어 드릴게요.`); play(z.items[0][0], true)
+          lastApi = `My Point(정보 없음) → ${z.key} ZONE 재생`
+        } else if (progZone(snapshot) >= 0) {
           snapshot.zone = null; snapshot.zi = progZone(snapshot)
           const z = zoneOf(snapshot)
           if (z.key.split('+')[0] === 'travel') go('sv')
@@ -500,7 +515,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'thinq') { snapshot.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { snapshot.s = 's03'; snapshot.f = 0; snapshot.info = true }
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
       const v = svView(snapshot, null, mpPlace, mpHead), cur = v.cur || {}
-      if ((id === 'plan' || /^i\d$/.test(id)) && cur.fx) openFx(cur.fx, [], null, true)   // 기능 주제 칸 = 그 기능 화면
+      if ((id === 'plan' || /^i\d+$/.test(id)) && cur.fx) openFx(cur.fx, [], null, true)   // 기능 주제 칸 = 그 기능 화면
       else if (id === 'plan') {
         // 고른 칸으로 바로 계획 (12/15 사용자: 예시 칸도 따로 저장 없이). 곳 = 여행 계획, 음식 = 요리 정리
         const pl = cur.place, dish = cur.dish
@@ -509,8 +524,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       }
       else if (id === 'sort') snapshot.svOld = !snapshot.svOld
       else if (id === 'tz') { snapshot.svTag = v.tags[(v.tags.indexOf(v.tag) + 1) % v.tags.length]; snapshot.svi = 0 }   // 토글: 다음 기능 주제 (12/15 사용자)
-      else if (id === 'more') go('s12')
-      else if (/^i\d$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
+      else if (id === 'more') go('sub')   // 12/16 사용자: 저장 한도 늘리기 = ZONE+ 구독 안내
+      else if (/^i\d+$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
+    } else if (s === 'sub') {   // ZONE+ 구독 안내 (시연: 결제 없음)
+      if (id === 'go' && !snapshot.pass.sub) { snapshot.pass.sub = true; lastApi = '구독 시작 (시연: 결제 없음)'; say('ZONE+ 구독을 시작했어요. 이제 마음껏 저장하세요.') }
+      snapshot.s = snapshot.hist.pop() || 'sv'; snapshot.f = 0
     } else if (s === 's09') {
       if (id === 'add') { snapshot.added = true; snapshot.zone = 'new'; play(zoneOf(snapshot).items[0][0], true); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); lastApi = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
       else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
@@ -529,10 +547,16 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 07.1 저장한 정보: 왼쪽 어느 칸에서든 → = 오른쪽 계획 카드, 계획에서 ← = 마지막에 고른 칸 (보던 정보로 계획)
   function svKey(k) {
     const g = grid(), id = focusedId(), at = x => g.flat().indexOf(x)
-    if (k === 'ArrowRight' && id !== 'plan' && id !== 'tz') snapshot.f = at('plan')   // 토글 줄은 옆 정렬로
+    if (id === 'tz' && (k === 'ArrowLeft' || k === 'ArrowRight')) {   // 12/16 사용자: 주제 탭 = ← → 로 바로 바뀜, 끝에서 → = 정렬
+      const v = svView(snapshot, null, mpPlace, mpHead), i = v.tags.indexOf(v.tag), j = i + (k === 'ArrowRight' ? 1 : -1)
+      if (j >= v.tags.length) snapshot.f = at('sort')
+      else if (j >= 0) { snapshot.svTag = v.tags[j]; snapshot.svi = 0 }
+      return
+    }
+    if (k === 'ArrowRight' && id !== 'plan' && id !== 'sort') snapshot.f = at('plan')
     else if (k === 'ArrowLeft' && id === 'plan') snapshot.f = at('i' + (snapshot.svi || 0))
     else snapshot.f = moveFocus(g, snapshot.f, k)
-    const now = focusedId(); if (/^i\d$/.test(now)) snapshot.svi = +now.slice(1)
+    const now = focusedId(); if (/^i\d+$/.test(now)) snapshot.svi = +now.slice(1)
   }
 
   function back() {
@@ -548,6 +572,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (s === 's05' || s === 's09') snapshot.s = 's04'
     else if (s === 's07') { if (snapshot.auto) { act('skip7'); return } snapshot.s = snapshot.fromZone ? 's03' : 's04' }
     else if (s === 's08') snapshot.s = 's07'
+    else if (s === 'sub') snapshot.s = snapshot.hist.pop() || 'sv'
     else if (s === 'sv') { snapshot.s = 's10'; snapshot.f = 1; return }
     else if (s === 'mpp') { snapshot.plus = null; snapshot.s = snapshot.hist.pop() || 's03' }   // My Point+ → 연 곳(ZONE 기능 화면)
     else if ((s === 's12' || s === 's11') && snapshot.hist.includes('sv')) { while (snapshot.hist.length && snapshot.hist[snapshot.hist.length - 1] !== 'sv') snapshot.hist.pop(); snapshot.s = snapshot.hist.pop() || 'sv'; snapshot.f = 0; return }   // 07.1 에서 온 07.2 → 뒤로 = 07.1
@@ -586,6 +611,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // k = 키보드 이름 (ArrowUp … Enter · Escape · Home)
   function key(k) {
     if (!['Escape', 'Home', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return false
+    if (snapshot.off) { snapshot.off = false; emit(); return true }   // 꺼 둔 화면: 아무 버튼 = 다시 켜기
     voiceUntil = 0; speech.drop()   // 버튼을 누르면 말 대답 차례 끝 (버튼 결과는 읽지 않음, 늦게 온 대답 소리도 버림)
     if (snapshot.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
     if (snapshot.ff) { engine.ffKey(k); return true }                 // 빨리 감기 전/후 판: 확인 = 바뀐 편성으로, 뒤로·홈 = 닫기
@@ -656,6 +682,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 폰 리모컨에서 말한 글자. 지금은 01-2 찾기만 (나머지 음성 명령은 음성 화면을 옮길 때)
   function voice(text, alts = []) {
     text = String(text || '').trim(); if (!text) return false
+    if (snapshot.off) { snapshot.off = false; emit(); return true }   // 꺼 둔 화면: 말을 걸면 다시 켜짐
     if (snapshot.panel && panel.voice(text)) { emit(); return true }
     if (snapshot.s === 's01b') { onbVoice(text); return true }   // 처음 설정 2단계에선 말 = 프로그램 찾기 (음성 명령 API 안 거침)
     voiceText(text, alts)

@@ -142,7 +142,7 @@ export default function Home() {
           <svg width="32" height="32" viewBox="0 0 24 24"><path d="M6 3.5h12a.5.5 0 0 1 .5.5v16.2l-6.5-4.1-6.5 4.1V4a.5.5 0 0 1 .5-.5Z" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" /></svg>
         </div>
         <span className="ml-8 whitespace-nowrap text-[28px] font-bold text-[#D6DBE8]">저장한 정보</span>
-        <span className="ml-7 flex h-9 shrink-0 items-center rounded-[18px] bg-[#3B5BA5] px-4 text-[22px] font-semibold text-white">{band.count}개</span>
+        <span className="ml-7 flex h-9 shrink-0 items-center rounded-[18px] bg-[#3B5BA5] px-4 text-[22px] font-semibold text-white">{band.count ? `${band.count}개` : '예시'}</span>
         <span className="mx-[17px] h-[14px] w-px shrink-0 bg-[#787878]" />
         <span className="min-w-0 flex-1 truncate text-[28px] font-medium text-[#ABB0BC]">{band.line}</span>
         <Btn id="svgo" w={190} kind="l">저장한 정보 보기</Btn>

@@ -297,6 +297,8 @@ def unfit(
         return "풀 검토 제외"
     if LIVE_TITLE.match(title):
         return "[live] 영상"
+    if masked(title):
+        return "가린 글자"
     for name, rule in (("어린이", KIDS), ("광고성", SALESY), ("자극적", SENSATIONAL)):
         if rule.search(title):
             return name
@@ -319,6 +321,13 @@ HARSH = re.compile(
     r"|19금|성인 ?(?:극장|채널|영화)|에로|야한|섹시|베드신|불륜|치정|외도|조폭|깡패|살인|살해|엽기|충격 ?실화|잔혹"
     r"|썰전|강적들|외부자들|판도라|정치|토론|논객|시사 ?토크|탄핵|선거|국회"
 )
+
+# 12/16: 상표 등을 가린 제목 ('쿠⚫, 배⚫ 없는 동네…') = 화면에서 깨진 글자처럼 보여 영상 후보에서 뺌
+MASKED = re.compile(r"[가-힣A-Za-z0-9][⚫●○◯◎]")
+
+
+def masked(title: str | None) -> bool:
+    return bool(MASKED.search(title or ""))
 
 
 def harsh(title: str | None) -> bool:

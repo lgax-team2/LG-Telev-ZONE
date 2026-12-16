@@ -161,3 +161,64 @@ def test_trip_book_first_and_saved(monkeypatch, tmp_path):
     assert b == a and len(calls) == 1
     trip._LIVE_BOOK.clear()
     assert trip.book_get("제주") == a  # 파일에서 다시 읽음
+
+
+def test_book_not_made_by_paid_api_by_default(monkeypatch):
+    """12/16 사용자: 여행 사전은 저장소 파일로 채움 → 서버는 유료 API로 뒤에서 만들지 않음."""
+    from app.zone import vidmeta
+
+    monkeypatch.setattr(vidmeta, "can_make", lambda: True)
+    trip.STATUS.update(todo=0, running=False)
+    trip.ensure_book(["어딘가섬"])
+    assert trip.STATUS["todo"] == 0 and not trip.STATUS["running"]
+
+
+def _book_with(monkeypatch, tmp_path, place, titles):
+    stops = [{"time": t, "title": n, "desc": "가\n나"} for t, n in zip(trip.TIMES[0], titles, strict=True)]
+    entry = {"v": 2, "place": place, "title": "t", "note": "n", "source": "book",
+             "days": [{"label": "DAY 1", "title": "a\nb", "stops": stops}, {"label": "DAY 2", "title": "c\nd", "stops": stops}]}  # fmt: skip
+    f = tmp_path / "repo.json"
+    f.write_text(__import__("json").dumps({"places": {place: entry}}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(trip, "BOOK", f)
+
+
+def test_out_of_book_place_uses_nearby_book_region(monkeypatch, tmp_path):
+    """12/16 사용자: 사전 밖 곳이 AI 로 못 짜이면 이름 없는 기본 일정 대신 가까운 사전 지역 일정 + 그 곳은 첫 칸."""
+    _book_with(monkeypatch, tmp_path, "포천", ["산정호수", "이동갈비 점심", "국립수목원"])
+    out = trip.plan(trip.TripRequest(place="포천 비둘기낭폭포", region="경기 포천시"))
+    assert out.source == "near" and out.days[0].stops[0].title.startswith("포천 비둘기")
+    assert [s.title for s in out.days[0].stops[1:]] == ["이동갈비 점심", "국립수목원"]
+
+
+def test_slow_live_ai_gives_nearby_then_keeps_ai(monkeypatch, tmp_path):
+    """그 자리 AI 가 늦으면 기다리지 않고 가까운 사전 일정, AI 는 뒤에서 끝내 사전에 넣음."""
+    import threading
+
+    _book_with(monkeypatch, tmp_path, "포천", ["산정호수", "이동갈비 점심", "국립수목원"])
+    gate = threading.Event()
+
+    class Slow(trip.ClaudeAI):
+        def __init__(self):
+            self.name = "slow"
+
+        def _json(self, prompt, schema):
+            gate.wait(5)
+            day = [_stop("sight", "비둘기낭폭포", "비둘기낭폭포"), _stop("meal", "이동갈비", "이동갈비 점심"),
+                   _stop("sight", "허브아일랜드", "허브아일랜드")]  # fmt: skip
+            day2 = [_stop("sight", "산정호수", "산정호수"), _stop("meal", "이동막걸리", "이동막걸리 점심"),
+                    _stop("sight", "포천아트밸리", "포천아트밸리")]  # fmt: skip
+            return {
+                "area": False,
+                "days": [{"title": "a\nb", "stops": day}, {"title": "c\nd", "stops": day2}],
+            }
+
+    monkeypatch.setattr(trip, "make_ai", Slow)
+    monkeypatch.setattr(trip.env, "trip_live_wait_s", 0.05)
+    out = trip.plan(trip.TripRequest(place="비둘기낭폭포", region="경기 포천시"))
+    assert out.source == "near"
+    gate.set()
+    for _ in range(100):
+        if trip._LIVE_BOOK.get("비둘기낭폭포"):
+            break
+        threading.Event().wait(0.05)
+    assert trip.plan(trip.TripRequest(place="비둘기낭폭포")).source == "ai"

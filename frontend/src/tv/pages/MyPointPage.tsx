@@ -36,9 +36,9 @@ function Answer({ st, zapi }: any) {
     [p.note || `‘${e.title}’ ${e.air_date} 방송에 나왔어요.`, e.places.length > 1 ? `이 방송에 나온 곳이 ${e.places.length - 1}곳 더 있어요.` : '', hd].filter(Boolean).join(' '))
 }
 
-function AdvLink() {
+function AdvLink({ label = 'AI 맞춤 서비스' }: { label?: string }) {
   const { on, props } = useFocusable('adv')
-  return <div {...props} className={`ml-auto flex h-9 w-[130px] shrink-0 cursor-pointer items-center justify-end whitespace-nowrap rounded-lg text-[20px] font-semibold text-white ${on ? 'tv-focus' : ''}`}>AI 맞춤 서비스</div>
+  return <div {...props} className={`ml-auto flex h-9 min-w-[130px] shrink-0 cursor-pointer items-center justify-end whitespace-nowrap rounded-lg px-1 text-[20px] font-semibold text-white ${on ? 'tv-focus' : ''}`}>{label}</div>
 }
 
 // LG 버디로 내 폰에 보내기 미리 보기 (옛 sharePreview)
@@ -106,10 +106,18 @@ export default function Point({ video }: any) {
               </>
             )}
         </div>
-        <div className="mt-[22px] flex items-center">
-          <FE wd={540} px={20} color="#C8C8C8">{zi >= 0 ? `‘${zname(ZONES[zi])}’에서 이 방송과 이어지는 기능을 만나요.` : dish ? 'AI로 레시피와 장보기 목록을 정리해드려요.' : 'AI로 손쉽게 나만의 여행 일정을 만들어드려요.'}</FE>
-          <AdvLink />
-        </div>
+        {/* 12/16: 방송 정보가 없으면(bare) 엉뚱한 저장함 대신 이 방송의 ZONE 에서 비슷한 방송 보기. ZONE 도 없으면 줄을 안 그림 */}
+        {bare ? (zi >= 0 && (
+          <div className="mt-[22px] flex items-center">
+            <FE wd={500} px={20} color="#C8C8C8">{`‘${zname(ZONES[zi])}’에서 비슷한 방송을 더 볼 수 있어요.`}</FE>
+            <AdvLink label="비슷한 방송 보기" />
+          </div>
+        )) : (
+          <div className="mt-[22px] flex items-center">
+            <FE wd={540} px={20} color="#C8C8C8">{zi >= 0 ? `‘${zname(ZONES[zi])}’에서 이 방송과 이어지는 기능을 만나요.` : dish ? 'AI로 레시피와 장보기 목록을 정리해드려요.' : 'AI로 손쉽게 나만의 여행 일정을 만들어드려요.'}</FE>
+            <AdvLink />
+          </div>
+        )}
       </MpPanel>
       {phImg && place.image_credit && <div className="absolute bottom-[40px] left-10 max-w-[880px] overflow-hidden text-ellipsis whitespace-nowrap text-[16px] leading-[1.19] text-[#F2F2F2] [text-shadow:0_1px_3px_#000,0_0_6px_#000]">{place.image_credit}</div>}
       {st.mp && st.mp.preview && <SharePreview st={st} />}

@@ -35,6 +35,8 @@ class ZoneEnv(BaseSettings):
     vidmeta_cap_usd: float = (
         8.0  # 영상 정보 카드 뒤에서 만들기 한 번 상한 (12/15: 2달러 상한에 걸려 12% 빠졌던 것)
     )
+    trip_book_auto: bool = False  # 12/16 사용자: 여행 사전은 저장소 파일(trip_book.json)로 채움 → 서버가 유료 API로 뒤에서 만들지 않음 (켜려면 ZONE_TRIP_BOOK_AUTO=true)
+    trip_live_wait_s: float = 3.0  # 12/16 기다림 없이(사용자 12/14) — 사전 밖 곳: 그 자리 AI 일정을 기다리는 최대 시간 (넘으면 가까운 사전 지역 일정, AI 는 뒤에서 끝내 사전에)
     trip_cap_usd: float = 20.0  # 여행 사전(카드 속 곳마다 웹 검색 확인 일정) 뒤에서 만들기 한 번 상한
     geocoder: Literal["fake", "nominatim"] = "fake"
     concerts: Literal["fake", "kopis"] = "fake"
