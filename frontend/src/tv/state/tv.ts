@@ -239,6 +239,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n = buddyPost('buddy.note', { id, title, text: text.slice(0, 1500), from: 'TV', ...(card ? { card } : {}) })
     say(n ? `‘${title}’${eul(title)} 내 폰으로 보냈어요.` : '지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.')
     lastApi = `LG 버디로 내 폰에 보내기 → 중계 buddy.note ‘${title}’ (${n ? '폰 ' + n + '대' : '연결된 폰 없음, 붙으면 다시 보냄'}) · 실제 LG 버디 연동 자리`
+    engine.track('send')   // KPI: 생활 연계 이용 (폰 전송)
     snapshot.buddy = { id, title, text, card, sent: n, got: 0 }; return snapshot.buddy
   }
   // 12/16 2차 점검: 지금 보는 방송의 ZONE 기능 열기 (방송 띠 단추 · My Point '…기능 열기' 같이 씀). ZONE 이 없으면 false
@@ -476,6 +477,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (s === 's04' && id === 'all') { panel.openDrawer(); return }   // 홈 '전체보기' = 나의 ZONE 드로어
     if (s === 's04' && id === 'nmic') { panel.openSearch(); return }   // 홈 마이크 = 말로 찾기
     if (s === 's10' && id === 'adv' && premOpen()) return
+    if (s === 's12' && /^o[012]$/.test(id)) engine.track('plus_pick', { o0: 'ad', o1: 'once', o2: 'sub' }[id])   // KPI: My Point+ 유료 전환율
     if (snapshot.gate && s === 's12') { gateAct(id); return }
     if (s === 'mpp') { plusAct(id); return }
     if (snapshot.prem && ['s11', 's12', 's13'].includes(s) && premAct(s, id)) return
@@ -541,7 +543,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else if (s === 's10') {
       if (id === 'pclose') { snapshot.mp.preview = false; snapshot.f = 0 }
       else if ((id === 'save' || id === 'kakao') && mpDish(snapshot)) recipeNow()
-      else if (id === 'save') { go('sv'); point.save(false) }   // 피그마 07.1 저장한 정보
+      else if (id === 'save') { go('sv'); point.save(false); engine.track('save') }   // 피그마 07.1 저장한 정보
       else if (id === 'kakao') { snapshot.mp.sentDone = true; point.save(true) }
       else if (id === 'close') { snapshot.s = 's03'; snapshot.f = 0 }
       else if (id === 'adv') {

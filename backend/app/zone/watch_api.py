@@ -22,16 +22,19 @@ DB = Annotated[Session, Depends(get_session)]
 
 
 class WatchEventIn(BaseModel):
-    kind: Literal["shown", "auto_play", "channel", "suggest_shown", "answer", "off"] = Field(
+    kind: Literal[
+        "shown", "auto_play", "channel", "suggest_shown", "answer", "off", "save", "send", "plus_pick"
+    ] = Field(
         description="shown=편성 칸·제안 노출 · auto_play=편성대로 자동 재생 · channel=어르신이 직접 채널 바꿈(▲▼·번호·음성) "
-        "· suggest_shown=제안 띠 띄움 · answer=제안에 답함 · off=TV 끔"
+        "· suggest_shown=제안 띠 띄움 · answer=제안에 답함 · off=TV 끔 "
+        "· save=My Point 정보 저장 · send=폰으로 보내기 · plus_pick=My Point+ 이용 방식 고름(value=ad·once·sub)"
     )
     at: datetime = Field(description="그때 시각 (시연 가상 시계)")
     channel_id: str = ""
     channel_number: int | None = Field(default=None, description="channel_id 대신 번호로 줘도 됨")
     program_id: str = ""
     ref: str = Field(default="", description="suggest_shown·answer: 받은 suggest.id 그대로")
-    value: Literal["", "yes", "no"] = ""
+    value: Literal["", "yes", "no", "ad", "once", "sub"] = ""
 
 
 class PlanSlotOut(BaseModel):
@@ -71,6 +74,10 @@ class KpiOut(BaseModel):
     suggest_yes_rate: float | None = Field(description="띄운 제안 중 '네' 비율")
     manual_min: float = Field(description="직접 튼 방송을 본 분")
     counts: dict[str, int]
+    life_actions: int = Field(default=0, description="My Point 저장 + 폰 전송 건수 (생활 연계 이용)")
+    paid_rate: float | None = Field(
+        default=None, description="My Point+ 이용 방식 중 유료(1회 구매·구독)를 고른 비율"
+    )
 
 
 def _out(s: watch.State) -> WatchStateOut:

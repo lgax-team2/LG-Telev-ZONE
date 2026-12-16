@@ -160,6 +160,28 @@ def test_kpi(client):
     assert a["households"] == 1 and a["first_accept_rate"] == 1.0
 
 
+def test_kpi_life_and_paid(client):
+    """③ 관심 활용: My Point 저장·폰 전송 건수, My Point+ 이용 방식 중 유료(1회 구매·구독) 비율 (12/16)."""
+    ev(client, "save", "07:50")  # 켜기 전 기록이 '켠 시각'을 앞당기지 않아야 함
+    ev(client, "auto_play", "08:00", channel_id="KBS1")
+    ev(client, "channel", "08:20", channel_id="MBC")
+    ev(client, "send", "08:30")
+    ev(client, "plus_pick", "08:40", value="ad")
+    ev(client, "plus_pick", "08:50", value="sub")
+    ev(client, "plus_pick", "09:00", value="once")
+    k = client.get(f"/api/zones/{SID}/watch/kpi", params={"date": "2026-12-01"}).json()
+    assert k["life_actions"] == 2 and k["paid_rate"] == 0.667 and k["changes_first_hour"] == 1
+    assert k["first_accept"] is True  # 저장·전송·선택은 직접 채널 전환이 아님
+    a = client.get("/api/zones/all/watch/kpi", params={"date": "2026-12-01"}).json()
+    assert a["life_actions"] == 2.0 and a["paid_rate"] == 0.667
+
+
+def test_kpi_paid_rate_none_without_picks(client):
+    ev(client, "auto_play", "08:00", channel_id="KBS1")
+    k = client.get(f"/api/zones/{SID}/watch/kpi", params={"date": "2026-12-01"}).json()
+    assert k["life_actions"] == 0 and k["paid_rate"] is None
+
+
 def _entry(kind="pick", parts=None, evidence=None, **kw):
     scored = SimpleNamespace(
         parts=parts or {}, evidence=evidence or {}, top_cast=kw.get("cast"), top_genre=kw.get("genre")
