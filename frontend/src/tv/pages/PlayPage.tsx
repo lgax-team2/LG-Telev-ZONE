@@ -34,12 +34,12 @@ export function PlayPanel({ st }: any) {
       {nextItems(st).map(([n, t, ch, was]) => {
         const p = pgOf(n)
         return (
-          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: ch ? 'inset 0 0 0 5px #fff' : undefined, background: ch ? 'rgba(80,80,80,.96)' : undefined }}>
+          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: ch ? 'inset 0 0 0 4px #FF6B8E' : undefined, background: ch ? 'rgba(165,0,52,.94)' : undefined }}>
             <PRow name={platOf(n)} time={spanOf(n, t)} />
             <Img w="100%" h={125} r={16} k={p.img} style={{ marginTop: 16 }} />
             <div className="mt-[13px]"><FE wd="100%" px={30} w={700}>{n}</FE></div>
-            <div className="mt-[7px]"><FE wd="100%" px={20} color={ch && was ? '#fff' : '#C6C6C6'}>{ch && was ? `원래: ${was}` : p.sub}</FE></div>
-            {ch && <div className="absolute right-7 top-[22px] flex h-10 items-center rounded-full bg-[#A50034] px-4 text-[22px] font-semibold text-white">새로 추가</div>}
+            <div className="mt-[7px]"><FE wd="100%" px={20} color={ch ? '#fff' : '#C6C6C6'}>{ch && was ? `원래: ${was}` : p.sub}</FE></div>
+            {ch && <div className="absolute right-7 top-[22px] flex h-10 items-center rounded-full bg-white px-4 text-[22px] font-bold text-[#A50034]">새로 추가</div>}
           </div>
         )
       })}
@@ -73,7 +73,7 @@ export default function Play({ video }: any) {
           <div className="absolute bottom-[514px] left-16 right-20 flex items-center justify-between gap-4">
             {bandChanged(st) > 0 ? (
               <div className="rounded-full bg-white px-8 py-3 text-[30px] font-semibold text-[#111]">
-                ✓ {(CHANGE[st.change] || CHANGE.deeper).label} 반영 · 새 방송 {bandChanged(st)}개가 편성에 들어왔어요
+                ✓ {(CHANGE[st.change] || CHANGE.deeper).label} 반영 · {st.change === 'wider' ? '새로운 분야' : '비슷한'} 방송 {bandChanged(st)}개가 편성에 들어왔어요
               </div>
             ) : <div />}
             <div className="flex gap-4">

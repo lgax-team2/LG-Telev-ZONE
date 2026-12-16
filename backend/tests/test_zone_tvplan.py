@@ -443,3 +443,19 @@ def test_chosen_theme_gets_three_spread_slots_from_now():
     hours = [x.start.hour for x in out if "food" in x.themes]
     assert len(hours) == 3 and min(hours) >= 10
     assert all(b - a >= 3 for a, b in pairwise(sorted(hours)))
+
+
+def test_taste_choice_always_brings_new_programs_ahead(client):
+    """12/17 사용자: 취향 키우기에서 고르면 고른 쪽과 관련된 방송이 앞으로의 편성에 실제로 들어와야 함 (띠에 표시)"""
+    for clock in ("07:45", "19:00"):
+        r = client.post("/api/zones/demo1/tv/plan", json={"genres": ["트로트·가요"], "clock": clock})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        at = body["at"]
+        memory = next(z for z in body["zones"] if z["key"] == "memory")
+        d = memory["deeper"]
+        assert d, clock
+        fresh = [x for x in d["items"] if x["changed"] and x["start"] > at]
+        assert fresh, (clock, [(x["start"], x["title"], x["changed"]) for x in d["items"]])
+        live = [x for x in d["items"] if x["source"] != "ad"]
+        assert all(a["end"] <= b["start"] for a, b in pairwise(live)), clock  # 겹치는 칸 없음

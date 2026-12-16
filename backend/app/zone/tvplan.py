@@ -52,7 +52,7 @@ from .day import demo_day
 from .planner import Signal, Slot, build
 from .reader import DayView, polite, view_of
 from .service import Ref, block_item, change_of, options_of, recent_videos
-from .themes import BY_KEY, THEMES, in_theme, themes_of
+from .themes import BY_KEY, THEMES, facets_of, in_theme, themes_of
 from .why import senior_why
 
 # 처음 설정 1단계 장르 12개 (확인 화면 GEN 과 같은 이름·순서) → (팀 편성표 장르 칸, ZONE 주제)
@@ -1061,18 +1061,50 @@ def _tastes(session: Session, view: DayView, out: TvZone, lg_rows: list[LgConten
         sig = [Signal(opt.facet, opt.direction, view.day)]
         after = build(view, r.parts, sig, at, fit=True)
         change, changed = change_of(opt.direction, opt.facet, now, after)
+        items = _zone_items(session, view, r, at, lg_rows, sig, changed, screen)
+        items = _ensure_new(view, opt.facet, items, at)
         taste = TvTaste(
             direction=opt.direction,
             facet=opt.facet,
             say=opt.say,
             why=change.why,
-            items=(items := _zone_items(session, view, r, at, lg_rows, sig, changed, screen)),
+            items=items,
             pick=taste_pick(items),
         )
         setattr(out, opt.direction, taste)
     d, w = out.deeper, out.wider
     if d and w and d.pick and w.pick and d.pick.title == w.pick.title:
         w.pick = taste_pick(w.items, d.pick.title)  # 두 카드가 같은 방송이면 넓히기는 다른 것 (12/11 사용자)
+
+
+TASTE_NEW_MIN = 2  # 취향 더하기·넓히기를 골랐을 때 앞으로 새로 들어오는 최소 칸
+
+
+def _ensure_new(view: DayView, facet: str, items: list[TvItem], at: datetime | None) -> list[TvItem]:
+    """12/17 사용자: 취향 키우기에서 고르면 '고른 쪽과 관련된 방송'이 편성에 실제로 들어와 보여야 함.
+    팀 엔진 신호만으로 앞으로의 칸이 안 바뀌면(이미 그 세부 주제가 1위라 더하기가 그대로인 경우 등),
+    그날 남은 방송 중 그 세부 주제(facet) 방송을 겹치는 칸 대신 넣고 바뀜 표시. 지금 방송 칸은 그대로."""
+    if at is None:
+        return items
+    fresh = [x for x in items if x.changed and x.end > at]
+    if len(fresh) >= TASTE_NEW_MIN:
+        return items
+    have = {x.title for x in items}
+    out = list(items)
+    for c in view.cands:
+        if len(fresh) >= TASTE_NEW_MIN:
+            break
+        p = c.program
+        if p.start <= at or p.title in have or c.channel_number is None or facet not in facets_of(p):
+            continue
+        hit = [y for y in out if y.source != "ad" and y.start < p.end and y.end > p.start]
+        if any(y.start <= at or (y.changed and y.end > at) for y in hit):
+            continue  # 지금 방송·이미 바뀐 칸과 겹치면 건너뜀
+        new = _item(p, c.channel_number, "pick", "", True)
+        out = [y for y in out if y not in hit] + [new]
+        fresh.append(new)
+        have.add(p.title)
+    return sorted(out, key=lambda x: x.start)
 
 
 def channels_at(session: Session, programs: list[Program], at: datetime | None) -> list[TvChannel]:

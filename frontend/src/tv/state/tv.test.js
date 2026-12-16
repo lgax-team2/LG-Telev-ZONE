@@ -183,16 +183,17 @@ describe('ZONE 방송 · 07 취향 묻기 · 09 추천 ZONE', () => {
     vi.useRealTimers()
   })
 
-  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 8초 뒤 바뀐 편성 다음 방송', () => {
+  // 12/17 사용자: 고르면 결과 화면 없이 실시간 편성(지금 방송)으로 바로 + 고른 쪽 방송이 띠에 색으로 표시, 채널을 직접 바꾸면 표시 사라짐
+  it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 바로 실시간 편성 + 띠에 새 칸 표시, 채널 바꾸면 표시 끔', () => {
     const tv = toZone(); later(tv, 'ok'); tv.endShow()
     expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper' })
     expect(tv.view().auto).toBe(true)
     later(tv, 'right', 'ok')
-    expect(tv.state().focus).toBe('p7')
-    vi.advanceTimersByTime(3600)
-    expect(tv.state().screen).toBe('s07')
-    vi.advanceTimersByTime(4500)
-    expect(tv.state()).toMatchObject({ screen: 's03', program: '그때 그 거리', toast: '‘취향 넓히기’를 반영했어요. 추억의 음악을 좋아하셔서 그 시절 거리와 문화를 다룬 방송을 더했어요.' })
+    expect(tv.state()).toMatchObject({ screen: 's03', fromZone: false })
+    expect(tv.state().toast).toContain('‘취향 넓히기’를 반영했어요')
+    expect(nextItems(tv.view()).some(x => x[2])).toBe(true)
+    tv.side('chUp')
+    expect(nextItems(tv.view()).some(x => x[2])).toBe(false)
     vi.useRealTimers()
   })
 
