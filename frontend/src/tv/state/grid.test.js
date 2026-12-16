@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { focusId, moveFocus } from './grid.js'
+import { focusId, moveFocus } from './grid.ts'
 
 const G = [['next'], ['g0', 'g1', 'g2', 'g3'], ['g4', 'g5']]
 

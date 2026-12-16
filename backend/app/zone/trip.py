@@ -310,9 +310,10 @@ def _make(req: TripRequest, ai) -> TripResponse:
     if isinstance(ai, ClaudeAI):
         try:
             days = _ai_days(ai, req)
-        except Exception as e:
+        except Exception as e:  # AI 가 실패해도 기본 일정으로 (빈 화면 X)
             if type(e).__name__ in ("CostCap", "PaidLlmDisabled"):
                 raise
+            STATUS["last_error"] = f"{type(e).__name__}: {str(e)[:200]}"  # 점검용 (…/tv/tripbook)
             days = None
         source = "ai" if days else "basic"
     return TripResponse(
@@ -382,7 +383,7 @@ def ensure_book(places: list[str], workers: int = 3) -> None:
         try:
             out = _make(TripRequest(place=p), ai)
         except Exception as e:  # noqa: BLE001
-            STATUS["stopped"] = STATUS["stopped"] or type(e).__name__
+            STATUS["stopped"] = STATUS["stopped"] or f"{type(e).__name__}: {str(e)[:120]}"
             return
         if out.source == "ai":
             _book_put(out)

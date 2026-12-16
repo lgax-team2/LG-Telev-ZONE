@@ -93,3 +93,13 @@ def test_citation_fragment_picks_whole_sentence(tmp_path, monkeypatch):
     out = web.ask("나로도 우주센터 언제 생겼어", ai=_AI(res))
     assert out.status == "found"
     assert out.say == "나로우주센터는 2009년에 문을 열었어요. 전남 고흥 외나로도에 있어요."
+
+
+def test_broken_ending_is_fixed():
+    """12/15 실측: '…으로이에요' 같은 깨진 끝맺음은 조사를 빼고 받침에 맞춰 다시."""
+    from app.zone import web
+
+    assert web._fix_ending("임영웅 고향은 포천으로이에요.") == "임영웅 고향은 포천이에요."
+    assert web._fix_ending("본사는 부산으로 예요.") == "본사는 부산이에요."
+    assert web._fix_ending("여기는 고속도로예요.") == "여기는 고속도로예요."
+    assert web._fix_ending("서울로 가요.") == "서울로 가요."

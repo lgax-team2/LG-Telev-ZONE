@@ -292,6 +292,10 @@ class FeaturePrefs(BaseModel):
     teams: list[str] = Field(default_factory=list, description="응원 팀 (팬 캘린더)")
     artists: list[str] = Field(default_factory=list, description="좋아하는 가수·배우 (최애 모음·공연 일정)")
     servings: int = Field(default=2, ge=1, le=10, description="식구 수 (레시피 인원수 기본값)")
+    home: list[str] = Field(
+        default_factory=lambda: ["low_salt", "soft"],
+        description="우리 집 조건 (레시피에 반영): low_salt 싱겁게 · mild 덜 맵게 · soft 부드럽게 · quick 간단하게",
+    )
 
 
 class SavedPlace(FeaturePlace):
@@ -378,6 +382,7 @@ class RecipeRequest(BaseModel):
     dish: str
     servings: int | None = Field(default=None, ge=1, le=10, description="없으면 식구 수 설정")
     program_id: str | None = None
+    home: list[str] | None = Field(default=None, description="우리 집 조건 (없으면 설정의 home)")
 
 
 class Ingredient(BaseModel):
@@ -392,6 +397,7 @@ class RecipeResponse(BaseModel):
     steps: list[str]
     shopping: list[str]
     label: str = Field(description="'일반 요리법' — 방송 레시피 그대로가 아님을 화면에 표시")
+    home: list[str] = Field(default_factory=list, description="반영한 우리 집 조건 (말로: 싱겁게·부드럽게 …)")
     recipe_url: str = Field(default="", description="방송사 공개 레시피가 있으면 그 주소")
     share_text: str = Field(description="장보기 목록 카카오톡으로 보내기 본문")
     appliance: list[str] = Field(

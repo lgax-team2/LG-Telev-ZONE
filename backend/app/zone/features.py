@@ -258,13 +258,19 @@ def get_prefs(session: Session, sid: str) -> FeaturePrefs:
         teams=rows.get("teams", []),
         artists=rows.get("artists", []),
         servings=int(servings[0]) if str(servings[0]).isdigit() else 2,
+        **({"home": [h for h in rows["home"] if h in HOME]} if "home" in rows else {}),
     )
 
 
 def put_prefs(session: Session, sid: str, p: FeaturePrefs) -> FeaturePrefs:
     _senior(session, sid)
     clean = lambda xs: list(dict.fromkeys(x.strip() for x in xs if x and x.strip()))[:10]
-    want = {"teams": clean(p.teams), "artists": clean(p.artists), "servings": [str(p.servings)]}
+    want = {
+        "teams": clean(p.teams),
+        "artists": clean(p.artists),
+        "servings": [str(p.servings)],
+        "home": [h for h in dict.fromkeys(p.home) if h in HOME],
+    }
     have = {r.key: r for r in session.scalars(select(ZonePref).where(ZonePref.senior_id == sid))}
     for k, v in want.items():
         if k in have:
@@ -832,33 +838,68 @@ _recipes: dict[tuple[str, str, int], RecipeResponse] = {}
 _guides: dict[tuple[str, str], HobbyGuide] = {}
 
 
+# 12/15: '방송 속 요리를 우리 집 조건으로' — 방송 레시피인 척하지 않고, 방송에서 본 음식의 일반 요리법을 우리 집(식구 수·입맛)에 맞춤
+HOME = {"low_salt": "싱겁게", "mild": "덜 맵게", "soft": "부드럽게", "quick": "간단하게"}
+_SALTY = ("소금", "간장", "된장", "고추장", "액젓", "젓갈", "굴소스", "쌈장", "새우젓", "국간장")
+_HOT = ("고춧가루", "청양고추", "고추장", "고추")
+
+
+def _home_steps(home: list[str], names: list[str]) -> list[str]:
+    """우리 집 조건 요령 (분량은 그대로 두고 — 순서 글의 숫자와 어긋나지 않게 — 줄이는 요령을 그 재료 이름으로 덧붙임)."""
+    salty = [x for x in names if any(w in x for w in _SALTY)][:3]
+    hot = [x for x in names if any(w in x for w in _HOT)][:2]
+    out = []
+    for h in home:
+        if h == "low_salt":
+            what = "·".join(salty) if salty else "짠 양념"
+            out.append(f"싱겁게: {what}은 적힌 양의 70%만 넣고, 맛보며 더해요.")
+        elif h == "mild" and hot:
+            out.append(f"덜 맵게: {'·'.join(hot)}는 절반만 넣어요.")
+        elif h == "soft":
+            out.append("부드럽게: 재료를 작게 썰고 3~5분 더 익혀요.")
+        elif h == "quick":
+            out.append("간단하게: 손질된 재료를 쓰면 시간이 줄어요.")
+    return out
+
+
+def home_words(home: list[str]) -> list[str]:
+    return [HOME[h] for h in home if h in HOME]
+
+
 def recipe(session: Session, sid: str, req: RecipeRequest) -> RecipeResponse:
     prefs = get_prefs(session, sid)
     dish = req.dish.strip()
     if not dish:
         raise ValueError("음식 이름이 비어 있어요")
     n = req.servings or prefs.servings
+    home = [h for h in dict.fromkeys(req.home if req.home is not None else prefs.home) if h in HOME]
     url = ""
     if req.program_id:
         ep = episode.ensure(session, _program(session, req.program_id))
         url = next((d.get("recipe_url", "") for d in (ep.dishes if ep else []) if d.get("name") == dish), "")
     ai = make_ai()
-    key = (getattr(ai, "name", ""), dish, n)
+    key = (getattr(ai, "name", ""), dish, n, tuple(home))
     if key not in _recipes:
         r = ai.recipe(dish, n)
-        shop = r.shopping or [i["name"] for i in r.ingredients]
-        amount = {i["name"]: i["amount"] for i in r.ingredients}
+        ings = list(r.ingredients)
+        shop = r.shopping or [i["name"] for i in ings]
+        amount = {i["name"]: i["amount"] for i in ings}
+        steps = list(r.steps) + (_home_steps(home, [i["name"] for i in ings]) if r.steps else [])
+        cond = " · ".join([f"{n}인분", *home_words(home)])
         _recipes[key] = RecipeResponse(
             dish=dish,
             servings=n,
-            ingredients=[Ingredient(**i) for i in r.ingredients],
-            steps=r.steps,
+            ingredients=[Ingredient(**i) for i in ings],
+            steps=steps,
             shopping=shop,
             # 재료·순서가 비면(사전에 없는 음식 + AI 꺼짐) 빈 틀 대신 없다고 알림
-            label="일반 요리법 (방송 레시피 그대로가 아니에요)" if r.steps else NO_RECIPE,
+            label=f"방송에서 본 요리를 우리 집 조건({cond})으로 맞춘 일반 요리법이에요. 방송 레시피 그대로가 아니에요."
+            if r.steps
+            else NO_RECIPE,
+            home=home_words(home),
             # 내 폰으로 가는 장보기 글에는 분량도 (얼마나 살지 알 수 있게)
             share_text="\n".join(
-                [f"[장보기] {dish} {n}인분"] + [f"· {x} {amount.get(x, '')}".rstrip() for x in shop]
+                [f"[장보기] {dish} {cond}"] + [f"· {x} {amount.get(x, '')}".rstrip() for x in shop]
             )
             if shop
             else "",

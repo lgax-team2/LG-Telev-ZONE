@@ -1230,6 +1230,11 @@ export interface components {
              * @default 2
              */
             servings: number;
+            /**
+             * Home
+             * @description 우리 집 조건 (레시피에 반영): low_salt 싱겁게 · mild 덜 맵게 · soft 부드럽게 · quick 간단하게
+             */
+            home?: string[];
         };
         /** FeatureSource */
         FeatureSource: {
@@ -1688,6 +1693,11 @@ export interface components {
             servings?: number | null;
             /** Program Id */
             program_id?: string | null;
+            /**
+             * Home
+             * @description 우리 집 조건 (없으면 설정의 home)
+             */
+            home?: string[] | null;
         };
         /** RecipeResponse */
         RecipeResponse: {
@@ -1706,6 +1716,11 @@ export interface components {
              * @description '일반 요리법' — 방송 레시피 그대로가 아님을 화면에 표시
              */
             label: string;
+            /**
+             * Home
+             * @description 반영한 우리 집 조건 (말로: 싱겁게·부드럽게 …)
+             */
+            home?: string[];
             /**
              * Recipe Url
              * @description 방송사 공개 레시피가 있으면 그 주소

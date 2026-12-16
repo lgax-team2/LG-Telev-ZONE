@@ -1145,6 +1145,25 @@ _stand: dict[str, TvPlanResponse] = {}  # "날짜|장르" → 그 장르만 고�
 _busy = [0]  # 지금 처리 중인 편성 요청 수 (미리 계산은 이게 0일 때만 → 사람 요청이 먼저)
 
 
+def _stand_key(day, genres: list[str]) -> str:
+    """대신 편성 열쇠: 날짜|장르들(WARM_ORDER 순으로 정렬해 고른 순서와 상관없이 같게)."""
+    order = {g: i for i, g in enumerate(WARM_ORDER)}
+    return f"{day}|" + "+".join(sorted(set(genres), key=lambda g: (order.get(g, 99), g)))
+
+
+def _stand_for(day, genres: list[str]) -> TvPlanResponse | None:
+    """고른 장르에 가장 가까운 대신 편성: 같은 조합 → 그 안의 두 장르 → 한 장르."""
+    gs = list(dict.fromkeys(genres))
+    for n in (len(gs), 2, 1):
+        if n > len(gs) or n < 1:
+            continue
+        for sub in combinations(gs, n):
+            hit = _stand.get(_stand_key(day, list(sub)))
+            if hit is not None:
+                return hit
+    return None
+
+
 def _warm_file() -> Path:
     return Path(os.environ.get("ZONE_WARM_FILE") or Path.home() / ".cache" / "telev-zone" / "warm.pkl")
 
@@ -1211,7 +1230,7 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
             clock = f"{now.hour:02d}:{now.minute:02d}"
             req = TvPlanRequest(genres=[g], clock=clock, date=day)
             key = f"plan|demo1|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(clock)}"
-            _stand[f"{day}|{g}"] = _memoized(session, key, lambda r=req: tv_plan(session, "demo1", r))
+            _stand[_stand_key(day, [g])] = _memoized(session, key, lambda r=req: tv_plan(session, "demo1", r))
             _warm_save(session, sig, day)
             if (
                 g == WARM_ORDER[1]
@@ -1224,13 +1243,28 @@ def warm(open_db=get_session, genres: list[str] | None = None) -> None:
                     trip.plan(trip.TripRequest(place="포지타노", region="이탈리아"))
                 except Exception as e:  # noqa: BLE001
                     print(f"여행 일정 미리 실패 ({type(e).__name__})", flush=True)
+        from . import vidmeta
+
+        vidmeta.ensure(
+            vidmeta.pool_videos()
+        )  # 영상 정보 카드가 없는 영상만 뒤에서 (키·유료 스위치 있을 때만)
+        trip.ensure_book(
+            trip.card_places()
+        )  # 여행 사전: 카드에 나온 곳마다 웹 검색 확인 2일 일정 (없는 곳만)
+        # 12/15: 장르 두 개 조합도 대신 편성으로 미리 (처음 고른 조합이 10~14초 → 고른 두 장르가 다 들어간 편성이 바로)
+        if genres is None:
+            for pair in combinations(WARM_ORDER, 2):
+                if _stand_key(day, list(pair)) in _stand:
+                    continue
+                while _busy[0]:
+                    threading.Event().wait(0.2)
+                now = datetime.now(ZoneInfo("Asia/Seoul"))
+                req = TvPlanRequest(genres=list(pair), clock=f"{now.hour:02d}:{now.minute:02d}", date=day)
+                _stand[_stand_key(day, list(pair))] = tv_plan(session, "demo1", req)
+                _warm_save(session, sig, day)
     finally:
         gen.close()
     print(f"미리 계산 끝: 처음 설정 후보 + 장르 {len(_stand)}개 ({monotonic() - t0:.1f}초)", flush=True)
-    from . import vidmeta
-
-    vidmeta.ensure(vidmeta.pool_videos())  # 영상 정보 카드가 없는 영상만 뒤에서 (키·유료 스위치 있을 때만)
-    trip.ensure_book(trip.card_places())  # 여행 사전: 카드에 나온 곳마다 웹 검색 확인 2일 일정 (없는 곳만)
 
 
 @asynccontextmanager
@@ -1457,7 +1491,7 @@ def _plan(viewer: str, req: TvPlanRequest, session: Session, key: str) -> TvPlan
         return full
     whole = req.model_copy(update={"lite": False})
     if _peek(session, "lite" + key) is None:
-        stand = next((_stand[k] for g in req.genres if (k := f"{req.date}|{g}") in _stand), None)
+        stand = _stand_for(req.date, req.genres)
         if (
             stand is not None
         ):  # 아직 안 짠 취향 → 고른 장르 하나짜리 편성을 바로 주고, 고른 대로 짠 편성은 뒤에서 (화면이 lite 를 다시 불러 바꿈)
