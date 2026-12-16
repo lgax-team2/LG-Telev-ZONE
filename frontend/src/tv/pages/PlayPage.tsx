@@ -6,7 +6,9 @@ import { useTv } from '../lib/context.ts'
 import { platOf,spanOf } from '../lib/program.ts'
 import { YT_WAIT,ytStore } from '../lib/yt.ts'
 import { engProg } from '../state/eng.ts'
-import { changed,nextItems,pgOf } from '../state/tv.ts'
+import { CHANGE } from '../data/demo.ts'
+import { bandChanged } from '../state/selectors.ts'
+import { nextItems,pgOf } from '../state/tv.ts'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
 const progOf = n => engProg(n) || [60, 24]   // [총 분, 남은 분] (엔진 하루표 시각, 없으면 시연 값)
@@ -32,12 +34,12 @@ export function PlayPanel({ st }: any) {
       {nextItems(st).map(([n, t, ch, was]) => {
         const p = pgOf(n)
         return (
-          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: ch ? 'inset 0 0 0 2px #fff' : undefined }}>
+          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: ch ? 'inset 0 0 0 5px #fff' : undefined, background: ch ? 'rgba(80,80,80,.96)' : undefined }}>
             <PRow name={platOf(n)} time={spanOf(n, t)} />
             <Img w="100%" h={125} r={16} k={p.img} style={{ marginTop: 16 }} />
             <div className="mt-[13px]"><FE wd="100%" px={30} w={700}>{n}</FE></div>
             <div className="mt-[7px]"><FE wd="100%" px={20} color={ch && was ? '#fff' : '#C6C6C6'}>{ch && was ? `원래: ${was}` : p.sub}</FE></div>
-            {ch && <div className="absolute right-9 top-[26px] flex h-8 items-center rounded-2xl bg-white px-3.5 text-[18px] text-[#2F2F2F]">바뀜</div>}
+            {ch && <div className="absolute right-7 top-[22px] flex h-10 items-center rounded-full bg-[#A50034] px-4 text-[22px] font-semibold text-white">새로 추가</div>}
           </div>
         )
       })}
@@ -67,7 +69,15 @@ export default function Play({ video }: any) {
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />
           <div className="pointer-events-none absolute inset-y-0 left-0 w-[800px] opacity-70" style={{ background: 'linear-gradient(90deg,#08090B,rgba(8,9,11,.96) 36%,rgba(8,9,11,.43) 68%,rgba(8,9,11,.04))' }} />
           <PlayPanel st={st} />
-          {changed(st) && <div className="absolute bottom-[514px] right-20"><FB id="undo3" w={200} h={55}>↺ 되돌리기</FB></div>}
+          {/* 12/16 사용자: 취향 반영으로 바뀌면 편성표 화면 대신 이 띠에서 확 알게 — 위 알림 줄 + 되돌리기 */}
+          {bandChanged(st) > 0 && (
+            <div className="absolute bottom-[514px] left-16 right-20 flex items-center justify-between">
+              <div className="rounded-full bg-white px-8 py-3 text-[30px] font-semibold text-[#111]">
+                ✓ {(CHANGE[st.change] || CHANGE.deeper).label} 반영 · 새 방송 {bandChanged(st)}개가 편성에 들어왔어요
+              </div>
+              <FB id="undo3" w={200} h={55}>↺ 되돌리기</FB>
+            </div>
+          )}
         </>
       )}
     </>

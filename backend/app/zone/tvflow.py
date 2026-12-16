@@ -90,14 +90,16 @@ async def tv_make(session: Session, viewer: str, req: TvMakeRequest, llm=None) -
         real = [x for x in items if x.source != "ad"]
         if (
             len(real) < PREVIEW_MIN and ctx.at is not None
-        ):  # 12/15 사용자: 늘 2개만 → 그날 전체에서 같은 주제로 채움
+        ):  # 12/15 사용자: 늘 2개만 → 그날 전체에서 같은 주제로 채움 (12/16: 이미 끝난 방송은 빼고)
             seen = {x.title for x in real}
             more = [
                 x
                 for x in _zone_items(session, ctx.view, r, None, ctx.lg_rows, screen=screen)
-                if x.source != "ad" and x.title not in seen and not seen.add(x.title)
+                if x.source != "ad" and x.end > ctx.at and x.title not in seen and not seen.add(x.title)
             ]
             items = items + more[: PREVIEW_MIN - len(real)]
+        if kind == "mix" and ctx.at is not None:
+            items = _every_part(session, ctx, parts, items, screen)
     names = [BY_KEY[k].short or BY_KEY[k].name for k in sorted(parts, key=lambda k: k != main)]
     if not [x for x in items if x.source != "ad"]:
         return TvMakeResponse(
@@ -119,6 +121,46 @@ async def tv_make(session: Session, viewer: str, req: TvMakeRequest, llm=None) -
         intro=intro,
         items=items,
         via=via,
+    )
+
+
+MIX_PART_MIN = 2  # 조합 ZONE 에 주제마다 넣을 최소 칸
+
+
+def _every_part(session: Session, ctx, parts: tuple[str, ...], items: list, screen) -> list:
+    """12/16 사용자: '트로트랑 여행'으로 만들었는데 여행 방송만 나옴 → 조합 ZONE 은 주제마다 남은 방송을 몇 칸씩 넣음.
+    그 주제 ZONE 편성(팀 ZONE 자동 편성)에서 지금 이후 칸만 가져와 시각 순으로 섞음. 겹치는 시각은 먼저 있던 칸을 둠."""
+    real = [x for x in items if x.source != "ad"]
+    seen = {x.title for x in real}
+    out = list(items)
+    for k in parts:
+        have = sum(1 for x in real if k in (x.themes or []))
+        if have >= MIX_PART_MIN:
+            continue
+        t = BY_KEY[k]
+        one = Ref(f"theme:{k}", t.name, t.sub, "theme", [t])
+        for x in _zone_items(session, ctx.view, one, ctx.at, ctx.lg_rows, screen=screen):
+            if have >= MIX_PART_MIN:
+                break
+            if x.source == "ad" or x.end <= ctx.at or x.title in seen:
+                continue
+            hit = [y for y in out if y.source != "ad" and y.start < x.end and y.end > x.start]
+            # 같은 시각 칸은 칸이 넉넉한(최소보다 많은) 다른 주제 방송이면 이 주제 방송으로 바꿈, 아니면 건너뜀
+            if any(not _spare(y, k, out) for y in hit):
+                continue
+            out = [y for y in out if y not in hit]
+            out.append(x)
+            seen.add(x.title)
+            have += 1
+    return sorted(out, key=lambda x: x.start)
+
+
+def _spare(y, k: str, out: list) -> bool:
+    ks = [j for j in (y.themes or []) if j != k]
+    return (
+        bool(ks)
+        and k not in (y.themes or [])
+        and all(sum(1 for z in out if z.source != "ad" and j in (z.themes or [])) > MIX_PART_MIN for j in ks)
     )
 
 
