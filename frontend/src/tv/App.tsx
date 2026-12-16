@@ -13,6 +13,7 @@ import EasyHome from './pages/EasyHomePage.tsx'
 import Home from './pages/MainPage.tsx'
 import Point,{ MpListen } from './pages/MyPointPage.tsx'
 import Play from './pages/PlayPage.tsx'
+import { Plus } from './pages/PlusPage.tsx'
 import { Ad,S11,S12,S13 } from './pages/PremiumPage.tsx'
 import Suggest from './pages/RecommendPage.tsx'
 import Saved from './pages/SavedPage.tsx'
@@ -22,7 +23,7 @@ import Ask from './pages/TastePage.tsx'
 import Fx from './pages/ZoneFeaturePage.tsx'
 import type { TvController } from './state/types.ts'
 
-const SCREENS = { s00: EasyHome, s01: SetupCards, s01b: SetupCards, s03: Play, s04: Home, s05: Schedule, s07: Ask, s08: Changed, s09: Suggest, s10: Point, fx: Fx, s11: S11, s12: S12, s13: S13, ad: Ad, sv: Saved }
+const SCREENS = { s00: EasyHome, s01: SetupCards, s01b: SetupCards, s03: Play, s04: Home, s05: Schedule, s07: Ask, s08: Changed, s09: Suggest, s10: Point, fx: Fx, s11: S11, s12: S12, s13: S13, ad: Ad, sv: Saved, mpp: Plus }
 
 export default function App({ tv }: { tv: TvController }) {
   const st = useSyncExternalStore(tv.subscribe, tv.view)

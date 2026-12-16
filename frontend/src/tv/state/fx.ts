@@ -15,6 +15,9 @@ export const ampm = t => { const d = new Date(t), h = d.getHours(), m = d.getMin
 const eul = t => { const context = String(t).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (context - 0xAC00) % 28 ? '을' : '를' }
 const SERVINGS = [1, 2, 3, 4, 6]
 export const PLAN_LABEL = '여행 계획 짜기 ✦'
+// My Point+ = ZONE 안 유료 추가 기능 (12/16 사용자 이름 통일). ✦ = 유료 표시
+export const PLUS_MUSIC = 'My Point+ AI 최애 모음 ✦'
+export const PLUS_ACTIVITY = 'My Point+ AI 활동 플래너 ✦'
 
 // 우리 집 동물 앨범: 가족이 보낸 사진 (시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo)
 const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
@@ -176,6 +179,8 @@ export function makeFx(c) {
       note: `GET …/features/favorites · concerts(source=${con.source || '?'}) · prefs${con.sample ? ' · sample' : ''}${con.credit ? ' · ' + con.credit : ''}` })
     if (!pref.artists.length) (con.artists || []).concat(choices).forEach(name => v.acts.push([`‘${name}’ 좋아해요`, () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [name] } }); return fxMemory() })]))
     else v.acts.push(['다른 분 고르기', () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [] } }); return fxMemory() })])
+    // 12/16 My Point+ (유료): 공연 일정 비교·예매 오픈 알림·좌석 시야·가는 길·같이 갈 사람 일정
+    v.acts.unshift([PLUS_MUSIC, () => c.gate('AI 최애 모음', () => c.plus('music', { artist: pref.artists[0] || (con.artists || [])[0] || '', concerts: con.concerts || [] }))])
     if (con.share_text) { v.share = con.share_text; v.shareLabel = '공연 일정 내 폰으로 보내기'; v.shareTitle = '공연 일정' }
     return v
   }
@@ -210,7 +215,7 @@ export function makeFx(c) {
   }
   async function fxExercise() {
     const r = await c.zf('exercise' + fxAt())
-    return { kind: 'exercise', r, acts: [], why: r.say, note: `GET …/features/exercise (최근 7일 ${r.record.days}일 · ${r.record.minutes}분)` }
+    return { kind: 'exercise', r, acts: [[PLUS_ACTIVITY, () => c.gate('AI 활동 플래너', () => c.plus('activity'))]], why: r.say, note: `GET …/features/exercise (최근 7일 ${r.record.days}일 · ${r.record.minutes}분)` }
   }
 
   // ── 보내기 · LG 연동 자리 ──
