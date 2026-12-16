@@ -2000,7 +2000,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "zone_on" | "more_like" | "other_mood" | "exclude" | "go_back" | "help" | "caption" | "where" | "recipe" | "volume" | "channel" | "home" | "screen_back" | "next_program" | "other_now" | "zone_side" | "save" | "share" | "zone_like" | "zone_make" | "zone_list" | "search" | "singer_like";
+            intent: "zone_on" | "more_like" | "other_mood" | "exclude" | "go_back" | "help" | "caption" | "where" | "recipe" | "volume" | "channel" | "home" | "screen_back" | "next_program" | "other_now" | "zone_side" | "save" | "share" | "zone_like" | "zone_make" | "zone_list" | "search" | "singer_like" | "power" | "browse";
             /**
              * Zone Ref
              * @description zone_on 일 때 틀 ZONE (theme:trot | zone:3)

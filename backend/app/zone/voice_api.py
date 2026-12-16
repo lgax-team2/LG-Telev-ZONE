@@ -54,6 +54,9 @@ Intent = Literal[
     "zone_list",
     "search",
     "singer_like",
+    # 12/16 사용자: 화면 암전 · 볼 거 없을 때 ZONE 제안
+    "power",
+    "browse",
 ]
 # 뜻 → 폰 리모컨 버튼 (확인 화면 TVRemote.press 값). 버튼과 같은 길로 실행
 PRESS = {

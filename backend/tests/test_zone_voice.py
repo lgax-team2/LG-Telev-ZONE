@@ -423,7 +423,8 @@ def test_channel_by_number_or_station(client):
 
 
 def test_out_of_scope_gets_its_own_guide():
-    assert "전원 버튼" in run("티비 꺼줘").say
+    assert run("티비 꺼줘").actions[0].intent == "power"  # 12/16 사용자: 꺼 줘 = 화면 암전
+    assert "TV 꺼 줘" in run("전원").say
     assert "소리 작게" in run("음소거 해줘").say
     assert "번호로 말씀해" in run("OCN 틀어줘").say
     assert run("오늘 기분이 좋네").say == voice.GUIDE
@@ -598,3 +599,20 @@ def test_web_endpoint_off_in_test(client):
     assert r["status"] == "off"
     r = client.post("/api/zones/demo1/voice", json={"text": "나로도 우주센터 언제 생겼어"}).json()
     assert r["web"] is False  # 꺼져 있으면 예전처럼 안내
+
+
+def test_power_browse_share_family_1216():
+    """12/16 사용자: 꺼 줘 = 화면 암전 · 볼 거 없어 = 우리 ZONE 제안 · 엄마한테 보내 줘 = 보내기."""
+    for t in ("꺼 줘", "티비 꺼", "이제 그만 꺼라", "끄고 잘란다"):
+        assert [(a.intent, a.value) for a in run(t).actions] == [("power", "off")], t
+    assert [(a.intent, a.value) for a in run("티비 다시 켜 줘").actions] == [("power", "on")]
+    assert run("켜줘").actions == []  # 맨 '켜 줘'는 화면이 켜져 있으니 뜻 없음
+    assert run("자막 켜, 아니다 꺼 줘").actions[0].intent == "caption"
+    for t in ("볼 거 없어", "요새 볼 게 하나도 없네", "요즘 뭐 나와", "뭐 볼 거 없나"):
+        assert [a.intent for a in run(t).actions] == ["browse"], t
+    assert run("심심한데 얘기나 하자").actions == []
+    for t in ("엄마한테 보내줘", "이거 아빠한테 좀 보내 줘라"):
+        assert [a.intent for a in run(t).actions] == ["share"], t
+    # 틀어 둔 방송 없이 "지금 뭐 나와" = 우리 ZONE 에서 고름, 방송 중이면 방송 이름
+    assert run("지금 뭐 나와", screen="s01", program=None).actions[0].intent == "browse"
+    assert run("지금 뭐 나와", screen="s03", program="가요무대").say == "지금은 ‘가요무대’ 방송이에요."

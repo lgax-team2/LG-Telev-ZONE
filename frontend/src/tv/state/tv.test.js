@@ -616,3 +616,23 @@ describe('"한 번 더" = 방금 말로 누른 버튼 한 번 더 (12/16)', () =
     expect(tv.state().volume).toBeGreaterThan(v1)
   })
 })
+
+describe('꺼 줘 = 화면 암전 · 볼 거 없어 = ZONE (12/16)', () => {
+  const server = (intent, value) => async (u, opt) => {
+    if (!u.endsWith('/voice')) throw new Error('offline')
+    return { heard: opt.body.text, status: 'do', actions: [{ intent, value }], say: '', via: 'rule' }
+  }
+  it('꺼 줘 → 검은 화면, 아무 버튼 → 다시 켜짐', async () => {
+    const tv = createTv({ zapi: 'demo1', fetchJson: server('power', 'off') })
+    await say(tv, '꺼 줘')
+    expect(tv.view().off).toBe(true)
+    tv.key('Enter')
+    expect(tv.view().off).toBe(false)
+  })
+  it('볼 거 없어 → 방송이 아니면 ZONE 목록', async () => {
+    const tv = createTv({ zapi: 'demo1', fetchJson: server('browse') })
+    tv.goto('s04')
+    await say(tv, '볼 거 없어')
+    expect(tv.view().panel && tv.view().panel.kind).toBe('drawer')
+  })
+})

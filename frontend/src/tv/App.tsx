@@ -29,7 +29,7 @@ export default function App({ tv }: { tv: TvController }) {
   useSyncExternalStore(ytStore.subscribe, ytStore.get)
   const focus = tv.state().focus
   const Screen = SCREENS[st.s] || Home
-  const video = ytDead() ? null : tv.video()
+  const video = st.off || ytDead() ? null : tv.video()   // 꺼 둔 동안은 영상·소리도 멈춤
   return (
     <TvContext.Provider value={{ tv, st, focus }}>
       <TvFrame dark={st.s === 's03' || !!video}>
@@ -37,6 +37,7 @@ export default function App({ tv }: { tv: TvController }) {
         <Screen video={video} />
         {/* 판(드로어·만들기·찾기)이 열려 있으면 안내 글은 왼쪽으로, 판 아래·위에 한 번씩 (옛 화면과 같은 겹침). 완료 화면(04.4)은 위 배지가 알림 */}
         {st.toast && <Toast text={st.toast} left={!!st.panel} under={!!st.panel} />}
+        {st.off && <div style={{ position: 'absolute', inset: 0, background: '#000', zIndex: 9000 }} />}
         {st.cap && st.s !== 's10' && !st.hear && <Caption cap={st.cap} left={!!st.panel} />}
         {st.hear && st.s !== 's10' && <MpListen h={st.hear} />}   {/* 12/15 팀원: 말하는 동안 My Point 판에 바로 (s10 은 판 안 질문 칸에) */}
         <Osd st={st} />

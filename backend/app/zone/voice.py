@@ -33,13 +33,18 @@ INTENTS = (
     # 12/10 오후 사용자: "나 로맨스 재밌어해" 처럼 취향을 말하면 그 ZONE(숨긴 것도)이 홈 앞줄로
     "zone_like",  # "나 로맨스 재밌어해"         → 그 ZONE 을 홈 앞줄에 올림 (POST …/{ref}/show). 틀지는 않음.
     #                 "로맨스 안 좋아해"(value off) → 도로 내림 (DELETE …/{ref})
+    # 12/16 사용자: "꺼 줘" = 전원 대신 화면 암전 느낌(value off), 아무 버튼·"켜 줘"(value on)로 돌아옴
+    "power",
+    # 12/16 사용자: "볼 거 없어"·"요즘 뭐 나와" = 웹 검색 말고 우리 ZONE 으로 (볼 거 찾을 때 제안과 같은 길)
+    "browse",
 )
 # 온보딩·안내용 목적 5묶음 (뜻 → 묶음). 화면·문서가 같은 이름을 쓴다
 GROUP = {
     **dict.fromkeys(("zone_on", "channel", "next_program", "other_now", "go_back"), "틀기·바꾸기"),
     **dict.fromkeys(("where", "zone_side", "recipe", "save", "share"), "이 방송 더 알기"),
     **dict.fromkeys(("more_like", "other_mood", "exclude", "zone_like"), "내 편성 맞추기"),
-    **dict.fromkeys(("volume", "caption", "home", "screen_back"), "TV 조작"),
+    **dict.fromkeys(("volume", "caption", "home", "screen_back", "power"), "TV 조작"),
+    "browse": "틀기·바꾸기",
     "help": "도움",
 }
 
@@ -280,8 +285,21 @@ R_LIKE_OTHERS = r"(손주|손자|손녀|아들|딸|며느리|사위|영감|할�
 R_LIKE_NOT = r"안좋아|안재밌|안재미|않|싫|별로|(손주|손자|손녀|아들|딸|며느리|사위|영감|할멈|남편|아내|마누라|친구|엄마|아빠|걔|쟤|그사람|저사람)(가|이|는|은|도|들)"
 R_SAVE = r"(담아|담어|저장해|찜해|보관해)(둬|도|놔|놓|두|줘|주|라|요|$)|^찜(해|좀|$)|^저장$"
 R_SHARE = (
-    r"(가족|딸|아들|며느리|사위|손주|손자|손녀|자식|애들|카톡|카카오톡?|버디|폰|핸드폰|휴대폰)"
+    r"(가족|딸|아들|엄마|어머니|어머님|어무이|아빠|아버지|아버님|남편|아내|마누라|영감|할멈|형|누나|언니|오빠|동생|친구|며느리|사위|손주|손자|손녀|자식|애들|카톡|카카오톡?|버디|폰|핸드폰|휴대폰)"
     r"(한테|에게|께|에|으로|로|에다|에다가)?.{0,8}(보내|공유)"
+)
+# 12/16: 전원 = 화면 암전 (짧게 '꺼'만 말해도. 자막·소리 끄기는 앞에서 먼저 가름)
+R_POWER_OFF = (
+    r"(이제|그만|인자|고마)*(티비|tv|테레비|텔레비|텔레비전|테레비전|전원|화면)?(좀|를|을|은|도)?"
+    r"(꺼|끄|끌|꺼버)(줘|주|라|어|봐|자|래|게|요|주세요|줄래|도돼|버려|$)[가-힣]{0,3}|"
+    r"(티비|tv|테레비|텔레비|텔레비전|테레비전|전원).{0,4}(꺼|끄|끌)|끄고(잘|자)|이제잘(래|란다|게|께)"
+)
+R_TV = r"티비|tv|테레비|텔레비|전원|끄고|잘(래|란다|게|께)"
+R_POWER_ON = r"(티비|tv|테레비|텔레비|텔레비전|테레비전|전원|화면)(좀|다시)?(켜|키)(줘|주|라|봐|자|요|주세요|$)[가-힣]{0,2}"
+R_BROWSE = (
+    r"볼(거|게|꺼|께|만한거|만한게|것)(가|이|도)?(없|있|뭐|좀없|하나도)|뭐(좀)?볼(까|꼬|래|만한|거)|"
+    r"(뭐|머|뭔)(재밌는|재미있는|볼만한|좋은)(거|게|방송|프로).{0,4}(해|하|있|없|나와|나오|틀)|"
+    r"요즘(뭐|머|뭔)(해|하|나와|나오|재밌)|틀(어)?줄(거|게)없|재밌는(거|게)없"
 )
 R_SHARE_BARE = r"^(이거|저거|이것|요거|이걸|저걸)?(좀)?보내(줘|주|라|$)"  # 누구에게인지 없음 → 되묻기
 # 도움: 뭐라고 말하면 되는지 · 지금 무슨 방송인지
@@ -584,6 +602,12 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
         if _has(R_CAPTION_VERB, c):
             return Action("caption", value="off" if _has(R_CAPTION_OFF, c) else "on")
         return Action("caption", value="on", sure=False) if len(c) <= SHORT else None  # 긴 말은 그냥 이야기
+    if re.fullmatch(R_POWER_OFF, c) or (_has(R_POWER_OFF, c) and _has(r"티비|tv|테레비|텔레비|전원|끄고", c)):
+        return Action("power", value="off")
+    if re.fullmatch(R_POWER_ON, c):
+        return Action("power", value="on")
+    if _has(R_BROWSE, c):
+        return Action("browse")
     if _has(R_SHARE, c) and not _has(r"전화", c):
         return Action("share")
     if _has(R_SAVE, c):
@@ -774,6 +798,12 @@ def classify(text: str, zones: list[ZoneName]) -> tuple[list[Action], str]:
     if not pieces:
         return [], "none"
     acts, via = _whole(pieces[-1], zones)
+    whole = compact(text)
+    bare_power = [a.intent for a in acts] == ["power"] and not _has(R_TV, whole)
+    if bare_power and (len(pieces) > 1 or _has(r"자막|글씨|글자|소리|음량", whole)):
+        acts = []  # 맨 "꺼 줘"는 앞에 자막·소리를 말했으면 그쪽 얘기 ("자막 켜, 아니다 꺼 줘")
+        if len(pieces) < 2 and _has(R_CAPTION, whole):
+            return [Action("caption", value="off")], "rule"
     if len(pieces) > 1 and [a.intent for a in acts] == ["zone_side"] and _has(R_KIND, compact(pieces[-2])):
         acts = [Action("more_like")]  # "이런 방송 빼, 아니 더 보여 줘" = 이런 방송을 더
     if len(pieces) < 2 or acts or not_now(pieces[-1]) or compact(pieces[-2]).endswith("지"):
@@ -831,13 +861,15 @@ channel:up  채널을 다음(위)으로 넘겨 달라
 channel:down  채널을 앞(아래)으로 돌려 달라
 channel:<번호>  말한 번호(1~999)나 방송국 채널로 바꿔 달라. 방송국 번호: {channels}
 home  홈·처음 화면으로 가 달라
+power  TV(화면)를 꺼 달라
+browse  볼 게 없다·뭐 볼까·재밌는 거 없나처럼 볼 방송을 골라 달라 (특정 종류를 말하면 zone_on)
 screen_back  리모컨 뒤로 버튼처럼 바로 앞 화면으로 (아까 보던 '방송'으로 돌아가는 건 go_back)
 none  그 밖 전부
 
 판단 순서
 1. 말한 사람이 "지금" TV에게 그 동작을 시키는가? 아니면 none.
    none 인 말: 지난 일, 앞으로의 계획·생각("내일은 ~해볼까 생각 중"), 추측·가정("~하면 ~하겠지", "~하면 어떻게 돼?"), 남의 말을 옮김("~하라고 하더라"), 하지 말라는 말, 옆 사람에게 한 말, 그런 기능이 있는지만 묻는 말, 낱말 뜻 질문, 감상·잡담.
-   또 none: 음소거·전원·밝기, 위 번호표에 없는 방송국 이름, 유튜브 틀기, 날씨·시간, 화면과 상관없는 장소·사람.
+   또 none: 음소거·밝기, 위 번호표에 없는 방송국 이름, 유튜브 틀기, 날씨·시간, 화면과 상관없는 장소·사람.
    뉴스·드라마·예능·스포츠·운동·동물을 틀어 달라는 말은 그 ZONE 이다(zone_on). 언제 하는지·점수가 몇인지만 묻는 말은 none.
 2. 시키는 말이면 말투는 상관없다. 반말·부탁·질문 모양("~해 줄래?", "~할 수 있어? 해 줘")도 명령이다. 사투리 어미(-유, -래유, -드래요, -노, -꼬, -이소, -랑께, -봐라)는 남의 말을 옮긴 것이 아니라 말투다. 앞에 사정·푸념이 길게 붙어도 끝에 시키는 말이 있으면 명령이다.
 3. ZONE 은 이름을 정확히 안 불러도 내용으로 고른다("먹는 존", "배우는 존", "노래 나오는 데"). 소리가 비슷한 오타도 같은 것으로 본다("교향"=교양). 받아쓰기는 "존"을 "좀·종·전·줌"으로 자주 잘못 듣는다: ZONE 이름 바로 뒤에 오면 "존"이다. "추억여행 ZONE"은 여행이 아니라 추억(memory) ZONE 의 다른 이름이다.
@@ -889,7 +921,10 @@ none  그 밖 전부
 이런 걸 더 틀어주면 사람들이 좋아하겠지 → none
 어떻게 하는 거냐고 옆집에서 자꾸 물어봐 → none
 영감, 자막 좀 켜봐요 → none
-소리 좀 꺼줘 → none"""
+소리 좀 꺼줘 → none
+테레비 좀 꺼 봐라 → power
+요새는 볼 게 하나도 없네 → browse
+엄마한테 이거 좀 보내 줘 → share"""
 ZONE_HINT = {
     "food": "요리·맛집·먹는 방송",
     "travel": "여행·풍경·지역",
@@ -996,6 +1031,8 @@ def question(a: Action) -> str:
         "zone_side": "이 방송의 ZONE을 옆에 띄워 드릴까요?",
         "save": "지금 화면에 있는 걸 담아 둘까요?",
         "share": "지금 화면 내용을 내 폰으로 보내 드릴까요?",
+        "power": "화면을 끌까요?" if a.value != "on" else "화면을 다시 켤까요?",
+        "browse": "우리 ZONE에서 볼 만한 걸 골라 드릴까요?",
     }[a.intent]
 
 
@@ -1046,6 +1083,8 @@ def done(a: Action, screen: str | None, program: str | None) -> str:
         "zone_side": "이 방송의 ZONE을 옆에 띄웠어요.",
         "save": "담아 둘게요.",
         "share": "LG 버디로 내 폰에 보내 드릴게요.",
+        "power": "화면을 끌게요. 아무 버튼이나 누르시면 다시 켜져요." if a.value != "on" else "다시 켰어요.",
+        "browse": "우리 ZONE에서 취향에 맞춰 골라 드릴게요.",
     }[a.intent]
 
 
@@ -1065,7 +1104,7 @@ OUT_OF_SCOPE: tuple[tuple[str, str], ...] = (
     ),
     (
         r"전원|(티비|tv|테레비|텔레비|텔레비전|테레비전)(좀|를|을)?(꺼|끄|끌)|끄고잘",
-        "TV는 리모컨 전원 버튼으로 꺼 주세요.",
+        "“TV 꺼 줘”라고 하시면 화면을 꺼 드려요.",
     ),
     (
         r"(채널|체널)[0-9]{4}|[0-9]{4,}번|ocn|오씨엔|kbsn|mbc에브리원|에브리원",
@@ -1200,6 +1239,11 @@ async def understand(
                 if a.intent == "where" and not _has(R_WHAT, compact(text)):
                     a.topic = "ask"  # "저게 뭐야" 같은 말이 아니면 질문 그대로 화면 속 질문으로 (ask.py)
             actions, via = judged, "llm"
+    for (
+        a
+    ) in actions:  # 12/16 사용자: 틀어 둔 방송 없이 "지금 뭐 나와" = 우리 ZONE 에서 골라 드림 (웹·AI 안 거침)
+        if a.intent == "help" and a.topic == "now" and screen and not program:
+            a.intent, a.topic = "browse", None
     if not actions:
         return Parsed("guide", [], "none", guide(text))
     if via == "fuzzy" or not all(a.sure for a in actions):
