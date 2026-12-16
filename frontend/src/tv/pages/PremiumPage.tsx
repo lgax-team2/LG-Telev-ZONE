@@ -188,50 +188,32 @@ export function S13() {
 }
 
 // 12/16 사용자: 요리 결과 = 글 적게, 크게, 한눈에. 왼쪽 = 재료 칩 + 순서(번호·한 줄), 오른쪽 = 'ThinQ로 우리 집에 맞춰 보내기' 한 판
-const PERKS = ['식구 수에 맞춘 양', '장보기 목록', '한 단계씩 따라 하기']
+// 12/16 사용자: TV 앞에서 요리하진 않음 → TV = 사진으로 '먹고 싶다' + 보내기만. 재료·순서는 폰·ThinQ 로 (공유 글에 그대로)
 function S13Food() {
   const { st } = useTv()
   const m = st.prem, r = (m && m.result) || {}, vm = premVm(st, 's13'), sd = vm ? vm.side : S13_DEF.side
-  const ing = (r.ing || []).slice(0, 8), steps = (r.steps || []).slice(0, 5), sent = m && m.sent
+  const sent = m && m.sent, img = r.img || (m && m.dish && m.dish.img) || 'table'
+  const title = m && m.loading ? '정리하고 있어요…' : r.error ? '정리하지 못했어요.' : r.title || (m && m.dish ? m.dish.name : '')
   return (
     <Page right="My Point+ · AI 레시피">
-      <div className="mt-[30px] flex items-end gap-6">
-        <FE wd={1100} px={56} color="#FAFAFB" w={700}>{m && m.loading ? '정리하고 있어요…' : r.error ? '정리하지 못했어요.' : r.title || (m && m.dish ? m.dish.name : '')}</FE>
-        {!r.error && r.sub && <div className="mb-2"><FT px={28} color="#C7CBD3">{r.sub}</FT></div>}
-      </div>
-      <div className="mt-[36px] flex min-h-0 flex-1 gap-7 pb-10">
-        <div className="flex min-w-0 flex-[2] flex-col rounded-[24px] bg-[#202226] px-12 py-11">
-          {m && m.loading ? <div className="flex flex-1 items-center justify-center"><Spin /></div> : r.error ? <FW wd={1000} px={32} lines={3}>{r.error}</FW> : (
-            <>
-              <FT px={30} color="#C7CBD3" w={600}>{`재료 ${ing.length}가지`}</FT>
-              <div className="mt-4 flex flex-wrap gap-3">{ing.map((t, i) => <div key={i} className="flex h-[56px] items-center rounded-[28px] bg-[#2E3238] px-6 text-[28px] text-white">{t}</div>)}</div>
-              <div className="mt-11"><FT px={30} color="#C7CBD3" w={600}>{`만드는 순서 ${steps.length}단계`}</FT></div>
-              <div className="mt-5 flex flex-col gap-5">
-                {steps.map((t, i) => (
-                  <div key={i} className="flex items-center gap-5">
-                    <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-white text-[28px] font-bold text-[#202226]">{i + 1}</div>
-                    <FE wd={1000} px={32}>{t}</FE>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col rounded-[24px] bg-[#202226] px-12 pb-12 pt-12">
-          <FT px={36} w={700}>우리 집에 맞춰 보내기</FT>
-          <div className="mt-4"><FT px={28} color="#C7CBD3">LG ThinQ로 가전과 폰에 보내 드려요</FT></div>
-          <div className="mt-10 flex flex-col gap-6">
-            {PERKS.map(t => (
-              <div key={t} className="flex items-center gap-4">
-                <div className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-[#2E4A7A] text-[26px] font-bold text-white">✓</div>
-                <FT px={30}>{t}</FT>
-              </div>
-            ))}
+      <div className="mt-[30px] flex min-h-0 flex-1 gap-7 pb-10">
+        <div className="relative min-w-0 flex-[3] overflow-hidden rounded-[24px]">
+          <Img k={img} w="100%" h="100%" r={24} className="absolute inset-0" />
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.82) 100%)' }} />
+          <div className="absolute bottom-12 left-12 right-12 flex flex-col gap-4">
+            {!r.error && r.sub && <div className="self-start rounded-[28px] bg-black/60 px-6 py-2"><FT px={28} color="#FAFAFB">{r.sub}</FT></div>}
+            <FE wd={1000} px={72} color="#FFFFFF" w={700}>{title}</FE>
           </div>
-          {sent && <div className="mt-8"><FW wd={480} px={26} color="#9FD3A8" lines={2} lh={36}>{sd.status}</FW></div>}
+          {m && m.loading && <div className="absolute inset-0 flex items-center justify-center"><Spin /></div>}
+        </div>
+        <div className="flex min-w-0 flex-[2] flex-col rounded-[24px] bg-[#202226] px-12 pb-12 pt-14">
+          <FT px={48} w={700}>TV에서 보던 그 맛,</FT>
+          <div className="mt-3"><FT px={48} w={700}>우리 집 식탁으로</FT></div>
+          <div className="mt-7"><FW wd={620} px={30} color="#C7CBD3" lines={3} lh={44}>{r.error ? r.error : '재료와 만드는 순서를 폰으로 보내 드려요. ThinQ 가전이 있으면 가전에도 바로 가요.'}</FW></div>
+          {sent && <div className="mt-8"><FW wd={620} px={28} color="#9FD3A8" lines={2} lh={38}>{sd.status}</FW></div>}
           <div className="mt-auto flex flex-col gap-[22px]">
-            <B id={sd.save.id} w="100%" h={76} kind="pri s13p" px={28}>{sent ? sd.save.label : 'ThinQ로 보내기'}</B>
-            <B id={sd.back.id} w="100%" h={76} kind="s13o" px={28}>{sd.back.label}</B>
+            <B id={sd.save.id} w="100%" h={84} kind="pri s13p" px={32}>{sent ? sd.save.label : 'ThinQ로 보내기'}</B>
+            <B id={sd.back.id} w="100%" h={84} kind="s13o" px={30}>{sd.back.label}</B>
           </div>
         </div>
       </div>

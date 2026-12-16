@@ -91,7 +91,7 @@ export function createPremiumController(context: PremiumContext) {
         }).catch(fail)
     } else if (m.dish && m.dish.recipe) {   // 12/16 사용자: 요리 프로그램에 실제 나온 요리 예시 = 기사에 나온 재료·순서 그대로 (서버·AI 안 거침)
       const rc = m.dish.recipe; m.loading = false
-      m.result = { title: m.dish.name, sub: rc.from, name: m.dish.name, note: rc.from, ing: rc.ingredients, steps: rc.steps, cook: [], shareTitle: `${m.dish.name} 요리 준비`,
+      m.result = { title: m.dish.name, sub: rc.from, img: m.dish.img, name: m.dish.name, note: rc.from, ing: rc.ingredients, steps: rc.steps, cook: [], shareTitle: `${m.dish.name} 요리 준비`,
         days: [{ label: '재료', items: rc.ingredients }, { label: '만드는 순서', items: rc.steps }],
         share: [`[요리 준비] ${m.dish.name}`, `(${rc.from})`, '■ 재료', ...rc.ingredients.map(x => '· ' + x), '■ 만드는 순서', ...rc.steps.map((x, i) => `${i + 1}. ${x}`)].join('\n') }
       context.lastApi = `요리 예시 ‘${m.dish.name}’ = 기사 출처 재료 ${rc.ingredients.length} · 순서 ${rc.steps.length} (서버 안 부름)`; emit()
