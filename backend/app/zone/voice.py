@@ -989,11 +989,14 @@ def from_llm(answer: str, zones: list[ZoneName]) -> list[Action] | None:
         elif name in ("volume", "channel") and arg.strip() in ("up", "down"):
             out.append(Action(name, value=arg.strip()))  # 칸 수는 understand 가 말에서 읽음
         elif name in INTENTS and name not in ("zone_on", "caption", "volume", "channel") and not arg:
-            out.append(Action(name))
+            out.append(Action(name, value="off" if name == "power" else None))
         else:
             return None
     for a in out:
         a.sure = not unsure
+    # 12/16 잡음 실측: "자막 켜 아니(→하니·어니) 꺼"처럼 고쳐 말하기 낱말이 뭉개지면 같은 뜻 둘(켜+끄)이 옴 → 마지막 말만
+    if len(out) == 2 and out[0].intent == out[1].intent and out[0].value != out[1].value:
+        out = out[1:]
     return out or None
 
 

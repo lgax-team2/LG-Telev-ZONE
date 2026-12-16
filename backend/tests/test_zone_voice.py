@@ -616,3 +616,12 @@ def test_power_browse_share_family_1216():
     # 틀어 둔 방송 없이 "지금 뭐 나와" = 우리 ZONE 에서 고름, 방송 중이면 방송 이름
     assert run("지금 뭐 나와", screen="s01", program=None).actions[0].intent == "browse"
     assert run("지금 뭐 나와", screen="s03", program="가요무대").say == "지금은 ‘가요무대’ 방송이에요."
+
+
+def test_llm_noise_fixes_1216():
+    """12/16 잡음 실측: Claude 'power' = 끄기 / 같은 뜻 반대 둘(자막 켜+끄) = 고쳐 말한 마지막만."""
+    assert [(a.intent, a.value) for a in voice.from_llm("power", ZONES)] == [("power", "off")]
+    assert [(a.intent, a.value) for a in voice.from_llm("caption:on+caption:off", ZONES)] == [
+        ("caption", "off")
+    ]
+    assert len(voice.from_llm("zone_on:food+caption:on", ZONES)) == 2

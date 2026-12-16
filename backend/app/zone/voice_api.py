@@ -556,6 +556,49 @@ async def voice_speak(senior_id: str, req: SpeakRequest) -> Response:
     return Response(content=data, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
+# 12/16 사용자: 내 목소리 WAV 가 없는 말(그때그때 만든 답)도 최대한 내 목소리와 비슷하게.
+# TV 와 같은 주소에서 열어야 이 브라우저(localStorage)에 저장돼 TV 가 씀 (frontend/src/tv/lib/speech.ts)
+_TUNE_SAMPLES = (
+    "가격은 파는 곳과 때마다 달라서 제가 정확히 알려 드리기 어려워요.",
+    "제가 한번 찾아볼게요. 잠시만요.",
+    "LG 버디로 내 폰에 보내 드릴게요.",
+)
+_TUNE_PAGE = """<!doctype html><meta charset="utf-8"><title>목소리 맞추기</title>
+<style>body{font:22px sans-serif;max-width:900px;margin:30px auto;line-height:1.6}button,select{font:inherit;padding:6px 14px;margin:4px}
+input[type=range]{width:380px}.row{margin:14px 0}</style>
+<h2>TV 목소리 맞추기</h2>
+<p>① 내 목소리 듣기 → ② 브라우저 목소리를 고르고 높낮이·빠르기를 맞춤 → ③ 저장. 이 브라우저로 여는 TV 가 이 값을 씀.<br>
+남자 목소리(InJoon 등)는 보통 엣지(Edge)에만 있음.</p>
+<div class=row>문장 <select id=s>__OPTS__</select></div>
+<div class=row><button id=me>① 내 목소리 듣기</button><span id=meinfo></span></div>
+<div class=row>목소리 <select id=v></select></div>
+<div class=row>높낮이 <input id=p type=range min=0.3 max=1.5 step=0.05> <b id=pv></b></div>
+<div class=row>빠르기 <input id=r type=range min=0.6 max=1.5 step=0.05> <b id=rv></b></div>
+<div class=row><button id=br>② 브라우저 목소리 듣기</button> <button id=sv>③ 저장</button> <button id=rs>처음값</button> <b id=ok></b></div>
+<script>
+const S=speechSynthesis,$=i=>document.getElementById(i),LS=localStorage;let vs=[];
+function load(){vs=S.getVoices().filter(v=>/^ko/i.test(v.lang));const male=/injoon|hyunsu|bongjin|gookmin|male|남/i;
+ vs.sort((a,b)=>(male.test(b.name)-male.test(a.name)));$('v').innerHTML=vs.map(v=>`<option>${v.name}</option>`).join('')||'<option>한국어 목소리 없음</option>';
+ if(LS.tvVoiceName)$('v').value=LS.tvVoiceName}
+load();S.onvoiceschanged=load;
+$('p').value=LS.tvVoicePitch||0.9;$('r').value=LS.tvVoiceRate||1.0;
+const show=()=>{$('pv').textContent=$('p').value;$('rv').textContent=$('r').value};show();$('p').oninput=$('r').oninput=show;
+$('me').onclick=async()=>{const r=await fetch('../voice/speak',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:$('s').value})});
+ if(r.status!==200){$('meinfo').textContent=' (서버에 이 문장 내 목소리 없음)';return}$('meinfo').textContent='';new Audio(URL.createObjectURL(await r.blob())).play()};
+$('br').onclick=()=>{S.cancel();const u=new SpeechSynthesisUtterance($('s').value),v=vs.find(x=>x.name===$('v').value);if(v){u.voice=v;u.lang=v.lang}
+ u.pitch=+$('p').value;u.rate=+$('r').value;S.speak(u)};
+$('sv').onclick=()=>{LS.tvVoiceName=$('v').value;LS.tvVoicePitch=$('p').value;LS.tvVoiceRate=$('r').value;$('ok').textContent='저장했어요. TV 를 새로고침하세요.'};
+$('rs').onclick=()=>{['tvVoiceName','tvVoicePitch','tvVoiceRate'].forEach(k=>LS.removeItem(k));$('p').value=0.9;$('r').value=1.0;show();$('ok').textContent='처음값으로'};
+</script>"""
+
+
+@router.get("/{senior_id}/voice/tune", response_class=HTMLResponse, include_in_schema=False)
+def voice_tune_page(senior_id: str) -> HTMLResponse:
+    """목소리 맞추기: 내 목소리 WAV 와 브라우저 목소리를 번갈아 듣고 목소리·높낮이·빠르기를 저장."""
+    opts = "".join(f"<option>{t}</option>" for t in _TUNE_SAMPLES)
+    return HTMLResponse(_TUNE_PAGE.replace("__OPTS__", opts))
+
+
 # ── 시험 화면 (개발용, 명세에 안 실음) ──
 # 같은 주소(localhost:8000)에서 두 화면을 열면 브라우저끼리 바로 이어진다 (BroadcastChannel "tv-remote").
 _FRONT = Path(__file__).parents[3] / "frontend"

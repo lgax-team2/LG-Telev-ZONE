@@ -739,7 +739,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     video: () => (snapshot.s === 's03' || snapshot.s === 's10' ? pickVideo(snapshot.prog, curTheme(snapshot)) : null),
     toast(t) { snapshot.toast = t; emit() },
     // 12/14 사용자: 폰으로 말하는 동안 TV 아래 자막 바에 들리는 대로 실시간 (done = 손 뗌 → 4초 뒤 사라짐)
-    hearing(text, done) { clearTimer(hearT); snapshot.hear = text || !done ? { text, done } : null; if (done) hearT = setTimer(() => { snapshot.hear = null; emit() }, 4000); emit() },
+    hearing(text, done) { if (speech.listening) speech.listening(!done); clearTimer(hearT); snapshot.hear = text || !done ? { text, done } : null; if (done) hearT = setTimer(() => { snapshot.hear = null; emit() }, 4000); emit() },
     refresh() { emit() },   // 바깥에서 그림이 바뀌었을 때 (유튜브 큰 썸네일 등)
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) snapshot.f = i; act(id); emit() },

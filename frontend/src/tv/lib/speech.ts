@@ -16,11 +16,17 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
   // 12/15: 부스 PC 의 내 목소리 WAV 서버(backend/scripts/voice_local.py). ?voice=local 로 켜면 이 브라우저가 기억, ?voice=off 로 끔
   const vq = q.get('voice'); if (vq === 'local' || vq === 'off') try { win.localStorage.setItem('tvVoiceLocal', vq === 'local' ? '1' : '') } catch { /* 기억 못 해도 이번엔 씀 */ }
   const local = (vq === 'local' || (vq !== 'off' && win.localStorage.getItem('tvVoiceLocal') === '1')) ? 'http://127.0.0.1:3901/speak' : ''
+  // 12/16: 목소리 맞추기 화면(/api/zones/{id}/voice/tune)에서 고른 목소리·높낮이·빠르기를 이 브라우저가 기억 (내 목소리 WAV 와 비슷하게)
+  const saved = (k: string) => { try { return win.localStorage.getItem(k) || '' } catch { return '' } }
   const pickVoice = () => {
     const vs = synth.getVoices().filter(v => /^ko/i.test(v.lang))
+    const mine = saved('tvVoiceName') && vs.find(v => v.name === saved('tvVoiceName'))
     const male = vs.find(v => MALE_KO.test(v.name) && /natural|online/i.test(v.name)) || vs.find(v => MALE_KO.test(v.name))
-    koVoice = male || vs.find(v => /google|natural|online|yuna|heami|sunhi/i.test(v.name)) || vs[0] || null;
-    [koPitch, koRate] = male ? [0.9, 1.0] : [0.55, 0.95]
+    koVoice = mine || male || vs.find(v => /google|natural|online|yuna|heami|sunhi/i.test(v.name)) || vs[0] || null;
+    [koPitch, koRate] = mine || male ? [0.9, 1.0] : [0.55, 0.95]
+    const p = parseFloat(saved('tvVoicePitch')), r = parseFloat(saved('tvVoiceRate'))
+    if (p > 0) koPitch = p
+    if (r > 0) koRate = r
   }
   if (synth) { pickVoice(); synth.addEventListener('voiceschanged', pickVoice) }
 
@@ -60,5 +66,10 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
     if (!on) { drop(); if (audio) { audio.pause(); audio = null } if (synth) synth.cancel(); restore() }
     return on
   }
-  return { out, drop, set, on: () => on }
+  // 12/16 잡음 대처: 폰 버튼을 누르고 말하는 동안 방송 소리를 줄임 (가장 큰 잡음 = TV 자기 소리). 손 떼면 되돌림 (대답을 읽으면 그때 다시 줄임)
+  function listening(now: boolean) {
+    if (now) duck()
+    else if (!audio && !(synth && synth.speaking)) restore()
+  }
+  return { out, drop, set, on: () => on, listening }
 }
