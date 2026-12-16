@@ -487,7 +487,9 @@ export function makeEngine(c) {
   function ffKey(k) { if (k === 'Enter') ffClose(true); else if (k === 'Escape' || k === 'Home') ffClose(false) }
   function reset() { tok++; Object.keys(cache).forEach(k => { delete cache[k] }); wasSetup = true; last = 's00'; c.clearTimer(osdT); c.clearTimer(pre.t); pre = { k: '', t: 0 } }
   const fromSetup = () => { last = 's02'; wasSetup = true }   // 처음 설정을 막 마친 것과 같은 길 (기억한 취향으로 이어 볼 때)
-  return { off, sugAnswer, req, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
+  // ③ 관심 활용 KPI (12/16): save = My Point 저장 · send = 폰으로 보내기 · plus_pick = My Point+ 이용 방식(value ad·once·sub)
+  const track = (kind, value = '') => watchEvent(kind, value ? { value } : {}, true)
+  return { off, sugAnswer, req, track, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
 }
 // 빨리 감기 전/후 판 내용 (그림은 tv/EngOsd.jsx)
 export function ffView(v) {

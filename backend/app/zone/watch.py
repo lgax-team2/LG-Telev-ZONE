@@ -34,7 +34,11 @@ NO_PROGRAM_HOLD_MIN = 30  # 편성표에 없는 채널(외부 입력 등)을 틀
 ACCEPT_MIN = 5  # 자동 재생 뒤 이 시간 안에 채널을 안 돌리면 '받아들임' (첫 편성 수용률·유지율)
 FIRST_HOUR_MIN = 60
 
-KINDS = ("shown", "auto_play", "channel", "suggest_shown", "answer", "off")
+KINDS = ("shown", "auto_play", "channel", "suggest_shown", "answer", "off", "save", "send", "plus_pick")
+# 시청 흐름과 무관한 기록(③ 관심 활용 KPI). 켠 시각·직접 시청 보호 계산에서 뺀다 (12/16)
+LIFE_KINDS = ("save", "send")
+PAID_VALUES = ("once", "sub")
+SIDE_KINDS = (*LIFE_KINDS, "plus_pick")
 
 
 @dataclass
@@ -314,6 +318,8 @@ class Kpi:
     suggest_yes_rate: float | None  # 띄운 제안 중 "네" 비율
     manual_min: float  # 직접 튼 방송을 본 분
     counts: dict[str, int]
+    life_actions: int = 0  # My Point 저장 + 폰 전송 건수 (생활 연계 이용)
+    paid_rate: float | None = None  # My Point+ 이용 방식 고른 것 중 유료(1회 구매·구독) 비율
 
 
 def _accepted(play: ZoneEvent, events: list[ZoneEvent]) -> bool:
@@ -322,8 +328,10 @@ def _accepted(play: ZoneEvent, events: list[ZoneEvent]) -> bool:
 
 
 def kpi_of(session: Session, senior_id: str, day: date) -> Kpi:
-    evs = day_events(session, senior_id, day)
-    counts = {k: sum(1 for e in evs if e.kind == k) for k in KINDS}
+    alls = day_events(session, senior_id, day)
+    counts = {k: sum(1 for e in alls if e.kind == k) for k in KINDS}
+    evs = [e for e in alls if e.kind not in SIDE_KINDS]
+    picks = [e for e in alls if e.kind == "plus_pick"]
     plays = [e for e in evs if e.kind == "auto_play"]
     first = plays[0] if plays else None
     on = evs[0].at if evs else None
@@ -347,6 +355,8 @@ def kpi_of(session: Session, senior_id: str, day: date) -> Kpi:
         round(len(yes) / len(asked), 3) if asked else None,
         round(manual, 1),
         counts,
+        sum(counts[k] for k in LIFE_KINDS),
+        round(sum(e.value in PAID_VALUES for e in picks) / len(picks), 3) if picks else None,
     )
 
 
@@ -373,4 +383,6 @@ def kpi_summary(session: Session, day: date) -> dict:
         "changes_first_hour": avg([k.changes_first_hour for k in ks]),
         "keep_rate": avg([k.keep_rate for k in ks]),
         "suggest_yes_rate": avg([k.suggest_yes_rate for k in ks]),
+        "life_actions": avg([k.life_actions for k in ks]),
+        "paid_rate": avg([k.paid_rate for k in ks]),
     }
