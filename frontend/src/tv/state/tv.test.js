@@ -382,9 +382,9 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('lock'); expect(tv.state().screen).toBe('sub'); press(tv, 'back')   // 잠금 칸 = ZONE+ 구독 안내
     tv.click('tz'); press(tv, 'down', 'ok')   // 펼침 목록 → 여행
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행' })
-    tv.click('tz'); press(tv, 'down', 'down', 'ok')
+    tv.click('tz'); press(tv, 'down', 'down', 'ok')   // 12/16: 목록 = 전체·여행·요리·공연·체험 (여행에서 두 칸 아래 = 공연)
     const an = svView(tv.view(), null, () => null)
-    expect(an).toMatchObject({ tag: '동물', cur: { fx: 'animal' } })   // 저장이 없는 기능 주제 = 그 기능 바로 열기 칸
+    expect(an).toMatchObject({ tag: '공연', cur: { fx: 'memory' } })   // 저장이 없는 기능 주제 = 그 기능 바로 열기 칸
     tv.click('plan'); expect(tv.state().screen).toBe('fx')
   })
 
