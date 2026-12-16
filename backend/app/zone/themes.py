@@ -22,6 +22,27 @@ from typing import Any
 
 from ..engine.genres import CLASSIC_CHANNELS, genres_of  # 팀 엔진 (읽기만)
 
+# 영화 채널: 편성표 장르가 '교양'으로 잘못 붙은 영화가 많아(씨네프 '위대한 유산'이 제목 '유산'으로 여행 ZONE 첫 칸, 12/16)
+# 영화는 어느 ZONE 주제에도 안 넣음. 이름 그대로 비교 ('스크린골프존'은 스포츠라 남김)
+MOVIE_CHANNELS = frozenset(
+    {
+        "씨네프",
+        "무비+",
+        "OCN",
+        "OCN Movies",
+        "OCN Movies2",
+        "스크린",
+        "더 무비",
+        "씨네트리",
+        "캐치온1",
+        "캐치온2",
+        "채널액션",
+        "셀레스티얼 무비",
+        "월드클래식무비",
+        "시네마천국",
+    }
+)
+
 
 @dataclass(frozen=True)
 class Theme:
@@ -385,7 +406,7 @@ def _match(theme: Theme, title: str, channel_id: Any, genres: tuple[str, ...]) -
     g = set(genres)
     if theme.not_genres and g & set(theme.not_genres):
         return False
-    if channel_id in theme.not_channels:
+    if channel_id in theme.not_channels or channel_id in MOVIE_CHANNELS:
         return False
     t = norm(title)
     if any(norm(k) in t for k in theme.not_keywords):

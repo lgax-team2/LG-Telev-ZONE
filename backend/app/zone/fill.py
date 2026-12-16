@@ -25,6 +25,7 @@ from . import ads, config, demo_video, limits, seed_taste, taste, topic
 from .planner import Signal, Slot, keys_of_slot, signal_weight
 from .reader import DayView
 from .themes import FACETS, Theme, facets_of, norm, themes_of, title_of
+from .video_filter import masked
 
 POOL_FILE = Path(__file__).parent / "video_pool.json"
 LG_SAMPLE_FILE = Path(__file__).parent / "lgch_samples.json"
@@ -89,11 +90,18 @@ def youtube_pool() -> dict[str, tuple[Video, ...]]:
     out: dict[str, list[Video]] = defaultdict(list)
     if POOL_FILE.exists():
         for r in json.loads(POOL_FILE.read_text(encoding="utf-8"))["videos"]:
-            if r.get("checked") and r.get("duration_sec") and not topic.is_off(r["zone"], r["id"]):
+            if (
+                r.get("checked")
+                and r.get("duration_sec")
+                and not topic.is_off(r["zone"], r["id"])
+                and not masked(r.get("title"))
+            ):
                 out[r["zone"]].append(_video(r, r["zone"]))  # 주제 밖으로 고른 영상(topic_off.json)은 뺌
     for theme, rows in demo_video.by_zone().items():
         if theme not in out:
-            out[theme] = [_video(v.model_dump(), theme) for v in rows if v.duration_sec]
+            out[theme] = [
+                _video(v.model_dump(), theme) for v in rows if v.duration_sec and not masked(v.title)
+            ]
     return {k: tuple(v) for k, v in out.items()}
 
 

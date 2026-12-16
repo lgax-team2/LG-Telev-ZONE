@@ -21,6 +21,7 @@ from .contracts import (
     ZoneTasteAsk,
     ZoneTasteOption,
 )
+from .flowtalk import _josa
 from .models import Zone, ZoneRejection, ZoneSetting, ZoneSignal
 from .planner import Signal, Slot, build, rank
 from .reader import DayView, read_day
@@ -253,7 +254,7 @@ def suggestion(
 def suggestion_out(s: mix.Suggestion) -> ZoneMixSuggestion:
     names = [BY_KEY[k].short for k in s.parts]
     why = (
-        f"즐겨 보신 '{s.anchor}'처럼 {'·'.join(names)}이(가) 이어지는 방송을 모았어요."
+        f"즐겨 보신 '{s.anchor}'처럼 {'·'.join(names)}{_josa(names[-1], '이', '가')} 이어지는 방송을 모았어요."
         if s.anchor_from == "watched"
         else f"자주 보신 {'·'.join(names)} 방송을 한데 모았어요."
     )
@@ -509,7 +510,7 @@ def change_of(
     old, new = {x.program.id for x in before}, {x.program.id for x in after}
     say = FACETS[facet]["say"]
     why = (
-        f"'{say}'을(를) 좋아하셔서 비슷한 방송을 더 넣었어요."
+        f"'{say}'{_josa(say, '을', '를')} 좋아하셔서 비슷한 방송을 더 넣었어요."
         if direction == "deeper"
         else f"'{say}'도 함께 보실 수 있게 넓혔어요."
     )

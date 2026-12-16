@@ -6,7 +6,7 @@ import { FBox } from '../components/kit.tsx'
 import { FB,FT,Page } from '../components/layout.tsx'
 import { FE,FW,Img } from '../components/media.tsx'
 import { useTv } from '../lib/context.ts'
-import { svView } from '../state/saved.ts'
+import { svQuota,svView } from '../state/saved.ts'
 import { mpHead,mpPlace } from '../state/tv.ts'
 
 // 피그마 07.1 MyPoint 정보 저장 (저장한 정보). 좌표·색·크기는 SVG 값 그대로 (글자 기준선 = 위 + 0.79×크기). 목록·칩 = state/saved.js
@@ -15,14 +15,14 @@ const Dot = () => <span className="mx-[14px]">•</span>
 // 12/15 반응형: 왼쪽 목록 칸(725 고정) · 오른쪽 자세히 판(남는 너비·높이). 판 안의 칸은 판 기준으로 붙음
 export default function Saved() {
   const { st, focus } = useTv()
-  const { tags, name, list, cur } = svView(st, focus, mpPlace, mpHead)
+  const { tags, name, list, cur } = svView(st, focus, mpPlace, mpHead), quota = svQuota(st, mpPlace, mpHead)
   return (
     <Page bg="bg-[#08090B]">
       <div className="mt-[42px] flex min-h-0 flex-1 gap-11">
         <div className="flex w-[725px] shrink-0 flex-col">
           <div className="flex h-[61px] items-center justify-between">
             <FT px={53} w={600}>저장한 정보</FT>
-            <FB id="more" w={311} h={61} kind="pri" px={24}>저장 한도 늘리기</FB>
+            <FB id="more" w={311} h={61} kind="pri" px={24}>{st.pass && st.pass.sub ? 'ZONE+ 이용 중' : '저장 한도 늘리기'}</FB>
           </div>
           {/* 12/15 팀원: ZONE 이름 토글 (확인 = 다음 ZONE, 마지막에 본 ZONE 기억). 정렬 칸과 같은 높이·둥글기 */}
           <div className="mt-[47px] flex gap-4">
@@ -42,7 +42,7 @@ export default function Saved() {
                 <div className="flex min-w-0 flex-1 flex-col">
                   <FE wd="100%" px={36} w={600}>{it.q}</FE>
                   <div className="mt-[15px] flex items-center gap-3"><img src={icTv} alt="" draggable={false} /><FE wd="100%" px={28}>{it.prog}</FE></div>
-                  <div className="mt-[14px]"><FT px={27} color="#CBCBCB">{it.tag}<Dot />{it.fx ? '바로 열기' : it.when ? `${it.when} 저장` : '저장함'}</FT></div>
+                  <div className="mt-[14px]"><FT px={27} color="#CBCBCB">{it.tag}<Dot />{it.fx ? '바로 열기' : it.ex ? '예시' : it.when ? `${it.when} 저장` : '저장함'}</FT></div>
                 </div>
               </FBox>
             ))}
@@ -50,8 +50,8 @@ export default function Saved() {
           <div className="mt-auto flex h-[200px] shrink-0 items-center gap-[22px] rounded-[23.5px] border border-dashed border-[#A4A4A4] bg-[#2A2A2A] px-14">
             <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-full bg-[#5F5F5F]"><img src={icLock} alt="" draggable={false} /></div>
             <div className="flex flex-col gap-[14px]">
-              <FT px={32} w={600}>이제 1개만 더 무료로 저장할 수 있어요.</FT>
-              <FT px={25} color="#C7CBD3">더 많은 정보를 저장하려면 이용권이 필요해요</FT>
+              <FT px={32} w={600}>{quota[0]}</FT>
+              <FT px={28} color="#C7CBD3">{quota[1]}</FT>
             </div>
           </div>
         </div>

@@ -6,7 +6,7 @@ import { ZONES } from '../data/demo.ts'
 // 화면 id → 주소 (pages/*.tsx 이름과 같은 뜻)
 export const PATHS = {
   s00: 'tv-home', s01: 'setup', s01b: 'setup/shows', s04: 'main', s05: 'schedule', s07: 'taste',
-  s08: 'changed', s09: 'recommend', s10: 'mypoint', fx: 'feature', s11: 'premium', s12: 'premium/plan', s13: 'premium/result', ad: 'ad', sv: 'saved',
+  s08: 'changed', s09: 'recommend', s10: 'mypoint', fx: 'feature', s11: 'premium', s12: 'premium/plan', s13: 'premium/result', ad: 'ad', sv: 'saved', sub: 'subscribe',
 }
 const SCREEN_OF = Object.fromEntries(Object.entries(PATHS).map(([k, v]) => [v, k]))
 

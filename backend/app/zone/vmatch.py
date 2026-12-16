@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import demo_video, fill
 from .themes import norm
+from .video_filter import masked
 
 LG_FILE = Path(__file__).parent / "lg_stand_in.json"
 # 프로그램 이름이 아니라 갈래를 적어 둔 것 (demo_videos.json program 칸)
@@ -79,7 +80,7 @@ def _pool_rows() -> tuple[tuple[str, str, str, str], ...]:
     return tuple(
         (r["id"], r["title"], r.get("channel", ""), r.get("program", ""))
         for r in rows
-        if r.get("checked") and r.get("duration_sec")
+        if r.get("checked") and r.get("duration_sec") and not masked(r["title"])
     )
 
 

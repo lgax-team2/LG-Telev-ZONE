@@ -90,6 +90,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 'fx': return fx && st.fx ? fx.fxGrid(st) : [['close']]
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
+    case 'sub': return [['go', 'later']]
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
     case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // tz = ZONE 이름 토글
     default: return [['noop']]
