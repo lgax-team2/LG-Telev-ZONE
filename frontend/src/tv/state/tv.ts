@@ -684,7 +684,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function key(k) {
     if (!['Escape', 'Home', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return false
     if (snapshot.off) { snapshot.off = false; emit(); return true }   // 꺼 둔 화면: 아무 버튼 = 다시 켜기
-    if (snapshot.op) { snapshot.op = false; emit(); return true }     // 12/16 오프닝: 아무 버튼 = 건너뛰고 이지 TV 홈
+    if (snapshot.op) { snapshot.op = 0; emit(); return true }     // 12/16 오프닝: 아무 버튼 = 건너뛰고 이지 TV 홈
     voiceUntil = 0; speech.drop()   // 버튼을 누르면 말 대답 차례 끝 (버튼 결과는 읽지 않음, 늦게 온 대답 소리도 버림)
     if (snapshot.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
     if (snapshot.ff) { engine.ffKey(k); return true }                 // 빨리 감기 전/후 판: 확인 = 바뀐 편성으로, 뒤로·홈 = 닫기
@@ -754,7 +754,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 폰 리모컨에서 말한 글자. 지금은 01-2 찾기만 (나머지 음성 명령은 음성 화면을 옮길 때)
   function voice(text, alts = []) {
-    snapshot.op = false   // 오프닝 중 말하면 오프닝 닫고 그대로 처리
+    snapshot.op = 0   // 오프닝 중 말하면 오프닝 닫고 그대로 처리
     text = String(text || '').trim(); if (!text) return false
     if (snapshot.off) { snapshot.off = false; emit(); return true }   // 꺼 둔 화면: 말을 걸면 다시 켜짐
     if (snapshot.panel && panel.voice(text)) { emit(); return true }
@@ -814,7 +814,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     toast(t) { snapshot.toast = t; emit() },
     // 12/14 사용자: 폰으로 말하는 동안 TV 아래 자막 바에 들리는 대로 실시간 (done = 손 뗌 → 4초 뒤 사라짐)
     hearing(text, done) { if (speech.listening) speech.listening(!done); clearTimer(hearT); snapshot.hear = text || !done ? { text, done } : null; if (done) hearT = setTimer(() => { snapshot.hear = null; emit() }, 4000); emit() },
-    opening(on) { snapshot.op = !!on; emit() },   // 12/16 오프닝 켜기·끄기 (main.tsx 가 처음 열 때만 켬, 테스트는 꺼진 채)
+    opening(kind: number | boolean) { snapshot.op = kind === true ? 1 : Number(kind) || 0; emit() },   // 12/16 오프닝 켜기(시안 번호)·끄기 (main.tsx 가 처음 열 때만 켬, 테스트는 꺼진 채)
     refresh() { emit() },   // 바깥에서 그림이 바뀌었을 때 (유튜브 큰 썸네일 등)
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) snapshot.f = i; act(id); emit() },

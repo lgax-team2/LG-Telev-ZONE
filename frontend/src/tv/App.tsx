@@ -48,7 +48,7 @@ export default function App({ tv }: { tv: TvController }) {
         <EngBand st={st} />
         <EngWait st={st} />
         {st.panel && <Panel />}
-        {st.op && <Opening />}   {/* 12/16 처음 열 때 레트로 TV 오프닝 (아무 버튼 = 건너뜀) */}
+        {!!st.op && <Opening kind={Number(st.op)} />}   {/* 12/16 처음 열 때 레트로 TV 오프닝 (아무 버튼 = 건너뜀) */}
         {st.panel && st.toast && !(st.panel.kind === 'drawer' && st.panel.badge && !st.panel.touched) && <Toast text={st.toast} left />}
       </TvFrame>
     </TvContext.Provider>

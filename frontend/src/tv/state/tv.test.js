@@ -20,7 +20,7 @@ describe('처음 설정 흐름 (옛 확인 화면에서 같은 키로 잰 결과
     const tv = createTv()
     tv.opening(true)
     press(tv, 'ok')
-    expect(tv.view().op).toBe(false)
+    expect(tv.view().op).toBe(0)
     expect(tv.state()).toMatchObject({ screen: 's00', focus: 'ez0' })
     expect(press(tv, 'ok')).toEqual(['ok s01 g0'])
   })
