@@ -186,7 +186,7 @@ def test_plan_runs_no_write_sql(db):
     out = tvplan.tv_plan(s, "demo1", tvplan.TvPlanRequest(genres=["여행·기행"], clock="09:00"))
     s.close()
     assert writes == []
-    assert out.seed["series"]  # 장르 칸이 없는 여행은 그날 여행 대표 프로그램으로
+    assert out.seed["genres"] == ["다큐"]  # 여행 방송은 편성표 장르가 대부분 다큐 (12/16)
     assert out.themes[0] == "travel"
 
 

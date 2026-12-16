@@ -53,7 +53,27 @@ function envelope(type: string, data: object): string {
 export type VoiceReply = { heard: string; status: string; say: string }
 
 /** TV 가 보낸 글 (buddy.note): 장보기 목록·나들이 계획·공연 일정 등 */
-export type BuddyNote = { id: string; title: string; text: string; from?: string }
+export type RecipeCard = { kind: 'recipe'; title: string; sub?: string; img?: string; ingredients: string[]; steps: string[]; tips?: string[] }
+export type TripCard = { kind: 'trip'; title: string; note?: string; place?: string; abroad?: boolean; img?: string; days: { label: string; title?: string; stops: { time?: string; title: string; desc?: string }[] }[] }
+export type TicketCard = { kind: 'ticket'; over?: string; title: string; when?: string; where?: string; rows: [string, string][]; open?: string; img?: string; map?: string; abroad?: boolean }
+/** 12/16: 글 대신 보기 좋게 그릴 내용 (없으면 글만) */
+export type NoteCard = RecipeCard | TripCard | TicketCard
+export type BuddyNote = { id: string; title: string; text: string; from?: string; card?: NoteCard }
+
+const strs = (a: unknown, n: number) => (Array.isArray(a) ? a.filter(x => typeof x === 'string').map(x => x.slice(0, 200)).slice(0, n) : [])
+/** 중계로 온 card 를 믿지 않고 모양만 골라 담음 */
+export function readCard(c: any): NoteCard | undefined {
+  if (!c || typeof c !== 'object' || typeof c.title !== 'string') return undefined
+  const img = typeof c.img === 'string' && /^https?:\/\//.test(c.img) ? c.img : undefined
+  if (c.kind === 'recipe') return { kind: 'recipe', title: c.title.slice(0, 60), sub: typeof c.sub === 'string' ? c.sub.slice(0, 80) : undefined, img, ingredients: strs(c.ingredients, 20), steps: strs(c.steps, 12), tips: strs(c.tips, 5) }
+  if (c.kind === 'trip' && Array.isArray(c.days)) return { kind: 'trip', title: c.title.slice(0, 80), note: typeof c.note === 'string' ? c.note.slice(0, 200) : undefined, place: typeof c.place === 'string' ? c.place.slice(0, 40) : undefined, abroad: c.abroad === true, img,
+    days: c.days.slice(0, 4).map((d: any) => ({ label: String(d?.label ?? '').slice(0, 20), title: typeof d?.title === 'string' ? d.title.slice(0, 80) : undefined,
+      stops: (Array.isArray(d?.stops) ? d.stops : []).slice(0, 8).filter((x: any) => typeof x?.title === 'string').map((x: any) => ({ time: typeof x.time === 'string' ? x.time.slice(0, 12) : undefined, title: x.title.slice(0, 60), desc: typeof x.desc === 'string' ? x.desc.slice(0, 200) : undefined })) })) }
+  const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined)
+  if (c.kind === 'ticket') return { kind: 'ticket', title: c.title.slice(0, 60), over: s(c.over, 40), when: s(c.when, 40), where: s(c.where, 60), open: s(c.open, 80), map: s(c.map, 60), abroad: c.abroad === true, img,
+    rows: (Array.isArray(c.rows) ? c.rows : []).slice(0, 5).filter((r: any) => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string').map((r: string[]) => [r[0].slice(0, 12), r[1].slice(0, 120)] as [string, string]) }
+  return undefined
+}
 
 /** 끊기면 2초 뒤 다시 붙는 연결. press(button) 으로 버튼을, voice(text) 로 말한 글자를 보낸다. */
 export function connect(
@@ -94,6 +114,7 @@ export function connect(
             title: String(m.data.title ?? 'TV에서 보낸 글').slice(0, 60),
             text: m.data.text.slice(0, 3000),
             from: m.data.from,
+            card: readCard(m.data.card),
           }
           onNote(n)
           ws?.send(envelope('buddy.ack', { id: n.id })) // TV 화면에 "내 폰에 도착했어요"

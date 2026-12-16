@@ -2,7 +2,7 @@
 export const createInitialState = () => ({
   off: false,   // 12/16 "꺼 줘" = 화면 암전 (아무 버튼·말이면 다시 켜짐)
   hear: null as { text: string; done: boolean; look?: boolean } | null,
-  svPlaces: undefined, svOld: false, svTag: undefined, svi: 0, wsug: undefined,
+  svPlaces: undefined, svOld: false, svTag: undefined, svMenu: false, svMenuI: 0, trip: false, svi: 0, wsug: undefined,
   s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
   prog: '걸어서 세계속으로', zone: null, fromZone: false, info: true, zi: 0, applied: {}, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,

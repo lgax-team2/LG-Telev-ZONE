@@ -24,3 +24,14 @@ CC BY·CC BY-SA 는 저작자 표시가 조건 → 이 표가 표시. 화면 밖
 | hwaseong.webp | [Hwaseong Fortress, Suwon, Gyeonggi-do, Republic of Korea (2).jpg](https://commons.wikimedia.org/wiki/File:Hwaseong_Fortress,_Suwon,_Gyeonggi-do,_Republic_of_Korea_(2).jpg) | Lance Vanlewen | CC BY-SA 4.0 | 사극·드라마 |
 | ph-concert.webp · ph-concert_seat.webp | [A large crowd enjoys a music concert illuminated by colorful lights and a stunning stage display.jpg](https://commons.wikimedia.org/wiki/File:A_large_crowd_enjoys_a_music_concert_illuminated_by_colorful_lights_and_a_stunning_stage_display.jpg) | Shixart1985 | CC BY 2.0 | My Point+ 최애 모음(공연 예매) 배경·좌석 시야 (seat = 가운데 잘라 냄) |
 | ph-screengolf.webp | [Golf simulator.jpg](https://commons.wikimedia.org/wiki/File:Golf_simulator.jpg) | (Commons) | CC0 | My Point+ 체험 예약 배경 (가로로 잘라 냄) |
+| tiramisu.webp | [Tiramisu - Raffaele Diomede.jpg](https://commons.wikimedia.org/wiki/File:Tiramisu_-_Raffaele_Diomede.jpg) | Raffaele Diomede | CC BY 2.0 | My Point+ 요리 결과·저장한 정보 '밤 티라미수' 예시 (가로 1280) |
+| dish-kimchijjigae.webp | [Korean stew-Kimchi jjigae-01.jpg](https://commons.wikimedia.org/wiki/File:Korean_stew-Kimchi_jjigae-01.jpg) | Tatsuhiko Miyagawa | CC BY-SA 2.0 | 레시피 '김치찌개' 결과·폰 카드 (가로 1280) |
+| dish-budaejjigae.webp | [Korean.cuisine-Budae.jjigae-01.jpg](https://commons.wikimedia.org/wiki/File:Korean.cuisine-Budae.jjigae-01.jpg) | LWY (Flickr) | CC BY 2.0 | 레시피 '부대찌개' 결과·폰 카드 (가로 1280) |
+| dish-yukgaejang.webp | [Korean.cuisine-Yukgaejang-02.jpg](https://commons.wikimedia.org/wiki/File:Korean.cuisine-Yukgaejang-02.jpg) | Alpha | CC BY-SA 2.0 | 레시피 '육개장·파개장' 결과·폰 카드 (가로 1280) |
+| dish-gajibokkeum.webp | [Gaji-bokkeum.jpg](https://commons.wikimedia.org/wiki/File:Gaji-bokkeum.jpg) | Hyeon-Jeong Suk | CC BY 2.0 | 레시피 '가지볶음' 결과·폰 카드 (가로 1280) |
+| dish-gyeranmari.webp | [Gyeran-mari.jpg](https://commons.wikimedia.org/wiki/File:Gyeran-mari.jpg) | Hyeon-Jeong Suk | CC BY 2.0 | 레시피 '달걀말이' 결과·폰 카드 (가로 1280) |
+| dish-jeyuk.webp | [Korean cuisine-Jeyuk bokkeum-01.jpg](https://commons.wikimedia.org/wiki/File:Korean_cuisine-Jeyuk_bokkeum-01.jpg) | buncheduptv | CC BY-SA 2.0 | 레시피 '제육볶음·돼지불백' 결과·폰 카드 (가로 1280) |
+| dish-gomtang.webp | [Gomtang.jpg](https://commons.wikimedia.org/wiki/File:Gomtang.jpg) | chomjong | CC BY 2.0 | 레시피 '나주 곰탕' 결과·폰 카드 (가로 1280) |
+| dish-galchijorim.webp | [Korean braised cutlass fish-Galchi jorim-02.jpg](https://commons.wikimedia.org/wiki/File:Korean_braised_cutlass_fish-Galchi_jorim-02.jpg) | (Commons 원본 페이지 표기) | CC BY-SA 3.0 | 레시피 '갈치조림' 결과·폰 카드 (가로 1280) |
+| dish-samgyeopsal.webp | [Korean barbeque-Samgyeopsal-05.jpg](https://commons.wikimedia.org/wiki/File:Korean_barbeque-Samgyeopsal-05.jpg) | Satomi Abe | CC BY-SA 2.0 | 레시피 '고추장 삼겹살 (구운 삼겹살 사진)' 결과·폰 카드 (가로 1280) |
+| dish-muneo.webp | [Korean cuisine-Muneo sukhoe-01.jpg](https://commons.wikimedia.org/wiki/File:Korean_cuisine-Muneo_sukhoe-01.jpg) | egg (Hong, Yun Seon) | CC BY 2.0 | 레시피 '문어 숙회' 결과·폰 카드 (가로 1280) |

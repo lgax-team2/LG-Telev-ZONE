@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { connect, type BuddyNote, type RemoteButton, type Status, type VoiceReply } from './connection'
 import { cannotListen, listen } from './listen'
 import { MicIcon, MinusIcon, PlusIcon, Triangle } from './icons'
+import { NoteCard } from './NoteCard'
 
 // 머리 로고·이름 (로고 원본 = public/logo_lg.svg)
 // 로고는 빌드 안에 넣음(?inline) → 서버가 한 장으로 내주는 /voice/phone 에서도 보임
@@ -21,14 +22,14 @@ const ROCKER = 'flex flex-col items-center gap-1 rounded-2xl bg-chip px-3.5 pt-5
 const PAIR_BTN = 'grid h-13 w-16 place-items-center rounded-xl active:bg-chip-press'
 const CONN_COLOR: Record<Status, string> = { connecting: 'bg-conn-wait', open: 'bg-conn-open', closed: 'bg-conn-closed' }
 
-const NOTES_KEY = 'tz_notes' // 받은 글은 폰에 남겨 둠 (다시 열어 볼 수 있게)
+// 12/16 사용자: 새로고침하면 받은 글은 비움 (시연마다 깨끗하게). 예전에 남겨 둔 글·체크 표시도 지움
 const loadNotes = (): BuddyNote[] => {
   try {
-    const v = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]')
-    return Array.isArray(v) ? v.filter((n) => n && typeof n.text === 'string').slice(0, 10) : []
+    for (const k of Object.keys(localStorage)) if (k === 'tz_notes' || k.startsWith('tz_chk_')) localStorage.removeItem(k)
   } catch {
-    return []
+    // 저장 자리를 못 쓰면 그냥 빈 목록
   }
+  return []
 }
 
 // 사진을 긴 변 720px JPEG 로 줄임 (중계에 실어 보낼 크기, 100KB 안팎)
@@ -86,13 +87,7 @@ export default function App() {
       (n: BuddyNote) => {
         navigator.vibrate?.([30, 60, 30])
         setNotes((old) => {
-          const next = [n, ...old.filter((x) => x.id !== n.id)].slice(0, 10)
-          try {
-            localStorage.setItem(NOTES_KEY, JSON.stringify(next))
-          } catch {
-            // 저장 자리가 없으면 이번 화면에서만
-          }
-          return next
+          return [n, ...old.filter((x) => x.id !== n.id)].slice(0, 10)
         })
         setShowNotes(true)
       },
@@ -320,15 +315,18 @@ export default function App() {
         <div className="fixed inset-0 z-10 flex flex-col bg-bg px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)]">
           <div className="flex items-center border-b-[1.5px] border-line pb-3.5">
             <strong className="text-[18px] font-bold">TV에서 보낸 글</strong>
-            <span className="ml-2 text-[13px] text-sub">LG 버디 연동 자리</span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto py-3">
             {notes.map((n, i) => (
-              <article key={n.id} className={`mb-3 rounded-2xl p-4 ${i === 0 ? 'bg-panel' : 'bg-chip'}`}>
-                <h2 className="mb-1.5 text-[17px] font-bold">{n.title}</h2>
-                <p className="text-[16px] leading-relaxed break-words whitespace-pre-line">
-                  <Lines text={n.text} />
-                </p>
+              <article key={n.id} className={`mb-3 overflow-hidden rounded-2xl p-4 ${i === 0 ? 'bg-panel' : 'bg-chip'}`}>
+                {n.card ? <NoteCard id={n.id} card={n.card} /> : (
+                  <>
+                    <h2 className="mb-1.5 text-[17px] font-bold">{n.title}</h2>
+                    <p className="text-[16px] leading-relaxed break-words whitespace-pre-line">
+                      <Lines text={n.text} />
+                    </p>
+                  </>
+                )}
               </article>
             ))}
           </div>

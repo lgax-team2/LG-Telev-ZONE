@@ -6,10 +6,12 @@ import s13Bg from '../assets/figma/s13_bg.webp'
 import s13Trip from '../assets/figma/s13_trip.webp'
 import { B,SHADE,T } from '../components/kit.tsx'
 import { FB,FT,Page } from '../components/layout.tsx'
-import { FE,Img } from '../components/media.tsx'
+import { FE,FW,Img } from '../components/media.tsx'
 import { PG } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
+import { useAccent } from '../lib/accent.ts'
+import { pic } from '../data/pics.ts'
 import { s13New } from '../state/tv.ts'
 
 const S11_DEF = { head: 'My Point+', img: 'coast', title: '방송 속 장소로 여행 일정을 만들어볼까요?', lines: ['포지타노를 포함한 아말피 해안 여행을', '내 취향에 맞춰 일정표로 정리해 드려요.'],
@@ -140,7 +142,7 @@ function S13Travel() {
             {m && m.loading ? <div className="flex h-[616px] items-center justify-center"><Spin /></div>
               : days.map((d, j) => (
                 <div key={j} className="relative flex h-[288px] rounded-3xl bg-[rgba(46,46,46,0.2)] px-[40px] pt-[51px]">
-                  <img src={dots} alt="" className="absolute left-[166px] top-[75px] select-none" draggable={false} />
+                  <div className="absolute left-[166px] right-10 top-[75px] h-2 overflow-hidden"><img src={dots} alt="" className="max-w-none select-none" draggable={false} /></div>   {/* 12/16 사용자: 점선이 상자 밖으로 안 나가게 */}
                   <div className="flex w-[200px] shrink-0 flex-col">
                     <div className="relative flex h-[55px] w-fit min-w-[112px] items-center justify-center whitespace-nowrap rounded-[27.5px] bg-white px-[26px] text-[22px] font-bold text-[#0E0E0E]">{d.label}</div>
                     {d.title && <Lines px={30} lh={49} w={600} text={d.title} className="mt-[22px]" />}
@@ -164,6 +166,17 @@ function S13Travel() {
           </div>
         </div>
       </Page>
+      {/* 12/16 사용자: 여행 상품 보기 = LG Travel+ 로 넘어가는 자리 (시연은 연동 중 창, 확인·뒤로 = 닫기) */}
+      {st.trip && (
+        <div role="dialog" aria-label="LG Travel+ 연동" className="absolute inset-0 z-40 flex items-center justify-center bg-[rgba(0,0,0,.72)]">
+          <div className="flex w-[760px] flex-col items-center gap-7 rounded-[28px] bg-[#1E2128] px-16 py-14 text-center">
+            <Spin />
+            <FT px={40} w={700}>LG Travel+ 연결 중이에요</FT>
+            <FW wd={620} px={28} color="#C7CBD3" lines={3} lh={42}>{`‘${place}’ 여행 상품을 LG Travel+에서 이어서 보여 드려요.`}</FW>
+            <FT px={22} color="#8E939C">시연: 실제 이동·예약은 제휴 뒤 · 확인이나 뒤로를 누르면 닫혀요</FT>
+          </div>
+        </div>
+      )}
     </>
   )
 }
@@ -173,7 +186,67 @@ const ga = w => (fin(w) ? '이' : '가')
 
 export function S13() {
   const { st } = useTv()
-  return s13New(st) ? <S13Travel /> : <S13Old />
+  return s13New(st) ? <S13Travel /> : st.prem && st.prem.kind === 'food' ? <S13Food /> : <S13Old />
+}
+
+// 12/16 사용자: 요리 결과 = 글 적게, 크게, 한눈에. 왼쪽 = 재료 칩 + 순서(번호·한 줄), 오른쪽 = 'ThinQ로 우리 집에 맞춰 보내기' 한 판
+// 12/16 사용자: TV 앞에서 요리하진 않음 → TV = 사진으로 '먹고 싶다' + 보내기만. 재료·순서는 폰·ThinQ 로 (공유 글에 그대로)
+// 보내면 뭐가 편한지 = 그림 + 짧은 두 줄 (12/16 사용자: 왜 ThinQ로 보내는지 한눈에)
+const FOOD_PERKS: { icon: string; top: string; bot: string }[] = [
+  { icon: 'cart', top: '장보기 목록', bot: '폰에 바로 떠요' },
+  { icon: 'steps', top: '만드는 순서', bot: '폰에서 한 단계씩' },
+  { icon: 'oven', top: 'LG 가전이 있으면', bot: '불·시간도 맞춰 줘요' },
+]
+function PerkIcon({ k, color }: { k: string; color: string }) {
+  const c = { fill: 'none', stroke: color, strokeWidth: 2.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  return (
+    <svg width="44" height="44" viewBox="0 0 24 24" {...c}>
+      {k === 'cart' && <><path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6" /><circle cx="9.5" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></>}
+      {k === 'steps' && <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M9.5 8h5M9.5 12h5M9.5 16h3" /></>}
+      {k === 'oven' && <><rect x="3" y="4" width="18" height="16" rx="2.5" /><rect x="6" y="9" width="12" height="8" rx="1.2" /><path d="M7 6.5h.01M10 6.5h.01M17 6.5h-3" /></>}
+    </svg>
+  )
+}
+
+function S13Food() {
+  const { st } = useTv()
+  const m = st.prem, r = (m && m.result) || {}, vm = premVm(st, 's13'), sd = vm ? vm.side : S13_DEF.side
+  const sent = m && m.sent, img = r.img || (m && m.dish && m.dish.img) || 'table', accent = useAccent(pic(img))
+  const title = m && m.loading ? '정리하고 있어요…' : r.error ? '정리하지 못했어요.' : r.title || (m && m.dish ? m.dish.name : '')
+  // 12/16 사용자: 여행 결과(포지타노)처럼 사진을 오른쪽 위에 깔고 왼쪽으로 어둡게 번지게
+  return (
+    <>
+      <div className="absolute inset-0 bg-tv" />
+      <div className="absolute right-0 top-0 h-[941px] w-[1672px]">
+        <Img w="100%" h="100%" r={0} k={img} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.88) 32%,rgba(8,9,11,.2) 72%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 45%)' }} />
+      </div>
+      <Page bg="" sub="My Point+ · AI 레시피">
+        <div className="mt-[160px] flex w-[900px] flex-col">
+          {!r.error && r.sub && <div className="text-[28px] font-semibold tracking-[0.02em]" style={{ color: accent }}>{r.sub}</div>}
+          <div className="mt-3 whitespace-nowrap text-[96px] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">{title}</div>
+          <div className="mt-8 text-[40px] font-medium leading-[1.35] tracking-[-0.02em] text-[#E8E9EC]">TV에서 보던 그 맛,<br /><span className="font-bold text-white">우리 집 식탁으로</span></div>
+          {r.error ? <div className="mt-10"><FW wd={820} px={30} color="#C7CBD3" lines={3} lh={44}>{r.error}</FW></div> : (
+            <div className="mt-12 flex gap-10">
+              {FOOD_PERKS.map(p => (
+                <div key={p.icon} className="flex flex-col gap-3">
+                  <PerkIcon k={p.icon} color={accent} />
+                  <div className="text-[28px] font-bold leading-[1.3] text-white">{p.top}</div>
+                  <div className="text-[28px] leading-[1.3] text-[#C7CBD3]">{p.bot}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {sent && <div className="mt-6"><FW wd={820} px={28} color="#9FD3A8" lines={2} lh={38}>{sd.status}</FW></div>}
+          <div className="mt-12 flex gap-6">
+            <B id={sd.save.id} w={400} h={84} kind="pri s13p" px={30}>{sent ? sd.save.label : 'ThinQ로 우리 집에 보내기'}</B>
+            <B id={sd.back.id} w={320} h={84} kind="s13o" px={30}>{sd.back.label}</B>
+          </div>
+        </div>
+        {m && m.loading && <div className="absolute inset-0 flex items-center justify-center"><Spin /></div>}
+      </Page>
+    </>
+  )
 }
 
 function S13Old() {

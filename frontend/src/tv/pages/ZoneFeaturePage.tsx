@@ -109,7 +109,8 @@ function MemoryBody({ v }: any) {
         const a = it.airings[0]
         return (
           <Box key={i} className="flex h-full w-[320px] flex-col">
-            <Photo src={photo(it, i)} r={0} className="h-[240px] w-full"><Tag on className="absolute bottom-3 left-3.5">{it.reason}</Tag></Photo>
+            {/* 12/16 사용자: 썸네일 안 잘리게 = 유튜브 16:9 그대로 (320×180) */}
+            <Photo src={photo(it, i)} r={0} className="aspect-video w-full shrink-0"><Tag on className="absolute bottom-3 left-3.5">{it.reason}</Tag></Photo>
             <div className="flex flex-col gap-3 px-5 pt-4">
               <TX px={30} cls="b" lines={2}>{it.title}</TX>
               <TX px={28} cls="d" lines={2}>{a ? `다음 방송 ${md(a.start)} ${ampm(a.start)}` : '이번 주 방송 없음'}</TX>

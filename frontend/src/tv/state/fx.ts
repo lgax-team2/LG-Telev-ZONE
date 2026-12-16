@@ -23,10 +23,18 @@ export const PLUS_ACTIVITY = 'My Point+ AI 체험 예약 ✦'
 const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 export const ALBUM = (() => { try { return JSON.parse(localStorage.getItem('tz_album') || '[]').filter(a => a && DATA_IMG.test(a.src || '')) } catch { return [] } })()
 
+// ZONE 기능 요청의 시각 = 엔진 하루표 시각을 10분 단위로 내림 (12/16 사용자 '기능 3초 안': 켤 때 미리 받은 답을 같은 열쇠로 다시 씀. 매분 바뀌면 미리 받기가 헛됨)
+export const fxAtQ = () => {
+  const at = ENG.plan && ENG.plan.at ? String(ENG.plan.at) : ''
+  if (!at) return ''
+  const m = at.match(/^(.*T\d\d:)(\d)\d(.*)$/), q = m ? `${m[1]}${m[2]}0:00` : at
+  return `?date=${ENG.plan.date}&at=${enc(q)}`
+}
+
 export function makeFx(c) {
   const st = () => c.st()
   // 엔진 하루표의 날짜·시각 (없으면 방송 시각을 모름 → 지금 방송인지 판단 안 함)
-  const fxAt = () => (ENG.plan && ENG.plan.at ? `?date=${ENG.plan.date}&at=${enc(ENG.plan.at)}` : '')
+  const fxAt = fxAtQ
   const onAir = a => !!(ENG.plan && ENG.plan.at) && new Date(a.start) <= new Date(ENG.plan.at) && new Date(a.end) > new Date(ENG.plan.at)
   const fullOf = t => t
 
@@ -173,12 +181,12 @@ export function makeFx(c) {
     const [fav, con, pref] = await Promise.all([c.zf('favorites' + fxAt()), c.zf('concerts'), c.zf('prefs')])
     // 12/14: 시연에서 '없어요'가 아니라 '이때 공연 있어요'가 늘 보이게. 서버가 실제 KOPIS → 받아 둔 KOPIS 일정 → 샘플 순서로 채움.
     // 안 골랐으면 서버가 기본 가수 한 분 공연을 먼저 줌(con.artists). 샘플이면 note(화면 밖)에만 sample 표시
-    const choices = !pref.artists.length ? (fav.people || []).filter(n => !(con.artists || []).includes(n)).slice(0, 2) : []
+    // 12/16 사용자: 한 화면에서 바로 = 공연 카드 + '○○ 좋아해요' 보기 늘 (고른 분은 ✓, 다른 분을 누르면 바로 바뀜. '다른 분 고르기' 단계 없음)
+    const picked = pref.artists[0] || '', choices = [...new Set([...(picked ? [picked] : []), ...(con.artists || []), ...(fav.people || [])])].slice(0, 3)
     const v = withFeatureControls({ kind: 'memory', fav, con, pref, ex: true, acts: [],
-      why: pref.artists.length ? `좋아하시는 ${pref.artists.slice(0, 2).join(', ')} 나오는 방송부터 모았어요` : '좋아하는 분을 고르면 그분 공연 일정과 출연 방송을 함께 보여 드려요',
+      why: picked ? `좋아하시는 ${picked} 공연과 나오는 방송을 모았어요` : '좋아하는 분을 고르면 그분 공연 일정과 출연 방송을 함께 보여 드려요',
       note: `GET …/features/favorites · concerts(source=${con.source || '?'}) · prefs${con.sample ? ' · sample' : ''}${con.credit ? ' · ' + con.credit : ''}` })
-    if (!pref.artists.length) (con.artists || []).concat(choices).forEach(name => v.acts.push([`‘${name}’ 좋아해요`, () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [name] } }); return fxMemory() })]))
-    else v.acts.push(['다른 분 고르기', () => fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [] } }); return fxMemory() })])
+    choices.forEach(name => v.acts.push([name === picked ? `‘${name}’ 좋아해요 ✓` : `‘${name}’ 좋아해요`, () => name === picked ? c.say(`이미 ${name} 공연을 보여 드리고 있어요.`) : fxRun(async () => { await c.zf('prefs', { method: 'PUT', body: { ...pref, artists: [name] } }); return fxMemory() })]))
     // 12/16 My Point+ (유료): 공연 일정 비교·예매 오픈 알림·좌석 시야·가는 길·같이 갈 사람 일정
     v.acts.unshift([PLUS_MUSIC, () => c.gate('AI 최애 모음', () => c.plus('music', { artist: pref.artists[0] || (con.artists || [])[0] || '', concerts: con.concerts || [] }))])
     if (con.share_text) { v.share = con.share_text; v.shareLabel = '공연 일정 내 폰으로 보내기'; v.shareTitle = '공연 일정' }

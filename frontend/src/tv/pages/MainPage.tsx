@@ -1,4 +1,4 @@
-import { HeadRow } from '../components/layout.tsx'
+import { Dotted,HeadRow } from '../components/layout.tsx'
 import { NEWZONE,ZONES } from '../data/demo.ts'
 import { FICON,ICON } from '../data/icons.ts'
 import { pic } from '../data/pics.ts'
@@ -50,9 +50,9 @@ function ZoneTile({ k, i }: any) {
       {(i === 0 || k === 'new') && (
         <div className="absolute left-10 top-9 flex h-[37px] items-center rounded-[18.5px] px-4 text-[18px] font-semibold" style={{ background: pb, color: pf }}>{k === 'new' ? '새 ZONE' : '취향 추천'}</div>
       )}
-      {/* 12/15 사용자 피그마: 제목 = 고정 '음식 ZONE'(tile), 아래 서브 타이틀 = ZONE 이름. 제목은 아래(145px)에 맞춰 위로 자라고, 서브 줄은 158px 고정 */}
-      <div className="absolute bottom-[75px] left-10 right-[162px] whitespace-pre text-[28px] font-semibold leading-[30px] text-white">{bal2(`${z.tile || zname(z)} ZONE`)}</div>
-      <div className="absolute left-10 right-[122px] top-[158px] truncate text-[22px] leading-[26px] text-[#DADADA]">{zname(z)}</div>
+      {/* 12/16 사용자: 제목 = ZONE 이름('금강산도 식후경'), 아래 줄 = 다루는 주제. 12/15 '음식 ZONE' 고정 제목은 되돌림. 제목은 아래(145px)에 맞춰 위로 자라고, 주제 줄은 158px 고정 */}
+      <div className="absolute bottom-[75px] left-10 right-[162px] whitespace-pre text-[28px] font-semibold leading-[30px] text-white">{bal2(zname(z))}</div>
+      <div className="absolute left-10 right-[122px] top-[158px] truncate text-[22px] leading-[26px] text-[#DADADA]">{z.theme ? <Dotted text={z.theme} /> : `${z.tile} ZONE`}</div>
     </div>
   )
 }
