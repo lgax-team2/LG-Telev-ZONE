@@ -49,9 +49,6 @@
 @keyframes op-scanfade { to { opacity: .35 } }
 @keyframes op-fadein { to { opacity: 1 } }
 @keyframes op-out { to { opacity: 0; visibility: hidden } }
-@media (prefers-reduced-motion: reduce) {
-  .op-screen { transform: none; animation: none; } .op-dot, .op-sweep, .op-star { display: none; } .op-scan { animation: none; opacity: .35; } .op-skip { opacity: 1; animation: none; }
-}
 
 /* 12/16 처음 들어왔을 때 누를 곳 안내: 테레비:ZONE 칸이 은은하게 숨 쉬듯 (EasyHomePage, 처음 설정 전까지만) */
 .tv-nudge { position: relative; animation: nudge-pulse 1.8s ease-in-out infinite; }
@@ -61,4 +58,3 @@
 @keyframes nudge-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.035) } }
 @keyframes nudge-ring { 0% { opacity: .95; transform: scale(1) } 100% { opacity: 0; transform: scale(1.12, 1.25) } }
 @keyframes nudge-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
-@media (prefers-reduced-motion: reduce) { .tv-nudge, .tv-nudge::after, .nudge-tip { animation: none; } }
