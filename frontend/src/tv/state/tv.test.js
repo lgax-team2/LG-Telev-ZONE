@@ -336,14 +336,15 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     expect(tv.view().prem.place.name).toBe('포지타노')
   })
 
-  it('07.1 예시 칸: 저장 없이 바로 계획, 칸을 누르면 그 방송 재생 (My Point 안 띄움) (12/15)', async () => {
+  it('07.1 예시 칸: 저장 없이 바로 계획, 왼쪽 칸을 눌러도 유료 계획으로 (12/16 사용자)', async () => {
     const calls = [], base = server(calls)
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [] }) : base(u, o) })
     press(tv, 'home'); tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     tv.click('plan'); expect(tv.state().screen).toBe('s12')
     expect(tv.view().prem).toMatchObject({ kind: 'travel', place: { name: '포지타노' } })
     press(tv, 'back'); expect(tv.state().screen).toBe('sv')
-    tv.click('i0'); expect(tv.state()).toMatchObject({ screen: 's03', program: '걸어서 세계속으로' })
+    tv.click('i0'); expect(tv.state().screen).toBe('s12')
+    expect(tv.view().prem).toMatchObject({ kind: 'travel', place: { name: '포지타노' } })
   })
 
   it('여행 계획 = DAY 1·2 시간별 일정이 늘 채워짐 (…/trip, 12/15)', async () => {

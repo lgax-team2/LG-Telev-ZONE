@@ -10,7 +10,9 @@ const F: Record<string, string> = {
 const PHOTO = ['doenjang', 'baekban', 'bibimbap', 'gimjang', 'seorak', 'seorak2', 'palace', 'hwaseong', 'hanok_st', 'oldseoul', 'yeosu', 'seoul', 'baseball', 'baduk', 'lion', 'orchestra', 'vinyl_r']
 PHOTO.forEach(k => { F[k] = k })
 Object.assign(F, { singing: F.mic62, show: F.mic74, stew: F.doenjang, mountain: F.seorak, folk: F.hanok_st, vinyl: F.vinyl_r, vinylcard: F.vinyl_r, food2: F.baekban,
-  jeju: 'img-jeju_coast', market: 'img-market', studio: 'new-hero_home' })
+  jeju: 'img-jeju_coast', market: 'img-market', studio: 'new-hero_home',
+  // 12/16 사용자 '맞는 썸네일': 실제 사진(위키미디어 등)으로 장르 그림 채움
+  radio: 'img-radio', lighthouse: 'img-lighthouse', market_old: 'img-market_old', mountain2: 'img-mountain' })
 const GEN_PICS = ['animal_bird', 'animal_cat', 'animal_dog', 'animal_farm', 'animal_sea', 'animal_wild', 'dish_aehobakjeon', 'dish_andong_jjimdak', 'dish_doenjangjjigae',
   'dish_gamja_ongsimi', 'dish_gatkimchi', 'dish_godeungeo_mujorim', 'dish_gondre_bap', 'dish_jeyuk_baekban', 'dish_mugeunji_jjim', 'dish_siraegi_doenjangguk',
   'hobby_calligraphy', 'hobby_craft', 'hobby_garden', 'hobby_music', 'love_walk', 'love_bouquet', 'love_teatable']
