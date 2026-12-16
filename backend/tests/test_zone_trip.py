@@ -161,3 +161,13 @@ def test_trip_book_first_and_saved(monkeypatch, tmp_path):
     assert b == a and len(calls) == 1
     trip._LIVE_BOOK.clear()
     assert trip.book_get("제주") == a  # 파일에서 다시 읽음
+
+
+def test_book_not_made_by_paid_api_by_default(monkeypatch):
+    """12/16 사용자: 여행 사전은 저장소 파일로 채움 → 서버는 유료 API로 뒤에서 만들지 않음."""
+    from app.zone import vidmeta
+
+    monkeypatch.setattr(vidmeta, "can_make", lambda: True)
+    trip.STATUS.update(todo=0, running=False)
+    trip.ensure_book(["어딘가섬"])
+    assert trip.STATUS["todo"] == 0 and not trip.STATUS["running"]

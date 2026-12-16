@@ -368,7 +368,7 @@ def ensure_book(places: list[str], workers: int = 3) -> None:
     """서버가 뒤에서: 사전에 없는 곳만 웹 검색 확인 일정을 만들어 둠 (키·유료 스위치 없으면 아무것도 안 함, 상한 trip_cap_usd)."""
     from . import vidmeta
 
-    if not vidmeta.can_make() or STATUS["running"]:
+    if not env.trip_book_auto or not vidmeta.can_make() or STATUS["running"]:
         return
     todo = [p for p in dict.fromkeys(places) if not book_get(p)]
     STATUS.update(todo=len(todo), skipped=len(places) - len(todo))
