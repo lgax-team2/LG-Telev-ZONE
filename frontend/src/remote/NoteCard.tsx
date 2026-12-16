@@ -8,7 +8,7 @@ const ACCENT = '#FFC98A'
 const mapLink = (q: string, abroad?: boolean) =>
   abroad ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : 'https://map.kakao.com/link/search/' + encodeURIComponent(q)
 const keyOf = (id: string) => 'tz_chk_' + id
-const loadChk = (id: string): number[] => { try { const v = JSON.parse(localStorage.getItem(keyOf(id)) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
+const loadChk = (id: string): number[] => { try { const v = JSON.parse(sessionStorage.getItem(keyOf(id)) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }   // 새로고침하면 받은 글과 같이 사라짐
 
 function Hero({ img, over, title, note }: { img?: string; over?: string; title: string; note?: string }) {
   return (
@@ -28,7 +28,7 @@ function Recipe({ id, c }: { id: string; c: RecipeCard }) {
   const [chk, setChk] = useState<number[]>(() => loadChk(id))
   const [open, setOpen] = useState(false)   // 12/16 사용자: 장보기 목록은 접었다 폈다
   const [step, setStep] = useState(0)
-  const toggle = (i: number) => setChk(v => { const n = v.includes(i) ? v.filter(x => x !== i) : [...v, i]; try { localStorage.setItem(keyOf(id), JSON.stringify(n)) } catch { /* 저장 못 해도 화면은 됨 */ } return n })
+  const toggle = (i: number) => setChk(v => { const n = v.includes(i) ? v.filter(x => x !== i) : [...v, i]; try { sessionStorage.setItem(keyOf(id), JSON.stringify(n)) } catch { /* 저장 못 해도 화면은 됨 */ } return n })
   const n = c.steps.length, s = Math.min(step, n - 1)
   return (
     <>
