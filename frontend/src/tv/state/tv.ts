@@ -597,7 +597,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   // ── My Point+ (12/16 사용자: ZONE 안 유료 추가 기능 이름 통일). 결과 = data/plus.ts 시연 내용, 돈 문(gate) 지난 뒤 열림 ──
   function plusOpen(kind, o: any = {}) {
-    const view = kind === 'music' ? musicPlan(o.artist, o.concerts || []) : activityPlan()
+    // 12/16 사용자: 체험 순서 = 오늘 본 방송 (지금 방송 + 하루표에서 지금까지 나온 칸)
+    const seen = () => [snapshot.prog, ...((ENG.day || []).slice(0, (ENG.now ?? 0) + 1).map(x => x && x.title)).reverse()].filter(Boolean)
+    const view = kind === 'music' ? musicPlan(o.artist, o.concerts || []) : activityPlan(seen())
     snapshot.plus = { kind, view, sel: [0, 0], done: {}, sent: false }; go('mpp', 5); lastApi = view.note; emit()   // 처음 포커스 = 제휴 랜딩(p2)
   }
   function plusAct(id) {

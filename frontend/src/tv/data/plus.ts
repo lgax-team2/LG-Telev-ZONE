@@ -10,7 +10,7 @@ export interface PlusRow { label: string; title: string; opts: PlusOpt[] }
 // 오른쪽 아래 버튼 p0·p1 (알림 = 이지 TV 생활 알리미 자리 등)
 export interface PlusAct { id: string; label: string; done: string; say: string }
 export interface PlusView {
-  kind: PlusKind; head: string; title: string; sub: string; bg: string; rows: PlusRow[]
+  kind: PlusKind; head: string; title: string; sub: string; why?: string; bg: string; rows: PlusRow[]
   side(sel: number[]): { pic: string; title: string; text: string }
   cta(sel: number[]): { label: string; done: string; say: string }   // 제휴사 랜딩 자리 (여행 = LG Travel+ 처럼)
   acts: PlusAct[]
@@ -64,26 +64,38 @@ export function musicPlan(artist: string, cons: Con[] = [], now = new Date()): P
   }
 }
 
+// 12/16 사용자: AI 티 나는 그림 X → 체험마다 실제 사진 (위키미디어, SOURCES.md)
 const ACTS = [
-  { tag: '무료', title: '파크골프 교실', desc: '한강 · 장비 대여\n남은 자리 4', fit: '무릎 · 허리 부담이 적고\n잔디 걸으며 하루 3천 보.', where: '공공서비스예약' },
-  { tag: '시니어 할인', title: '스크린골프', desc: '동네 · 1:1 레슨\n첫 회 1만 원', fit: '날씨 상관없이 실내에서.\n처음이어도 1:1로 알려 줘요.', where: '제휴 골프장' },
-  { tag: '1일 체험', title: '아쿠아로빅', desc: '구민체육센터\n남은 자리 2', fit: '물속이라 관절에 무리 없어요.\n수영 못 해도 괜찮아요.', where: '공공서비스예약' },
+  { tag: '무료', title: '파크골프 교실', desc: '한강 · 장비 대여\n남은 자리 4', fit: '무릎 · 허리 부담이 적고\n잔디 걸으며 하루 3천 보.', where: '공공서비스예약', pic: 'parkgolf' },
+  { tag: '시니어 할인', title: '스크린골프', desc: '동네 · 1:1 레슨\n첫 회 1만 원', fit: '날씨 상관없이 실내에서.\n처음이어도 1:1로 알려 줘요.', where: '제휴 골프장', pic: 'golfsim' },
+  { tag: '1일 체험', title: '아쿠아로빅', desc: '구민체육센터\n남은 자리 2', fit: '물속이라 관절에 무리 없어요.\n수영 못 해도 괜찮아요.', where: '공공서비스예약', pic: 'aqua' },
 ]
 const TIMES = [
   { tag: '수요일', title: '오전 10:00', desc: '덜 붐벼요\n가장 추천' },
   { tag: '목요일', title: '오후 2:00', desc: '친구와 같이\n2자리 남음' },
   { tag: '토요일', title: '오전 9:00', desc: '가족과 함께\n주말 체험' },
 ]
-export function activityPlan(): PlusView {
-  const pick = (sel: number[]) => ({ x: ACTS[sel[0] || 0], t: TIMES[sel[1] || 0] })
+// 12/16 사용자: 체험 순서 = 오늘 본 방송 따라. 골프 방송 → 골프 둘 먼저, 건강·체조 방송 → 아쿠아로빅 먼저. 맞는 방송이 없으면 기본 순서
+const GOLF = /골프|KLPGA|LPGA|PGA/i
+const HEALTH = /건강|체조|운동|요가|생로병사|명의|걷기|에어로빅|수영|관절|허리|스트레칭/
+export function activityOrder(watched: string[] = []) {
+  const ts = watched.map(t => String(t || '').trim()).filter(Boolean)
+  const golf = ts.find(t => GOLF.test(t)), health = ts.find(t => HEALTH.test(t))
+  if (golf) return { acts: [ACTS[0], ACTS[1], ACTS[2]].sort((a, b) => (GOLF.test(b.title) ? 1 : 0) - (GOLF.test(a.title) ? 1 : 0)), why: `오늘 보신 ‘${golf}’에 맞춰 골프 체험부터 골랐어요.` }
+  if (health) return { acts: [ACTS[2], ACTS[0], ACTS[1]], why: `오늘 보신 ‘${health}’에 맞춰 관절에 편한 물속 운동부터 골랐어요.` }
+  return { acts: ACTS, why: undefined }
+}
+export function activityPlan(watched: string[] = []): PlusView {
+  const { acts, why } = activityOrder(watched)
+  const pick = (sel: number[]) => ({ x: acts[sel[0] || 0], t: TIMES[sel[1] || 0] })
   return {
     kind: 'activity', head: 'My Point+ · AI 체험 예약', bg: 'golfsim', title: '이번 주, 가까운 데서 몸 좀 써 볼까요?',
-    sub: '빈자리 있는 체험을 고르고, 편한 시간에 바로 예약해 드려요.',
+    sub: why || '빈자리 있는 체험을 고르고, 편한 시간에 바로 예약해 드려요.', why,
     rows: [
-      { label: '체험 고르기', title: '빈자리 있는\n체험', opts: ACTS.map(({ tag, title, desc }) => ({ tag, title, desc })) },
+      { label: '체험 고르기', title: '빈자리 있는\n체험', opts: acts.map(({ tag, title, desc }) => ({ tag, title, desc })) },
       { label: '시간 고르기', title: '편한\n시간', opts: TIMES },
     ],
-    side: sel => { const { x } = pick(sel); return { pic: 'jog', title: `${x.title}, 이런 분께 좋아요`, text: x.fit } },
+    side: sel => { const { x } = pick(sel); return { pic: x.pic, title: `${x.title}, 이런 분께 좋아요`, text: x.fit } },
     cta: sel => { const { x, t } = pick(sel); return { label: `${x.title} ${t.tag} 예약하기`, done: `${x.where}로 넘겼어요 (시연)`, say: `${t.tag} ${t.title} ${x.title} 자리를 ${x.where}에 잡아 두었어요. 내 폰에서 확인만 하시면 돼요. (시연)` } },
     acts: [
       { id: 'p0', label: '하루 전 알림 (이지 TV 알리미)', done: '알림 켰어요 · 하루 전 저녁', say: '체험 하루 전 저녁에 TV와 내 폰으로 알려 드릴게요. (시연)' },
@@ -92,7 +104,7 @@ export function activityPlan(): PlusView {
     shareTitle: '이번 주 체험 예약',
     share: sel => { const { x, t } = pick(sel); return ['[My Point+ · 체험 예약]', `· ${x.title} (${x.tag}) — ${one(x.desc)}`, `· ${t.tag} ${t.title}`, `· ${one(x.fit)}`, `· 예약: ${x.where}`].join('\n') },
     card: sel => { const { x, t } = pick(sel); return { kind: 'ticket', over: '이번 주 체험 예약', title: x.title, when: `${t.tag} ${t.title}`, where: x.desc.split('\n')[0],
-      rows: [['혜택', x.tag], ['이런 분께', one(x.fit)], ['예약', x.where]], open: '하루 전 저녁에 알려 드려요', img: 'golfsim', map: `${x.title} ${x.desc.split('\n')[0].split(' · ')[0]}` } },
+      rows: [['혜택', x.tag], ['이런 분께', one(x.fit)], ['예약', x.where]], open: '하루 전 저녁에 알려 드려요', img: x.pic, map: `${x.title} ${x.desc.split('\n')[0].split(' · ')[0]}` } },
     note: 'My Point+ AI 체험 예약 · 파크골프 교실·스크린골프 할인·아쿠아로빅 빈자리·시간 = 구청 공지 형식을 참고한 시연 샘플 (실제 예약 연동 X)',
   }
 }

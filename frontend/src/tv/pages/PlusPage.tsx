@@ -48,10 +48,11 @@ export function Plus() {
           <div className="flex min-w-0 flex-[1.8] flex-col gap-8">
             {v.rows.map((d, j) => (
               <div key={j} className="relative flex h-[300px] rounded-3xl bg-[rgba(46,46,46,0.35)] px-[24px] pt-[44px]">
-                <div className="absolute left-[166px] right-10 top-[67px] h-2 overflow-hidden"><img src={dots} alt="" className="max-w-none select-none" draggable={false} /></div>   {/* 12/16 사용자: 점선이 상자 밖으로 안 나가게 */}
+                <div className="absolute left-[166px] right-10 top-[71px] h-2 overflow-hidden"><img src={dots} alt="" className="max-w-none select-none" draggable={false} /></div>   {/* 12/16 사용자: 점선이 상자 밖으로 안 나가게 */}
                 <div className="flex w-[196px] shrink-0 flex-col pl-3">
-                  <div className="relative flex h-[55px] w-fit min-w-[112px] items-center justify-center whitespace-nowrap rounded-[27.5px] bg-white px-[22px] text-[24px] font-bold text-[#0E0E0E]">{d.label}</div>
-                  <Lines px={30} lh={46} w={600} text={d.title} className="mt-[20px]" />
+                  {/* 12/16 사용자: 왼쪽 이름 알약·글 = 오른쪽 칸 알약·제목과 같은 높이 (pt 5 + 알약 46 + 16) */}
+                  <div className="relative mt-[5px] flex h-[46px] w-fit min-w-[112px] items-center justify-center whitespace-nowrap rounded-[23px] bg-white px-[22px] text-[24px] font-bold text-[#0E0E0E]">{d.label}</div>
+                  <Lines px={30} lh={40} w={600} text={d.title} className="mt-[16px]" />
                 </div>
                 {d.opts.map((o, k) => <Opt key={k} id={(j ? 'j' : 'k') + k} o={o} picked={sel[j] === k} />)}
               </div>
