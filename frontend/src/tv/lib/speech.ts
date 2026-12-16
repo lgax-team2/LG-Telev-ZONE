@@ -30,6 +30,7 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
   }
   if (synth) { pickVoice(); synth.addEventListener('voiceschanged', pickVoice) }
 
+  const FILLER = '화면에 적어 드렸어요.'
   function browserSpeak(plain) {
     if (!synth || !koVoice) { restore(); return false }
     synth.cancel()
@@ -45,10 +46,12 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
     if (!on || !plain) { restore(); return false }
     if (!studioOn && !local) return browserSpeak(plain)
     const ctl = new AbortController(), t0 = performance.now(), cut = setTimeout(() => ctl.abort(), 7000)
-    const ask = url => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: plain }), signal: ctl.signal })
+    const ask = (url, text = plain) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }), signal: ctl.signal })
+    const studio = (text = plain) => !studioOn ? Promise.resolve(null) : ask(`/api/zones/${enc(zapi)}/voice/speak`, text)
+      .then(r => { if (r.headers.get('x-tts') === 'off') studioOn = false; return r.status === 200 ? r.blob() : null }).catch(() => null)
     const mine = local ? ask(local).then(r => (r.status === 200 ? r.blob() : null)).catch(() => null) : Promise.resolve(null)   // 내 목소리 WAV 먼저 (없으면 원래 길)
-    mine.then(b => b || (!studioOn ? null : ask(`/api/zones/${enc(zapi)}/voice/speak`)
-      .then(r => { if (r.headers.get('x-tts') === 'off') studioOn = false; return r.status === 200 ? r.blob() : null }).catch(() => null)))
+    // 12/16 사용자: 기계음 X → 녹음 안 된 답은 글은 화면에 두고 소리는 내 목소리 한마디(FILLER). 그것도 없을 때만 브라우저 목소리
+    mine.then(b => b || studio()).then(b => b || (studioOn && plain !== FILLER ? studio(FILLER) : null))
       .then(b => {
         clearTimeout(cut)
         if (my !== seq || !on) return   // 그사이 새 대답·버튼·소리 끔 → 이 소리는 안 틂
