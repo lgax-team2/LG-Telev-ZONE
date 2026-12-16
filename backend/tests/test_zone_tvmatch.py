@@ -23,7 +23,7 @@ ZONE = Path(__file__).parents[1] / "app" / "zone"
 DAY = date(2026, 12, 1)
 DT = datetime(2026, 12, 1, 9)
 EXTRA = [
-    ("t-bapsang", "MBC", "한국인의 밥상", "bapsang", "요리", 11, 0, 50),
+    ("t-bapsang", "KBS1", "한국인의 밥상", "bapsang", "요리", 11, 0, 50),
     ("t-world", "EBS1", "세계테마기행", "worldtheme", "교양", 9, 30, 50),
     ("t-dalin", "KBS2", "세상의 모든 달인", "dalin", "교양", 10, 0, 30),
 ]
@@ -112,28 +112,31 @@ def test_baduk_slot_has_no_stand_in_and_doctor_slot_has_one():
     assert v and "명의" in v.title and v.how == "stand_in"
 
 
-def test_every_slot_plays_a_video_and_keeps_its_own_name(client):
-    """12/11 사용자: "그림만 나오는 건 단 하나도 없어야 해" → 같은 프로그램 영상이 없으면 같은 주제 영상(how=like).
-    칸 자체(방송 이름·채널)는 유튜브 칸으로 바꾸지 않음 (셋톱 채널은 지어내지 않음)."""
+def test_every_slot_plays_its_own_video_or_is_swapped(client):
+    """12/16 사용자 "영상 연결 다 매칭되게" (12/11 '같은 주제 아무 영상(like)'·'셋톱 칸은 그대로' 대체):
+    실시간·LG 채널 칸은 그 칸의 영상(같은 프로그램·짝 지은 것)만 틀고, 없으면 그 자리를 LG 채널·유튜브 칸으로 바꿈.
+    채널 ▲▼ 는 진짜 채널이라 바꾸지 않음 → 맞는 영상이 없으면 영상 없이(그림)."""
     p = plan(client, "06:00", genres=("전통·민속", "요리·음식"))
-    slots = [
-        x for x in p["day"] + [x for z in p["zones"] for x in z["items"]] if x["source"] in ("live", "lgch")
-    ]
-    lg = [x for x in slots if x["source"] == "lgch"]
-    assert lg, "LG 채널 칸이 하나는 있어야 이 테스트가 뜻이 있음"
-    assert all(x["video"] for x in slots), [x["title"] for x in slots if not x["video"]]
-    assert {x["video"]["how"] for x in slots} <= {"stand_in", "program", "topic", "search", "like"}
-    assert not any(x["swapped"] for x in slots)
-    for c in p["channels"]:  # 채널 ▲▼ 로 넘겨도 그림만 나오는 채널 없음
-        assert c["now"] is None or c["now"]["video"], c["now"]["title"]
+    rows = p["day"] + [x for z in p["zones"] for x in z["items"]]
+    slots = [x for x in rows if x["source"] in ("live", "lgch")]
+    assert any(x["source"] == "lgch" for x in slots), "LG 채널 칸이 하나는 있어야 이 테스트가 뜻이 있음"
+    assert all(x["video"] for x in slots if x["source"] == "lgch"), "LG 채널 칸은 짝 지은 영상이 있는 것만"
+    hows = {x["video"]["how"] for x in slots if x["video"]}
+    assert hows <= {"stand_in", "program", "topic", "search"}, hows
+    assert any(x["swapped"] for x in rows), "맞는 영상이 없는 칸은 LG 채널·유튜브 칸으로 바뀜"
+    assert not any(x["swapped"] for x in rows if x["source"] == "live")
+    for c in p["channels"]:
+        for x in (c["now"], c["next"]):
+            assert x is None or not x["video"] or x["video"]["how"] != "like"
 
 
 def test_day_keeps_live_slots_and_youtube_is_capped(client):
-    """12/11 오후 사용자: 맞춤 편성이 유튜브 도배면 안 됨 → 하루표는 실시간·LG 채널 그대로, ZONE 은 유튜브 ≤ 1/3 (최소 2)."""
+    """12/11 오후 사용자: 맞춤 편성이 유튜브 도배면 안 됨 → ZONE 은 유튜브 ≤ 1/3 (최소 2).
+    12/16 사용자: 맞는 영상이 없는 칸·빈 시간은 LG 채널·유튜브로 채움 → 그렇게 채운 칸(swapped)만 셈에서 뺌."""
     p = plan(client, "14:16", genres=("요리·음식", "옛 드라마·추억"))
-    assert not any(x["source"] == "youtube" for x in p["day"])
+    assert all(x["swapped"] for x in p["day"] if x["source"] == "youtube")
     for z in p["zones"]:
-        yt = sum(x["source"] == "youtube" for x in z["items"])
+        yt = sum(x["source"] == "youtube" and not x["swapped"] for x in z["items"])
         others = sum(x["source"] in ("live", "lgch") for x in z["items"])
         assert yt <= max(tvplan.YT_MIN, others // 2), z["key"]
         kinds = [x["source"] for x in z["items"]]
@@ -311,3 +314,11 @@ def test_like_video_never_names_a_different_place_or_dish():
     )  # fmt: skip
     v = s.like(x)
     assert v and v.how == "like" and not tvplan.place_clash(x.title, v.title)
+
+
+def test_other_broadcaster_video_is_never_attached():
+    """12/16 사용자 PC 실측: 5번 SBS 칸에 MBC 뉴스 → 칸·영상 방송사가 둘 다 보이는데 다르면 안 틂."""
+    assert tvplan.brand_clash("SBS", "MBCNEWS", "MBC 뉴스데스크")
+    assert not tvplan.brand_clash("SBS", "SBS 뉴스", "SBS 8뉴스")
+    assert not tvplan.brand_clash("KBS조이", "KBS Joy", "")
+    assert not tvplan.brand_clash("실버아이TV", "MBC", "")  # 칸 쪽 방송사를 모르면 막지 않음

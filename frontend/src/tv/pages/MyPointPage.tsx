@@ -4,7 +4,7 @@ import { ZONES } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { zoneName as zname } from '../lib/zone-label.ts'
-import { fxLabel,thinkLine,yoStyle,mpBare,mpDish,mpHead,mpPlace,pgOf,progZone } from '../state/tv.ts'
+import { fxLabel,thinkLine,yoStyle,mpBare,mpDish,mpHead,mpPlace,mpProgLine,pgOf,progZone } from '../state/tv.ts'
 import { PlayBg } from './PlayPage.tsx'
 
 const MicIcon = () => (
@@ -32,8 +32,11 @@ function Answer({ st, zapi }: any) {
   const hd = mpHead(e) + (e.about && e.about.genre ? ' · ' + e.about.genre : '')
   if (!p && !d) { const t = yoStyle(String(e.say || '')), k = t.search(/[.?!요]\s/); return k > 0 ? A(t.slice(0, k + 1), t.slice(k + 2)) : A(t) }
   if (d) return A(`오늘 방송 음식은 ${(e.dishes || []).slice(0, 2).map(x => x.name).join(' · ')}이에요.`, [hd, '몇 인분으로 정리해 드릴까요?'].filter(Boolean).join(' '))
-  return A(`${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`.replace(/^ /, ''),
-    [p.note || `‘${e.title}’ ${e.air_date} 방송에 나왔어요.`, e.places.length > 1 ? `이 방송에 나온 곳이 ${e.places.length - 1}곳 더 있어요.` : '', hd].filter(Boolean).join(' '))
+  const more = e.places.length > 1 ? `이 방송에 나온 곳이 ${e.places.length - 1}곳 더 있어요.` : '', pl = mpProgLine(e)
+  // 화면을 보고 찾은 곳(지역·종류 모름)은 서버 답 첫 문장이 곳 설명 → 그대로 머리에, 프로그램은 아래 부연
+  const said = yoStyle(String(e.say || '')), k = said.search(/[.?!요]\s/)
+  if (!p.region && !p.kind && said) return A(k > 0 ? said.slice(0, k + 1) : said, [k > 0 ? said.slice(k + 2) : '', said.includes(pl) ? '' : pl, more].filter(Boolean).join(' '))
+  return A(`${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`.replace(/^ /, ''), [pl, p.note, more].filter(Boolean).join(' '))
 }
 
 function AdvLink({ label = 'AI 맞춤 서비스' }: { label?: string }) {

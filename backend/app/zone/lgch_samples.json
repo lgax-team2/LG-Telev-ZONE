@@ -82,7 +82,7 @@
   {
    "id": "lgs-food-8",
    "zone": "food",
-   "title": "[샘플] 오일장 먹거리 구경",
+   "title": "[샘플] 남대문 시장 먹거리",
    "duration_min": 24,
    "facets": [
     "시장"
@@ -160,7 +160,7 @@
   {
    "id": "lgs-travel-3",
    "zone": "travel",
-   "title": "[샘플] 옛 절터를 걷다",
+   "title": "[샘플] 산사의 새벽 예불",
    "duration_min": 25,
    "facets": [
     "문화유산"
@@ -182,7 +182,7 @@
   {
    "id": "lgs-travel-5",
    "zone": "travel",
-   "title": "[샘플] 섬마을의 아침",
+   "title": "[샘플] 섬마을 노부부 이야기",
    "duration_min": 22,
    "facets": [
     "국내여행"
@@ -480,7 +480,7 @@
   {
    "id": "lgs-culture-8",
    "zone": "culture",
-   "title": "[샘플] 아침 걷기와 혈압",
+   "title": "[샘플] 혈압, 이렇게 살펴요",
    "duration_min": 23,
    "facets": [
     "건강"
@@ -546,7 +546,7 @@
   {
    "id": "lgs-love-2",
    "zone": "love",
-   "title": "[샘플] 황혼 맞선 이야기",
+   "title": "[샘플] 소개팅 명장면 모음",
    "duration_min": 25,
    "facets": [
     "연애"
@@ -557,7 +557,7 @@
   {
    "id": "lgs-love-3",
    "zone": "love",
-   "title": "[샘플] 노부부 연애 시절 사연",
+   "title": "[샘플] 10년 짝사랑 고백",
    "duration_min": 28,
    "facets": [
     "연애"
@@ -568,7 +568,7 @@
   {
    "id": "lgs-love-4",
    "zone": "love",
-   "title": "[샘플] 중매 서는 날",
+   "title": "[샘플] 내 자식 연애 지켜보기",
    "duration_min": 32,
    "facets": [
     "연애"

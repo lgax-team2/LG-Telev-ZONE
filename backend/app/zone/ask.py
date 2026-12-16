@@ -65,6 +65,12 @@ def _eun(word: str) -> str:
     return "은" if "가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 else "는"
 
 
+def prog_line(title: str, about=None) -> str:
+    """'5번 SBS ‘생방송 투데이’ 프로그램이에요.' — 곳 질문 답 아래 부연 (12/16 사용자: 장소 먼저, 프로그램은 뒤에)."""
+    ch = f"{f'{about.number}번 ' if about.number else ''}{about.channel} " if about and about.channel else ""
+    return f"{ch}‘{title}’ 프로그램이에요."
+
+
 def _ask(ai: ZoneAI, session: Session, p: Program, question: str, kind: str) -> Answer:
     title = episode.base_title(p.title)
     day = p.start.date().isoformat()
@@ -123,7 +129,8 @@ def answer(session: Session, p: Program, question: str, ai: ZoneAI | None = None
     if kind in ("food", "place"):
         ep = _episode(session, p, None)
         if ep.status == "found":
-            return FeatureAnswer(**base, status="found", say=ep.say, episode=ep, sample=ep.sample)
+            say = f"{ep.say} {prog_line(title, about)}" if kind == "place" and ep.places else ep.say
+            return FeatureAnswer(**base, status="found", say=say, episode=ep, sample=ep.sample)
     if kind == "who" and about and about.cast and not re.search(r"노래|가수", compact(question)):
         names = about.cast
         return FeatureAnswer(
@@ -138,13 +145,20 @@ def answer(session: Session, p: Program, question: str, ai: ZoneAI | None = None
         return FeatureAnswer(
             **base,
             status="found",
-            say=got.answer,
+            say=f"{got.answer} {prog_line(title, about)}" if kind == "place" else got.answer,
             names=got.names,
             sources=[FeatureSource(**s) for s in got.sources],
             sample=got.model == "fake",
         )
     label = LABEL.get(kind, LABEL["other"])
     tail = f" {label}{'은' if _ida(label) == '이에요' else '는'} 방송 정보에서 찾지 못했어요."
+    if kind == "place":  # 곳 질문: 곳 얘기 먼저, 무슨 프로그램인지는 뒤에 (못 찾으면 그렇다고)
+        what = prog_line(title, about)
+        tail = "어느 곳인지는 방송 정보에서 찾지 못했어요."
+        extra = general(question, title, about)
+        say = f"{tail} {extra} {what}" if extra else f"{tail} {what}"
+        bad = "error" if got.model == "error" else "none"
+        return FeatureAnswer(**base, status="general" if extra else bad, say=say)
     extra = general(question, title, about)
     if extra:  # 12/11 사용자: 방송 정보에 없으면 Claude 가 일반 상식으로라도 답 (화면 속 대상은 단정 안 함)
         say = (
@@ -218,6 +232,9 @@ def look(
     if frame.source == "thumbnail":  # 지금 장면이 아니라 영상 대표 장면 → 그렇다고 밝힘
         say = f"이 영상 장면으로 보면, {say}"
     from .features import _about
+
+    if kind == "place":  # 곳 먼저, 프로그램은 뒤 부연
+        say = f"{say} {prog_line(episode.base_title(p.title), _about(session, p))}"
 
     return FeatureAnswer(
         program_id=p.id,

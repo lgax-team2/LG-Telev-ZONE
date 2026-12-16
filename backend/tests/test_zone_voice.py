@@ -636,3 +636,13 @@ def test_channel_digit_by_digit_1216():
 
     assert sino("구구구") == 999 and sino("일일") == 11 and sino("구백구십구") == 999 and sino("칠") == 7
     assert run("구구구번 틀어줘").actions[0].number == 999
+
+
+def test_fix_word_keeps_only_last_zone():
+    """12/16 사용자: "여행 존 틀어 아니 먹는 존" → 먹는(요리) ZONE 하나만. AI 답이 둘(여행+요리)이어도 마지막 것만."""
+    zones = [voice.ZoneName(f"theme:{t.key}", t.name, (t.key,)) for t in themes.THEMES]
+    for said in ("여행 존 틀어 아니 먹는 존", "여행존 틀어 아니 먹는존", "여행 존 틀어, 아니 먹는 존으로"):
+        acts, _ = voice.classify(said, zones)
+        assert [(a.intent, a.zone and a.zone.ref) for a in acts] == [("zone_on", "theme:food")], said
+    got = voice.from_llm("zone_on:travel+zone_on:food", zones)
+    assert [a.zone.ref for a in got] == ["theme:food"]
