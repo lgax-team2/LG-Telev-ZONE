@@ -51,8 +51,17 @@ export function makeFx(c) {
   ]
   const fxTabs = () => FX.map((_, i) => i).filter(i => !FX[i].hidden || (st().fx && st().fx.tab === i))
   // solo = 한 기능만 (12/11 사용자: ZONE 기능은 그 ZONE 것 하나만, 탭 줄 없음)
+  function openMusic(items?: string[], solo = false) {
+    Promise.all([c.zf('concerts'), c.zf('prefs')])
+      .then(([con, pref]) => c.plus('music', { artist: (pref.artists || [])[0] || (con.artists || [])[0] || '', concerts: con.concerts || [] }))
+      .catch(() => { openFx('memory', items, () => {}, solo) })   // 서버가 안 되면 예전 ZONE 기능 화면(안내)으로
+  }
   function openFx(zoneKey?: string, items?: string[], then?: (view: unknown) => void, solo = false) {
     const k = String(zoneKey || '').split('+')[0], i = FX.findIndex(t => t.key === k)
+    // 12/16 사용자: 추억(가수) = 공연 고르기·자리·예매 화면(My Point+ 최애 모음)이 기본. 일정 보여 주는 게 좋다고 함 → 돈 문 없이 바로
+    if (k === 'memory' && !then) { openMusic(items, solo); return }
+    // 12/16 사용자: 배움 '어디 나도 한번 해볼까!' = 취미 가이드 대신 체험 예약 화면(파크골프·스크린골프·아쿠아로빅, 순서 = 오늘 본 방송)이 바로
+    if (k === 'culture' && !then) { c.plus('activity'); return }
     solo = solo || i >= 0
     const s = st()
     s.fx = { tab: Math.max(0, i), ti: 0, items: items || [], view: null, preview: false, tok: 0, then, solo, fromProg: ['s03', 's10'].includes(s.s), sent: false }
@@ -213,7 +222,11 @@ export function makeFx(c) {
     const v = withFeatureControls({ kind: 'album', key: 'animal', r, photos: ALBUM.slice(0, 6), total: ALBUM.length, acts: [],
       why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 LG 버디로 사진을 보내면 여기에 모여요',
       note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` })
-    airs.forEach(({ a }) => v.acts.push([`${onAir(a) ? '지금' : ampm(a.start)} ‘${String(a.title).replace(/^(\[[^\]]*\]\s*)+/, '').slice(0, 9)}’ 보기`, () => fxWatch(a)]))
+    // 12/16 사용자: 오른쪽 버튼 = 앨범과 이어지는 것 (크게 보기 · 가족에게 사진 부탁 · 오늘 동물 방송 하나)
+    if (ALBUM.length) v.acts.push(['사진 크게 보기', () => { const f = st().fx; f.preview = 'photo'; f.pi = 0; st().f = idx('pnext'); c.emit() }])
+    v.share = `[우리 집 동물 앨범]\n요즘 우리 집 아이 사진 한 장 더 보내 줄래요?\n폰 리모컨 '사진 보내기'로 보내면 TV 앨범에 바로 담겨요.`
+    v.shareLabel = '가족에게 새 사진 부탁하기'; v.shareTitle = '동물 사진 부탁해요'; v.shareHead = '가족에게 새 사진 부탁하기'
+    airs.slice(0, 1).forEach(({ a }) => v.acts.push([`${onAir(a) ? '지금' : ampm(a.start)} ‘${String(a.title).replace(/^(\[[^\]]*\]\s*)+/, '').slice(0, 9)}’ 보기`, () => fxWatch(a)]))
     return v
   }
   async function fxFan() {
@@ -256,11 +269,15 @@ export function makeFx(c) {
         btns: [...paid, ...v.cards.slice(0, 2).map((y, i) => ({ id: 'c' + i, label: y.saved ? (cul ? `✓ ‘${y.p.name}’ 수첩에 담음` : `♥ ‘${y.p.name}’ 담았어요`) : `‘${y.p.name}’ ${cul ? '수첩에 담기' : '가고 싶은 곳에 담기'}`, icon: 'heart' })).slice(0, paid.length ? 1 : 2), ...lg, ...share, ...free], other }
     }
     // 12/14 사용자: 사진 한 장 크게 말고 사진첩처럼 → 왼쪽에 받은 사진 격자(최대 6장)
-    if (v.kind === 'album' && v.photos.length) { const a = v.photos[0]; return { gallery: v.photos.slice(0, 6), name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...paid, ...lg, ...share, ...free], other } }
+    if (v.kind === 'album' && v.photos.length) {
+      const a = v.photos[0], big = free.filter(b => /크게/.test(b.label)).map(b => ({ ...b, sub: `${v.photos.length}장 · 한 장씩 액자처럼` })), watch = free.filter(b => !/크게/.test(b.label)).map(b => ({ ...b, sub: '오늘 동물 방송' }))
+      return { gallery: v.photos.slice(0, 6), name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...paid, ...lg, ...watch], other }
+    }
     return null
   }
   function fxGrid(s) {
     const f = s.fx, v = f.view || {}
+    if (f.preview === 'photo') return [['pprev', 'pnext', 'pclose']]
     if (f.preview) return [...(f.preview === 'buddy' && v.sendOpts ? [v.sendOpts.slice(0, 3).map((_, i) => 'so' + i), ...(v.r && v.r.servings ? [['sserv']] : [])] : []), [...(fxSend(v) ? ['psend'] : []), 'pclose']]
     const hx = fxHeroVm(v); if (hx) return [...hx.btns.slice(0, 4).map(b => [b.id]), [...(hx.other ? [hx.other.id] : []), 'close']]
     return [f.solo ? [] : fxTabs().map(i => 't' + i), (v.cards || []).map((_, i) => 'c' + i), (v.acts || []).map((_, i) => 'a' + i), [...(v.lg ? ['lg'] : []), ...(v.share ? ['share'] : []), 'close']].filter(r => r.length)
@@ -268,7 +285,8 @@ export function makeFx(c) {
   const idx = id => c.grid().flat().indexOf(id)
   function fxAct(id) {
     const s = st(), f = s.fx, v = f.view || {}; if (!id) return
-    if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
+    if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
+    else if (id === 'pprev' || id === 'pnext') { const n = Math.max(1, (v.photos || []).length); f.pi = ((f.pi || 0) + (id === 'pnext' ? 1 : -1) + n) % n }
     else if (id === 'close') { s.s = s.hist.pop() || 's03'; s.f = 0 }
     else if (id === 'steps') { f.preview = 'steps'; s.f = idx('pclose') }
     else if (id === 'psend') { const x = fxSend(v); if (x && c.buddySend(x.title, x.text)) f.sent = true }

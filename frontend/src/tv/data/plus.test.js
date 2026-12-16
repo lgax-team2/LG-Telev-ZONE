@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityPlan } from './plus.ts'
+import { activityPlan, musicPlan } from './plus.ts'
 
 // 12/16 사용자: 체험 순서 = 오늘 본 방송 따라 (골프 방송 → 골프 먼저, 건강·체조 → 아쿠아로빅 먼저)
 const first = v => v.rows[0].opts[0].title
@@ -23,5 +23,15 @@ describe('AI 체험 예약 순서 = 본 방송', () => {
     const v = activityPlan(['아침마당 건강 체조'])
     expect(v.cta([0, 0]).label).toContain('아쿠아로빅')
     expect(v.side([0, 0]).pic).toBe('aqua')
+  })
+})
+
+describe('musicPlan 공연 칸 (12/16)', () => {
+  it('서버 일정이 1개뿐이면 다른 지역 시연 일정으로 3칸을 채우고, 서버 일정이 맨 앞', () => {
+    const v = musicPlan('임영웅', [{ venue: '서울 공연장', area: '서울', start: '2026-12-26T15:00:00+09:00' }], new Date('2026-12-16T12:00:00+09:00'))
+    const opts = v.rows[0].opts
+    expect(opts.length).toBe(3)
+    expect(opts[0].title).toBe('서울 공연장')
+    expect(opts.filter(o => /서울/.test(o.desc)).length).toBe(1)
   })
 })
