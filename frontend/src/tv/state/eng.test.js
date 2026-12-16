@@ -167,7 +167,7 @@ describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
     tv.say('이런 거 더 보여줘')
     expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', focus: 'undo3' })
     expect(nextItems(tv.view())[0]).toEqual(['최고의 요리비결', '11:00', true, '동네 한 바퀴'])
-    expect(tv.state().toast).toContain('아래에 새로 들어온 방송')
+    expect(tv.state().toast).toContain('비슷한 방송 1개')
     expect(schedRows(tv.view())).toEqual([
       ['10:00', '한국인의 밥상', false, '', '10:00 – 11:00'],
       ['11:00', '최고의 요리비결', true, '동네 한 바퀴', '11:00 – 12:00'],

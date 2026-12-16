@@ -34,6 +34,8 @@ export function nextItems(st) {
     : st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch, ''])
       : Object.values(st.applied || {}).some(Boolean) ? schedRows(st).filter(r => r[1] !== st.prog).map(([t, n, ch, was]) => [n, t, ch, was])
         : DAY.filter(([, n]) => n !== st.prog).map(([t, n]) => [n, t, false, ''])
+  // 12/17 사용자: 바뀐 표시는 채널을 직접 바꾸면 사라짐(st.hl) — 편성 자체는 그대로
+  if (!st.hl) return all.slice(0, 3).map(([n, t]) => [n, t, false, ''])
   const keep = all.slice(0, 3), more = all.slice(3).filter(x => x[2])
   while (more.length) { const j = keep.map(x => !!x[2]).lastIndexOf(false); if (j < 0) break; keep.splice(j, 1); keep.push(more.shift()) }
   return keep

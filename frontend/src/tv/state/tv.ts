@@ -165,20 +165,24 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // ZONE 다음 방송으로 (취향 바꾸기·건너뛰기·방송 끝)
   // 12/16 사용자: "이런 거 더 보여줘"(more_like)·"다른 분위기로"(other_mood) = 지금 방송 ZONE 에 취향 더하기·넓히기
   // → 엔진이 다시 짠 그 ZONE 편성의 새 방송을 오늘의 편성표에 끼우고, 편성표를 열어 새 칸에 포커스 ('아 바뀌었구나'가 보이게)
-  function tasteVoice(d) {
+  // 12/17 사용자: 취향 키우기 결과 = 따로 결과 화면 없이 실시간 편성(지금 방송)으로 돌아감 + 고른 쪽(비슷한 것/새 분야) 방송이 편성에 들어감
+  // + 아래 띠에서 바뀐 칸 색을 바꿔 표시 (채널을 직접 바꾸면 표시 사라짐). 음성 "이런 거 더"·"다른 분위기로" 도 같은 길
+  function tasteVoice(d, chosen = false) {
     if (SETUP(snapshot.s)) return
     const zi = snapshot.fromZone && snapshot.zone !== 'new' ? snapshot.zi : progZone(snapshot), i = zi >= 0 ? zi : snapshot.zi || 0
     const was = snapshot.applied, news = dd => schedRows({ ...snapshot, applied: { ...was, [i]: dd } }).filter(r => r[2]).length
-    if (!news(d) && news(d === 'deeper' ? 'wider' : 'deeper')) d = d === 'deeper' ? 'wider' : 'deeper'   // 더할 방송이 없으면 넓히기로 (반대도)
-    snapshot.zone = null; snapshot.zi = i; snapshot.askDone = d; snapshot.change = d
-    snapshot.applied = { ...was, [i]: d }; engSync(snapshot)
-    // 12/16 사용자: 편성표 화면을 따로 띄우지 않음 → 보던 방송 그대로, 아래 띠에 바뀐 칸을 크게 표시 (방송 중이 아니면 지금 방송 틀고 띠)
-    if (snapshot.s !== 's03') { const r0 = schedRows(snapshot)[0]; if (r0) play(r0[1], false) }
-    snapshot.info = true
+    if (!chosen && !news(d) && news(d === 'deeper' ? 'wider' : 'deeper')) d = d === 'deeper' ? 'wider' : 'deeper'   // 말로 했을 때만: 더할 방송이 없으면 넓히기로 (반대도)
+    snapshot.zone = null; snapshot.zi = i; snapshot.askDone = d; snapshot.change = d; snapshot.s07p = null
+    snapshot.applied = { ...was, [i]: d }; snapshot.hl = true; engSync(snapshot)
+    const r0 = schedRows(snapshot)[0]
+    if (r0 && (snapshot.s !== 's03' || snapshot.fromZone || snapshot.prog !== r0[1])) play(r0[1], false)
+    else if (snapshot.s !== 's03') snapshot.s = 's03'
+    snapshot.fromZone = false; snapshot.info = true
     const n = bandChanged(snapshot)
     if (n) snapshot.f = grid().flat().indexOf('undo3')
-    say(n ? `‘${CHANGE[d].label}’를 반영했어요. 아래에 새로 들어온 방송을 표시했어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 방송이 없어 편성 그대로예요.`)
-    lastApi = `음성 → POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 아래 띠에 바뀐 칸 표시`
+    const what = d === 'deeper' ? '비슷한 방송' : '새로운 분야 방송'
+    say(n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`)
+    lastApi = `POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 실시간 편성으로 복귀 · 띠에 바뀐 칸 표시`
   }
   function nextInZone(msg) { const z = zoneOf(snapshot), i = z.items.findIndex(x => x[0] === snapshot.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
   // 05.1: 고른 뒤 8초(또는 확인) 바뀐 편성을 보여 주고 다음 방송으로
@@ -323,6 +327,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function osd(o) { snapshot.osd = { ...o, until: Date.now() + OSD_MS }; clearTimer(osdT); osdT = setTimer(() => { snapshot.osd = null; emit() }, OSD_MS + 100) }
   function side(b) {
     if (snapshot.off) { snapshot.off = false; emit(); return }
+    if (!/^vol/.test(b)) snapshot.hl = false   // 채널을 직접 바꾸면 바뀐 칸 표시 끔
     if (engine.surf(b)) { emit(); return }   // 엔진 채널표가 있으면 셋톱 번호순
     const d = RC_SIDE[b]
     if (/^vol/.test(b)) {
@@ -339,6 +344,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 번호로 바로 (음성 "7번 틀어줘"). 어느 번호든 그 채널로 (1~999)
   function tune(num) {
     if (SETUP(snapshot.s) || snapshot.s === 'ad' || !(num >= 1 && num <= 999)) return false
+    snapshot.hl = false
     const e = engine.tune(num, (CH.find(x => x[0] === num) || [])[1] === 'LG Channels'); if (e !== null) { emit(); return e }   // 엔진 채널표
     const others = Object.keys(PG).filter(t => !CH.some(c => c[2] === t))
     const [, station, title] = CH.find(x => x[0] === num) || [num, STATION_ONLY[num] || '', others[num % others.length]]
@@ -542,12 +548,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         if (was) nextInZone('지금 편성 그대로 볼게요. 오늘은 더 묻지 않아요.'); else { snapshot.s = snapshot.hist.pop() || 's03'; snapshot.f = 0; say('지금 편성 그대로 볼게요.') }
         lastApi = 'POST /api/zones/{senior_id}/{ref}/taste  {direction: "keep"}'
       } else if (id === 'p7') s07go()
-      else if (id === 'deeper' || id === 'wider') {
-        snapshot.askDone = id; snapshot.change = id; if (snapshot.zone === 'new') snapshot.zone = null
-        snapshot.applied = { ...snapshot.applied, [snapshot.zi]: id }; snapshot.s07p = id; snapshot.f = 0; clearTimer(s07t)
-        s07t = setTimer(() => { if (snapshot.s === 's07' && snapshot.s07p) { s07go(); emit() } }, 8000)   // 12/14: 3.5초는 읽기 전에 넘어감
-        lastApi = `POST /api/zones/{senior_id}/{ref}/taste  {direction: "${id}"} → 편성 + items[].changed + change.why`
-      }
+      else if (id === 'deeper' || id === 'wider') { clearTimer(s07t); if (snapshot.zone === 'new') snapshot.zone = null; tasteVoice(id, true) }
     } else if (s === 's08') {
       if (id === 'undo') { play(zoneOf(snapshot).items[0][0], true); say('되돌렸어요. 원래 편성이에요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo' }
       else { if (snapshot.zone !== 'new') snapshot.applied = { ...snapshot.applied, [snapshot.zi]: snapshot.change }; play(zoneOf(snapshot).items[0][0], true); say('편성을 바꿨어요. 전체 편성표에도 반영돼요.') }
