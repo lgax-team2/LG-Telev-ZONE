@@ -1178,7 +1178,18 @@ async def understand(
         bool(actions)
         and via in ("rule", "repair")
         and all(a.sure for a in actions)
-        and (len(compact(text)) <= PLAIN or _canon(compact(text)))
+        and (
+            len(compact(text)) <= PLAIN
+            or _canon(compact(text))
+            # 12/16 시연 녹화: "트로트 그만 나오게 해" 가 길어서 Claude 에 넘어가고, Claude 가 빈 답 → '도와드리기 어려워요'.
+            # 규칙이 갈래 이름(OFF_KINDS)까지 또렷이 본 빼기는 그대로 실행 (12/15 release 1356ad9 동작)
+            or (
+                [(a.intent, bool(a.topic)) for a in actions] == [("exclude", True)]
+                and not _has(
+                    R_QUESTION + "|수있|되나", compact(text)
+                )  # "트로트 안 나오게 할 수 있어?" 는 Claude 판단
+            )
+        )
     )
     if llm is not None and not plain:
         # 또렷하고 짧은 명령만 규칙이 바로 실행. 나머지(꼬아 말함·긴 말·규칙이 모르는 말)는 Claude 가 판단

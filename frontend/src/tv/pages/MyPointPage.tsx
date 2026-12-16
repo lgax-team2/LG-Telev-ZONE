@@ -28,7 +28,7 @@ function Answer({ st, zapi }: any) {
       </div>
     </>
   )
-  if (!e) return A('무슨 방송인지 찾는 중이에요…')
+  if (!e) return A(st.mp && st.mp.q ? thinkLine(st.mp.q) : '무슨 방송인지 찾는 중이에요…')   // 12/16: 이어 물은 말도 질문에 맞는 생각 중 문구
   const hd = mpHead(e) + (e.about && e.about.genre ? ' · ' + e.about.genre : '')
   if (!p && !d) { const t = yoStyle(String(e.say || '')), k = t.search(/[.?!요]\s/); return k > 0 ? A(t.slice(0, k + 1), t.slice(k + 2)) : A(t) }
   if (d) return A(`오늘 방송 음식은 ${(e.dishes || []).slice(0, 2).map(x => x.name).join(' · ')}이에요.`, [hd, '몇 인분으로 정리해 드릴까요?'].filter(Boolean).join(' '))

@@ -432,3 +432,14 @@ def test_short_slots_merge_into_previous():
     day = [_ti("다큐", 14, 0, 14, 30), _ti("기행", 14, 30, 14, 31), _ti("타미아", 14, 31, 15, 0)]
     out = tvplan.squash_short(day)
     assert [(x.title, x.end.minute) for x in out] == [("다큐", 31), ("타미아", 0)]
+
+
+def test_chosen_theme_gets_three_spread_slots_from_now():
+    # 12/16 사용자: 2칸은 짜 놓은 편성처럼 안 보임 → 남은 하루에 3칸, 한 시간대에 몰리지 않게
+    day = [_ti(f"뉴스{h}", h, 0, h + 1, 0) for h in range(8, 22)]
+    live = [_ti(f"요리{h}", h, 0, h + 1, 0, ["food"]) for h in range(8, 22)]
+    at = datetime(2026, 12, 16, 10, 30)
+    out = tvplan.ensure_themes(day, live, ["food"], at)
+    hours = [x.start.hour for x in out if "food" in x.themes]
+    assert len(hours) == 3 and min(hours) >= 10
+    assert all(b - a >= 3 for a, b in pairwise(sorted(hours)))
