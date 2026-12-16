@@ -55,11 +55,16 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
       .then(b => {
         clearTimeout(cut)
         if (my !== seq || !on) return   // 그사이 새 대답·버튼·소리 끔 → 이 소리는 안 틂
-        if (!b) return void browserSpeak(plain)
+        // 12/16 사용자 "다 내 목소리": 서버 목소리가 켜져 있으면 기계음으로 바꾸지 않음 (못 받으면 글만 화면에)
+        if (!b) { console.info('[tts] 내 목소리 못 받음 → 글만'); restore(); return }
         const a = new win.Audio(URL.createObjectURL(b)); audio = a
         a.onplaying = () => { duck(); console.info(`[tts] studio ${Math.round(performance.now() - t0)}ms`) }
         a.onended = a.onerror = () => { URL.revokeObjectURL(a.src); if (audio === a) { audio = null; restore() } }
-        a.play().catch(() => { if (my === seq) browserSpeak(plain) })
+        a.play().catch(() => {   // 크롬: TV 탭을 한 번도 안 눌렀으면 소리 막힘 → 다음 클릭·키에 이어서 틂 (기계음 X)
+          console.info('[tts] 소리 막힘 → TV 화면을 한 번 클릭하면 나와요')
+          const go = () => { if (audio === a) a.play().catch(() => {}) }
+          win.addEventListener('pointerdown', go, { once: true }); win.addEventListener('keydown', go, { once: true })
+        })
       })
     return true
   }
