@@ -7,7 +7,7 @@
 """
 
 from bisect import bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
 from . import config, limits, recent, taste
@@ -62,6 +62,15 @@ def _why(slot: Slot, parts: list[Theme], signals: list[Signal]) -> str:
     return f"{parts[0].name} 방송이에요" if len(parts) == 1 else "좋아하시는 주제의 방송이에요"
 
 
+def major(channel_id: str) -> float:
+    """공중파·종편 가산 (12/15 사용자 승인: ZONE 이 작은 케이블로 쏠리고 공중파가 적음). 팀 엔진 표는 읽기만."""
+    from ..engine_v2.config import CHANNEL_TIER
+
+    if channel_id in CHANNEL_TIER:
+        return config.MAJOR_BOOST * CHANNEL_TIER[channel_id]
+    return config.MAJOR_BOOST * 0.5 if channel_id.startswith(config.MAJOR_FAMILY) else 0.0
+
+
 def rank(
     view: DayView, parts: list[Theme], signals: list[Signal] = (), now: datetime | None = None
 ) -> list[Slot]:
@@ -92,6 +101,9 @@ def rank(
         )
         if sig:
             boosts["signal"] = sig
+        m = major(p.channel_id or "")
+        if m:
+            boosts["major"] = m
         if len(parts) > 1 and len(hit) >= 2:
             boosts["bridge"] = config.BRIDGE_BOOST * (len(hit) - 1)
         out.append(Slot(c, c.score + sum(boosts.values()), [t.key for t in hit], boosts=boosts))
@@ -120,9 +132,56 @@ def _best(slots: list[Slot]) -> list[Slot]:
     return sorted(out, key=lambda x: (x.program.start, x.program.id))
 
 
-def fits(x: Slot) -> bool:
-    """ZONE 편성의 실시간 칸으로 넣을 만한가 (테마는 rank 가 이미 거름)."""
-    return x.score >= config.FIT_MIN_SCORE and x.minutes >= config.FIT_MIN_MIN
+def _balanced(pool: list[Slot], parts: list[Theme]) -> list[Slot]:
+    """조합 편성: _best 가 긴 방송 한 주제로 쏠리면(예: 여행 다큐가 먹는 방송을 다 밀어냄) 모자란 주제 칸 무게를 올려 다시.
+
+    주제마다 시간 비중 MIX_PART_FLOOR/재료 수 이상이 목표 (그날 그 주제 방송이 모자라면 있는 만큼). 특정 조합용 아님."""
+    chosen = _best(pool)
+    keys = [t.key for t in parts]
+    if len(keys) < 2:
+        return chosen
+    floor, boost = config.MIX_PART_FLOOR / len(keys), dict.fromkeys(keys, 1.0)
+    has = {k for k in keys if any(k in x.themes for x in pool)}
+
+    def lack(ch: list[Slot]) -> tuple[list[str], float]:
+        total = sum(x.minutes for x in ch) or 1.0
+        share = {k: sum(x.minutes for x in ch if k in x.themes) / total for k in has}
+        return [k for k in has if share[k] < floor], sum(max(0.0, floor - v) for v in share.values())
+
+    best, (low, gap) = chosen, lack(chosen)
+    for _ in range(8):  # 모자란 주제 무게를 조금씩 올려 보며 가장 고른 판을 고름 (넘치게 뒤집히지 않게)
+        if not low:
+            break
+        for k in low:
+            boost[k] *= 1.3
+        by_id, scaled = {}, []
+        for x in pool:
+            y = replace(
+                x,
+                score=(max(x.score, 0.0) + 1.0) * max((boost[k] for k in x.themes if k in boost), default=1.0)
+                - 1.0,
+            )
+            by_id[id(y)] = x
+            scaled.append(y)
+        chosen = [by_id[id(y)] for y in _best(scaled)]
+        low, g = lack(chosen)
+        if g < gap:
+            best, gap = chosen, g
+    return best
+
+
+def fit_min_score(parts: list[Theme]) -> float:
+    """실시간 칸으로 넣을 최소 점수. ZONE 하나만 열었고 따로 정해 둔 값이 있으면 그것, 아니면(조합 ZONE 포함) 기본."""
+    if len(parts) == 1:
+        return config.FIT_MIN_SCORE_BY_ZONE.get(parts[0].key, config.FIT_MIN_SCORE)
+    return config.FIT_MIN_SCORE
+
+
+def fits(x: Slot, min_score: float | None = None) -> bool:
+    """ZONE 편성의 실시간 칸으로 넣을 만한가 (테마는 rank 가 이미 거름). min_score 를 안 주면 기본 기준선."""
+    floor = config.FIT_MIN_SCORE if min_score is None else min_score
+    fit = x.score - x.boosts.get("major", 0.0)  # 채널 가산은 순서만 (맞는 방송인지 기준선엔 안 씀)
+    return fit >= floor and x.minutes >= config.FIT_MIN_MIN
 
 
 def keys_of_slot(x: Slot) -> list[tuple[str, str]]:
@@ -156,9 +215,10 @@ def build(
     """실시간 칸만. fit=True 면 적합 기준선을 넘는 방송만 (ZONE 편성표. 조합 ZONE 제안은 기본값 그대로)."""
     pool = rank(view, parts, signals, now)
     if fit:
-        pool = [x for x in pool if fits(x)]
+        floor = fit_min_score(parts)
+        pool = [x for x in pool if fits(x, floor)]
     while True:
-        chosen = _best(pool)
+        chosen = _balanced(pool, parts)
         seen: dict[str, Slot] = {}
         dup = None
         for x in sorted(chosen, key=lambda x: (-x.score, x.program.start)):

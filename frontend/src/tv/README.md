@@ -1,56 +1,71 @@
-# 테레비:ZONE TV 화면 — React + Tailwind + JS
+# 테레비:ZONE TV 화면 — React + TypeScript + Tailwind
 
-> 12/14: 따로 있던 앱 `frontend/zone-tv` 를 `frontend` 앱 안(`src/tv/`)으로 합침. 화면 코드 `src/tv/`, 사진 `public/img/`, 나란히 비교 `compare.html`·`tools/parity.mjs`, 설정은 `frontend/` 의 `package.json`·`vite.config.ts` 하나. 옛 WebSocket 뼈대(`App.tsx`)는 `legacy/ws-app/`.
+현재 TV 운영 코드는 `src/tv/`의 `.ts`·`.tsx`로 구성한다. 테스트는 기존 Vitest 설정에 맞춰 `.test.js`·`.test.jsx`로 둔다. `frontend/legacy/`의 이전 화면은 참고·비상용으로 보존하며 빌드 복사와 백엔드 fallback도 유지한다.
 
-옛 확인 화면 `frontend/legacy/zone-flow/index.html`(한 파일, 그리기를 글자로 이어 붙임)을 **React + Tailwind + JavaScript** 로 옮긴 TV 화면.
-옮긴 화면은 **옛 화면과 같은 키를 눌렀을 때 상태·그림이 같아야** 한다 (CI `pnpm parity` 가 옛 화면과 나란히 비교하므로 옛 `index.html` 은 지우지 않는다).
+## 실행과 서버 연결
 
-## 배포 (12/14 부터 React 판이 기본)
-| 어디 | React 판 | 옛 한 파일 화면 (비상용) |
-| --- | --- | --- |
-| 백엔드 EC2 (release 에 올리면 `deploy-backend` 가 여기서 빌드해 `dist/` 를 올림) | `/api/zones/{id}/voice/tv` (옆 파일 `…/voice/assets/*`, 사진 `…/voice/img/*`) | `/api/zones/{id}/voice/tv-old` |
-| Vercel (`frontend` 의 `pnpm build`) | `/preview/zone-flow/index.html` | `/preview/zone-flow/old.html` |
+`frontend`에서 `pnpm dev`로 TV(`/`)와 폰 리모컨(`/remote.html`)을 실행한다. `pnpm build`는 두 화면과 기존 미리보기 주소를 `dist/`로 만든다.
 
-백엔드는 `frontend/dist/index.html` 이 있을 때만 React 판을 내주고, 없으면(빌드 안 한 로컬) 옛 화면을 내준다. 서버와 진짜로 이어지는 건 EC2 주소로 열었을 때뿐(Vercel 은 고정 예시).
 
-| 화면 | 상태 |
+- 백엔드: `/api/zones/{id}/voice/tv`. 빌드가 없으면 기존 확인 화면으로 대체된다.
+- Vercel: `/tv/` 또는 `/preview/zone-flow/index.html`. 기본 `demo1`로 서버에 연결한다.
+- 로컬 개발: `/?senior=demo1`. Vite가 `/api`를 로컬 8000번 포트로 넘긴다. 다른 포트는 Vite 실행 때 `ZONE_API=http://127.0.0.1:8016`으로 지정한다.
+- 서버 없이 보기: `?senior=off`.
+- 리모컨: TV와 폰의 `room`을 같게 한다. 백엔드가 제공한 TV 화면은 같은 서버 중계에 연결한다. 개발 서버에서 별도 중계에 붙일 때는 `zrelay=ws://127.0.0.1:8016/api/zones/relay`를 지정한다.
+- 이전 화면: 백엔드 `/api/zones/{id}/voice/tv-old`, 정적 배포 `/preview/zone-flow/old.html`.
+
+## 코드 위치
+
+| 위치 | 역할 |
 | --- | --- |
-| s00 이지 TV 홈 · s01 장르 고르기 · s01b 최근 본 프로그램 | 옮김 (그림 차이 0~0.05%) |
-| s03 자동 재생 (정보 띠 · 5초 뒤 숨김 · 되돌리기 · 유튜브 대체 영상) | 옮김 (그림 차이 0%). 확인 두 번 = 사이드바, 방송 끝 = 07 은 그 화면을 옮길 때 |
-| s04 서비스 메인 홈 · s05 전체 편성표 | 옮김 (그림 차이 0~0.05%). 홈 마이크 버튼의 말하기 판은 flows.js 판을 옮길 때 |
-| s06 ZONE 화면 · s07 취향 묻기(방송 끝 · 30초 건너뛰기 · 더하기/넓히기) · s09 추천 ZONE | 옮김 (그림 차이 0~0.05%). 09 는 옛 화면에서 드로어로만 열려서 비교 순서는 드로어를 옮길 때 |
-| s10 My Point (저게 뭐야? · 저장 · 내 폰으로 보내기 미리 보기 · ZONE 들어가기) · 음성 예시 문장(TVRemote.say) | 옮김 (그림 차이 0~0.22%). 서버가 있으면 …/features/where·ask·places 를 부름 |
-| fx ZONE 기능 (레시피 · 방송 속 곳·지도 · 취미 · 동물 앨범 · 최애·공연 · 팬 캘린더 · 운동 · 보내기·LG 연동 창 · 인분 ◀▶) | 옮김. 서버 없이 = 안내 글 (그림 차이 0%), 서버가 있으면 …/features/* (단위 테스트로 확인) |
-| s11 · s12 · 광고 · s13 (AI 맞춤 서비스 · 유료 기능 문: 광고 1편 = 1번 · 1회 이용권 · 구독) | 옮김 (그림 차이 0%). 서버 없이 못 가는 화면이라 비교는 `goto:` 로 바로 엶 |
-| 나의 ZONE 드로어(홈 전체보기 · 방송 중 확인 두 번 · "나의 ZONE 보여줘") · 새 ZONE 만들기(예시 문장·말) · 홈 말로 찾기 | 옮김 (그림 차이 0%). 서버가 있으면 …/tv/make · …/tv/search |
-| s08 변경된 편성 확인 (옛 화면에도 가는 길은 없고 그림만 있음) | 옮김 (그림 차이 0%, 비교는 `goto:`) |
-| 음량·채널 옆 단추 · 번호로 채널(TVRemote.channel) · 음량/채널 알림 | 옮김 (그림 차이 0%) |
-| 말 한 마디(TVRemote.voice · 폰 voice.text): 서버 없이 = 예시 문장만, 서버가 있으면 …/voice | 옮김 (서버 없이 그림 차이 0%, 서버 쪽은 단위 테스트) |
-| 폰 리모컨 중계 (우리 백엔드 /api/zones/relay 하나, `?room=` · `?zrelay=` · `?zrelay=off`. 12/14 팀 중계 뺌) | 옮김 (`src/tv/remote/relay.js`, 가짜 WebSocket 테스트) |
-| 화면 보고 답하기 ("저 동물 뭐야" → 탭 화면 한 장을 `POST …/features/look`, 기본 켬 · `?eye=off` 로 끔. 부스 크롬 `--auto-accept-this-tab-capture` 면 허락 창 없음, 자세히는 `legacy/zone-flow/README.md` 7절) | 옮김 (`ui/eye.js`, `state/tv.js` mpLook) |
-| 하루표 엔진 (POST …/tv/plan: 하루표 · ZONE 편성 · 셋톱 채널표 ▲▼ · 채널 띠 · 07 더하기/넓히기 · 09 추천 조합 · 영상 고르기 · 30분마다 다시 받기 · 진행자 빨리 감기 Shift+F/R · `?remember=1`) | 옮김 (`src/tv/state/eng.js`). 서버를 켜고 비교 `pnpm parity:server` 5가지 순서 그림 차이 0% |
+| `App.tsx`, `main.tsx` | 화면 조합·실행 시작점 |
+| `pages/` | 화면별 React 컴포넌트 |
+| `components/` | 공통 화면 틀·버튼·사진·글자 |
+| `overlays/` | 자막·드로어·알림·채널 안내·영상 층 |
+| `state/initial-state.ts`, `state/types.ts` | 상태 초기값과 공통 타입 |
+| `state/selectors.ts` | 표시값·포커스 목록 계산 |
+| `state/tv.ts` | 상태 변경·리모컨 입력 조율 |
+| `state/point.ts` | 방송 질문·화면 질문·정보 저장 |
+| `state/premium.ts` | 이용권 선택·여행/요리 결과 처리 |
+| `state/voice.ts` | 음성 API 요청·되물음·최근 대화 |
+| `state/server.ts` | HTTP 호출·사용자 확인·기능 조회 캐시 |
+| `state/eng.ts`, `state/fx.ts`, `state/panel.ts` | 편성 연결·ZONE 기능·드로어 동작 |
+| `state/route.ts` | 화면과 해시 주소 연결 (`#/main`, `#/schedule`, `#/zone/food`) |
+| `lib/` | React 컨텍스트·화면 표시값·유튜브·음성 출력·화면 캡처 |
+| `remote/` | 키보드·다른 창·폰 리모컨 입력과 WebSocket 중계 |
 
-## 실행
+API 계약은 `src/shared/api/`의 자동 생성 타입을 사용한다. 화면 카드·입력·공통 부품에도 타입을 추가했지만, 일부 기능 화면과 동적 서버 결과에는 기존 `any`·추론 타입이 남아 있다. 전체 strict 타입 검증까지 끝난 상태는 아니다.
+
+## 검증
+
+`frontend`에서 `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`를 실행한다. 저장소 루트의 `pnpm test`는 백엔드 테스트와 프론트 타입 검사를 실행한다.
+
+`LiveBackend.test.jsx`는 실제 HTTP·WebSocket으로 별도 FastAPI 서버와 연결한다. 일반 `pnpm test`에서는 건너뛰고, `TV_INTEGRATION_URL`을 지정했을 때만 실행한다. 운영 서버를 지정하지 않는다. 테스트는 장소 저장·삭제를 수행한다.
+
+첫 번째 터미널, 저장소 루트에서:
+
 ```bash
-cd frontend
-pnpm install
-pnpm dev            # http://localhost:5173/ = 새 화면, /compare.html = 옛 화면과 나란히 (키 하나로 둘 다 누름)
-pnpm test           # 상태·리모컨·화면 테스트 (vitest)
-pnpm parity         # 옛 화면과 같은 순서로 눌러 상태·스크린샷 비교 (크롬 필요: CHROME_PATH)
-pnpm parity:server  # 백엔드를 켜고(루트에서 pnpm sample · pnpm dev:be) 엔진 편성으로 비교. 옛 화면 = :8000/api/zones/demo/voice/tv-old, 새 화면 = ?senior=demo
-pnpm build          # dist/ (사진 frontend/public/img 는 dist/img 로)
+cd backend
+TV_TEST_DIR=$(mktemp -d /tmp/lg-tune-integration.XXXXXX)
+export PROFILE=test TEAM_DB_URL='' ENGINE_DB_SCHEMA=''
+export MYMODE_DB_PATH="$TV_TEST_DIR/mymode.db" DB_PATH="$TV_TEST_DIR/chat.db"
+export ZONE_DEMO_DATE=2026-12-01 ZONE_TTS=browser
+uv run python -c 'import os; from app.api.schedules import open_session; next(open_session(os.environ["MYMODE_DB_PATH"])).close()'
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8016
 ```
 
-## 짜임
-- `src/tv/state/tv.js` — 상태와 리모컨 동작 (옛 `st` · `GRID` · `key` · `act` · `back` · `home`). React 와 따로라 `TVRemote.state()` 가 바로 답함
-- `src/tv/state/eng.js` — 하루표 엔진 연결 (옛 `ENG` · `eng*`). 받은 편성으로 화면 표(PG · DAY · LIST · ZONES · CHANGE)를 바꿈, 서버 없으면 아무것도 안 함
-- `src/tv/remote/relay.js` — 폰 리모컨 중계 두 곳 연결 (버튼 · 말 · 대답 · 버디 글/사진), 왼쪽 아래 배지
-- `src/tv/remote/remote.js` — `window.TVRemote` (press · channel · voice · say · state · subscribe), 키보드(webOS 뒤로 461), `postMessage({tvRemote})`, `BroadcastChannel("tv-remote")`. 옛 화면 README 1절과 같은 약속
-- `src/tv/screens/*.jsx` — 화면 하나 = 파일 하나. 좌표는 피그마 그대로(1920×1080), 모양은 Tailwind
-- `src/tv/ui/figma.jsx` — 피그마 조각 (글자 기준선 `FT`, 머리줄, 버튼 `FB`, 체크, 포커스)
-- 사진은 `frontend/public/img/*.webp` (옛 화면도 같은 사진을 씀, 두 벌로 두지 않음. 출처 `frontend/public/img/SOURCES.md`)
+두 번째 터미널, 저장소 루트에서:
 
-## 화면 하나 옮기는 순서
-1. 옛 `index.html` 에서 그 화면의 `GRID` 줄·`render` 블록·`act`/`back` 줄을 찾는다
-2. `gridOf` · `act` · `back` 에 옮기고 `src/tv/screens/` 에 화면을 만든 뒤 `App.jsx` 의 `SCREENS`, `tv.js` 의 `PORTED` 에 넣는다
-3. `frontend/tools/parity.mjs` 의 `RUNS` 에 그 화면을 지나는 키 순서를 더하고 `pnpm parity` 가 "모두 같음" 이 될 때까지 맞춘다
+```bash
+TV_INTEGRATION_URL=http://127.0.0.1:8016 pnpm --dir frontend exec vitest run src/tv/LiveBackend.test.jsx
+```
+
+검증 범위는 처음 설정 → 서버 편성 → ZONE 재생, 하루표 주소, 레시피 조회·인분 변경, 장소 저장·조회·삭제, WebSocket 버튼·음성 명령·응답 왕복, 음성 업로드 API와 TTS 비활성 시 대체 응답이다. React DOM까지 확인하며 실제 TV 장치·마이크·유튜브 재생·외부 AI 품질은 이 검사에 포함하지 않는다. `PROFILE=test`의 외부 서비스는 fake 어댑터다.
+
+12/16 서버 연동 검사에서 확인한 기존 제약:
+
+- 빈 DB에서 첫 요청이 동시에 들어오면 테이블 생성이 충돌할 수 있다. 위 실행 절차는 서버 시작 전에 샘플 DB를 먼저 준비한다. 백엔드 초기화 자체의 동시 실행 보호는 별도 작업이다.
+- 홈의 “편성표 보기”는 기존 결정대로 나의 ZONE 카드로 초점을 옮긴다. 전체 하루표 화면은 `#/schedule` 주소로 열 수 있다.
+- 로컬 음성 예시 “전체 편성표 보여줘”는 서버의 지원 명령이 아니다. 실제 서버에서는 `guide`와 미지원 안내가 반환된다. 서버 지원 확인은 “홈 화면 보여줘” 등 지원 명령으로 진행한다.
+
+화면 캡처는 `lib/eye.ts`, 입력 목록은 `remote/remote.ts`를 참고한다. 사진은 `frontend/public/img/`를 현재 화면과 이전 화면이 함께 쓰며 출처는 해당 폴더의 `SOURCES.md`에 있다.

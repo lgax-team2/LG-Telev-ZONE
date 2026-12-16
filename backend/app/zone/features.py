@@ -13,23 +13,27 @@ AI 가 방송 속 음식·장소를 지어내지 않게: 회차 정보는 출처
 시연에서는 TV 화면이 중계(relay.py)로 폰 리모컨에 실제로 보낸다 (buddy.note). 실제 LG 버디 연동은 자리만.
 """
 
+import logging
 import math
 import re
+import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, time, timedelta
+from time import monotonic as _mono
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..data.sources import SourceError
 from ..engine.genres import genre_of
 from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program, Senior, WatchLog
-from . import eats, episode, pointbook, taste
+from . import eats, episode, placename, pointbook, taste
 from .adapters import (
+    GUIDES,
     SAMPLES,
     SENIOR_SINGERS,
     Concert,
@@ -79,6 +83,8 @@ from .env import env
 from .models import ZonePlace, ZonePref
 from .reader import logs_with_titles
 from .themes import BY_KEY, in_theme, norm
+
+log = logging.getLogger(__name__)
 
 CULTURE_KINDS = ("유적", "전시", "공연장", "박물관", "미술관")
 OSM_CREDIT = "© OpenStreetMap contributors (ODbL)"
@@ -173,14 +179,53 @@ def program_by_title(session: Session, title: str, theme: str, day: date) -> Pro
     )
 
 
+PROGRAMS_TTL = (
+    600.0  # 편성표 묶음 기억 (초). 팀 DB(원격 PostgreSQL)에서 일주일치 2만여 줄을 매번 받으면 첫 화면이 몇 초
+)
+_prog_memo: dict[tuple, tuple[float, list[Program], tuple]] = {}
+_prog_lock = threading.Lock()
+
+
 def _programs(session: Session, start: datetime, end: datetime) -> list[Program]:
-    return list(
+    """기간 안 편성 (시작순). 같은 DB·기간은 10분 기억 — 12/15 사용자: 기능 화면 '불러오는 중' 없이.
+
+    기억한 줄은 세션에서 떼어 둔 읽기 전용 (제목·시각·장르 칸만 씀)."""
+    # 지문 = 기간 안 줄 수·마지막 id (한 줄 질의, 받는 양 없음). 편성이 바뀌면 다시 받음
+    stamp = session.execute(
+        select(func.count(), func.max(Program.id)).where(Program.start >= start, Program.start < end)
+    ).one()
+    key = (str(session.get_bind().url), start, end)
+    with _prog_lock:
+        hit = _prog_memo.get(key)
+        if hit and _mono() - hit[0] < PROGRAMS_TTL and hit[2] == tuple(stamp):
+            return hit[1]
+    rows = list(
         session.scalars(
             select(Program)
             .where(Program.start >= start, Program.start < end)
             .order_by(Program.start, Program.id)
         )
     )
+    for r in rows:
+        session.expunge(r)
+    with _prog_lock:
+        _prog_memo[key] = (_mono(), rows, tuple(stamp))
+        while len(_prog_memo) > 32:
+            _prog_memo.pop(next(iter(_prog_memo)))
+    return rows
+
+
+def warm_features(session: Session, sid: str, day: date) -> None:
+    """서버 켤 때 뒤에서: 기능 화면(추억·배움·동물·운동)이 쓰는 편성 묶음·공연 일정을 미리."""
+    for fn in (favorites, animals, exercise):
+        try:
+            fn(session, sid, day)
+        except Exception as e:  # noqa: BLE001 — 미리 계산 실패는 화면 요청 때 다시
+            log.warning("기능 미리 계산 %s: %s", fn.__name__, e)
+    try:
+        concerts(session, sid, day)
+    except Exception as e:  # noqa: BLE001
+        log.warning("공연 미리 계산: %s", e)
 
 
 def _day0(d: date) -> datetime:
@@ -213,13 +258,19 @@ def get_prefs(session: Session, sid: str) -> FeaturePrefs:
         teams=rows.get("teams", []),
         artists=rows.get("artists", []),
         servings=int(servings[0]) if str(servings[0]).isdigit() else 2,
+        **({"home": [h for h in rows["home"] if h in HOME]} if "home" in rows else {}),
     )
 
 
 def put_prefs(session: Session, sid: str, p: FeaturePrefs) -> FeaturePrefs:
     _senior(session, sid)
     clean = lambda xs: list(dict.fromkeys(x.strip() for x in xs if x and x.strip()))[:10]
-    want = {"teams": clean(p.teams), "artists": clean(p.artists), "servings": [str(p.servings)]}
+    want = {
+        "teams": clean(p.teams),
+        "artists": clean(p.artists),
+        "servings": [str(p.servings)],
+        "home": [h for h in dict.fromkeys(p.home) if h in HOME],
+    }
     have = {r.key: r for r in session.scalars(select(ZonePref).where(ZonePref.senior_id == sid))}
     for k, v in want.items():
         if k in have:
@@ -270,8 +321,148 @@ def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
         p = program_by_title(session, req.title, req.theme if req.theme in BY_KEY else "culture", day)
     else:
         raise ValueError("program_id 나 title 중 하나는 있어야 해요")
+    if req.fast:  # 제목만 보고 바로 (밀리초, AI 안 씀). 화면을 보는 느린 답은 화면이 따로 받아 바꿔 끼움
+        base = FeatureAnswer(
+            program_id=p.id,
+            title=episode.base_title(p.title),
+            air_date=p.start.date().isoformat(),
+            question=req.q,
+            kind=ask.kind_of(req.q),
+            status="none",
+            say="",
+        )
+        return _meta_word(base, req.video_id, req.video_title) or _title_word(
+            base, req.video_title, fast=True
+        )
     frame = scene.frame_of(req.image, req.video_id, req.t, req.duration)
-    return ask.look(session, p, req.q, frame, req.video_title)
+    out = ask.look(session, p, req.q, frame, req.video_title)
+    return _meta_word(out, req.video_id, req.video_title) or _title_word(out, req.video_title)
+
+
+META_SRC = "영상 설명에 나온 곳"
+SCENE_KINDS = ("who", "song")
+# 모음집·여러 회 묶음 (한 영상에 여러 사람·노래가 차례로 나옴)
+COMPILATION = re.compile(
+    r"모음|메들리|몰아\s?보기|명곡|베스트|BEST|하이라이트|레전드|[0-9]+곡|픽|PICK|스페셜|special",
+    re.IGNORECASE,
+)
+# '제나픽'·'OO 추천' = 고른 사람이지 부른 사람이 아님
+PICKER = r"\s?(?:픽|PICK|pick|가\s?고른|추천|의\s?선택)"
+
+
+def _cast(names: list[str], title: str) -> list[str]:
+    """카드의 인물·노래 중 고른 사람(제나픽 등)은 빼고. 제목에 '부른 사람'처럼 나오는지는 몰라도 후보로는 씀."""
+    t = title or ""
+    return [n for n in names if n and not re.search(re.escape(n) + PICKER, t)]
+
+
+def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> FeatureAnswer | None:
+    """12/15 사용자: 영상 정보 카드(vidmeta, 제목·설명·태그를 Claude 가 한 번 읽어 둔 것)가 있으면 그게 먼저.
+    화면 답·제목 낱말보다 앞 (설명에 글로 적힌 사실이라 더 정확). 카드가 없거나 그 종류가 비었으면 None → 기존 길.
+    카드가 없는 영상은 뒤에서 만들어 둠 (다음 질문부터 씀)."""
+    from . import vidmeta
+
+    meta = vidmeta.get(video_id) or vidmeta.by_title(video_title)
+    if meta is None:
+        if video_id:
+            vidmeta.ensure([{"id": video_id, "title": video_title}])
+        return None
+    k = out.kind
+    ep, names, say = None, [], ""
+    if k in SCENE_KINDS:  # 12/15: 인물·노래는 장면마다 바뀜 → 화면(자막 포함)이 답했으면 그게 먼저
+        if out.status in ("found", "seen") and out.names:
+            return None
+        cast = _cast(meta.get("people" if k == "who" else "songs") or [], video_title)
+        many = bool(COMPILATION.search(video_title or ""))
+        if many:  # 모음집은 설명의 이름이 '지금 부른 사람'인지 모름 → 제목에 나온 이름만 후보로
+            cast = [n for n in cast if re.sub(r"\s", "", n) in re.sub(r"\s", "", video_title or "")]
+        if not cast:
+            return None
+        names = cast[:3]
+        joined = ", ".join(names) if k == "who" else ", ".join(f"‘{n}’" for n in names)
+        if many or len(names) > 1:  # 모음집·여러 명 = 정답 말고 후보로만
+            say = (
+                f"이 영상에는 {joined} 님이 나와요. 지금 화면 속 분은 자막으로 한번 확인해 보세요."
+                if k == "who"
+                else f"이 영상에는 {joined} 같은 노래가 나와요. 지금 곡은 화면 자막으로 한번 확인해 보세요."
+            )
+        else:
+            say = (
+                f"영상 정보를 보면 {joined} 님이 나와요."
+                if k == "who"
+                else f"영상 정보를 보면 {joined} 노래예요."
+            )
+    elif k == "place" and meta.get("places"):
+        names = meta["places"][:2]
+        hit = pointbook.Point(
+            places=[pointbook._place(pointbook.place_named(n) or {"name": n}, META_SRC) for n in names]
+        )
+        ep = _point_episode(hit, None, out.title)
+        lead = ep.places[0].lead
+        say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}." + (
+            f" {lead}" if lead else " 가고 싶은 곳 지도에 저장할까요?"
+        )
+    elif k == "food" and meta.get("foods"):
+        names = meta["foods"][:2]
+        ep = _point_episode(
+            pointbook.Point(dishes=[pointbook._dish(n, "영상 설명에 나온 음식") for n in names]),
+            None,
+            out.title,
+        )
+        joined = "·".join(names)
+        say = f"영상 정보를 보면 {joined}{_ida(joined)}. 몇 인분으로 정리해 드릴까요?"
+    elif k == "animal" and meta.get("animals"):
+        names = meta["animals"][:2]
+        say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}."
+    elif k in ("story", "other") and meta.get("summary"):
+        say = meta["summary"]
+    else:
+        return None
+    if ep is not None:
+        ep.program_id = out.program_id
+    return out.model_copy(
+        update={
+            "status": "found",
+            "say": say,
+            "names": names,
+            "episode": ep or (out.episode if k not in ("place", "food") else None),
+            "seen_from": "meta",
+            "sample": False,
+        }
+    )
+
+
+def _title_word(out: FeatureAnswer, video_title: str, fast: bool = False) -> FeatureAnswer:
+    """12/14 사용자: 화면 인식이 못 맞혀도 영상 제목의 핵심 낱말로 답 (장소 = 지명, 동물 = 동물 이름, 음식 = 음식 이름).
+
+    특정 곳·동물 목록 맞추기가 아니라 제목에 쓰인 낱말이면 어디든 (placename: 사전 → Haiku → 글자 규칙, fast 면 규칙만).
+    화면을 보고 답했으면 그 답은 두고 낱말만 붙임. 곳·음식은 저장·여행 계획·레시피로 이어지게 회차 정보 모양으로."""
+    from .placename import from_title, quick
+
+    real = out.episode and (out.episode.places or out.episode.dishes) and not out.episode.sample
+    if not video_title or out.kind not in ("place", "animal", "food") or real:
+        return out
+    if out.kind == "animal":
+        names = (quick if fast else from_title)(video_title, "animal")
+        if not names:
+            return out
+        ep, name = None, names[0]
+    else:
+        hit = pointbook.find(video_title, "", "travel" if out.kind == "place" else "food", ai=not fast)
+        if not hit or not (hit.places or hit.dishes):
+            return out
+        ep = _point_episode(hit, None, out.title)
+        ep.program_id = out.program_id
+        name = (ep.places or ep.dishes)[0].name
+    head = f"영상 제목을 보면 ‘{name}’{_ida(name)}."
+    if out.status == "seen":
+        say = out.say if name in out.say else f"{out.say} {head}"
+        return out.model_copy(update={"say": say, "episode": ep or out.episode, "names": [name]})
+    tail = ep.places[0].lead if ep and ep.places else "몇 인분으로 정리해 드릴까요?" if ep else ""
+    say = " ".join(x for x in (head, tail) if x)
+    return out.model_copy(
+        update={"status": "found", "say": say, "episode": ep or out.episode, "names": [name]}
+    )
 
 
 def ask_by_title(
@@ -457,7 +648,8 @@ def places(session: Session, sid: str) -> PlacesResponse:
         .where(ZonePlace.senior_id == sid, ZonePlace.active.is_(True))
         .order_by(ZonePlace.saved_at)
     ).all()
-    out = [_saved(r) for r in rows]
+    # 12/15 사용자: 예전 오답('전설'·'방어')이 저장돼 남아 홈 띠에 뜸 → 곳 이름 규칙을 못 넘는 저장은 목록·띠에서 뺌 (지우진 않음)
+    out = [_saved(r) for r in rows if placename.not_word(r.name)]
     lines = ["[가고 싶은 곳]"] + [
         f"· {p.name}"
         + (f" ({p.region})" if p.region else "")
@@ -562,7 +754,8 @@ def outing(session: Session, sid: str, region: str | None = None) -> OutingRespo
             say="가고 싶은 곳을 먼저 담아 주세요. 여행 방송을 보다가 “담아 줘”라고 하시면 돼요.",
         )
     pick = region if region in regions else rows[-1].region
-    left = [r for r in rows if r.region == pick]
+    # 지역 모르는 곳(화면 보고 찾은 곳 등)은 서로 묶을 근거가 없어 방금 담은 그곳 하나로 (예전에 담은 다른 곳이 끼지 않게)
+    left = [r for r in rows if r.region == pick] if pick else [rows[-1]]
     route = [left.pop(0)]  # 먼저 담은 곳에서 출발, 다음은 가장 가까운 곳 (좌표 없는 곳은 담은 순서로 뒤에)
     while left and len(route) < OUTING_MAX:
         far = [(d, i) for i, r in enumerate(left) if (d := _km(route[-1], r)) is not None]
@@ -645,33 +838,68 @@ _recipes: dict[tuple[str, str, int], RecipeResponse] = {}
 _guides: dict[tuple[str, str], HobbyGuide] = {}
 
 
+# 12/15: '방송 속 요리를 우리 집 조건으로' — 방송 레시피인 척하지 않고, 방송에서 본 음식의 일반 요리법을 우리 집(식구 수·입맛)에 맞춤
+HOME = {"low_salt": "싱겁게", "mild": "덜 맵게", "soft": "부드럽게", "quick": "간단하게"}
+_SALTY = ("소금", "간장", "된장", "고추장", "액젓", "젓갈", "굴소스", "쌈장", "새우젓", "국간장")
+_HOT = ("고춧가루", "청양고추", "고추장", "고추")
+
+
+def _home_steps(home: list[str], names: list[str]) -> list[str]:
+    """우리 집 조건 요령 (분량은 그대로 두고 — 순서 글의 숫자와 어긋나지 않게 — 줄이는 요령을 그 재료 이름으로 덧붙임)."""
+    salty = [x for x in names if any(w in x for w in _SALTY)][:3]
+    hot = [x for x in names if any(w in x for w in _HOT)][:2]
+    out = []
+    for h in home:
+        if h == "low_salt":
+            what = "·".join(salty) if salty else "짠 양념"
+            out.append(f"싱겁게: {what}은 적힌 양의 70%만 넣고, 맛보며 더해요.")
+        elif h == "mild" and hot:
+            out.append(f"덜 맵게: {'·'.join(hot)}는 절반만 넣어요.")
+        elif h == "soft":
+            out.append("부드럽게: 재료를 작게 썰고 3~5분 더 익혀요.")
+        elif h == "quick":
+            out.append("간단하게: 손질된 재료를 쓰면 시간이 줄어요.")
+    return out
+
+
+def home_words(home: list[str]) -> list[str]:
+    return [HOME[h] for h in home if h in HOME]
+
+
 def recipe(session: Session, sid: str, req: RecipeRequest) -> RecipeResponse:
     prefs = get_prefs(session, sid)
     dish = req.dish.strip()
     if not dish:
         raise ValueError("음식 이름이 비어 있어요")
     n = req.servings or prefs.servings
+    home = [h for h in dict.fromkeys(req.home if req.home is not None else prefs.home) if h in HOME]
     url = ""
     if req.program_id:
         ep = episode.ensure(session, _program(session, req.program_id))
         url = next((d.get("recipe_url", "") for d in (ep.dishes if ep else []) if d.get("name") == dish), "")
     ai = make_ai()
-    key = (getattr(ai, "name", ""), dish, n)
+    key = (getattr(ai, "name", ""), dish, n, tuple(home))
     if key not in _recipes:
         r = ai.recipe(dish, n)
-        shop = r.shopping or [i["name"] for i in r.ingredients]
-        amount = {i["name"]: i["amount"] for i in r.ingredients}
+        ings = list(r.ingredients)
+        shop = r.shopping or [i["name"] for i in ings]
+        amount = {i["name"]: i["amount"] for i in ings}
+        steps = list(r.steps) + (_home_steps(home, [i["name"] for i in ings]) if r.steps else [])
+        cond = " · ".join([f"{n}인분", *home_words(home)])
         _recipes[key] = RecipeResponse(
             dish=dish,
             servings=n,
-            ingredients=[Ingredient(**i) for i in r.ingredients],
-            steps=r.steps,
+            ingredients=[Ingredient(**i) for i in ings],
+            steps=steps,
             shopping=shop,
             # 재료·순서가 비면(사전에 없는 음식 + AI 꺼짐) 빈 틀 대신 없다고 알림
-            label="일반 요리법 (방송 레시피 그대로가 아니에요)" if r.steps else NO_RECIPE,
+            label=f"방송에서 본 요리를 우리 집 조건({cond})으로 맞춘 일반 요리법이에요. 방송 레시피 그대로가 아니에요."
+            if r.steps
+            else NO_RECIPE,
+            home=home_words(home),
             # 내 폰으로 가는 장보기 글에는 분량도 (얼마나 살지 알 수 있게)
             share_text="\n".join(
-                [f"[장보기] {dish} {n}인분"] + [f"· {x} {amount.get(x, '')}".rstrip() for x in shop]
+                [f"[장보기] {dish} {cond}"] + [f"· {x} {amount.get(x, '')}".rstrip() for x in shop]
             )
             if shop
             else "",
@@ -693,23 +921,56 @@ def _book_guide(topic: str) -> Guide:
     return Guide(topic=g["name"], steps=list(g["steps"]), prep=list(g["prep"]), record_tip=g["record_tip"])
 
 
-def hobby(session: Session, sid: str, topic: str) -> HobbyGuide:
-    """취미 가이드. 건강·병 이야기 방송은 따라 하기를 만들지 않고(12/10: 건강은 답 대신 안내), 모르는 주제는 없다고 알림."""
+def _card_text(card: dict | None) -> str:
+    if not card:
+        return ""
+    names = [n for k in ("places", "animals", "foods", "people", "songs") for n in card.get(k) or []]
+    return " ".join([card.get("summary", ""), *names])
+
+
+def _guide_for(title: str, card: dict | None) -> Guide:
+    """12/15 팀원 피드백 3(취미 가이드 내용): 제목 낱말 하나로 고르던 것 → 제목 + 영상 정보 카드(설명 요약)에서
+    사전 취미 낱말이 가장 많이 걸리는 것 (제목은 두 배). 카드가 없으면 예전처럼 제목만."""
+    text = _card_text(card)
+    best, top = None, 0
+    for name, g in GUIDES.items():
+        hit = sum(2 * title.count(k) + text.count(k) for k in g["keys"])
+        if hit > top:
+            best, top = name, hit
+    if best is None:
+        return _book_guide(title)
+    g = GUIDES[best]
+    return Guide(topic=best, steps=list(g["steps"]), prep=list(g["prep"]), record_tip=g["record_tip"])
+
+
+def hobby(session: Session, sid: str, topic: str, video_id: str | None = None) -> HobbyGuide:
+    """취미 가이드. 건강·병 이야기 방송은 따라 하기를 만들지 않고(12/10: 건강은 답 대신 안내), 모르는 주제는 없다고 알림.
+    video_id(또는 제목)로 영상 정보 카드가 있으면 그 방송 내용에 맞는 취미 + 방송 한 줄(about)."""
+    from . import vidmeta
+
     _senior(session, sid)
     topic = topic.strip()
     if HEALTH.search(topic):
         return HobbyGuide(topic=topic, steps=[], prep=[], record_tip="", label=NO_GUIDE_HEALTH)
+    card = vidmeta.get(video_id) or vidmeta.by_title(topic)
+    about = (card or {}).get("summary", "")
+    if card is None and video_id:
+        vidmeta.ensure([{"id": video_id, "title": topic}])
     ai = make_ai()
-    key = (getattr(ai, "name", ""), topic)
+    key = (getattr(ai, "name", ""), topic, about)
     if key not in _guides:
         # 긴 글 = 영상 제목 → AI 에게 '이 제목을 취미로 시작하는 법'을 시키지 않고 사전(guides.json)에서만 찾음
-        g = ai.hobby_guide(topic) if len(topic) <= HOBBY_NAME_MAX else _book_guide(topic)
+        # 12/15: 사전(guides.json)에 있는 취미는 AI 를 기다리지 않고 바로 (AWS Haiku 5~7초 → 밀리초). 없는 것만 AI
+        g = _guide_for(topic, card)
+        if not g.steps and len(topic) <= HOBBY_NAME_MAX:
+            g = ai.hobby_guide(topic)
         _guides[key] = HobbyGuide(
             topic=g.topic,
             steps=g.steps,
             prep=g.prep,
             record_tip=g.record_tip,
             image=hobby_image(g.topic),
+            about=about if g.steps else "",
             **({} if g.steps else {"label": NO_GUIDE}),
         )
     return _guides[key]
@@ -1136,5 +1397,6 @@ def animals(session: Session, sid: str, day: date, at: datetime | None = None) -
 
 
 def reset_caches() -> None:
+    _prog_memo.clear()
     _recipes.clear()
     _guides.clear()

@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import App from './App.jsx'
-import { installRemote } from './remote/remote.js'
-import { createTv } from './state/tv.js'
+import App from './App.tsx'
+import { installRemote } from './remote/remote.ts'
+import { createTv } from './state/tv.ts'
 
 let off = () => {}
 afterEach(() => { off(); cleanup() })
@@ -40,6 +40,37 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s00')
   })
 
+  it('진행자 Shift+T와 TVRemote.tasteDemo로 취향 카드를 열고, 처음 설정 중에는 열지 않는다', () => {
+    const { tv } = setup()
+    const showTaste = () => fireEvent.keyDown(window, { key: 'T', code: 'KeyT', shiftKey: true })
+    act(showTaste)
+    expect(tv.state().screen).toBe('s00')
+    act(() => window.TVRemote.press('home'))
+    act(showTaste)
+    expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper', fromZone: true })
+    expect(tv.view()).toMatchObject({ auto: true, cd: 30 })
+    expect(screen.getByText('다음 편성을 어떻게 바꿔볼까요?')).toBeTruthy()
+    act(() => window.TVRemote.press('home'))
+    act(() => window.TVRemote.tasteDemo())
+    expect(tv.state().screen).toBe('s07')
+    act(() => window.TVRemote.press('home'))
+  })
+
+  it('크롬 ← 버튼 = 리모컨 뒤로 (더 갈 데가 없으면 크롬처럼 이전 페이지로)', () => {
+    setup()
+    const back = window.history.back
+    let left = 0; window.history.back = () => { left++ }
+    try {
+      act(() => { window.TVRemote.press('ok') })
+      expect(window.TVRemote.state().screen).toBe('s01')
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { tvBase: true } })) })
+      expect(window.TVRemote.state().screen).toBe('s00')
+      expect(left).toBe(0)
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { tvBase: true } })) })   // 첫 화면에서 또 ← = 사이트 밖으로
+      expect(left).toBe(1)
+    } finally { window.history.back = back }
+  })
+
   it('다른 창에서 postMessage({tvRemote}) 로도 누름', async () => {
     setup()
     await act(async () => {
@@ -65,15 +96,27 @@ describe('TV 화면 (React)', () => {
     expect(focused(container)).toEqual(['ez2'])
   })
 
-  it('ZONE 기능(fx): 서버 없이 열면 안내 글 + 뒤로 = ZONE', async () => {
+  it('ZONE 기능(fx): My Point에서 열고 뒤로 돌아오기', async () => {
     setup()
     act(() => { window.TVRemote.press('home') })
-    for (const b of ['down', 'down', 'right', 'right', 'ok', 'right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 홈 → 추억 ZONE(06) → 기능(fx)
+    act(() => { window.TVRemote.say('추억 ZONE 열어줘') })
+    act(() => { window.TVRemote.goto('s10') })
+    act(() => { window.TVRemote.press('down') })
+    act(() => { window.TVRemote.press('ok') })
     expect(window.TVRemote.state().screen).toBe('fx')
     expect(window.TVRemote.state().ported).toBe(true)
     expect(await screen.findByText(/서버 없이 연 화면이라 기능 결과를 못 불러와요/)).toBeTruthy()
     act(() => { window.TVRemote.press('back') })
-    expect(window.TVRemote.state().screen).toBe('s06')
+    expect(window.TVRemote.state().screen).toBe('s10')
+  })
+
+  it('폰으로 말하는 동안 My Point 판이 먼저 열리고 질문 칸에 들리는 대로 (12/15 팀원)', async () => {
+    setup()
+    act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소' } }) })
+    expect(screen.getByText('듣고 있어요…')).toBeTruthy(); expect(screen.getByText('저 장소')).toBeTruthy()
+    act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소 어디야', done: true } }) })
+    expect(screen.getByText('알아들었어요. 찾고 있어요…')).toBeTruthy(); expect(screen.getByText('저 장소 어디야')).toBeTruthy()
+    expect(screen.getByText('My Point')).toBeTruthy()
   })
 
   it('11 → 12 → 13: 결제 없이 넘어가고 방송으로', () => {
@@ -93,14 +136,14 @@ describe('TV 화면 (React)', () => {
     expect(window.TVRemote.state().screen).toBe('s03')
   })
 
-  it('04 홈: 나의 ZONE 칸과 편성표 보기 → 05', () => {
+  it('04 홈: 편성표 보기 → 아래 나의 ZONE 첫 칸으로 (12/15 팀원)', () => {
     setup()
     act(() => { window.TVRemote.press('home') })
     expect(screen.getByText('나의 ZONE')).toBeTruthy()
     expect(screen.getByText('편성표 보기')).toBeTruthy()
     act(() => { window.TVRemote.press('right') }); act(() => { window.TVRemote.press('ok') })
-    expect(window.TVRemote.state().screen).toBe('s05')
-    expect(screen.getByText('오늘의 편성표')).toBeTruthy()
+    expect(window.TVRemote.state().screen).toBe('s04')
+    expect(window.TVRemote.state().focus).toMatch(/^z/)
   })
 
   it('음량·채널 옆 단추: 알림이 뜨고 번호로 바로 틂', () => {
@@ -116,6 +159,20 @@ describe('TV 화면 (React)', () => {
     expect(container.textContent).toContain('불후의 명곡')
     act(() => { window.TVRemote.fromOutside({ tvChannel: 11 }) })
     expect(window.TVRemote.state().channel).toBe(11)
+  })
+
+  it('서랍 삭제 버튼: 한 번은 확인 안내, 두 번째 클릭만 삭제 (카드 재생과 분리)', () => {
+    const { tv, container } = setup()
+    act(() => { tv.key('Home'); tv.say('나의 ZONE 보여줘') })
+    const first = tv.state().focus
+    const del = first.replace('zf:z', 'zf:d')
+    act(() => { fireEvent.click(container.querySelector(`[data-id="${del}"]`)) })
+    expect(screen.getByText('확인을 한 번 더 누르면 빼요')).toBeTruthy()
+    expect(tv.panel.vm().zones.some(z => z.id === first)).toBe(true)
+    expect(tv.state().screen).toBe('s04')
+    act(() => { fireEvent.click(container.querySelector(`[data-id="${del}"]`)) })
+    expect(tv.panel.vm().zones.some(z => z.id === first)).toBe(false)
+    expect(tv.view().panel.kind).toBe('drawer')
   })
 
   it('말 한 마디 (서버 없이): 예시 문장이면 그대로, 아니면 안내', async () => {

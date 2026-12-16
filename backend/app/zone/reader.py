@@ -57,7 +57,16 @@ def hard_out(why: str | None) -> bool:
 
 def read_day(session: Session, senior_id: str, day: date) -> DayView:
     """없는 어르신이면 SeniorNotFound (팀 엔진 것). 직접 튼 방송 기록(zone_events)도 취향에 더한다."""
-    return view_of(session, with_manual(session, load_inputs(session, senior_id, day), day), day)
+    return view_of(session, with_manual(session, polite(load_inputs(session, senior_id, day)), day), day)
+
+
+def polite(x: Inputs) -> Inputs:
+    """12/15 사용자: 거친 말·자극·정치 토크 방송은 하루표·ZONE·추천 어디에도 안 나오게 (video_filter.harsh)."""
+    from dataclasses import replace
+
+    from .video_filter import harsh
+
+    return replace(x, programs=[p for p in x.programs if not harsh(p.title)])
 
 
 def with_manual(session: Session, x: Inputs, day: date) -> Inputs:

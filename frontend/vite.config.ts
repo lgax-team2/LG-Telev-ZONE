@@ -1,46 +1,15 @@
 /// <reference types="vitest/config" />
-import { cpSync, createReadStream, existsSync, statSync } from 'node:fs'
-import type { IncomingMessage, ServerResponse } from 'node:http'
-import { extname, resolve } from 'node:path'
+import { cpSync } from 'node:fs'
+import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 // TV 화면 (src/tv, React + Tailwind + JS). 1920×1080, 리모컨 키만으로 조작.
 // base './': 백엔드가 /api/zones/{id}/voice/tv 로 내줄 때도 옆 파일(assets/ · img/)을 상대 주소로 찾게.
 
 const ROOT = import.meta.dirname
-const LEGACY = resolve(ROOT, 'legacy/zone-flow') // 옛 한 파일 TV 화면 (비상용 · pnpm parity 비교 기준)
-const IMG = resolve(ROOT, 'public/img') // TV 사진 (새 화면·옛 화면이 같이 씀)
-const VIDEOS = resolve(ROOT, 'preview/zone-flow') // demo-videos.js (시연용 대체 영상 목록, 백엔드가 만듦)
-const TYPES: Record<string, string> = {
-  '.webp': 'image/webp',
-  '.jpg': 'image/jpeg',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.md': 'text/plain; charset=utf-8',
-}
-
-// 개발 서버: /legacy/* = 옛 확인 화면 (나란히 비교 compare.html · pnpm parity). 옛 화면이 부르는 img/ 는 public/img,
-// demo-videos.js 는 preview/zone-flow 에서 내줌.
-function legacyFiles(): Plugin {
-  const serve = (prefix: string, dir: string) => (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    const path = decodeURIComponent((req.url || '').split('?')[0])
-    if (!path.startsWith(prefix)) return next()
-    const file = resolve(dir, '.' + path.slice(prefix.length - 1))
-    if (!file.startsWith(dir) || !existsSync(file) || !statSync(file).isFile()) return next()
-    res.setHeader('Content-Type', TYPES[extname(file)] || 'application/octet-stream')
-    createReadStream(file).pipe(res)
-  }
-  const legacy = (s: ViteDevServer | PreviewServer) => {
-    s.middlewares.use(serve('/legacy/img/', IMG))
-    s.middlewares.use(serve('/legacy/', LEGACY))
-    s.middlewares.use(serve('/legacy/', VIDEOS)) // 옛 폴더에 없는 것(demo-videos.js)만 여기까지 옴
-  }
-  return { name: 'zone-legacy-files', configureServer: legacy, configurePreviewServer: legacy }
-}
+const LEGACY = resolve(ROOT, 'legacy/zone-flow') // 옛 한 파일 TV 화면 (비상용, 배포에 old.html 로만 복사)
 
 // 확인용 목업(preview/)을 빌드 결과에 그대로 복사. Vite 가 가공하지 않게 파일을 손대지 않고 옮긴다.
 // 예전 Vercel 링크가 계속 되게:
@@ -73,13 +42,12 @@ function copyPreview(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), legacyFiles(), copyPreview()],
+  plugins: [react(), tailwindcss(), copyPreview()],
   build: {
     rollupOptions: {
       input: {
         main: resolve(ROOT, 'index.html'), // TV 화면 (src/tv)
         remote: resolve(ROOT, 'remote.html'), // 폰 리모컨 (src/remote)
-        compare: resolve(ROOT, 'compare.html'), // 옛 화면과 나란히 비교
       },
     },
   },

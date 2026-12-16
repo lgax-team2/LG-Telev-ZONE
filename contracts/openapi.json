@@ -1230,6 +1230,60 @@
         }
       }
     },
+    "/api/zones/{senior_id}/voice/web": {
+      "post": {
+        "tags": [
+          "zones",
+          "zones"
+        ],
+        "summary": "Voice Web",
+        "description": "웹 검색 답 (3~8초). 화면은 '찾아볼게요'를 먼저 보여 주고 이걸 기다림. 같은 질문은 하루 기억.",
+        "operationId": "voice_web_api_zones__senior_id__voice_web_post",
+        "parameters": [
+          {
+            "name": "senior_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Senior Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/zones/{senior_id}/voice": {
       "post": {
         "tags": [
@@ -3630,7 +3684,8 @@
                 "type": "string",
                 "enum": [
                   "screen",
-                  "thumbnail"
+                  "thumbnail",
+                  "meta"
                 ]
               },
               {
@@ -3638,7 +3693,7 @@
               }
             ],
             "title": "Seen From",
-            "description": "seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면"
+            "description": "seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면 · meta 영상 정보 카드(제목·설명·태그를 미리 읽어 둔 것)로 답함 (화면 답보다 먼저)"
           },
           "sure": {
             "anyOf": [
@@ -3884,6 +3939,14 @@
             "title": "Servings",
             "description": "식구 수 (레시피 인원수 기본값)",
             "default": 2
+          },
+          "home": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Home",
+            "description": "우리 집 조건 (레시피에 반영): low_salt 싱겁게 · mild 덜 맵게 · soft 부드럽게 · quick 간단하게"
           }
         },
         "type": "object",
@@ -4094,6 +4157,12 @@
             "title": "Image",
             "description": "사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
             "default": ""
+          },
+          "about": {
+            "type": "string",
+            "title": "About",
+            "description": "이 방송 한 줄 (영상 정보 카드 요약, 없으면 빈 글자)",
+            "default": ""
           }
         },
         "type": "object",
@@ -4113,6 +4182,18 @@
             "minLength": 1,
             "title": "Topic",
             "description": "취미·방송 이름 또는 영상 제목 (긴 제목은 AI 에 안 보내고 사전에서만 찾음)"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id",
+            "description": "지금 영상 id — 있으면 그 영상 정보 카드(설명 요약)로 이 방송에 맞는 취미를 고름"
           }
         },
         "type": "object",
@@ -4233,6 +4314,12 @@
             "type": "string",
             "title": "Theme",
             "default": ""
+          },
+          "fast": {
+            "type": "boolean",
+            "title": "Fast",
+            "description": "true 면 화면은 안 보고 영상 제목 낱말로만 바로 답 (밀리초). 화면 답은 따로 받아 바꿔 끼움",
+            "default": false
           }
         },
         "type": "object",
@@ -4670,6 +4757,21 @@
               }
             ],
             "title": "Program Id"
+          },
+          "home": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home",
+            "description": "우리 집 조건 (없으면 설정의 home)"
           }
         },
         "type": "object",
@@ -4713,6 +4815,14 @@
             "type": "string",
             "title": "Label",
             "description": "'일반 요리법' — 방송 레시피 그대로가 아님을 화면에 표시"
+          },
+          "home": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Home",
+            "description": "반영한 우리 집 조건 (말로: 싱겁게·부드럽게 …)"
           },
           "recipe_url": {
             "type": "string",
@@ -5073,6 +5183,40 @@
         "title": "ThemeAiring",
         "description": "편성표의 방송 한 편 (동물 ZONE 기능 카드). 전부 편성표 칸 그대로."
       },
+      "Turn": {
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Q",
+            "description": "어르신이 한 말",
+            "default": ""
+          },
+          "a": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "A",
+            "description": "TV 대답",
+            "default": ""
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Subject",
+            "description": "그 대답의 대상 (찾은 곳·사람·음식 이름, 없으면 빈 글자)",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Kind",
+            "description": "대상 종류: place · who · food · animal · song …",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Turn"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -5345,6 +5489,15 @@
             "title": "Candidates",
             "description": "화면이 아는 음성 문장 목록 (TVRemote.state().voice)"
           },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Recent",
+            "description": "최근 대화 2~3턴 (이어 묻기: '거기 뭐 먹어?' 의 거기 = 앞에서 찾은 곳)"
+          },
           "date": {
             "anyOf": [
               {
@@ -5368,6 +5521,19 @@
             ],
             "title": "Clock",
             "description": "화면의 가상 시각 HH:MM (시연용 ?clock=). \"지금 몇 시야\" 답에 씀. 없으면 실제 한국 시각"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "화면 편성표의 기준 시각 (tv/plan at). 번호로 틀 때 화면과 같은 기준(그 시각 이후 방송이 있는 채널)으로 판단"
           }
         },
         "type": "object",
@@ -5419,7 +5585,8 @@
               "llm",
               "answer",
               "none",
-              "clef"
+              "clef",
+              "web"
             ],
             "title": "Via",
             "description": "어떻게 알았나 (점검용)"
@@ -5454,6 +5621,12 @@
               }
             ],
             "title": "Stt Ms"
+          },
+          "web": {
+            "type": "boolean",
+            "title": "Web",
+            "description": "true = 아는 데서 답을 못 찾아 웹 검색 중 (say='찾아볼게요'). 화면이 POST …/voice/web 로 답을 받아 바꿈",
+            "default": false
           }
         },
         "type": "object",
@@ -5465,6 +5638,88 @@
           "via"
         ],
         "title": "VoiceResponse"
+      },
+      "WebRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Text",
+            "description": "어르신이 한 말 (이어 묻기를 푼 말이면 푼 말)"
+          },
+          "program": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Program",
+            "description": "보던 방송·영상 제목",
+            "default": ""
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "WebRequest"
+      },
+      "WebResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "found",
+              "none",
+              "off",
+              "cap",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "say": {
+            "type": "string",
+            "title": "Say",
+            "description": "읽어 줄 답. found 가 아니면 화면이 원래 안내로"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "출처 url·title (최대 3)"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          },
+          "ms": {
+            "type": "integer",
+            "title": "Ms",
+            "default": 0
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "say"
+        ],
+        "title": "WebResponse"
       },
       "ZoneCard": {
         "properties": {

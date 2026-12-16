@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from ..api.schedules import DEMO_DATE, get_session  # 팀 하루표 API 의 DB 연결 그대로 (읽기만 가져옴)
+from ..api.schedules import get_session  # 팀 하루표 API 의 DB 연결 그대로 (읽기만 가져옴)
 from ..engine.service import SeniorNotFound
 from . import demo_video, pointbook, service
 from .contracts import (
@@ -45,15 +45,20 @@ from .contracts import (
     ZoneTasteRequest,
     ZoneTasteResponse,
 )
+from .day import demo_day, known_day
 
 router = APIRouter(prefix="/api/zones", tags=["zones"])
 DB = Annotated[Session, Depends(get_session)]
 Day = Annotated[date | None, Query(alias="date")]
 
 
-def _day(d: date | str | None) -> date:
+def _day(d: date | str | None, session: Session | None = None) -> date:
     try:
-        return d if isinstance(d, date) else (date.fromisoformat(d) if d else DEMO_DATE)
+        return (
+            d
+            if isinstance(d, date)
+            else (date.fromisoformat(d) if d else (demo_day(session) if session is not None else known_day()))
+        )
     except ValueError:
         raise HTTPException(422, f"날짜 모양이 아니에요: {d}") from None
 
@@ -109,17 +114,17 @@ def place_photo(name: str) -> Response:
 
 @router.get("/{senior_id}", response_model=ZoneListResponse)
 def list_zones(senior_id: str, session: DB, day: Day = None, at: datetime | None = None) -> ZoneListResponse:
-    return _run(service.zone_list, session, senior_id, _day(day), at)
+    return _run(service.zone_list, session, senior_id, _day(day, session), at)
 
 
 @router.post("/{senior_id}/mix", response_model=ZoneCard, status_code=201)
 def add_mix(senior_id: str, req: ZoneMixRequest, session: DB) -> ZoneCard:
-    return _run(service.add_mix, session, senior_id, req.key, req.name, _day(req.date))
+    return _run(service.add_mix, session, senior_id, req.key, req.name, _day(req.date, session))
 
 
 @router.post("/{senior_id}/mix/reject", status_code=204)
 def reject_mix(senior_id: str, req: ZoneRejectRequest, session: DB) -> Response:
-    _run(service.reject_mix, session, senior_id, req.key, _day(req.date))
+    _run(service.reject_mix, session, senior_id, req.key, _day(req.date, session))
     return Response(status_code=204)
 
 
@@ -142,14 +147,14 @@ def should_ask(
     watched_min: Annotated[float, Query(ge=0)],
     day: Day = None,
 ) -> ZoneTasteAsk:
-    return _run(service.should_ask, session, senior_id, ref, program_id, watched_min, _day(day))
+    return _run(service.should_ask, session, senior_id, ref, program_id, watched_min, _day(day, session))
 
 
 @router.get("/{senior_id}/{ref}", response_model=ZoneScheduleResponse)
 def zone_schedule(
     senior_id: str, ref: str, session: DB, day: Day = None, at: datetime | None = None
 ) -> ZoneScheduleResponse:
-    return _run(service.zone_schedule, session, senior_id, ref, _day(day), at)
+    return _run(service.zone_schedule, session, senior_id, ref, _day(day, session), at)
 
 
 @router.get("/{senior_id}/{ref}/other", response_model=ZoneOtherResponse)
@@ -164,7 +169,15 @@ def zone_other(
     exclude_video: Annotated[list[str] | None, Query(description="이미 튼 대체 영상 ID")] = None,
 ) -> ZoneOtherResponse:
     return _run(
-        service.other, session, senior_id, ref, _day(day), at, program_id, exclude or [], exclude_video
+        service.other,
+        session,
+        senior_id,
+        ref,
+        _day(day, session),
+        at,
+        program_id,
+        exclude or [],
+        exclude_video,
     )
 
 
@@ -172,34 +185,36 @@ def zone_other(
 def zone_videos(
     senior_id: str, ref: str, session: DB, day: Day = None, at: datetime | None = None
 ) -> demo_video.DemoSlotsResponse:
-    return _run(service.zone_videos, session, senior_id, ref, _day(day), at)
+    return _run(service.zone_videos, session, senior_id, ref, _day(day, session), at)
 
 
 @router.get("/{senior_id}/{ref}/taste", response_model=ZoneTasteResponse)
 def taste_options(senior_id: str, ref: str, session: DB, day: Day = None) -> ZoneTasteResponse:
-    return ZoneTasteResponse(ref=ref, options=_run(service.taste_options, session, senior_id, ref, _day(day)))
+    return ZoneTasteResponse(
+        ref=ref, options=_run(service.taste_options, session, senior_id, ref, _day(day, session))
+    )
 
 
 @router.post("/{senior_id}/{ref}/taste", response_model=ZoneScheduleResponse)
 def choose_taste(senior_id: str, ref: str, req: ZoneTasteRequest, session: DB) -> ZoneScheduleResponse:
-    return _run(service.choose_taste, session, senior_id, ref, req.direction, _day(req.date), req.at)
+    return _run(service.choose_taste, session, senior_id, ref, req.direction, _day(req.date, session), req.at)
 
 
 @router.post("/{senior_id}/{ref}/taste/undo", response_model=ZoneScheduleResponse)
 def undo_taste(
     senior_id: str, ref: str, session: DB, day: Day = None, at: datetime | None = None
 ) -> ZoneScheduleResponse:
-    return _run(service.undo_taste, session, senior_id, ref, _day(day), at)
+    return _run(service.undo_taste, session, senior_id, ref, _day(day, session), at)
 
 
 @router.post("/{senior_id}/{ref}/show", response_model=ZoneCard)
 def show_zone(senior_id: str, ref: str, session: DB, day: Day = None) -> ZoneCard:
-    return _run(service.show, session, senior_id, ref, _day(day))
+    return _run(service.show, session, senior_id, ref, _day(day, session))
 
 
 @router.delete("/{senior_id}/{ref}", status_code=204)
 def remove_zone(senior_id: str, ref: str, session: DB, day: Day = None) -> Response:
-    _run(service.remove, session, senior_id, ref, _day(day))
+    _run(service.remove, session, senior_id, ref, _day(day, session))
     return Response(status_code=204)
 
 

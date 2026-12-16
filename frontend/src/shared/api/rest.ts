@@ -245,6 +245,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/zones/{senior_id}/voice/web": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Web
+         * @description 웹 검색 답 (3~8초). 화면은 '찾아볼게요'를 먼저 보여 주고 이걸 기다림. 같은 질문은 하루 기억.
+         */
+        post: operations["voice_web_api_zones__senior_id__voice_web_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/zones/{senior_id}/voice": {
         parameters: {
             query?: never;
@@ -1079,9 +1099,9 @@ export interface components {
             sample: boolean;
             /**
              * Seen From
-             * @description seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면
+             * @description seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면 · meta 영상 정보 카드(제목·설명·태그를 미리 읽어 둔 것)로 답함 (화면 답보다 먼저)
              */
-            seen_from?: ("screen" | "thumbnail") | null;
+            seen_from?: ("screen" | "thumbnail" | "meta") | null;
             /**
              * Sure
              * @description seen 일 때 확신 (maybe 면 '~처럼 보여요')
@@ -1210,6 +1230,11 @@ export interface components {
              * @default 2
              */
             servings: number;
+            /**
+             * Home
+             * @description 우리 집 조건 (레시피에 반영): low_salt 싱겁게 · mild 덜 맵게 · soft 부드럽게 · quick 간단하게
+             */
+            home?: string[];
         };
         /** FeatureSource */
         FeatureSource: {
@@ -1331,6 +1356,12 @@ export interface components {
              * @default
              */
             image: string;
+            /**
+             * About
+             * @description 이 방송 한 줄 (영상 정보 카드 요약, 없으면 빈 글자)
+             * @default
+             */
+            about: string;
         };
         /** HobbyRequest */
         HobbyRequest: {
@@ -1339,6 +1370,11 @@ export interface components {
              * @description 취미·방송 이름 또는 영상 제목 (긴 제목은 AI 에 안 보내고 사전에서만 찾음)
              */
             topic: string;
+            /**
+             * Video Id
+             * @description 지금 영상 id — 있으면 그 영상 정보 카드(설명 요약)로 이 방송에 맞는 취미를 고름
+             */
+            video_id?: string | null;
         };
         /** Ingredient */
         Ingredient: {
@@ -1391,6 +1427,12 @@ export interface components {
              * @default
              */
             theme: string;
+            /**
+             * Fast
+             * @description true 면 화면은 안 보고 영상 제목 낱말로만 바로 답 (밀리초). 화면 답은 따로 받아 바꿔 끼움
+             * @default false
+             */
+            fast: boolean;
         };
         /** OutingEat */
         OutingEat: {
@@ -1651,6 +1693,11 @@ export interface components {
             servings?: number | null;
             /** Program Id */
             program_id?: string | null;
+            /**
+             * Home
+             * @description 우리 집 조건 (없으면 설정의 home)
+             */
+            home?: string[] | null;
         };
         /** RecipeResponse */
         RecipeResponse: {
@@ -1669,6 +1716,11 @@ export interface components {
              * @description '일반 요리법' — 방송 레시피 그대로가 아님을 화면에 표시
              */
             label: string;
+            /**
+             * Home
+             * @description 반영한 우리 집 조건 (말로: 싱겁게·부드럽게 …)
+             */
+            home?: string[];
             /**
              * Recipe Url
              * @description 방송사 공개 레시피가 있으면 그 주소
@@ -1902,6 +1954,33 @@ export interface components {
              */
             end: string;
         };
+        /** Turn */
+        Turn: {
+            /**
+             * Q
+             * @description 어르신이 한 말
+             * @default
+             */
+            q: string;
+            /**
+             * A
+             * @description TV 대답
+             * @default
+             */
+            a: string;
+            /**
+             * Subject
+             * @description 그 대답의 대상 (찾은 곳·사람·음식 이름, 없으면 빈 글자)
+             * @default
+             */
+            subject: string;
+            /**
+             * Kind
+             * @description 대상 종류: place · who · food · animal · song …
+             * @default
+             */
+            kind: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2005,6 +2084,11 @@ export interface components {
              * @description 화면이 아는 음성 문장 목록 (TVRemote.state().voice)
              */
             candidates?: string[];
+            /**
+             * Recent
+             * @description 최근 대화 2~3턴 (이어 묻기: '거기 뭐 먹어?' 의 거기 = 앞에서 찾은 곳)
+             */
+            recent?: components["schemas"]["Turn"][];
             /** Date */
             date?: string | null;
             /**
@@ -2012,6 +2096,11 @@ export interface components {
              * @description 화면의 가상 시각 HH:MM (시연용 ?clock=). "지금 몇 시야" 답에 씀. 없으면 실제 한국 시각
              */
             clock?: string | null;
+            /**
+             * At
+             * @description 화면 편성표의 기준 시각 (tv/plan at). 번호로 틀 때 화면과 같은 기준(그 시각 이후 방송이 있는 채널)으로 판단
+             */
+            at?: string | null;
         };
         /** VoiceResponse */
         VoiceResponse: {
@@ -2041,7 +2130,7 @@ export interface components {
              * @description 어떻게 알았나 (점검용)
              * @enum {string}
              */
-            via: "rule" | "repair" | "fuzzy" | "llm" | "answer" | "none" | "clef";
+            via: "rule" | "repair" | "fuzzy" | "llm" | "answer" | "none" | "clef" | "web";
             /**
              * Match
              * @description candidates 중 같은 뜻인 문장 → TVRemote.say(match)
@@ -2054,6 +2143,63 @@ export interface components {
             examples?: string[];
             /** Stt Ms */
             stt_ms?: number | null;
+            /**
+             * Web
+             * @description true = 아는 데서 답을 못 찾아 웹 검색 중 (say='찾아볼게요'). 화면이 POST …/voice/web 로 답을 받아 바꿈
+             * @default false
+             */
+            web: boolean;
+        };
+        /** WebRequest */
+        WebRequest: {
+            /**
+             * Text
+             * @description 어르신이 한 말 (이어 묻기를 푼 말이면 푼 말)
+             */
+            text: string;
+            /**
+             * Program
+             * @description 보던 방송·영상 제목
+             * @default
+             */
+            program: string;
+            /** Recent */
+            recent?: components["schemas"]["Turn"][];
+        };
+        /** WebResponse */
+        WebResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "none" | "off" | "cap" | "error";
+            /**
+             * Say
+             * @description 읽어 줄 답. found 가 아니면 화면이 원래 안내로
+             */
+            say: string;
+            /**
+             * Sources
+             * @description 출처 url·title (최대 3)
+             */
+            sources?: {
+                [key: string]: string;
+            }[];
+            /**
+             * Cached
+             * @default false
+             */
+            cached: boolean;
+            /**
+             * Ms
+             * @default 0
+             */
+            ms: number;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
         };
         /** ZoneCard */
         ZoneCard: {
@@ -3046,6 +3192,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_web_api_zones__senior_id__voice_web_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                senior_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebResponse"];
                 };
             };
             /** @description Validation Error */

@@ -21,7 +21,7 @@ from functools import lru_cache
 from math import ceil
 from pathlib import Path
 
-from . import ads, config, demo_video, limits, taste, topic
+from . import ads, config, demo_video, limits, seed_taste, taste, topic
 from .planner import Signal, Slot, keys_of_slot, signal_weight
 from .reader import DayView
 from .themes import FACETS, Theme, facets_of, norm, themes_of, title_of
@@ -170,6 +170,9 @@ def scorer(view: DayView, parts: list[Theme], signals: list[Signal], recent: set
         for f in facets_of(lg):
             facet_w[f] += w
     top = max(facet_w.values(), default=0.0)
+    seed_w, seed_strength = seed_taste.facet_weights(
+        view
+    )  # 기록이 없는 신규 사용자만: 초기 선택 → 약한 세부 주제 가중치
     name = parts[0].short or parts[0].name
     memory = any(t.key == "memory" for t in parts)
 
@@ -195,6 +198,11 @@ def scorer(view: DayView, parts: list[Theme], signals: list[Signal], recent: set
         if facet and top and facet_w.get(facet):
             s += config.VIDEO_FACET_W * facet_w[facet] / top
             often = FACETS[facet]["say"] if facet in FACETS else ""
+        seeded = max(v.facets, key=lambda f: seed_w.get(f, 0.0), default=None) if seed_w else None
+        if seeded and seed_w.get(seeded):
+            s += seed_strength * seed_w[seeded]
+        else:
+            seeded = None
         program, liked = liked_program(v)
         s += config.VIDEO_SERIES_W * liked
         for sig in signals:
@@ -212,6 +220,12 @@ def scorer(view: DayView, parts: list[Theme], signals: list[Signal], recent: set
             why = f"고르신 ‘{chosen}’ 영상이에요"
         elif liked:
             why = f"즐겨 보시는 ‘{program}’ 영상이에요"
+        elif seeded:
+            why = (
+                f"처음에 고르신 ‘{FACETS[seeded]['say']}’ 영상이에요"
+                if seeded in FACETS
+                else f"{name} 주제 영상이에요"
+            )
         elif often:
             why = f"자주 보신 ‘{often}’ 영상이에요"
         elif v.source == "lgch":
@@ -386,8 +400,21 @@ def best_combo(
                 frontier.append((ids, used, lg_used, value, srcs, got))
         if not frontier:
             break
-    best = tuple(top[i] for i in best_ids)
-    return arrange(best, scores)
+    best = [top[i] for i in best_ids]
+    # 마무리 채움: 조합 값이 벌점(개수·출처 전환) 때문에 남긴 시간에, 규칙(묶음 상한·같은 채널 연속 금지·LG 몫·광고 자리)을
+    # 그대로 지키면서 들어가는 영상을 값이 큰 순으로 더 붙인다 (개수는 limit 까지)
+    while len(best) < limit:
+        room = minutes - sum(v.minutes for v in best) - len(best) * pad
+        lg_used = sum(v.minutes for v in best if v.source == "lgch")
+        more = [
+            v for v in pool
+            if v not in best and v.minutes <= room and (v.source != "lgch" or lg_used + v.minutes <= lg_left)
+            and _within((*best, v), left) and _alternates([*best, v])
+        ]  # fmt: skip
+        if not more:
+            break
+        best.append(max(more, key=lambda v: ((scores[v.id][0] + config.FILL_PER_MIN) * v.minutes, v.id)))
+    return arrange(tuple(best), scores)
 
 
 def video_ids(entries: list) -> set[str]:
@@ -424,6 +451,12 @@ _memo: dict[tuple, tuple] = {}
 _memo_lock = threading.Lock()
 
 
+def _seed_key(view) -> tuple:
+    """초기 선택이 영상 점수에 준 가중치 (바뀌면 기억한 편성을 다시 계산)."""
+    w, strength = seed_taste.facet_weights(view)
+    return (tuple(sorted(w.items())), strength)
+
+
 def _compose_key(view, parts, live, lg_rows, signals, recent, pool) -> tuple:
     conf = tuple((k, repr(v)) for k, v in sorted(vars(config).items()) if k.isupper())
     return (
@@ -445,6 +478,7 @@ def _compose_key(view, parts, live, lg_rows, signals, recent, pool) -> tuple:
             for lg in view.logs
         ),
         tuple(t.key for t in parts),
+        _seed_key(view),
         tuple((x.program.id, x.program.start, x.program.end, tuple(keys_of_slot(x))) for x in live),
         tuple(getattr(r, "id", None) for r in lg_rows),
         tuple((g.facet, g.direction, g.day) for g in signals),

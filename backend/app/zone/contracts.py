@@ -258,8 +258,10 @@ class FeatureAnswer(BaseModel):
         default=None, description="음식·장소 질문이면 회차 정보 (지도·레시피 버튼에 씀)"
     )
     sample: bool = False
-    seen_from: Literal["screen", "thumbnail"] | None = Field(
-        default=None, description="seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면"
+    seen_from: Literal["screen", "thumbnail", "meta"] | None = Field(
+        default=None,
+        description="seen 일 때 본 그림: screen 지금 화면을 찍은 것 · thumbnail 영상 대표 장면 · "
+        "meta 영상 정보 카드(제목·설명·태그를 미리 읽어 둔 것)로 답함 (화면 답보다 먼저)",
     )
     sure: Literal["yes", "maybe"] | None = Field(
         default=None, description="seen 일 때 확신 (maybe 면 '~처럼 보여요')"
@@ -280,12 +282,20 @@ class LookRequest(BaseModel):
     program_id: str | None = None
     title: str | None = Field(default=None, max_length=300)
     theme: str = ""
+    fast: bool = Field(
+        default=False,
+        description="true 면 화면은 안 보고 영상 제목 낱말로만 바로 답 (밀리초). 화면 답은 따로 받아 바꿔 끼움",
+    )
 
 
 class FeaturePrefs(BaseModel):
     teams: list[str] = Field(default_factory=list, description="응원 팀 (팬 캘린더)")
     artists: list[str] = Field(default_factory=list, description="좋아하는 가수·배우 (최애 모음·공연 일정)")
     servings: int = Field(default=2, ge=1, le=10, description="식구 수 (레시피 인원수 기본값)")
+    home: list[str] = Field(
+        default_factory=lambda: ["low_salt", "soft"],
+        description="우리 집 조건 (레시피에 반영): low_salt 싱겁게 · mild 덜 맵게 · soft 부드럽게 · quick 간단하게",
+    )
 
 
 class SavedPlace(FeaturePlace):
@@ -372,6 +382,7 @@ class RecipeRequest(BaseModel):
     dish: str
     servings: int | None = Field(default=None, ge=1, le=10, description="없으면 식구 수 설정")
     program_id: str | None = None
+    home: list[str] | None = Field(default=None, description="우리 집 조건 (없으면 설정의 home)")
 
 
 class Ingredient(BaseModel):
@@ -386,6 +397,7 @@ class RecipeResponse(BaseModel):
     steps: list[str]
     shopping: list[str]
     label: str = Field(description="'일반 요리법' — 방송 레시피 그대로가 아님을 화면에 표시")
+    home: list[str] = Field(default_factory=list, description="반영한 우리 집 조건 (말로: 싱겁게·부드럽게 …)")
     recipe_url: str = Field(default="", description="방송사 공개 레시피가 있으면 그 주소")
     share_text: str = Field(description="장보기 목록 카카오톡으로 보내기 본문")
     appliance: list[str] = Field(
@@ -461,6 +473,10 @@ class HobbyRequest(BaseModel):
         max_length=200,
         description="취미·방송 이름 또는 영상 제목 (긴 제목은 AI 에 안 보내고 사전에서만 찾음)",
     )
+    video_id: str | None = Field(
+        default=None,
+        description="지금 영상 id — 있으면 그 영상 정보 카드(설명 요약)로 이 방송에 맞는 취미를 고름",
+    )
 
 
 class HobbyGuide(BaseModel):
@@ -473,6 +489,7 @@ class HobbyGuide(BaseModel):
         default="",
         description="사진: 'sample:<이름>' = 확인 화면에 든 예시 사진(실제 그곳·그 음식 사진 아님), 아니면 주소",
     )
+    about: str = Field(default="", description="이 방송 한 줄 (영상 정보 카드 요약, 없으면 빈 글자)")
 
 
 class GameItem(BaseModel):

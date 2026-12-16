@@ -18,7 +18,7 @@ jobs:
       - run: uv run pytest -q
 
   frontend:
-    # TV 화면(src/tv, React) 포함. 옛 확인 화면(legacy/zone-flow)과 같은 키로 눌러 상태·그림이 같은지도 봄 (pnpm parity)
+    # TV 화면(src/tv, React) 포함. 12/15: React 로 다 옮겨서 옛 확인 화면과 나란히 비교(pnpm parity)는 CI 에서 뺌 (손으로는 그대로 돌릴 수 있음)
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:
@@ -33,12 +33,6 @@ jobs:
       - run: pnpm build
       - name: 옛 확인 화면(legacy/zone-flow)에 사진이 글자로 박히지 않았는지
         run: python3 legacy/zone-flow/tools/extract_images.py --check
-      - name: 옛 확인 화면과 나란히 비교
-        run: pnpm parity
-        env: { CHROME_PATH: /usr/bin/google-chrome }
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: tv-parity, path: frontend/tools/parity-out, if-no-files-found: ignore }
 
   contracts:
     # 계약 파일·프론트 타입이 백엔드 원본과 어긋나면 실패 (pnpm gen 을 깜빡한 경우)

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.zone import ads, config, fill, limits, planner
+from app.zone import ads, config, fill, limits, planner, topic
 from app.zone import eval as zone_eval
 from app.zone.planner import Slot
 from app.zone.reader import Cand, DayView, Log
@@ -98,7 +98,7 @@ def test_empty_when_pool_runs_out(monkeypatch):
 
 def test_item_limit_grows_with_gap_length():
     got = {m: fill.max_items(m) for m in (10, 60, 90, 91, 150, 240, 810)}
-    assert got == {10: 3, 60: 3, 90: 3, 91: 4, 150: 5, 240: 8, 810: 8}
+    assert got == {10: 3, 60: 3, 90: 3, 91: 4, 150: 5, 240: 8, 810: 10}
 
 
 def _videos(n, minutes=40.0, channels=("a", "b", "c")):
@@ -257,7 +257,7 @@ def test_one_facet_is_capped():
     for i, c in enumerate(hobby):
         c.program.channel_id, c.program.genre, c.program.genres = f"ch{i}", "취미", ["취미"]
     got = planner.build(view(hobby), [BY_KEY["culture"]], fit=True)
-    assert got and sum(x.minutes for x in got) <= config.FACET_SHARE_MAX * 16 * 60
+    assert got and sum(x.minutes for x in got) <= limits.facet_share({"culture"}) * 16 * 60
 
 
 def test_culture_and_travel_exclusions():
@@ -392,8 +392,14 @@ def test_pool_files(name, key):
     )
     if key == "videos":
         for z in ("food", "travel", "memory", "culture"):
-            mine = [r for r in rows if r["zone"] == z]
-            assert 60 <= len(mine) <= 90 and 2 * sum(r["duration_sec"] >= 1200 for r in mine) >= len(mine)
+            mine = [
+                r for r in rows if r["zone"] == z and not topic.is_off(z, r["id"])
+            ]  # topic_off 로 빠지는 것은 안 셈
+            # 12/14 풀 확대: ZONE 당 120~165개, 20분 이상이 절반 가까이 (음식은 새 채널의 짧은 영상이 많아 49%)
+            # 상한 165: 추억은 release 가 더한 12개(c50f83a)와 main 의 150개를 합쳐 162개 (release 가 뺀 2개는 그대로 둠)
+            assert 120 <= len(mine) <= 165 and 100 * sum(r["duration_sec"] >= 1200 for r in mine) >= 45 * len(
+                mine
+            )
             assert all(r["facets"] and set(r["facets"]) <= set(FACETS) for r in mine)
     else:
         assert all(15 <= r["duration_sec"] <= 60 and r["zones"] for r in rows)
@@ -491,3 +497,157 @@ def test_classic_cap_is_only_for_culture():
     assert limits.caps(wake, sleep, {"travel"})(limits.CLASSIC) == 960
     assert limits.CLASSIC in limits.keys("가상", "채널", False, ("국악",))
     assert limits.CLASSIC not in limits.keys("가상", "채널", False, ("건강",))
+
+
+def test_facet_cap_by_zone(monkeypatch):
+    """세부 주제 상한: 따로 정한 ZONE 하나만 그 값, 나머지·조합 ZONE 은 기본(FACET_SHARE_MAX)."""
+    monkeypatch.setattr(config, "FACET_SHARE_BY_ZONE", {"travel": 0.45, "culture": 0.40})
+    wake, sleep = t(6), t(22)
+    key = ("facet", "국내여행")
+    total = 16 * 60
+
+    def cap(*themes):
+        return limits.caps(wake, sleep, set(themes))(key)
+
+    assert cap("travel") == 0.45 * total and cap("culture") == 0.40 * total
+    assert cap("food") == cap("memory") == config.FACET_SHARE_MAX * total  # 따로 안 정한 ZONE
+    assert cap("travel", "food") == config.FACET_SHARE_MAX * total  # 조합 ZONE 은 기본
+    assert (
+        limits.caps(wake, sleep, {"travel"})(("program", "x")) == config.SERIES_SHARE_MAX * total
+    )  # 다른 상한은 그대로
+
+
+def test_facet_cap_default_is_unchanged_for_every_zone():
+    """기본 설정에서는 모든 ZONE 의 세부 주제 상한이 FACET_SHARE_MAX 와 같다 (따로 정한 값이 아직 같을 때)."""
+    for zone in BY_KEY:
+        assert limits.facet_share({zone}) == config.FACET_SHARE_BY_ZONE.get(zone, config.FACET_SHARE_MAX)
+    assert set(config.FACET_SHARE_BY_ZONE) <= {"travel", "culture"}  # 음식·추억 등은 따로 안 둠
+
+
+def test_travel_facet_cap_leaves_room_when_raised(monkeypatch):
+    """여행 상한을 올리면 같은 세부 주제 영상이 더 들어간다 (다른 ZONE 은 그대로)."""
+    one = tuple(
+        fill.Video(f"v{i}", "youtube", f"영상 {i}", f"ch{i % 6}", f"p{i}", ("국내여행",), ("travel",), 40.0)
+        for i in range(60)
+    )
+    monkeypatch.setattr(fill, "youtube_pool", lambda: {"travel": one})
+    monkeypatch.setattr(fill, "lg_samples", lambda: ())
+    monkeypatch.setattr(config, "GAP_MAX_ITEMS_CAP", 30)  # 개수 상한이 아니라 세부 주제 상한이 막게
+    travel = [BY_KEY["travel"]]
+
+    def minutes(share):
+        monkeypatch.setattr(config, "FACET_SHARE_BY_ZONE", {"travel": share})
+        out = fill.compose(view(), travel, [], [])
+        return sum(x.minutes for x in blocks(out, "youtube"))
+
+    low, high = minutes(0.35), minutes(0.45)
+    assert low <= 0.35 * 16 * 60 and high <= 0.45 * 16 * 60
+    assert high > low
+
+
+def test_major_channel_wins_same_slot():
+    """12/15 사용자 승인: 같은 시각·같은 점수면 작은 케이블보다 공중파·종편, 계열 케이블은 절반 가산. 기준선엔 안 씀."""
+    small, big = live("small", 9, 0, 60), live("big", 9, 0, 60)
+    small.program.channel_id = "한국낚시방송"
+    assert [s.program.id for s in planner.build(view([small, big]), FOOD, fit=True)] == ["big"]
+    assert planner.major("KBS드라마") == planner.major("KBS1") / 2 and planner.major("BBC Lifestyle") == 0
+
+
+# ── 마무리 채움 (best_combo 끝): 조합 벌점 때문에 남은 시간을 규칙 안에서 더 채움 ──
+
+
+def _top(i, source, channel, minutes, facets=()):
+    return fill.Video(
+        f"t{i}",
+        source,
+        f"영상 {i}",
+        "LG채널" if source == "lgch" else channel,
+        "",
+        facets,
+        ("food",),
+        minutes,
+    )
+
+
+def _sc(vs, big="t0"):
+    return {v.id: (0.9 if v.id == big else 0.2, "") for v in vs}
+
+
+def test_topup_adds_a_short_video_the_penalties_left_out():
+    vs = [
+        _top(0, "lgch", "", 25),
+        _top(1, "youtube", "a", 10),
+    ]  # 짧은 영상 이득 6 < 개수·출처 벌점 8 → 조합만으론 비워 둠
+    got = fill.best_combo(vs, _sc(vs), 40, 100)
+    assert {v.id for v in got} == {"t0", "t1"} and all(a.channel != b.channel for a, b in pairwise(got))
+
+
+def test_topup_keeps_same_channel_not_stacked():
+    vs = [_top(0, "youtube", "a", 25), _top(1, "youtube", "a", 10)]
+    assert [v.id for v in fill.best_combo(vs, _sc(vs), 40, 0)] == ["t0"]
+
+
+def test_topup_keeps_lg_share():
+    vs = [_top(0, "youtube", "a", 25), _top(1, "lgch", "", 10)]
+    assert [v.id for v in fill.best_combo(vs, _sc(vs), 40, 5)] == ["t0"]  # LG 몫 5분 < 10분
+    assert {v.id for v in fill.best_combo(vs, _sc(vs), 40, 20)} == {"t0", "t1"}  # 몫이 있으면 붙음
+
+
+def test_topup_keeps_facet_cap():
+    vs = [_top(0, "youtube", "a", 15, ("집밥",)), _top(1, "youtube", "b", 10, ("집밥",))]
+    room = {("facet", "집밥"): 20.0}
+    got = fill.best_combo(vs, _sc(vs), 40, 0, lambda k: room.get(k, 999.0))  # 15 + 10 > 20
+    assert [v.id for v in got] == ["t0"]
+
+
+def test_topup_adds_nothing_without_room_or_candidates():
+    vs = [_top(0, "youtube", "a", 25), _top(1, "lgch", "", 15)]
+    assert [v.id for v in fill.best_combo(vs, _sc(vs), 40, 100)] == ["t0"]  # 남는 15 − 광고 자리 1 = 14 < 15
+    only = [_top(0, "youtube", "a", 25)]
+    assert [v.id for v in fill.best_combo(only, _sc(only), 40, 0)] == ["t0"]  # 붙일 영상 없음
+    assert fill.best_combo([], {}, 40, 0) == ()
+
+
+def test_topup_does_not_change_days_without_leftover(monkeypatch):
+    """남는 시간이 없는 구간은 그대로: 영상이 구간을 꽉 채우면 마무리 채움이 아무것도 안 붙임."""
+    vs = [_top(0, "youtube", "a", 30), _top(1, "youtube", "b", 29)]
+    assert {v.id for v in fill.best_combo(vs, _sc(vs), 60, 0)} == {"t0", "t1"}
+    assert [v.id for v in fill.best_combo(vs[:1], _sc(vs[:1]), 30, 0)] == ["t0"]
+
+
+def test_topup_keeps_live_and_rules_for_a_user_with_history(monkeypatch):
+    """기록이 있는 사용자: 실시간 칸은 그대로, 영상은 규칙(겹침 없음·하루 한 번·채널 번갈아·LG 몫·광고 횟수)을 지킨다."""
+    pool = tuple(
+        _top(i, "youtube", "abc"[i % 3], m) for i, m in enumerate((12, 9, 22, 7, 18, 11, 25, 8, 14, 10))
+    )
+    monkeypatch.setattr(fill, "youtube_pool", lambda: {"food": pool})
+    monkeypatch.setattr(fill, "lg_samples", lambda: ())
+    logs = [
+        Log(
+            "title:한국인의 밥상",
+            "한국인의 밥상",
+            "요리",
+            ["요리"],
+            t(19) - timedelta(days=1),
+            50,
+            "manual",
+            False,
+        )
+    ]
+    v = view([live("p1", 8, 0, 60), live("p2", 12, 0, 45), live("p3", 18, 30, 60)], logs)
+    out = compose(v, [lg(i, m) for i, m in enumerate((20, 33))])
+    assert [x.program.id for x in out if isinstance(x, Slot)] == ["p1", "p2", "p3"]  # 실시간은 그대로
+    vids = blocks(out, "youtube") + blocks(out, "lgch")
+    assert len({x.ref_id for x in vids}) == len(vids)  # 하루 한 번
+    ordered = sorted(out, key=span)
+    assert all(span(a)[1] <= span(b)[0] for a, b in pairwise(ordered))  # 겹침 없음
+    gap_total = (
+        sum(
+            (b - a).total_seconds()
+            for a, b in [(t(6), t(8)), (t(9), t(12)), (t(12, 45), t(18, 30)), (t(19, 30), t(22))]
+        )
+        / 60
+    )
+    assert sum(x.minutes for x in blocks(out, "lgch")) <= config.LG_SHARE_MAX * gap_total + 1e-6
+    video_runs = [x for x in ordered if not isinstance(x, Slot) and x.source != "ad"]
+    assert all(a.channel != b.channel for a, b in pairwise(video_runs) if a.end == b.start)

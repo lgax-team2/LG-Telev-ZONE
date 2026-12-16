@@ -350,12 +350,46 @@ def test_stand_in_first_then_real_plan(client, tmp_path, monkeypatch):
     monkeypatch.setenv("ZONE_WARM_FILE", str(tmp_path / "warm.pkl"))
     monkeypatch.setattr(tvplan, "_stand", {})
     tvplan.warm(lambda: (yield from client.app.dependency_overrides[get_session]()), ["요리·음식"])
-    assert (tmp_path / "warm.pkl").exists() and "요리·음식" in tvplan._stand
+    assert (tmp_path / "warm.pkl").exists() and f"{tvplan.DEMO_DATE}|요리·음식" in tvplan._stand
     body = {"genres": ["요리·음식", "동물·반려"], "clock": "10:00"}
     fast = client.post("/api/zones/demo1/tv/plan", json={**body, "lite": True}).json()
     real = client.post("/api/zones/demo1/tv/plan", json=body).json()
     assert fast["stand_in"] is True and fast["lite"] is True
     assert real["stand_in"] is False and real["lite"] is False
     assert real["seed"] != fast["seed"]
+    # 12/15: full 을 짜는 길에 고른 대로 짠 lite 를 먼저 기억 → 화면이 lite 를 다시 부르면 대신 편성이 아님 (취향 더하기만 빠짐)
+    again = client.post("/api/zones/demo1/tv/plan", json={**body, "lite": True}).json()
+    assert again["stand_in"] is False and again["seed"] == real["seed"] and again["day"] == real["day"]
+    assert [z["items"] for z in again["zones"]] == [z["items"] for z in real["zones"]]
+    got = []
+    s = next(client.app.dependency_overrides[get_session]())
+    full = tvplan.tv_plan(s, "demo1", tvplan.TvPlanRequest(**body), on_lite=got.append)
+    assert got[0].lite is True and full.lite is False and got[0].day == full.day
+    assert all(z.deeper is None for z in got[0].zones) and any(z.deeper for z in full.zones)
     tvplan._stand.clear()
-    assert tvplan._warm_load(next(client.app.dependency_overrides[get_session]()), "아님") is False
+    assert (
+        tvplan._warm_load(next(client.app.dependency_overrides[get_session]()), "아님", tvplan.DEMO_DATE)
+        is False
+    )
+
+
+def test_demo_day_counts_db_days(client):
+    """12/15: 날짜를 안 주면 편성표에 들어온 날짜 중 오늘(없으면 그 전날) — DB 날짜 세기가 sqlite 에서도 됨."""
+    from app.zone import day
+
+    s = next(client.app.dependency_overrides[get_session]())
+    got = day._counts(s)
+    assert got and max(got, key=got.get) == tvplan.DEMO_DATE
+    assert day.pick(got, tvplan.DEMO_DATE + timedelta(days=30)) == tvplan.DEMO_DATE
+
+
+def test_stand_in_prefers_same_pair(monkeypatch):
+    """12/15: 고른 장르 조합(순서 상관없이) → 그 안의 두 장르 → 한 장르 순으로 대신 편성."""
+    one, two = object(), object()
+    monkeypatch.setattr(tvplan, "_stand", {})
+    d = tvplan.DEMO_DATE
+    tvplan._stand[tvplan._stand_key(d, ["여행·기행"])] = one
+    assert tvplan._stand_for(d, ["트로트·가요", "여행·기행"]) is one
+    tvplan._stand[tvplan._stand_key(d, ["여행·기행", "요리·음식"])] = two
+    assert tvplan._stand_for(d, ["여행·기행", "요리·음식"]) is two
+    assert tvplan._stand_for(d, ["트로트·가요", "요리·음식", "여행·기행"]) is two

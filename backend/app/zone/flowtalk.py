@@ -179,7 +179,7 @@ def match(text: str, zones: list[voice.ZoneName], pending=None) -> Hit | None:
             return Hit("cancel", pending.intent, "알겠어요. 그대로 둘게요.")
     if voice.is_noise(text):
         return None
-    c = voice.compact(text)
+    c = voice.repair(voice.compact(text))  # 12/15: STT 가 ZONE 을 "좀" 으로 들은 것도
     if re.search(R_MAKE, c):
         rest = re.sub(R_MAKE, "", c)
         if wish.topics(rest):

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { installRemote } from './remote.js'
-import { installRelay, relayList } from './relay.js'
-import { createTv } from '../state/tv.js'
+import { installRemote } from './remote.ts'
+import { installRelay, relayList } from './relay.ts'
+import { createTv } from '../state/tv.ts'
 
 class FakeWs {
   static all = []
@@ -30,7 +30,7 @@ describe('폰 리모컨 중계', () => {
     offs.push(installRemote(tv))
     offs.push(installRelay(tv, window.TVRemote))
     vi.unstubAllGlobals()
-    expect(document.querySelector('.zfrelay').textContent).toContain('리모컨 중계')
+    expect(document.querySelector('.zfrelay').textContent).not.toContain('리모컨 중계')
     const [room] = FakeWs.all
     room.up()
     expect(room.sent[0].type).toBe('ui.ready')

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTv, homeOrder } from './tv.js'
-import { ENG, resetEng } from './eng.js'
-import { DAY, LIST, ZONES } from '../data/demo.js'
-import { KEYMAP } from '../remote/remote.js'
+import { createTv, homeOrder } from './tv.ts'
+import { ENG, OFF, engItems, offPlan, resetEng } from './eng.ts'
+import { DAY, LIST, ZONES } from '../data/demo.ts'
+import { KEYMAP } from '../remote/remote.ts'
 
 const press = (tv, ...bs) => bs.forEach(b => tv.key(KEYMAP[b] || b))
 const at = (h, m = 0) => `2026-12-01T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
@@ -81,5 +81,65 @@ describe('하루표 엔진 (POST …/tv/plan)', () => {
     tv.reset()
     expect(ENG.plan).toBe(null)
     expect(DAY[0]).toEqual(['10:00', '걸어서 세계속으로'])
+  })
+})
+
+describe('ZONE 카드 = 방송 중 띠와 같은 순서 (12/15)', () => {
+  afterEach(() => { ENG.plan = null })
+  it('지금 시각 칸부터 차례로, LG 채널 칸을 앞으로 당기지 않음', () => {
+    ENG.plan = { at: at(11, 30) }
+    const xs = [item('가', 9, KBS1), item('나', 10, KBS1), item('다', 11, KBS1), item('라', 12, MBC), item('마', 13, MBC), item('LG 트로트', 14, LG, { kind: 'lg' })]
+    expect(engItems(xs).map(x => x[0])).toEqual(['다', '라', '마'])
+  })
+  it('끝 무렵이면 마지막 세 칸', () => {
+    ENG.plan = { at: at(12, 30) }
+    const xs = [item('가', 9, KBS1), item('나', 10, KBS1), item('다', 11, KBS1), item('라', 12, MBC)]
+    expect(engItems(xs).map(x => x[0])).toEqual(['나', '다', '라'])
+  })
+})
+
+describe('"트로트 그만 나오게 해" = 그 갈래 통째로 빼기 (12/15)', () => {
+  afterEach(() => { OFF.length = 0 })
+  it('제목·장르에 그 낱말(별칭 포함)이 있는 칸을 하루표·ZONE 에서 뺌', () => {
+    OFF.push('트로트')
+    const p = { ...PLAN, day: [item('가요무대', 9, KBS1), item('[재] 한국인의 밥상', 10, KBS1), item('트롯 신동', 11, MBC)], now_index: 1 }
+    const q = offPlan(p)
+    expect(q.day.map(x => x.title)).toEqual(['[재] 한국인의 밥상'])
+    expect(q.now_index).toBe(0)
+    expect(q.zones[0].items).toHaveLength(2)
+  })
+})
+
+describe('직접 시청 보호·제안 = 서버 watch API 연결 (12/15)', () => {
+  it('채널을 직접 돌리면 알리고, 서버 제안을 띠로 → 확인 = 그 칸 틀기, 답도 보냄', async () => {
+    const calls = []
+    const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => {
+      calls.push([u, o && o.body]); if (u.includes('/tv/plan')) return structuredClone(PLAN); if (u.includes('/tv/setup')) return { genres: [] }
+      if (u.includes('/watch/event')) return o.body.kind === 'channel' ? { mode: 'manual', auto_ok: false, suggest: { id: 'sg1', kind: 'after_manual', text: "볼 거 찾으세요? 지금 '동네 한 바퀴' 하고 있어요. 틀어 드릴까요?", slot: { title: '동네 한 바퀴' } } } : {}
+      throw new Error('없음') } })
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
+    await flush(); await flush()
+    tv.side('chDown'); await flush(); await flush()
+    expect(calls.find(([u, b]) => u.includes('/watch/event') && b.kind === 'channel')[1]).toMatchObject({ channel_number: expect.any(Number) })
+    expect(tv.view().wsug).toMatchObject({ id: 'sg1', title: '동네 한 바퀴' })
+    press(tv, 'ok')
+    expect(tv.state().program).toBe('동네 한 바퀴'); expect(tv.view().wsug).toBe(null)
+    await flush()
+    expect(calls.filter(([u]) => u.includes('/watch/event')).map(([, b]) => b.kind)).toEqual(['channel', 'suggest_shown', 'answer'])
+  })
+})
+
+describe('채널 1분 5번 넘김 = 취향 더하기·넓히기 카드 (12/15 사용자)', () => {
+  it('서버가 browsing 을 주면 한 줄 제안 대신 07 카드', async () => {
+    const calls = []
+    const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => {
+      calls.push([u, o && o.body]); if (u.includes('/tv/plan')) return structuredClone(PLAN); if (u.includes('/tv/setup')) return { genres: [] }
+      if (u.includes('/watch/event')) return o.body.kind === 'channel' ? { mode: 'manual', auto_ok: false, suggest: { id: 'b1', kind: 'browsing', text: '볼 거 찾으세요?', slot: null } } : {}
+      throw new Error('없음') } })
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
+    await flush(); await flush()
+    tv.side('chDown'); await flush(); await flush()
+    expect(tv.state().screen).toBe('s07'); expect(tv.view().wsug).toBeFalsy()
+    expect(calls.filter(([u]) => u.includes('/watch/event')).map(([, b]) => b.kind)).toEqual(['channel', 'suggest_shown'])
   })
 })
