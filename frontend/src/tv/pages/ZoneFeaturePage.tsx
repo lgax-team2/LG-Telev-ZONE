@@ -98,7 +98,10 @@ const Note = ({ cls = '', px = 34, lines = 3, className = 'flex-1', children }: 
 )
 
 function MemoryBody({ v }: any) {
+  // 12/16 사용자: 카드 사진 = 그 방송 사진 (서버 thumb = 공식 영상 썸네일). 없으면 제목으로 고른 그림
   const PIX = ['mem_singing', 'mem_vinyl', 'mem_show'], items = v.fav.items.slice(0, 3)
+  const photo = (it, i) => it.thumb ? `https://i.ytimg.com/vi/${encodeURIComponent(it.thumb)}/mqdefault.jpg`
+    : picOf('', /콘서트|가요|노래|트롯|트로트|무대/.test(it.title) ? 'mem_singing' : /라디오/.test(it.title) ? 'mem_radio' : PIX[i]).src
   const c = v.con.concerts[0]
   const left = !items.length ? <Note lines={4} px={32} className="w-[1000px] shrink-0">{v.fav.say}</Note> : (
     <div className="flex w-[1000px] shrink-0 gap-5">
@@ -106,7 +109,7 @@ function MemoryBody({ v }: any) {
         const a = it.airings[0]
         return (
           <Box key={i} className="flex h-full w-[320px] flex-col">
-            <Photo src={picOf('', PIX[i]).src} r={0} className="h-[240px] w-full"><Tag on className="absolute bottom-3 left-3.5">{it.reason}</Tag></Photo>
+            <Photo src={photo(it, i)} r={0} className="h-[240px] w-full"><Tag on className="absolute bottom-3 left-3.5">{it.reason}</Tag></Photo>
             <div className="flex flex-col gap-3 px-5 pt-4">
               <TX px={30} cls="b" lines={2}>{it.title}</TX>
               <TX px={28} cls="d" lines={2}>{a ? `다음 방송 ${md(a.start)} ${ampm(a.start)}` : '이번 주 방송 없음'}</TX>
@@ -554,7 +557,7 @@ export default function Fx() {
     <>
       <Page right={f.solo ? 'ZONE 기능 · 뒤로 = 돌아가기' : 'ZONE 기능 · 리모컨 ◀▶ 로 다른 기능'}>
         <T px={40} cls="b" className="mt-1">{t.name}</T>
-        {f.solo ? (f.fromProg && f.items[0] ? <T px={28} cls="d" className="mt-[30px]">{`‘${f.items[0]}’ 보다가 연 기능 · 뒤로를 누르면 방송으로 돌아가요`}</T> : null)
+        {f.solo ? (f.fromProg && f.items[0] ? <T px={28} cls="d" className="mt-[30px]">뒤로를 누르면 보던 방송으로 돌아가요</T> : null)
           : <div className="mt-4 flex gap-3">{tabs.map(i => <B key={i} id={'t' + i} h={68} pri={i === f.tab} className="max-w-[288px] flex-1">{tv.fx.FX[i].short}</B>)}</div>}
         {v.why && (
           <div className="mt-[22px] overflow-hidden text-ellipsis whitespace-nowrap text-[30px] font-semibold text-[#ffe9a8]">

@@ -17,7 +17,7 @@ const Dot = ({ m }: any) => <i className="inline-block rounded-full bg-[#D9D9D9]
 export function PlayPanel({ st }: any) {
   const pg = pgOf(st.prog), [tot, left] = progOf(st.prog), sp = spanOf(st.prog).replace(/ – /, '–')
   return (
-    <div className="glass lg !left-16 !right-16 bottom-16 flex h-[425px] gap-[22px] px-[82px] py-[62px]">
+    <div className="glass absolute left-16 right-16 bottom-16 flex h-[425px] rounded-[56px] gap-[22px] px-[82px] py-[62px]">
       <div className="flex w-[434px] shrink-0 flex-col pt-[23px]">
         <FE wd={420} px={50} w={700}>{st.prog}</FE>
         <div className="mt-3"><FE wd={420} px={27} color="#C6C6C6">{pg.sub || (st.demo ? ZN[st.demo] : '')}</FE></div>

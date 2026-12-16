@@ -309,7 +309,8 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('adv'); expect(tv.state().screen).toBe('sv')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
     press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // 기능 주제 토글 (12/15 사용자)
-    press(tv, 'right'); expect(tv.state().focus).toBe('sort')   // 옆 = 최신순 필터
+    press(tv, 'right'); expect(tv.state().focus).toBe('tz'); expect(svView(tv.view(), null, () => null).tag).toBe('여행')   // 12/16 사용자: 주제 탭 ← → = 바로 전환
+    press(tv, 'left'); expect(svView(tv.view(), null, () => null).tag).toBe('전체')
     press(tv, 'down', 'down', 'right'); expect(tv.state().focus).toBe('plan')
     press(tv, 'left'); expect(tv.state().focus).toBe('i1')
     tv.click('plan')   // 고른 칸(i1 = 먼저 저장한 포지타노)으로 계획
@@ -358,7 +359,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '전체', name: '저장한 정보 전체' })   // 12/15 사용자: 기본 = 저장한 것 2개
-    expect(svView(tv.view(), null, () => null).list).toHaveLength(2)
+    expect(svView(tv.view(), null, () => null).list).toHaveLength(3)   // 12/16 사용자: 목록 주르륵 (저장 2 + 요리 예시)
     tv.click('tz')   // 토글 = 다음 기능 주제
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행' })
     tv.click('tz'); tv.click('tz')

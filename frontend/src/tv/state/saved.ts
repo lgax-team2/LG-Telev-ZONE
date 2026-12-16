@@ -71,8 +71,8 @@ export function svView(st, focus, mpPlace, mpHead) {
   const topics = SV_TOPICS.filter(t => !t.tag || all.some(x => x.tag === t.tag))
   const topic = topics.find(t => t.key === st.svTag) || topics[0]
   const hit = topic.fx ? [fxItem(topic)] : all.filter(x => !topic.tag || x.tag === topic.tag)
-  const list = (st.svOld ? [...hit].reverse() : hit).slice(0, 2)   // 화면 칸 = 2 (아래는 저장 한도 칸)
-  const at = /^i\d$/.test(String(focus || '')) ? +focus.slice(1) : st.svi || 0
+  const list = st.svOld ? [...hit].reverse() : hit   // 12/16 사용자: 목록 주르륵 (화면이 고른 칸까지 스크롤)
+  const at = /^i\d+$/.test(String(focus || '')) ? +focus.slice(1) : st.svi || 0
   return { all, tags: topics.map(t => t.key), tag: topic.key, name: topic.name, list, cur: list[at] || list[0] }
 }
 

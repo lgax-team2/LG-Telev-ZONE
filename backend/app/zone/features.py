@@ -1061,6 +1061,19 @@ def _concerts_by_artist(
     return found, failed
 
 
+def _show_thumb(title: str, day: date) -> str:
+    from . import vmatch, ytsearch
+
+    try:
+        pick = vmatch.for_title(title, day)
+        if pick and pick.how == "program":
+            return pick.id
+        hit = ytsearch.cached(title)
+        return hit.id if hit else ""
+    except Exception:  # noqa: BLE001 — 사진은 덤, 실패해도 목록은 그대로
+        return ""
+
+
 def demo_artists(day: date, days: int = 31) -> list[str]:
     """좋아하는 가수를 안 골랐을 때 보여 줄 가수: 설정값 → 받아 둔 실제 일정이 있는 분 → 후보 목록."""
     first = [env.demo_artist] if env.demo_artist else []
@@ -1139,6 +1152,8 @@ def favorites(session: Session, sid: str, day: date, at: datetime | None = None)
     out = list(items.values())
     if not out:
         return FavoritesResponse(items=[], people=people, say="오늘 남은 추억 방송이 편성표에 없어요.")
+    for it in out:  # 12/16 사용자: 카드 사진 = 그 방송 사진 (같은 프로그램 공식 영상일 때만)
+        it.thumb = _show_thumb(it.title, day)
     nxt = min((a for it in out for a in it.airings), key=lambda a: a.start, default=None)
     head = (
         "아직 자주 보신 방송이 없어서, 오늘 하는 추억 방송을 모았어요."
