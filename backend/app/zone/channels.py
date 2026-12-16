@@ -42,6 +42,8 @@ def sino(word: str) -> int | None:
     """'칠' 7 · '십일' 11 · '백일' 101 (받아쓰기가 숫자 대신 한글로 줄 때)."""
     if not word or not re.fullmatch(r"[일이삼사오육칠팔구십백]+", word):
         return None
+    if len(word) > 1 and not re.search(r"[십백]", word):  # 12/16 "구구구" = 999 (자리마다 읽음)
+        return int("".join(str(SINO[ch]) for ch in word)) if len(word) <= 3 else None
     total, cur = 0, 0
     for ch in word:
         if ch == "백":

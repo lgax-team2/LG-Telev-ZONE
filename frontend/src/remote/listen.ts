@@ -16,6 +16,7 @@ type Rec = {
   onresult: ((e: RecEvent) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
+  onaudiostart?: (() => void) | null
 }
 
 const ERRORS: Record<string, string> = {
@@ -41,17 +42,21 @@ export function cannotListen(): string | null {
 /** 듣기 시작. 손을 떼면 stop() → 그때까지 들은 말을 onText(첫 후보, 다른 후보들), 아무것도 못 들었으면 onFail(까닭).
  *  12/10 사용자: 꾹 누르고 말하는데 혼자 풀림 → 폰 크롬 받아쓰기는 잠깐 쉬면 저절로 끝나서, 누르고 있는 동안은 다시 켜서 이어 듣고
  *  들은 조각을 모아 둠. 손을 뗄 때만 TV 로 보냄 (잠깐 멈췄다 말해도 됨). */
+const TAIL_MS = 700
+
 export function listen(
   onText: (text: string, alts: string[]) => void,
   onFail: (why: string) => void,
   onPartial?: (text: string) => void, // 말하는 동안 들린 데까지 (TV 실시간 자막)
+  onReady?: () => void, // 12/16: 마이크가 실제로 켜진 순간 (이때부터 말해야 첫 낱말이 안 잘림: '구백구십구'→'구십구')
 ) {
   const R = recClass()
   if (!R) {
     onFail(cannotListen() ?? '')
     return { stop() {} }
   }
-  let held = true // 손가락이 버튼 위에 있음
+  let held = true // 손가락이 버튼 위에 있음 (뗀 뒤 TAIL_MS 동안은 아직 듣는 중)
+  let stopping = false
   let sent = false
   let r: Rec | null = null
   let cur = '' // 이번 받아쓰기에서 들은 말 (중간 결과 포함)
@@ -88,6 +93,7 @@ export function listen(
     x.lang = 'ko-KR'
     x.interimResults = true // 손을 일찍 떼도 그때까지 들은 말을 씀
     x.maxAlternatives = 3
+    if (restarts === 0) x.onaudiostart = () => onReady?.()
     x.continuous = false // 폰 크롬은 true 면 같은 말이 겹쳐 오는 일이 있어 끊어 듣고 이어 붙임
     x.onresult = (e) => {
       let t = ''
@@ -128,17 +134,21 @@ export function listen(
   }
   return {
     stop: () => {
-      if (!held) return
-      held = false
-      try {
-        r?.stop() // 마지막 말을 마저 받아쓴 뒤 onend → finish
-      } catch {
-        finish()
-      }
+      if (!held || stopping) return
+      stopping = true
+      // 12/16 사용자: "줄여줘"가 "줄여"로 잘림 → 손을 떼는 순간 마지막 음절을 말하는 중이라, 0.7초 더 듣고 멈춤
+      setTimeout(() => {
+        held = false
+        try {
+          r?.stop() // 마지막 말을 마저 받아쓴 뒤 onend → finish
+        } catch {
+          finish()
+        }
+      }, TAIL_MS)
       guard = setTimeout(() => {
         keep()
         finish()
-      }, 1500) // onend 가 안 오는 브라우저 대비
+      }, TAIL_MS + 1500) // onend 가 안 오는 브라우저 대비
     },
   }
 }

@@ -41,6 +41,7 @@ export interface SpeechOutput {
   drop(): void
   set(on: boolean): boolean
   on(): boolean
+  listening?(now: boolean): void   // 12/16 폰으로 말하는 동안 방송 소리 줄이기
 }
 
 export interface FeatureControls {

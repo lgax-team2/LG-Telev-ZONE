@@ -375,7 +375,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
     else if (a0 && a0.intent === 'exclude' && a0.topic) asVoice(() => engine.off(a0.topic), speak)   // 12/15: 갈래 통째로 빼기
     else if (num) asVoice(() => tune(num.number), speak)
-    else if (keys.length) { keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) { if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press) } }); asVoice(null, speak) }
+    else if (keys.length) {
+      // 12/16 사용자: 말로 소리를 바꾸면 실제 TV 처럼 음량 바가 뜨고 한 칸씩 움직이게 (첫 칸은 바로, 다음 칸은 0.25초마다)
+      keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) {
+        if (/^vol/.test(a.press) && i > 0) setTimer(() => { side(a.press); emit() }, i * 250)
+        else if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press)
+      } })
+      asVoice(null, speak)
+    }
     else if (r.match) asVoice(VOICE.find(([t]) => t === r.match)[1], speak)
     else asVoice(() => zoneVoice(r), speak)
     // 판을 여는 말 (서버가 알아들은 뜻)
@@ -754,7 +761,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     video: () => (snapshot.s === 's03' || snapshot.s === 's10' ? pickVideo(snapshot.prog, curTheme(snapshot)) : null),
     toast(t) { snapshot.toast = t; emit() },
     // 12/14 사용자: 폰으로 말하는 동안 TV 아래 자막 바에 들리는 대로 실시간 (done = 손 뗌 → 4초 뒤 사라짐)
-    hearing(text, done) { clearTimer(hearT); snapshot.hear = text || !done ? { text, done } : null; if (done) hearT = setTimer(() => { snapshot.hear = null; emit() }, 4000); emit() },
+    hearing(text, done) { if (speech.listening) speech.listening(!done); clearTimer(hearT); snapshot.hear = text || !done ? { text, done } : null; if (done) hearT = setTimer(() => { snapshot.hear = null; emit() }, 4000); emit() },
     refresh() { emit() },   // 바깥에서 그림이 바뀌었을 때 (유튜브 큰 썸네일 등)
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) snapshot.f = i; act(id); emit() },

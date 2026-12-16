@@ -175,6 +175,7 @@ export default function App() {
           setHeard(t)
           conn.current?.hearing(t) // 12/14 사용자: 말하는 동안 TV 화면 아래 자막처럼 실시간으로
         },
+        () => navigator.vibrate?.([30, 60, 30]), // 12/16: 마이크가 켜지면 '부르르' 두 번 = 이제 말하세요
       )
     },
     onPointerUp: stopTalk,

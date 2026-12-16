@@ -18,7 +18,7 @@ TV 화면과 **같은 `?room=`** 으로 열어야 이어진다. 중계 주소 �
 - 접속: `{"type":"ui.ready","data":{"screen":"remote"}}`
 - 버튼: `{"type":"remote.press","data":{"button":"up"}}` (리모컨 → TV)
 - 말: `{"type":"voice.text","data":{"text":"소리 키워줘","alts":["소리 키워 줘"]}}` (리모컨 → TV). 눌러서 말하기를 누른 채 말하고 떼면 브라우저 받아쓰기(ko-KR) 결과
-- 대답: `{"type":"voice.reply","data":{"heard":"소리 키워줘","status":"do","say":"소리를 2칸 키웠어요."}}` (TV → 리모컨). 소리로 읽고 글자로도 보여 줌
+- 대답: `{"type":"voice.reply","data":{"heard":"소리 키워줘","status":"do","say":"소리를 키웠어요."}}` (TV → 리모컨). 소리로 읽고 글자로도 보여 줌
 - 보낸 글: `buddy.note` (TV → 폰, 장보기 목록·나들이 계획 등) · `buddy.ack` (폰 → TV, 받았음) · `buddy.photo` (폰 → TV 동물 앨범 사진)
 - 방 인원: `{"type":"relay.peers","data":{"tv":1,"remote":1}}` (중계 → 모두)
 

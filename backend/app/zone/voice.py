@@ -989,11 +989,14 @@ def from_llm(answer: str, zones: list[ZoneName]) -> list[Action] | None:
         elif name in ("volume", "channel") and arg.strip() in ("up", "down"):
             out.append(Action(name, value=arg.strip()))  # 칸 수는 understand 가 말에서 읽음
         elif name in INTENTS and name not in ("zone_on", "caption", "volume", "channel") and not arg:
-            out.append(Action(name))
+            out.append(Action(name, value="off" if name == "power" else None))
         else:
             return None
     for a in out:
         a.sure = not unsure
+    # 12/16 잡음 실측: "자막 켜 아니(→하니·어니) 꺼"처럼 고쳐 말하기 낱말이 뭉개지면 같은 뜻 둘(켜+끄)이 옴 → 마지막 말만
+    if len(out) == 2 and out[0].intent == out[1].intent and out[0].value != out[1].value:
+        out = out[1:]
     return out or None
 
 
@@ -1072,7 +1075,10 @@ def done(a: Action, screen: str | None, program: str | None) -> str:
         "caption": "자막을 켰어요." if a.value != "off" else "자막을 껐어요.",
         "where": "화면에 나온 걸 찾아 드릴게요.",
         "recipe": "요리법은 AI가 정리해 드릴 수 있어요. 안내해 드릴게요.",
-        "volume": f"소리를 {a.count}칸 " + ("키웠어요." if a.value == "up" else "줄였어요."),
+        "volume": "소리를 "
+        + (
+            "키웠어요." if a.value == "up" else "줄였어요."
+        ),  # 12/16: 칸 수는 음량 바로 보임, 숫자 없는 말 = 내 목소리 WAV
         "channel": f"{_ch(a)} 채널로 돌릴게요."
         if a.value == "set"
         else ("다음 채널로 넘겼어요." if a.value == "up" else "앞 채널로 돌렸어요."),
