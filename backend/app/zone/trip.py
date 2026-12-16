@@ -325,23 +325,81 @@ def _make(req: TripRequest, ai) -> TripResponse:
     )
 
 
+_pool = ThreadPoolExecutor(2)
+_SUFFIX = ("특별자치도", "특별자치시", "특별시", "광역시", "도", "시", "군", "구", "읍", "면")
+
+
+def _near(req: TripRequest) -> TripResponse | None:
+    """사전 밖 곳 → 가까운 사전 지역 일정 (곳·지역 이름 속 시·군·도 낱말로 찾음). 그 곳은 DAY 1 첫 칸에 넣음.
+    12/16 사용자: 이름 없는 기본 일정('포천 둘러보기') 대신."""
+    place = req.place.strip()
+    words: list[str] = []
+    for w in f"{place} {req.region}".split():
+        words.append(w)
+        for suf in _SUFFIX:
+            if w.endswith(suf) and len(w) - len(suf) >= 2:
+                words.append(w[: -len(suf)])
+    if len(place) >= 3:
+        words.append(place[:2])
+    for w in dict.fromkeys(words):
+        if _flat(w) == _flat(place):
+            continue
+        hit = book_get(w)
+        if not hit:
+            continue
+        days = [d.model_copy(deep=True) for d in hit.days]
+        if not any(_flat(place) in _flat(s.title) for d in days for s in d.stops):
+            first = TripStop(
+                time=TIMES[0][0],
+                title=place if len(place) <= TITLE_MAX else place[:TITLE_MAX],
+                desc="방송에서 본\n바로 그곳",
+            )
+            days[0].stops = [first] + days[0].stops[1:]
+        return hit.model_copy(update={"place": place, "title": f"나만의 {place} 2일 여행 완성",
+                                      "note": f"방송 속 {place}{'를' if _no_final(place) else '을'} 바탕으로, 가까운 {hit.place} 명소와 음식으로 일정을 준비했어요.",
+                                      "days": days, "source": "near"})  # fmt: skip
+    return None
+
+
 def plan(req: TripRequest) -> TripResponse:
     place = req.place.strip()
     if not place:
         raise ValueError("곳 이름이 비어 있어요")
-    ai = make_ai()
-    real = isinstance(ai, ClaudeAI)
-    if real and (hit := book_get(place)):
+    if hit := book_get(place):
         return hit
+    ai = make_ai()
     key = (getattr(ai, "name", "fake"), place, req.region.strip())
     with _lock:
         hit = _memo.get(key)
     if hit:
         return hit
-    try:
-        out = _make(req, ai)
-    except Exception:  # noqa: BLE001 — 상한·스위치: 기본 일정
-        out = _make(req, None)
+    near = _near(req)
+
+    def work() -> TripResponse:
+        try:
+            return _make(req, ai)
+        except Exception:  # noqa: BLE001 — 상한·스위치: 기본 일정
+            return _make(req, None)
+
+    def keep(out: TripResponse) -> None:
+        if out.source == "ai":
+            _book_put(out)  # 사전 밖 곳도 한 번 짜면 사전에 (다음부터 바로)
+            with _lock:
+                _memo[key] = out
+
+    if not isinstance(ai, ClaudeAI):
+        out = work()
+    else:
+        # 12/16: 그 자리 AI(웹 검색+정리)가 30초를 넘기도 함 → 기다림은 trip_live_wait_s 까지, 넘으면 가까운 사전 지역 일정.
+        # AI 는 뒤에서 끝내고 사전에 넣음 (다음엔 바로)
+        fut = _pool.submit(work)
+        fut.add_done_callback(lambda f: f.exception() is None and keep(f.result()))
+        try:
+            out = fut.result(timeout=env.trip_live_wait_s)
+        except TimeoutError:
+            return near or _make(req, None)
+    if out.source != "ai" and near:
+        return near
     with _lock:
         if len(_memo) > 200:
             _memo.clear()
