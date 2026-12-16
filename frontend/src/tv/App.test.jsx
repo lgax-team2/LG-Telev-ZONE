@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import App from './App.jsx'
-import { installRemote } from './remote/remote.js'
-import { createTv } from './state/tv.js'
+import App from './App.tsx'
+import { installRemote } from './remote/remote.ts'
+import { createTv } from './state/tv.ts'
 
 let off = () => {}
 afterEach(() => { off(); cleanup() })
@@ -47,10 +47,10 @@ describe('TV 화면 (React)', () => {
     try {
       act(() => { window.TVRemote.press('ok') })
       expect(window.TVRemote.state().screen).toBe('s01')
-      act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { tvBase: true } })) })
       expect(window.TVRemote.state().screen).toBe('s00')
       expect(left).toBe(0)
-      act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })   // 첫 화면에서 또 ← = 사이트 밖으로
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: { tvBase: true } })) })   // 첫 화면에서 또 ← = 사이트 밖으로
       expect(left).toBe(1)
     } finally { window.history.back = back }
   })
@@ -80,16 +80,18 @@ describe('TV 화면 (React)', () => {
     expect(focused(container)).toEqual(['ez2'])
   })
 
-  it('ZONE 기능(fx): 서버 없이 열면 안내 글 + 뒤로 = ZONE', async () => {
+  it('ZONE 기능(fx): My Point에서 열고 뒤로 돌아오기', async () => {
     setup()
     act(() => { window.TVRemote.press('home') })
-    act(() => { window.TVRemote.say('추억 ZONE 열어줘') })   // 12/15: 홈 카드 = 바로 방송이라 ZONE 화면은 말로
-    for (const b of ['right', 'right', 'ok']) act(() => { window.TVRemote.press(b) })   // 추억 ZONE(06) → 기능(fx)
+    act(() => { window.TVRemote.say('추억 ZONE 열어줘') })
+    act(() => { window.TVRemote.goto('s10') })
+    act(() => { window.TVRemote.press('down') })
+    act(() => { window.TVRemote.press('ok') })
     expect(window.TVRemote.state().screen).toBe('fx')
     expect(window.TVRemote.state().ported).toBe(true)
     expect(await screen.findByText(/서버 없이 연 화면이라 기능 결과를 못 불러와요/)).toBeTruthy()
     act(() => { window.TVRemote.press('back') })
-    expect(window.TVRemote.state().screen).toBe('s06')
+    expect(window.TVRemote.state().screen).toBe('s10')
   })
 
   it('폰으로 말하는 동안 My Point 판이 먼저 열리고 질문 칸에 들리는 대로 (12/15 팀원)', async () => {
@@ -141,6 +143,20 @@ describe('TV 화면 (React)', () => {
     expect(container.textContent).toContain('불후의 명곡')
     act(() => { window.TVRemote.fromOutside({ tvChannel: 11 }) })
     expect(window.TVRemote.state().channel).toBe(11)
+  })
+
+  it('서랍 삭제 버튼: 한 번은 확인 안내, 두 번째 클릭만 삭제 (카드 재생과 분리)', () => {
+    const { tv, container } = setup()
+    act(() => { tv.key('Home'); tv.say('나의 ZONE 보여줘') })
+    const first = tv.state().focus
+    const del = first.replace('zf:z', 'zf:d')
+    act(() => { fireEvent.click(container.querySelector(`[data-id="${del}"]`)) })
+    expect(screen.getByText('확인을 한 번 더 누르면 빼요')).toBeTruthy()
+    expect(tv.panel.vm().zones.some(z => z.id === first)).toBe(true)
+    expect(tv.state().screen).toBe('s04')
+    act(() => { fireEvent.click(container.querySelector(`[data-id="${del}"]`)) })
+    expect(tv.panel.vm().zones.some(z => z.id === first)).toBe(false)
+    expect(tv.view().panel.kind).toBe('drawer')
   })
 
   it('말 한 마디 (서버 없이): 예시 문장이면 그대로, 아니면 안내', async () => {

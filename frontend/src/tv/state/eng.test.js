@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTv, homeOrder } from './tv.js'
-import { ENG, OFF, engItems, offPlan, resetEng } from './eng.js'
-import { DAY, LIST, ZONES } from '../data/demo.js'
-import { KEYMAP } from '../remote/remote.js'
+import { createTv, homeOrder } from './tv.ts'
+import { ENG, OFF, engItems, offPlan, resetEng } from './eng.ts'
+import { DAY, LIST, ZONES } from '../data/demo.ts'
+import { KEYMAP } from '../remote/remote.ts'
 
 const press = (tv, ...bs) => bs.forEach(b => tv.key(KEYMAP[b] || b))
 const at = (h, m = 0) => `2026-12-01T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`

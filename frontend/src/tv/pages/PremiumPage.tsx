@@ -1,0 +1,234 @@
+import { photoOf, premVm } from '../lib/premium-view.ts'
+// 11 고급 AI 기능 제안 · 12 이용 방법(이용권) 선택 · 광고 보는 중 · 13 AI 결과물 저장.
+// 옛 확인 화면 index.html 의 skinS11 · s12 그림 · skinS13 · ad 그림과 flows.js premVm 을 옮긴 것 (동작은 state/tv.js 의 gate · prem*)
+import dots from '../assets/figma/dots.svg'
+import s13Bg from '../assets/figma/s13_bg.webp'
+import s13Trip from '../assets/figma/s13_trip.webp'
+import { B,SHADE,T } from '../components/kit.tsx'
+import { FB,FT,Page } from '../components/layout.tsx'
+import { FE,Img } from '../components/media.tsx'
+import { PG } from '../data/demo.ts'
+import { useTv } from '../lib/context.ts'
+import { useFocusable } from '../lib/focus.ts'
+import { s13New } from '../state/tv.ts'
+
+const S11_DEF = { head: 'My Point', img: 'coast', title: '방송 속 장소로 여행 일정을 만들어볼까요?', lines: ['포지타노를 포함한 아말피 해안 여행을', '내 취향에 맞춰 일정표로 정리해 드려요.'],
+  card: { title: 'AI 여행 플래너', sub: '방문지 · 이동 순서 · 준비물 정리' }, make: { id: 'make', label: '여행 일정 만들기' }, skip: { id: 'skip', label: '다음에 할게요' },
+  foot: '기본 장소 안내는 무료입니다. 개인 일정표 생성은 선택형 고급 기능이에요.' }
+const S13_DEF = { head: 'AI 여행 플래너', title: '여행 일정이 준비됐어요.', sub: '방송 속 장소를 바탕으로 만든 예시 일정표입니다.', name: '아말피 해안 2일 여행', note: '내가 관심을 보인 장소를 중심으로 구성했어요.',
+  days: [{ label: 'DAY 1', items: ['포지타노 골목 산책', '해변과 전망대 방문', '지역 음식 맛보기'] }, { label: 'DAY 2', items: ['아말피 구시가지', '해안 산책로', '귀가 일정 확인'] }],
+  side: { title: '저장해서 이어보기', lines: ['TV에서 찾은 장소와', '일정표를 모바일에서도', '확인할 수 있어요.'], save: { id: 'thinq', label: 'ThinQ에 저장' }, back: { id: 'tv', label: '방송으로 돌아가기' },
+    status: '', note: '※ ThinQ 직접 저장은 연동 권한 검증 후 제공' }, foot: 'MVP 시연에서는 자체 모바일 저장함으로 대체 가능합니다.' }
+
+// 만드는 중 동그라미
+const Spin = () => <div className="h-[120px] w-[120px] motion-safe:animate-spin rounded-full border-8 border-[#3A3D44] border-t-white [animation-duration:1.2s]" />
+
+export function S11() {
+  const { st } = useTv(), v = { ...S11_DEF, ...(premVm(st, 's11') || {}) }
+  return (
+    <Page right={v.head}>
+      <div className="relative mt-10 min-h-0 flex-1 overflow-hidden rounded-3xl bg-[#202226]">
+        <div className="absolute inset-y-0 right-0 w-[49%]"><Img w="100%" h="100%" r={0} k={v.img} /></div>
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.96) 36%,rgba(8,9,11,.43) 68%,rgba(8,9,11,.04) 100%)' }} />
+        <div className="relative flex h-full flex-col pl-[46px] pt-[77px]">
+          <FE wd={840} px={39} color="#FAFAFB" w={700}>{v.title}</FE>
+          <div className="mt-[22px] flex flex-col gap-3">{(v.lines || []).slice(0, 2).map((t, i) => <FE key={i} wd={840} px={26} color="#D0D2D5">{t}</FE>)}</div>
+          <div className="mt-11 flex h-40 w-[622px] flex-col justify-center gap-[18px] rounded-[20px] bg-[#24272D] px-[30px]">
+            <FE wd={570} px={28} color="#FAFAFB" w={700}>{v.card.title}</FE>
+            <FE wd={570} px={23} color="#D0D2D5">{v.card.sub}</FE>
+          </div>
+          <div className="mt-[84px] flex gap-[21px]">
+            <B id={v.make.id} w={360} h={66} kind="pri s13p" px={26}>{v.make.label}</B>
+            <B id={v.skip.id} w={250} h={66} kind="s13o" px={26}>{v.skip.label}</B>
+          </div>
+        </div>
+      </div>
+      <div className="mt-[60px]"><FT px={19} color="#A3A6AB">{v.foot || ''}</FT></div>
+    </Page>
+  )
+}
+
+// 피그마 07.1 MyPoint 이용권선택: 고른(포커스) 카드 = 흰 2px 테두리 + 흰 버튼, 나머지 = #2E2E2E + 검은 버튼
+const O = [
+  ['광고 보고 무료로 이용', ['광고를 시청하면 여행 일정,', '레시피 등 원하는 AI 맞춤 자료를', '한 번 무료로 만들 수 있어요.'], '광고 시청 후 1회 무료 이용', '무료로 체험하기'],
+  ['1회 이용권 구매', ['구독하지 않고 필요할 때만 결제하세요.', '원하는 AI 맞춤 자료를', '손쉽게 한 번 만들 수 있어요.'], '한 번 결제하고 1회 이용', '1회 구매하기'],
+  ['ZONE+ 구독', ['여행 일정부터 요리, 취미 활동까지', '다양한 AI 맞춤 기능을 구독 기간 동안', '반복해서 이용할 수 있어요.'], '정기 구독으로 반복 이용', '구독 알아보기'],
+]
+function PassCard({ i }: any) {
+  const [a, b, c, d] = O[i] as any, { on, props } = useFocusable('o' + i)
+  return (
+    <div {...props} className={`flex h-[638px] min-w-0 flex-1 cursor-pointer flex-col rounded-3xl px-[65px] pb-[57px] pt-[57px] ${on ? 'bg-[#313131] shadow-[inset_0_0_0_2px_#fff]' : 'bg-[#2E2E2E]'}`}>
+      <FT px={40} w={700}>{a}</FT>
+      <div className="mt-6 flex flex-col text-[28px] leading-[42px] text-dim">{b.map((t, j) => <div key={j} className="whitespace-nowrap">{t}</div>)}</div>
+      <div className="mt-[22px] h-px w-full bg-[#B0B0B0]" />
+      <div className="mt-[33px]"><FT px={32} color="#C7CBD3">이용 조건</FT></div>
+      <div className="mt-[20px]"><FT px={32} color="#C7CBD3" w={600}>{c}</FT></div>
+      <div className={`mt-auto flex h-[89px] w-full items-center justify-center rounded-2xl text-[28px] font-semibold ${on ? 'bg-white text-[#2A2A2A]' : 'bg-[#141414] text-white shadow-[inset_0_0_0_1px_#DBDBDB]'}`}>{d}</div>
+    </div>
+  )
+}
+export function S12() {
+  return (
+    <Page>
+      <div className="mt-[26px]"><FT px={53} w={600}>AI 맞춤 기능을 어떻게 이용하시겠어요?</FT></div>
+      <div className="mt-5 flex flex-col gap-[14px]">
+        <FT px={28} color="#C7CBD3">방송에서 관심 있는 여행지, 요리, 취미 정보를 AI가 나에게 맞는 일정표나 정리 자료로 만들어 드려요.</FT>
+        <FT px={28} color="#C7CBD3">무료 체험, 1회 구매, 구독 중 원하는 방법을 선택해 주세요.</FT>
+      </div>
+      <div className="mt-[52px] flex gap-8">{[0, 1, 2].map(i => <PassCard key={i} i={i} />)}</div>
+    </Page>
+  )
+}
+
+export function Ad() {
+  const { st } = useTv()
+  return (
+    <>
+      <Img className="absolute inset-0" w="100%" h="100%" r={0} k="coast2" />
+      <div className={`${SHADE} bg-[#000c]`} />
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-[18px]">
+        <T px={44} cls="b">광고 보는 중</T>
+        <T px={28} cls="d">{`${st.ad}초 뒤 1회 무료 이용권을 받아요`}</T>
+      </div>
+    </>
+  )
+}
+
+// 한 칸은 두 줄까지 줄바꿈. 줄 수를 어림해 칸 사이를 정하고, 안 들어가면 판만 아래로 늘림(피그마 362 → 최대 493)
+const wid = t => [...String(t)].reduce((a, c) => a + (/[ᄀ-ᇿ㄰-㆏가-힣①-⓿　-〿一-鿿]/.test(c) ? 22 : 12), 0)
+// 피그마 07.3 AI 맞춤 기능 이용 (여행 결과). 서버 결과(글 목록)는 칸마다 제목으로 넣음
+const T13 = { title: '나만의 아말피 해안 2일 여행 완성', sub: '방송 속 포지타노를 바탕으로 일정 · 이동 · 맛집 · 준비물까지 한 번에 준비했어요.', place: '아말피',
+  days: [
+    { label: 'DAY 1', title: '포지타노의\n낭만을 걷는 날', stops: [{ time: '오전 10:00', title: '포지타노 골목 산책', desc: '형형색색 골목과\n바다 전망 즐기기' }, { time: '오후 1:00', title: '해변가 레스토랑', desc: '지중해 해산물로 즐기는\n현지 맛집' }, { time: '오후 4:00', title: '전망대 방문', desc: '포지타노 전경이\n한눈에!' }] },
+    { label: 'DAY 2', title: '아말피의\n역사와 바다', stops: [{ time: '오전 9:30', title: '아말피 구시가지', desc: '두오모 성당과\n역사적인 거리 탐방' }, { time: '오후 12:30', title: '해안 산책로', desc: '바다를 따라 걷는\n힐링 코스' }, { time: '오후 4:00', title: '여행 마무리', desc: '여유로운 해변 카페와\n기념품 쇼핑' }] },
+  ] }
+const Pill13 = ({ children }: any) => <div className="flex h-[43px] w-fit items-center whitespace-nowrap rounded-[21.5px] bg-[#292929] px-[21px] text-[19px] font-semibold text-white shadow-[inset_0_0_0_1px_#A5A5A5]">{children}</div>
+// 두 줄까지 (줄 사이 lh)
+const Lines = ({ px, lh, color = '#fff', w = 400, text, className = '' }: any) => (
+  <div className={`flex flex-col whitespace-nowrap ${className}`} style={{ fontSize: px, lineHeight: `${lh}px`, color, fontWeight: w }}>
+    {String(text || '').split('\n').slice(0, 2).map((t, i) => <div key={i}>{t}</div>)}
+  </div>
+)
+
+function S13Travel() {
+  const { st } = useTv()
+  const m = st.prem, vm = premVm(st, 's13'), r = m && m.result
+  const live = !!vm && !(r && r.error)
+  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, title: d.title, stops: (d.stops || (d.items || []).map(t => ({ title: t }))).slice(0, 3) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
+  const place = m && m.place ? m.place.name : T13.place
+  const bg = !m || /포지타노|아말피/.test(place)
+  const pic = !bg && (photoOf(m.place) || (PG[st.prog] || {}).img || 'cinque')
+  return (
+    <>
+      <div className="absolute inset-0 bg-tv" />
+      {/* 배경 그림: 오른쪽 위에 붙임 */}
+      <div className="absolute right-0 top-0 h-[941px] w-[1672px]">
+        {bg ? <img src={s13Bg} alt="" className="h-full w-full select-none" draggable={false} />
+          : <><Img w="100%" h="100%" r={0} k={pic} /><div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.55) 45%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 40%)' }} /></>}
+      </div>
+      <Page bg="" sub="AI 여행 플래너">
+        <div className="mt-[42px] flex items-start gap-5">
+          <div className="flex min-w-0 flex-1 flex-col gap-[17px]">
+            <FE wd={1180} px={53} w={600}>{live ? vm.name || vm.title : m ? `나만의 ${place} 여행 계획` : T13.title}</FE>
+            <FE wd={1180} px={26} color="#C7CBD3">{live ? vm.note || '' : m && m.loading ? '방송 속 장소로 계획을 만들고 있어요…' : r && r.error ? r.error : T13.sub}</FE>
+          </div>
+          <FB id="tv" w={263} h={62} px={24}>방송으로 돌아가기</FB>
+          <FB id="thinq" w={264} h={63} kind="pri" px={24}>{m && m.sent ? '보냈어요' : st.saved13 ? '저장했어요' : 'ThinQ에 저장하기'}</FB>
+        </div>
+        <div className="mt-[60px] flex gap-10">
+          <div className="flex min-w-0 flex-[1.8] flex-col gap-10">
+            {m && m.loading ? <div className="flex h-[616px] items-center justify-center"><Spin /></div>
+              : days.map((d, j) => (
+                <div key={j} className="relative flex h-[288px] rounded-3xl bg-[rgba(46,46,46,0.2)] px-[40px] pt-[51px]">
+                  <img src={dots} alt="" className="absolute left-[166px] top-[75px] select-none" draggable={false} />
+                  <div className="flex w-[200px] shrink-0 flex-col">
+                    <div className="relative flex h-[55px] w-fit min-w-[112px] items-center justify-center whitespace-nowrap rounded-[27.5px] bg-white px-[26px] text-[22px] font-bold text-[#0E0E0E]">{d.label}</div>
+                    {d.title && <Lines px={30} lh={49} w={600} text={d.title} className="mt-[22px]" />}
+                  </div>
+                  {d.stops.map((p, k) => (
+                    <div key={k} className="relative flex min-w-0 flex-1 flex-col pt-[7px]">
+                      {p.time ? <Pill13>{p.time}</Pill13> : <div className="h-[43px]" />}
+                      <div className="mt-[21px]"><FE wd={k < 2 ? 260 : 240} px={26} w={600}>{p.title}</FE></div>
+                      {p.desc && <Lines px={22} lh={36.5} color="#CBCBCB" text={p.desc} className="mt-3" />}
+                    </div>
+                  ))}
+                </div>
+              ))}
+          </div>
+          <div className="flex h-[616px] min-w-0 flex-1 flex-col rounded-3xl bg-[rgba(46,46,46,0.2)] px-[60px] pb-[65px] pt-[65px]">
+            {bg ? <img src={s13Trip} alt="" className="h-[214px] w-full rounded-3xl object-cover" />
+              : <Img w="100%" h={214} r={24} k={pic} />}
+            <div className="mt-[26px]"><FE wd={500} px={30} w={600}>실제로 {place}{eu(place)}로 떠나볼까요?</FE></div>
+            <Lines px={24} lh={40} color="#CBCBCB" className="mt-3" text={`${place === T13.place ? '포지타노와 아말피' : place}${place === T13.place ? '가' : ga(place)} 포함된 믿을 수 있는 여행 상품을 추천해드려요.`.replace(/(있는) /, '$1\n')} />
+            <div className="mt-auto"><FB id="trip" w="100%" h={90} kind="d4" px={28}>{place} 여행 상품 보기</FB></div>
+          </div>
+        </div>
+      </Page>
+    </>
+  )
+}
+const fin = w => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c < 11172 ? c % 28 : 0 }
+const eu = w => { const f = fin(w); return f && f !== 8 ? '으' : '' }   // 받침 있으면 '으로' (ㄹ 받침은 '로')
+const ga = w => (fin(w) ? '이' : '가')
+
+export function S13() {
+  const { st } = useTv()
+  return s13New(st) ? <S13Travel /> : <S13Old />
+}
+
+function S13Old() {
+  const { st } = useTv()
+  const vm = premVm(st, 's13') || (st.saved13 ? { side: { save: { id: 'thinq', label: '저장했어요' } } } : null)
+  const v: any = { ...S13_DEF, ...(vm || {}) }, sd = { ...S13_DEF.side, ...(v.side || {}) }
+  const days = (v.days || []).slice(0, 2), lh = 29
+  const cols = days.map(d => { const w = days.length === 1 ? 1067 : 515, items = (d.items || []).slice(0, 7); return { label: d.label, w, items, L: items.reduce((a, t) => a + (wid(t) > w - 84 ? 2 : 1), 0) } })
+  const need = Math.max(0, ...cols.map(c => c.L * lh + Math.max(0, c.items.length - 1) * 14)), bh = Math.min(493, Math.max(362, need + 125))
+  return (
+    <Page right={v.head}>
+      <div className="mt-[30px] flex flex-col gap-[17px]">
+        <FE wd={1776} px={40} color="#FAFAFB" w={700}>{v.title}</FE>
+        <FE wd={1776} px={23} color="#D0D2D5">{v.sub || ''}</FE>
+      </div>
+      <div className="mt-[34px] flex h-[693px] shrink-0 gap-7">
+        <div className="flex min-w-0 flex-[2] flex-col rounded-[22px] bg-[#202226] px-11 pt-[46px]">
+          {v.loading ? <div className="flex flex-1 items-center justify-center"><Spin /></div>
+            : !v.error && (
+              <>
+                <FE wd={1070} px={35} color="#FAFAFB" w={700}>{v.name || ''}</FE>
+                <div className="mt-[18px]"><FE wd={1070} px={22} color="#D0D2D5">{v.note || ''}</FE></div>
+                <div className="mt-[28px] flex gap-[37px]">
+                  {cols.map(({ label, w, items, L }, j) => {
+                    const n = items.length, gap = n > 1 ? Math.max(6, Math.min(40, Math.floor((bh - 125 - L * lh) / (n - 1)))) : 0
+                    return (
+                      <div key={j} className="flex min-w-0 flex-1 flex-col rounded-[18px] bg-[#2B2E32] px-7 pt-[38px]" style={{ height: bh }}>
+                        <FE wd={w - 56} px={27} color="#FAFAFB" w={700}>{label}</FE>
+                        <div className="mt-[22px] flex flex-col overflow-hidden whitespace-normal" style={{ gap, height: bh - 125 }}>
+                          {items.map((t, k) => (
+                            <div key={k} className="flex flex-none items-start">
+                              <div className="h-2.5 w-2.5 flex-none rounded-full bg-white" style={{ marginTop: (lh - 10) / 2 }} />
+                              <div className="ml-[15px] overflow-hidden text-[22px] text-[#FAFAFB] [word-break:keep-all]" style={{ lineHeight: `${lh}px`, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}>{t}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col rounded-[22px] bg-[#202226] px-[42px] pb-[85px] pt-[49px]">
+          <FE wd={510} px={32} color="#FAFAFB" w={700}>{sd.title}</FE>
+          <div className="mt-[22px] flex flex-col gap-3">{(sd.lines || []).slice(0, 3).map((t, i) => <FE key={i} wd={510} px={23} color="#D0D2D5">{t}</FE>)}</div>
+          {sd.status && <div className="mt-[30px] w-full whitespace-pre-line text-[22px] font-medium leading-[1.3] text-[#FAFAFB] [word-break:keep-all]">{sd.status}</div>}
+          <div className="mt-auto flex flex-col gap-[22px]">
+            <B id={sd.save.id} w="100%" h={66} kind="pri s13p" px={25}>{sd.save.label}</B>
+            <B id={sd.back.id} w="100%" h={66} kind="s13o" px={25}>{sd.back.label}</B>
+          </div>
+          <div className="mt-[60px] w-full text-[17px] leading-[1.3] text-[#A3A6AB]">{sd.note || ''}</div>
+        </div>
+      </div>
+      <div className="mt-auto"><FT px={19} color="#A3A6AB">{v.foot || ''}</FT></div>
+    </Page>
+  )
+}
