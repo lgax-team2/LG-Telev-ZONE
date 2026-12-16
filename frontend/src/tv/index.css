@@ -31,3 +31,34 @@
   -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
   border-radius: 32px;
 }
+
+/* 12/16 오프닝 (overlays/Opening.tsx): 레트로 TV 켜짐 → 그림 반짝 → 사라짐. 총 4.3초 */
+.op-root { position: absolute; inset: 0; z-index: 9500; background: #000; overflow: hidden; container-type: size; animation: op-out .5s ease-in 3.8s forwards; }
+.op-screen { position: absolute; inset: 0; transform-origin: center; transform: scale(0.004, 0.002); animation: op-on .75s cubic-bezier(.2,.7,.2,1) .2s forwards; }
+.op-art { position: absolute; left: 50%; top: 50%; width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw); transform: translate(-50%, -50%); }
+.op-art img { width: 100%; height: 100%; display: block; }
+.op-sweep { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgba(255,250,210,.38) 48%, rgba(255,255,255,.55) 50%, rgba(255,250,210,.38) 52%, transparent 62%); background-size: 250% 100%; background-position: 130% 0; mix-blend-mode: screen; opacity: 0; animation: op-sweep 1.1s ease-in-out 1.05s forwards; }
+.op-star { position: absolute; transform: translate(-50%, -50%) scale(0); filter: drop-shadow(0 0 10px #fff) drop-shadow(0 0 22px #FFE600); animation: op-twinkle 1.2s ease-in-out 2; }
+.op-scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 2px, transparent 2px 5px); animation: op-scanfade 1.6s ease-out .9s forwards; }
+.op-dot { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 30px 12px rgba(255,255,255,.8); opacity: 0; animation: op-dot .45s ease-out forwards; }
+.op-skip { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); padding: 14px 32px; border-radius: 999px; background: rgba(0,0,0,.62); color: #fff; font-size: 30px; font-weight: 600; white-space: nowrap; opacity: 0; animation: op-fadein .4s ease-out 1.3s forwards; }
+@keyframes op-dot { 0% { opacity: 0; transform: scale(.2) } 50% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.4, .3) } }
+@keyframes op-on { 0% { transform: scale(.004, .002); filter: brightness(4) } 40% { transform: scale(1, .006); filter: brightness(3) } 100% { transform: scale(1, 1); filter: brightness(1) } }
+@keyframes op-sweep { 0% { opacity: 1; background-position: 130% 0 } 100% { opacity: 1; background-position: -30% 0 } }
+@keyframes op-twinkle { 0%, 100% { transform: translate(-50%, -50%) scale(0) rotate(0) } 50% { transform: translate(-50%, -50%) scale(1) rotate(45deg) } }
+@keyframes op-scanfade { to { opacity: .35 } }
+@keyframes op-fadein { to { opacity: 1 } }
+@keyframes op-out { to { opacity: 0; visibility: hidden } }
+@media (prefers-reduced-motion: reduce) {
+  .op-screen { transform: none; animation: none; } .op-dot, .op-sweep, .op-star { display: none; } .op-scan { animation: none; opacity: .35; } .op-skip { opacity: 1; animation: none; }
+}
+
+/* 12/16 처음 들어왔을 때 누를 곳 안내: 테레비:ZONE 칸이 은은하게 숨 쉬듯 (EasyHomePage, 처음 설정 전까지만) */
+.tv-nudge { position: relative; animation: nudge-pulse 1.8s ease-in-out infinite; }
+.tv-nudge::after { content: ''; position: absolute; inset: -6px; border-radius: 22px; border: 4px solid #FFE600; pointer-events: none; animation: nudge-ring 1.8s ease-out infinite; }
+.nudge-tip { position: absolute; left: -6px; bottom: calc(100% + 26px); padding: 14px 28px; border-radius: 18px; background: #FFE600; color: #111; font-size: 30px; font-weight: 700; white-space: nowrap; box-shadow: 0 8px 30px rgba(0,0,0,.45); animation: nudge-bob 1.8s ease-in-out infinite; pointer-events: none; }
+.nudge-tip::after { content: ''; position: absolute; left: 60px; top: 100%; border: 14px solid transparent; border-top-color: #FFE600; }
+@keyframes nudge-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.035) } }
+@keyframes nudge-ring { 0% { opacity: .95; transform: scale(1) } 100% { opacity: 0; transform: scale(1.12, 1.25) } }
+@keyframes nudge-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+@media (prefers-reduced-motion: reduce) { .tv-nudge, .tv-nudge::after, .nudge-tip { animation: none; } }

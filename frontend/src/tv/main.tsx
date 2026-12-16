@@ -15,6 +15,8 @@ const tv = createTv()
 installRemote(tv)
 installRelay(tv, window.TVRemote)
 installRoute(tv)   // 화면마다 주소 (#/main · #/zone/food …). 크롬 ← 는 remote.js 가 리모컨 뒤로로
+// 12/16 오프닝: 첫 화면(이지 TV 홈)으로 열 때만. ?op=off = 건너뜀, #/main 같은 바로가기 주소로 열면 안 띄움
+if (tv.view().s === 's00' && new URLSearchParams(location.search).get('op') !== 'off') tv.opening(true)
 tv.setVolHook(ytVolume)
 tv.setYtHook(() => ({ ...ytStore.get(), pos: ytPos, shot: eyeShot }))
 installEye({ on: tv.zapiOn, videoOnly: () => { const s = tv.state(); return s.screen === 's03' && !tv.view().panel && ytStore.get().playing }, log: t => console.info('[eye]', t) })

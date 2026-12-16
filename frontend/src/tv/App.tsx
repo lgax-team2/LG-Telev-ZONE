@@ -4,6 +4,7 @@ import { TvContext } from './lib/context.ts'
 import { ytDead,ytStore } from './lib/yt.ts'
 import Caption from './overlays/Caption.tsx'
 import { EngBand,EngWait } from './overlays/EngLayer.tsx'
+import Opening from './overlays/Opening.tsx'
 import Osd from './overlays/Osd.tsx'
 import Panel from './overlays/Panel.tsx'
 import Toast from './overlays/Toast.tsx'
@@ -47,6 +48,7 @@ export default function App({ tv }: { tv: TvController }) {
         <EngBand st={st} />
         <EngWait st={st} />
         {st.panel && <Panel />}
+        {st.op && <Opening />}   {/* 12/16 처음 열 때 레트로 TV 오프닝 (아무 버튼 = 건너뜀) */}
         {st.panel && st.toast && !(st.panel.kind === 'drawer' && st.panel.badge && !st.panel.touched) && <Toast text={st.toast} left />}
       </TvFrame>
     </TvContext.Provider>

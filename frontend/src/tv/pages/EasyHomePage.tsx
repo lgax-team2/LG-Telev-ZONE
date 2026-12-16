@@ -4,13 +4,16 @@ import profile from '../assets/profile.jpg'
 import youtube from '../assets/youtube.svg'
 import { pic } from '../data/pics.ts'
 import { EZ_ROW2,EZ_TILES } from '../data/setup.ts'
+import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 
-function Tile({ id, bg, h = 152, children }: any) {
+// nudge = 처음 들어왔을 때 누를 곳 안내 (칸이 숨 쉬듯 + 위에 노란 말풍선, 처음 설정 전까지만)
+function Tile({ id, bg, h = 152, nudge = false, children }: any) {
   const { on, props } = useFocusable(id)
   return (
-    <div {...props} className={`flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl ${on ? 'tv-focus' : ''}`}
+    <div {...props} className={`flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl ${on ? 'tv-focus' : ''} ${nudge ? 'tv-nudge' : ''}`}
       style={{ height: h, background: bg }}>
+      {nudge && <div className="nudge-tip">{on ? '확인 버튼을 눌러 시작해 보세요' : '여기를 눌러 시작해 보세요'}</div>}
       {children}
     </div>
   )
@@ -33,13 +36,15 @@ const RAYS = [0, 45, 90, 135, 180, 225, 270, 315]
 
 // 12/15 반응형: 타일 두 줄은 아래에 붙어 너비를 5칸이 나눠 가짐, 왼쪽 위 아이콘·오른쪽 위 시계는 양 끝에 붙음
 export default function EasyHome() {
+  const { st } = useTv()
+  const nudge = !st.genres.length && !st.op   // 오프닝이 끝난 뒤, 아직 처음 설정 전
   return (
     <>
       <div className="absolute inset-0 bg-card bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('${pic('easyhome')}')` }} />
       <div className="absolute inset-x-[57px] bottom-8 flex flex-col gap-7">
         <div className="flex gap-[15px]">
           {EZ_TILES.map(([a, b, bg], i) => (
-            <Tile key={i} id={'ez' + i} bg={bg}>
+            <Tile key={i} id={'ez' + i} bg={bg} nudge={nudge && i === 0}>
               <div className="text-[34px] font-medium leading-[1.19] text-white">{a}</div>
               <div className="text-[22px] leading-[1.19]" style={{ color: i ? '#fff' : '#FFFCD6' }}>{b}</div>
             </Tile>
