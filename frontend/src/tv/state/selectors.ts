@@ -3,6 +3,7 @@ import { CHANGE,DAY,LIST,NEWZONE,PG,SIDE_ZONE,THEME_OF,ZONES } from '../data/dem
 import { BYGEN,EZ_ROW2,EZ_TILES,GEN,HOME_DEF,ONB_MAX } from '../data/setup.ts'
 import { ENG,engBand } from './eng.ts'
 import { svView } from './saved.ts'
+import { engShort } from './server.ts'
 export const ONB_COLS = 4
 export const ONB_ROWS = 2
 export const TOAST_MS = 5000
@@ -82,7 +83,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
     case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
     case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
-    case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
+    case 's05': { const r = schedRows(st); return [r.some(x => x[2]) ? ['undo5', 'watch'] : ['watch'], ...r.slice(1, 5).map((_, i) => ['l' + (i + 1)])] }
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
     case 's08': return [['undo', 'apply']]
     case 's09': return [['later', 'add']]
@@ -98,3 +99,38 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
   }
 }
 
+
+// 12/16 사용자: "이런 거 더 보여줘"·취향 더하기·넓히기를 반영하면 오늘의 편성표에서도 바뀐 게 바로 보여야 함
+// → 반영한 ZONE 의 새 방송을 하루표 같은 시각에 끼움(겹치는 칸을 대신함). [시각, 이름, 새로 추가, 원래 방송, 'HH:MM – HH:MM']
+// 지금 방송 + 이어서 4칸. 새 방송이 4칸 밖이면 뒤쪽 보통 칸을 빼고 새 방송을 보여 줌 (시각 순서는 그대로)
+export type SchedRow = [string, string, boolean, string, string]
+const hm = t => String(t).slice(11, 16)
+export function schedRows(st): SchedRow[] {
+  const adds = Object.entries(st.applied || {}).filter(([, d]) => d) as [string, string][]
+  let rows: (SchedRow & { k?: string })[]
+  if (ENG.plan && ENG.day) {
+    const day = ENG.day.slice(ENG.now).filter(x => x.source !== 'ad').map(x => ({ x, isNew: false, was: '' }))
+    adds.forEach(([zi, d]) => {
+      const t = ZONES[+zi] && ZONES[+zi].eng && ZONES[+zi].eng[d]
+      ;((t && t.items) || []).filter(x => x.changed && x.source !== 'ad').slice(0, 3).forEach(x => {
+        if (!day.length || String(day[0].x.end) > String(x.start) || day.some(y => y.x.title === x.title)) return   // 지금 방송 칸·지난 칸은 그대로
+        const hit = day.filter((y, i) => i > 0 && String(y.x.start) < String(x.end) && String(y.x.end) > String(x.start))
+        hit.forEach(y => day.splice(day.indexOf(y), 1))
+        day.push({ x, isNew: true, was: hit[0] ? engShort(hit[0].x.title) : '' })
+      })
+    })
+    day.sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)))
+    rows = day.map(({ x, isNew, was }) => Object.assign([hm(x.start), engShort(x.title), isNew, was, `${hm(x.start)} – ${hm(x.end)}`] as SchedRow, { k: String(x.start) }))
+  } else {   // 서버 없을 때 예시: 새 방송을 이어서 칸 앞쪽에 끼움
+    rows = LIST.map(([t, n], i) => Object.assign([t, n, false, '', ''] as SchedRow, { k: String(i) }))
+    let k = 1
+    adds.forEach(([, d]) => ((CHANGE[d] && CHANGE[d].items) || []).filter(x => x[1] === '새롭게 추가').forEach(([n]) => {
+      if (k < rows.length && !rows.some(r => r[1] === n)) { rows[k] = Object.assign([rows[k][0], n, true, rows[k][1], ''] as SchedRow, { k: rows[k].k }); k++ }
+    }))
+  }
+  const [r0, ...rest] = rows
+  const keep = rest.slice(0, 4), more = rest.slice(4).filter(r => r[2])
+  while (more.length) { const j = keep.map(r => r[2]).lastIndexOf(false); if (j < 0) break; keep.splice(j, 1); keep.push(more.shift()) }
+  keep.sort((a, b) => String(a.k).localeCompare(String(b.k)))
+  return r0 ? [r0, ...keep].map(r => [r[0], r[1], r[2], r[3], r[4]] as SchedRow) : []
+}

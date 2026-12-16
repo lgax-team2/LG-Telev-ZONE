@@ -236,6 +236,7 @@ export const mpItem = t => { const c = ENG.chProg === t && ENG.plan ? ENG.plan.c
 
 // ── 엔진 부르기 · 채널표 · 빨리 감기 (createTv 안에서) ──
 // c = {st, zapi, fetchJson, setTimer, clearTimer, emit, say, api, play, setup, home}
+export const TODAY_OFF: string[] = []
 export const OFF = (() => { try { return JSON.parse(localStorage.getItem('tz_off') || '[]') } catch { return [] } })()
 const OFF_ALIAS = { 트로트: ['트로트', '트롯', '가요무대', '노래자랑', '가요톱', '불후의 명곡', '쇼! 음악중심'], 뉴스: ['뉴스', '시사'], 홈쇼핑: ['홈쇼핑', '쇼핑'], 가요: ['가요', '트로트', '노래자랑'] }
 const offHit = x => OFF.some(w => (OFF_ALIAS[w] || [w]).some(a => String(x.title || '').includes(a) || (x.genres || []).some(g => String(g).includes(a))))
@@ -273,9 +274,10 @@ export function makeEngine(c) {
   }
   function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p) }
   // 12/15: "트로트 그만 나오게 해" = 그 갈래 방송을 하루표·ZONE 편성에서 통째로 뺌 (이 TV 에 기억, 받은 편성을 다시 거름)
-  function off(word) {
+  function off(word, save = true) {   // save=false: "이 방송 빼줘" = 오늘만 (기억 안 함)
     if (!word || OFF.includes(word)) return
-    OFF.push(word); try { localStorage.setItem('tz_off', JSON.stringify(OFF)) } catch { /* 기억 못 해도 이번 화면은 뺌 */ }
+    OFF.push(word); if (save) try { localStorage.setItem('tz_off', JSON.stringify(OFF.filter(w => !TODAY_OFF.includes(w)))) } catch { /* 기억 못 해도 이번 화면은 뺌 */ }
+    if (!save) TODAY_OFF.push(word)
     if (ENG.raw) { engApply(offPlan(ENG.raw), st()); c.emit() }
   }
   // 12/16: 받은 편성을 이 TV 에 남겨 둠 → 서버가 잠깐 안 될 때(504·재배포) 예시 편성 대신 마지막으로 받은 편성을 지금 시각으로 잘라 바로 보여 줌

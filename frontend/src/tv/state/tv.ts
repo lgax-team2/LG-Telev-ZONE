@@ -5,14 +5,14 @@ import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { svView } from './saved.ts'
-import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
 export * from './selectors.ts'
 // TV 화면 상태와 리모컨 동작 (옛 확인 화면의 st · GRID · key · act · back · home 을 옮긴 것).
 // React 와 따로 둠 → TVRemote.state() 가 바로(동기로) 답하고, 테스트도 DOM 없이 돎. 화면은 subscribe 로 다시 그림.
-import { CHANGE,DAY,LIST,NEWZONE,PG,THEME_OF,ZN,ZONES } from '../data/demo.ts'
+import { CHANGE,DAY,NEWZONE,PG,THEME_OF,ZN,ZONES } from '../data/demo.ts'
 import { BYGEN,GEN,NAMES } from '../data/setup.ts'
 import { ENG,engAt,engCtx,engSync,makeEngine,resetEng } from './eng.ts'
 import { ALBUM,fxAtQ,makeFx } from './fx.ts'
@@ -163,6 +163,20 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     snapshot.genres = genres; snapshot.picked = (u.picked || []).slice(); engine.fromSetup(); setupDone(); return true
   }
   // ZONE 다음 방송으로 (취향 바꾸기·건너뛰기·방송 끝)
+  // 12/16 사용자: "이런 거 더 보여줘"(more_like)·"다른 분위기로"(other_mood) = 지금 방송 ZONE 에 취향 더하기·넓히기
+  // → 엔진이 다시 짠 그 ZONE 편성의 새 방송을 오늘의 편성표에 끼우고, 편성표를 열어 새 칸에 포커스 ('아 바뀌었구나'가 보이게)
+  function tasteVoice(d) {
+    if (SETUP(snapshot.s)) return
+    const zi = snapshot.fromZone && snapshot.zone !== 'new' ? snapshot.zi : progZone(snapshot), i = zi >= 0 ? zi : snapshot.zi || 0
+    const was = snapshot.applied, news = dd => schedRows({ ...snapshot, applied: { ...was, [i]: dd } }).filter(r => r[2]).length
+    if (!news(d) && news(d === 'deeper' ? 'wider' : 'deeper')) d = d === 'deeper' ? 'wider' : 'deeper'   // 더할 방송이 없으면 넓히기로 (반대도)
+    snapshot.zone = null; snapshot.zi = i; snapshot.askDone = d; snapshot.change = d
+    snapshot.applied = { ...was, [i]: d }; engSync(snapshot)
+    const rows = schedRows(snapshot), k = rows.findIndex((r, j) => j > 0 && r[2])
+    go('s05'); if (k > 0) snapshot.f = grid().flat().indexOf('l' + k)
+    say(k > 0 ? `‘${CHANGE[d].label}’를 반영했어요. 오늘의 편성표에 새 방송 ${rows.filter(r => r[2]).length}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 방송이 없어 편성 그대로예요.`)
+    lastApi = `음성 → POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 오늘의 편성표에 새 칸 표시`
+  }
   function nextInZone(msg) { const z = zoneOf(snapshot), i = z.items.findIndex(x => x[0] === snapshot.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
   // 05.1: 고른 뒤 8초(또는 확인) 바뀐 편성을 보여 주고 다음 방송으로
   let s07t = 0, cdT = 0
@@ -253,7 +267,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     ['요리 ZONE 열어줘', () => openZone('food')],
     ['추억 ZONE 열어줘', () => openZone('memory')],
     ['다음 방송 틀어줘', () => { if (engine.nextProgram()) return; if (SETUP(snapshot.s)) return; const i = DAY.findIndex(d => d[1] === snapshot.prog); play(DAY[(i + 1) % DAY.length][1], snapshot.fromZone) }],
-    ['다른 분위기 추천해줘', () => { if (SETUP(snapshot.s)) return; snapshot.zone = null; snapshot.zi = 0; snapshot.fromZone = true; snapshot.askDone = 'wider'; snapshot.applied = { ...snapshot.applied, 0: 'wider' }; nextInZone('‘취향 넓히기’를 반영했어요.'); snapshot.info = true }],
+    ['다른 분위기 추천해줘', () => tasteVoice('wider')],
+    ['이런 거 더 보여줘', () => tasteVoice('deeper')],
     // 이거 말고 딴 거: 같은 시간 같은 장르의 다른 방송 (실시간 후보 2번 → LG 채널·VOD 1번 → 더 없으면 그대로)
     ['이거 말고 딴 거 볼래', () => {
       if (SETUP(snapshot.s) || snapshot.s !== 's03') return
@@ -265,7 +280,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const was = snapshot.prog; snapshot.demo = k; snapshot.prog = v.program && !THEME_OF[v.program] ? v.program : `다른 ${ZN[k]} 방송`; setVideo(snapshot.prog, k, v); snapshot.info = true
       say(`‘${was}’ 대신 지금 하는 다른 ${ZN[k]} 방송으로 바꿨어요.`); lastApi = A + ' → status switch (같은 시각 그 ZONE 의 다음 후보)'
     }],
-    ['이 방송 빼줘', () => { if (SETUP(snapshot.s)) return; say(`‘${snapshot.prog}’${eul(snapshot.prog)} 오늘 편성에서 뺐어요.`) }],
+    ['이 방송 빼줘', () => { if (SETUP(snapshot.s) || !snapshot.prog) return; engine.off(snapshot.prog, false); say(`‘${snapshot.prog}’${eul(snapshot.prog)} 오늘 편성에서 뺐어요. 오늘의 편성표에서 확인해 보세요.`) }],
     ['이 레시피 정리해줘', () => { if (SETUP(snapshot.s)) return; recipeNow() }],
     ['저게 뭐야?', () => { if (SETUP(snapshot.s)) return; go('s10'); snapshot.mp.q = snapshot.mp.q || snapshot.mp.ask || '저게 뭐야?'; snapshot.mp.voice = true; if (snapshot.mp.ep) point.speak(snapshot.mp); lastApi = "POST /api/zones/{senior_id}/voice {text:'저게 뭐야?'} → where → My Point(10)" }],
     ['담아 줘', () => voiceKeep(false)],
@@ -383,6 +398,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       } })
       asVoice(null, speak)
     }
+    else if (a0 && (a0.intent === 'more_like' || a0.intent === 'other_mood')) asVoice(() => tasteVoice(a0.intent === 'more_like' ? 'deeper' : 'wider'), '')
     else if (r.match) asVoice(VOICE.find(([t]) => t === r.match)[1], speak)
     else asVoice(() => zoneVoice(r), speak)
     // 판을 여는 말 (서버가 알아들은 뜻)
@@ -476,7 +492,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         const k = id.slice(1); if (k === 'new') snapshot.zone = 'new'; else { snapshot.zone = null; snapshot.zi = +k }
         play(zoneOf(snapshot).items[0][0], true); lastApi = 'GET /api/zones/{senior_id}/{ref}?at=… → ZONE 편성 첫 칸 바로 재생 (12/15 사용자: 카드 = ZONE 홈 대신 바로 방송 + 아래 그 ZONE 편성표)'
       }
-    } else if (s === 's05') { play(LIST[id === 'watch' ? 0 : +id.slice(1)][1]) }
+    } else if (s === 's05') {
+      if (id === 'undo5') { snapshot.applied = {}; snapshot.askDone = null; snapshot.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 오늘의 편성표 원래대로' }
+      else play(schedRows(snapshot)[id === 'watch' ? 0 : +id.slice(1)][1])
+    }
     else if (s === 's07') {
       const was = snapshot.auto; snapshot.auto = false; clearTimer(cdT)
       if (id === 'skip7') {
