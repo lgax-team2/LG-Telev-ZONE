@@ -50,6 +50,7 @@ export interface FeatureControls {
   share?: string
   shareLabel?: string
   shareTitle?: string
+  shareHead?: string   // 보내기 창 제목 (없으면 LG 버디로 내 폰에 보내기)
   pick?: (() => void)[]
   sendOpts?: { id: string; label: string; title: string; text: string }[]
   sendPick?: number

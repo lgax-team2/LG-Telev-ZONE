@@ -385,6 +385,7 @@ function Sheet({ kind, v }: any) {
   const { tv, st, focus } = useTv(), send = tv.fx.fxSend(v)
   const main = kind === 'buddy' && v.sendOpts   // 고르는 보내기 창은 '보내기'가 주 버튼
   let body = null
+  if (kind === 'photo') return <PhotoSheet v={v} />
   if (kind === 'steps') {
     const r = v.r || { steps: [] }
     body = <><SheetHead a={`${r.topic || r.dish || ''} · 따라 하는 순서`} b="천천히 하나씩 해 보세요 · 뒤로 = 닫기" /><div className="mt-[46px] flex flex-col gap-4">{r.steps.slice(0, 6).map((x, i) => <Step key={i} n={i + 1}>{x}</Step>)}</div></>
@@ -410,7 +411,7 @@ function Sheet({ kind, v }: any) {
         <BuddyBox mh={340} text={v.share} className="mt-7" />
       </>
     )
-  } else if (kind === 'buddy') body = <><SheetHead a="LG 버디로 내 폰에 보내기" b={buddyLine(st, v.shareTitle || 'TV에서 보낸 글') || '내 폰에서 받는 내용이에요'} cls="m" /><BuddyBox mh={520} text={v.share} className="mt-6" /></>
+  } else if (kind === 'buddy') body = <><SheetHead a={v.shareHead || 'LG 버디로 내 폰에 보내기'} b={buddyLine(st, v.shareTitle || 'TV에서 보낸 글') || '내 폰에서 받는 내용이에요'} cls="m" /><BuddyBox mh={520} text={v.share} className="mt-6" /></>
   else if (kind === 'thinq') {
     const ap = v.lg[1].appliance
     body = (
@@ -471,6 +472,28 @@ function Sheet({ kind, v }: any) {
         <div className="mt-auto flex justify-end gap-5">
           {send && <B id="psend" w={420} h={72} pri={!!main}>{send.label}</B>}
           <B id="pclose" w={200} h={72} pri={!main}>닫기</B>
+        </div>
+      </div>
+    </>
+  )
+}
+
+// 12/16 우리 집 동물 앨범 '사진 크게 보기' = 액자처럼 한 장씩 (◀ ▶ 버튼으로 넘김)
+function PhotoSheet({ v }: any) {
+  const { st } = useTv(), ps = v.photos || [], n = ps.length, i = n ? (st.fx.pi || 0) % n : 0, a = ps[i]
+  const d = a ? new Date(a.at) : null
+  return (
+    <>
+      <div className={`${SHADE} bg-[#08090B]`} />
+      <div className="absolute inset-x-0 top-[50px] flex flex-col items-center">
+        <div className="rounded-[18px] bg-[#F4F1EA] p-4 shadow-[0_20px_60px_rgba(0,0,0,.6)]">
+          <div className="h-[760px] w-[1350px] rounded-xl bg-[#111] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: a ? `url('${String(a.src).replace(/'/g, '%27')}')` : 'none' }} />
+          <div className="flex h-[64px] items-center justify-between px-2 text-[30px] font-semibold text-[#3A3A3A]">
+            <span>{a ? `${a.note ? a.note + ' · ' : ''}${a.from} · ${d.getMonth() + 1}월 ${d.getDate()}일` : ''}</span><span>{`${i + 1} / ${n}`}</span>
+          </div>
+        </div>
+        <div className="mt-[30px] flex gap-5">
+          <B id="pprev" w={260} h={72}>◀ 이전 사진</B><B id="pnext" w={260} h={72} pri>다음 사진 ▶</B><B id="pclose" w={200} h={72}>닫기</B>
         </div>
       </div>
     </>

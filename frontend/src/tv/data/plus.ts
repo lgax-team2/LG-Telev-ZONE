@@ -39,7 +39,9 @@ const SEATS = [
 ]
 
 export function musicPlan(artist: string, cons: Con[] = [], now = new Date()): PlusView {
-  const a = artist || '좋아하는 가수', list = (cons.length ? cons : sampleCons(now)).slice(0, 3)
+  const a = artist || '좋아하는 가수'
+  // 12/16 사용자 '일정 보여 주는 게 좋다': 서버 일정이 1~2개뿐이면 다른 지역 시연 일정으로 3칸 채움 (고르는 맛)
+  const list = [...cons, ...sampleCons(now).filter(x => !cons.some(c => c.area === x.area))].slice(0, 3)
   const open = new Date(now); open.setDate(open.getDate() + 2); open.setHours(20, 0, 0, 0)
   const venue = (c: Con) => String(c.venue || c.area || '공연장').replace(/\s*\(.*\)$/, '')
   const pick = (sel: number[]) => ({ c: list[Math.min(sel[0] || 0, list.length - 1)], s: SEATS[sel[1] || 0] })

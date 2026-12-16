@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import App from './App.tsx'
 import { installRemote } from './remote/remote.ts'
@@ -96,14 +96,14 @@ describe('TV 화면 (React)', () => {
     expect(focused(container)).toEqual(['ez2'])
   })
 
-  it('ZONE 기능(fx): My Point에서 열고 뒤로 돌아오기', async () => {
+  it('ZONE 기능(fx): My Point에서 열고 뒤로 돌아오기 (추억 = 서버 없으면 옛 기능 화면 안내로)', async () => {
     setup()
     act(() => { window.TVRemote.press('home') })
     act(() => { window.TVRemote.say('추억 ZONE 열어줘') })
     act(() => { window.TVRemote.goto('s10') })
     act(() => { window.TVRemote.press('down') })
     act(() => { window.TVRemote.press('ok') })
-    expect(window.TVRemote.state().screen).toBe('fx')
+    await waitFor(() => expect(window.TVRemote.state().screen).toBe('fx'))
     expect(window.TVRemote.state().ported).toBe(true)
     expect(await screen.findByText(/서버 없이 연 화면이라 기능 결과를 못 불러와요/)).toBeTruthy()
     act(() => { window.TVRemote.press('back') })
