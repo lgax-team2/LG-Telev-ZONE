@@ -60,6 +60,8 @@ export function makeFx(c) {
     const k = String(zoneKey || '').split('+')[0], i = FX.findIndex(t => t.key === k)
     // 12/16 사용자: 추억(가수) = 공연 고르기·자리·예매 화면(My Point+ 최애 모음)이 기본. 일정 보여 주는 게 좋다고 함 → 돈 문 없이 바로
     if (k === 'memory' && !then) { openMusic(items, solo); return }
+    // 12/16 사용자: 배움 '어디 나도 한번 해볼까!' = 취미 가이드 대신 체험 예약 화면(파크골프·스크린골프·아쿠아로빅, 순서 = 오늘 본 방송)이 바로
+    if (k === 'culture' && !then) { c.plus('activity'); return }
     solo = solo || i >= 0
     const s = st()
     s.fx = { tab: Math.max(0, i), ti: 0, items: items || [], view: null, preview: false, tok: 0, then, solo, fromProg: ['s03', 's10'].includes(s.s), sent: false }
@@ -206,8 +208,6 @@ export function makeFx(c) {
     const v = withFeatureControls({ kind: 'hobby', r, pic: p, ex: p.ex, page: 0, acts: [], why: `${watching(full) ? '지금 보신' : '즐겨 보시는 배움 방송'} ‘${full}’, 오늘 10분만 따라 해 보세요`, note: `POST …/features/hobby {topic: ${full}${vid ? ', video_id: ' + vid : ''}}${r.about ? ' · 영상 정보 카드' : ''}` })
     if (r.steps.length > 3) v.acts.push(['다음 순서 ›', () => { v.page = (v.page + 1) % Math.ceil(r.steps.length / 3); c.emit() }])
     v.lg = ['LG 이지 TV로 더 해 보기', { kind: 'easy' }]
-    // 12/16 사용자: 배움 ZONE '어디 나도 한번 해볼까!' 에 파크골프·스크린골프·아쿠아로빅 체험 예약 (순서 = 오늘 본 방송)
-    v.acts.push([PLUS_ACTIVITY, () => c.gate('AI 체험 예약', () => c.plus('activity'))])
     if (!r.steps.length) return none(t, r, v)
     if (r.topic !== full) v.why = r.about ? `${r.about} — 그래서 ‘${r.topic}’, 오늘 10분만 따라 해 보세요` : `이 방송과 이어지는 ‘${r.topic}’, 오늘 10분만 따라 해 보세요`
     return v
@@ -271,7 +271,7 @@ export function makeFx(c) {
     // 12/14 사용자: 사진 한 장 크게 말고 사진첩처럼 → 왼쪽에 받은 사진 격자(최대 6장)
     if (v.kind === 'album' && v.photos.length) {
       const a = v.photos[0], big = free.filter(b => /크게/.test(b.label)).map(b => ({ ...b, sub: `${v.photos.length}장 · 한 장씩 액자처럼` })), watch = free.filter(b => !/크게/.test(b.label)).map(b => ({ ...b, sub: '오늘 동물 방송' }))
-      return { gallery: v.photos.slice(0, 6), name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · LG 버디로 가족 폰에' })), ...paid, ...lg, ...watch], other }
+      return { gallery: v.photos.slice(0, 6), name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...paid, ...lg, ...watch], other }
     }
     return null
   }
