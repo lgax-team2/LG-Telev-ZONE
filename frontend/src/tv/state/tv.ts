@@ -1,6 +1,7 @@
 import { createInitialState } from './initial-state.ts'
 import { createPointController } from './point.ts'
 import { PORTED } from './ported.ts'
+import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { svView } from './saved.ts'
 import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
@@ -69,7 +70,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   const say = t => { snapshot.toast = t; said++; if (t && Date.now() < voiceUntil) speech.out(t) }
   // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
   const featuresController = makeFx({ st: () => snapshot, zf: requestFeature, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { lastApi = t }, grid: () => grid(),
-    buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), vid: t => { try { return (pickVideo(t, curTheme(snapshot)) || {}).id || null } catch { return null } }, pay: () => ({ ...snapshot.pass, gate: snapshot.gate ? snapshot.gate.label : null }) })
+    buddySend: (t, x) => buddySend(t, x), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), plus: (k, o) => plusOpen(k, o), vid: t => { try { return (pickVideo(t, curTheme(snapshot)) || {}).id || null } catch { return null } }, pay: () => ({ ...snapshot.pass, gate: snapshot.gate ? snapshot.gate.label : null }) })
   // 나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 판 (옛 flows.js)
   const engReq = () => engine.req()
   const panel = makePanel({ st: () => snapshot, setTimer: (f, ms) => setTimer(f, ms), clearTimer: t => clearTimer(t), zapi, fetchJson, emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), say: t => say(t), api: t => { lastApi = t },
@@ -131,7 +132,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     listeners.forEach(fn => fn(s))
   }
 
-  function go(s, f = s === 's09' || (s === 's13' && s13New(snapshot)) ? 1 : 0) { snapshot.hist.push(snapshot.s); snapshot.s = s; snapshot.f = f; snapshot.toast = ''; if (s === 's10') point.load(); if (s === 's04') fxPre(); if (s === 's04' || s === 'sv') svLoad() }
+  function go(s, f = s === 's09' || s === 'mpp' || (s === 's13' && s13New(snapshot)) ? 1 : 0) { snapshot.hist.push(snapshot.s); snapshot.s = s; snapshot.f = f; snapshot.toast = ''; if (s === 's10') point.load(); if (s === 's04') fxPre(); if (s === 's04' || s === 'sv') svLoad() }
   // 저장한 정보 = 서버에 저장한 곳 (최근 것 먼저). 홈 띠 문구·07.1 목록이 씀. GET 은 1분 기억, 저장하면 비워져 새로 받음
   function svLoad() {
     if (!zapi) return
@@ -426,6 +427,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (s === 's04' && id === 'nmic') { panel.openSearch(); return }   // 홈 마이크 = 말로 찾기
     if (s === 's10' && id === 'adv' && premOpen()) return
     if (snapshot.gate && s === 's12') { gateAct(id); return }
+    if (s === 'mpp') { plusAct(id); return }
     if (snapshot.prem && ['s11', 's12', 's13'].includes(s) && premAct(s, id)) return
     if (s === 's00') {
       if (id === 'ez0' && !snapshot.genres.length && REMEMBER && resume()) return
@@ -572,11 +574,28 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (s === 's08') snapshot.s = 's07'
     else if (s === 'sub') snapshot.s = snapshot.hist.pop() || 'sv'
     else if (s === 'sv') { snapshot.s = 's10'; snapshot.f = 1; return }
+    else if (s === 'mpp') { snapshot.plus = null; snapshot.s = snapshot.hist.pop() || 's03' }   // My Point+ → 연 곳(ZONE 기능 화면)
     else if ((s === 's12' || s === 's11') && snapshot.hist.includes('sv')) { while (snapshot.hist.length && snapshot.hist[snapshot.hist.length - 1] !== 'sv') snapshot.hist.pop(); snapshot.s = snapshot.hist.pop() || 'sv'; snapshot.f = 0; return }   // 07.1 에서 온 07.2 → 뒤로 = 07.1
     else if (s === 's10') { if (snapshot.mp && snapshot.mp.preview) { snapshot.mp.preview = false; snapshot.f = 0; return } snapshot.s = 's03' }
     else snapshot.s = BACK[s] || 's00'   // 아직 안 옮긴 화면: 옛 화면의 기본 갈 곳 (상황 따라 바뀌는 건 옮길 때 그대로)
     snapshot.f = 0
     if (snapshot.s === 's04') homeFocus()
+  }
+
+  // ── My Point+ (12/16 사용자: ZONE 안 유료 추가 기능 이름 통일). 결과 = data/plus.ts 시연 내용, 돈 문(gate) 지난 뒤 열림 ──
+  function plusOpen(kind, o: any = {}) {
+    const view = kind === 'music' ? musicPlan(o.artist, o.concerts || []) : activityPlan()
+    snapshot.plus = { kind, view, sel: [0, 0], done: {}, sent: false }; go('mpp', 5); lastApi = view.note; emit()   // 처음 포커스 = 제휴 랜딩(p2)
+  }
+  function plusAct(id) {
+    const p = snapshot.plus; if (!p) { snapshot.s = snapshot.hist.pop() || 's03'; snapshot.f = 0; return }
+    const v = p.view
+    if (id === 'tv') { snapshot.plus = null; snapshot.s = 's03'; snapshot.f = 0; return }
+    if (id === 'send') { p.sent = true; buddySend(v.shareTitle, v.share(p.sel)); lastApi = `My Point+ → LG 버디로 내 폰에 보냄 (중계 buddy.note) · ${v.note}`; return }
+    if (/^[kj]\d$/.test(id)) { p.sel[id[0] === 'k' ? 0 : 1] = +id[1]; p.done.p2 = false; p.sent = false; return }   // 고르면 예매 버튼 글이 바뀜
+    if (id === 'p2') { const c = v.cta(p.sel); p.done.p2 = true; say(c.say); lastApi = `My Point+ ‘${c.label}’ = 제휴사 랜딩 자리 (시연, 실제 예매·예약 없음)`; return }
+    const a = v.acts.find(x => x.id === id); if (!a) return
+    p.done[id] = true; say(a.say); lastApi = `My Point+ ‘${a.label}’ = 연동 자리 (시연, 실제 알림·결제 없음)`
   }
 
   function home() {
@@ -708,7 +727,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     fromVoice(r, text) { asVoice(() => zoneVoice(r), text); emit() },   // 다른 창의 {tvVoice: 응답}
     speak(text) { asVoice(null, text); emit() },                          // 대답만 ({speak} · {tvSpeak})
     // 확인용: 화면 바로 열기 (옛 화면 비교 도구가 서버 없이 못 가는 화면 11~13·광고를 볼 때)
-    goto(s) { if (s === 's06') { play(zoneOf(snapshot).items[0][0], true); emit(); return } snapshot.s = PORTED.includes(s) ? s : 's04'; snapshot.f = 0; if (s === 'ad') snapshot.ad = 3; emit() },
+    goto(s) { if (s === 's06') { play(zoneOf(snapshot).items[0][0], true); emit(); return } snapshot.s = PORTED.includes(s) ? s : 's04'; snapshot.f = 0; if (s === 'ad') snapshot.ad = 3; if (s === 'mpp' && !snapshot.plus) { const view = /activity/.test(String(globalThis.location && location.hash)) ? activityPlan() : musicPlan('임영웅'); snapshot.plus = { kind: view.kind, view, sel: [0, 0], done: {}, sent: false }; snapshot.f = 5 } emit() },   // 주소로 바로 열면 시연 예시(최애 모음)
     // 주소 #/zone/{key} 로 바로 들어올 때 (12/15: 화면마다 주소). 홈 ZONE 카드와 같음 = 그 ZONE 첫 칸 바로 재생
     playZone(key) {
       if (key === 'new') { if (!snapshot.added) return false; snapshot.zone = 'new' } else { const zi = ZONES.findIndex(z => z.key === key); if (zi < 0) return false; snapshot.zone = null; snapshot.zi = zi }

@@ -12,10 +12,10 @@ import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { s13New } from '../state/tv.ts'
 
-const S11_DEF = { head: 'My Point', img: 'coast', title: '방송 속 장소로 여행 일정을 만들어볼까요?', lines: ['포지타노를 포함한 아말피 해안 여행을', '내 취향에 맞춰 일정표로 정리해 드려요.'],
+const S11_DEF = { head: 'My Point+', img: 'coast', title: '방송 속 장소로 여행 일정을 만들어볼까요?', lines: ['포지타노를 포함한 아말피 해안 여행을', '내 취향에 맞춰 일정표로 정리해 드려요.'],
   card: { title: 'AI 여행 플래너', sub: '방문지 · 이동 순서 · 준비물 정리' }, make: { id: 'make', label: '여행 일정 만들기' }, skip: { id: 'skip', label: '다음에 할게요' },
   foot: '기본 장소 안내는 무료입니다. 개인 일정표 생성은 선택형 고급 기능이에요.' }
-const S13_DEF = { head: 'AI 여행 플래너', title: '여행 일정이 준비됐어요.', sub: '방송 속 장소를 바탕으로 만든 예시 일정표입니다.', name: '아말피 해안 2일 여행', note: '내가 관심을 보인 장소를 중심으로 구성했어요.',
+const S13_DEF = { head: 'My Point+ · AI 여행 플래너', title: '여행 일정이 준비됐어요.', sub: '방송 속 장소를 바탕으로 만든 예시 일정표입니다.', name: '아말피 해안 2일 여행', note: '내가 관심을 보인 장소를 중심으로 구성했어요.',
   days: [{ label: 'DAY 1', items: ['포지타노 골목 산책', '해변과 전망대 방문', '지역 음식 맛보기'] }, { label: 'DAY 2', items: ['아말피 구시가지', '해안 산책로', '귀가 일정 확인'] }],
   side: { title: '저장해서 이어보기', lines: ['TV에서 찾은 장소와', '일정표를 모바일에서도', '확인할 수 있어요.'], save: { id: 'thinq', label: 'ThinQ에 저장' }, back: { id: 'tv', label: '방송으로 돌아가기' },
     status: '', note: '※ ThinQ 직접 저장은 연동 권한 검증 후 제공' }, foot: 'MVP 시연에서는 자체 모바일 저장함으로 대체 가능합니다.' }
@@ -126,7 +126,7 @@ function S13Travel() {
         {bg ? <img src={s13Bg} alt="" className="h-full w-full select-none" draggable={false} />
           : <><Img w="100%" h="100%" r={0} k={pic} /><div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.55) 45%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 40%)' }} /></>}
       </div>
-      <Page bg="" sub="AI 여행 플래너">
+      <Page bg="" sub="My Point+ · AI 여행 플래너">
         <div className="mt-[42px] flex items-start gap-5">
           <div className="flex min-w-0 flex-1 flex-col gap-[17px]">
             <FE wd={1180} px={53} w={600}>{live ? vm.name || vm.title : m ? `나만의 ${place} 여행 계획` : T13.title}</FE>

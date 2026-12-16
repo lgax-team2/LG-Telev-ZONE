@@ -6,7 +6,7 @@ import { ZONES } from '../data/demo.ts'
 // 화면 id → 주소 (pages/*.tsx 이름과 같은 뜻)
 export const PATHS = {
   s00: 'tv-home', s01: 'setup', s01b: 'setup/shows', s04: 'main', s05: 'schedule', s07: 'taste',
-  s08: 'changed', s09: 'recommend', s10: 'mypoint', fx: 'feature', s11: 'premium', s12: 'premium/plan', s13: 'premium/result', ad: 'ad', sv: 'saved', sub: 'subscribe',
+  s08: 'changed', s09: 'recommend', s10: 'mypoint', fx: 'feature', s11: 'premium', s12: 'premium/plan', s13: 'premium/result', ad: 'ad', sv: 'saved', sub: 'subscribe', mpp: 'mypoint-plus',
 }
 const SCREEN_OF = Object.fromEntries(Object.entries(PATHS).map(([k, v]) => [v, k]))
 
@@ -28,6 +28,7 @@ export function openPath(tv, path) {
   if (z) return tv.playZone(z[1])
   if (p === 'zone-home') { tv.goto('s06'); return true }   // 이전 주소도 ZONE 방송으로 연결
   if (p === 'play') { tv.goto('s03'); return true }
+  if (p === 'mypoint-plus/activity') { tv.goto('mpp'); return true }   // My Point+ 체험 예약 예시 (tv.goto 가 주소를 봄)
   const s = SCREEN_OF[p]
   if (!s) return false
   tv.goto(s); return true
