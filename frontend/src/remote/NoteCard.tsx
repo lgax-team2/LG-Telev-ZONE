@@ -1,0 +1,111 @@
+// 12/16 사용자: TV 에서 'ThinQ로 우리 집에 보내기'·'여행 계획 내 폰에 보내기' 한 것이 글 주르륵이 아니라
+// 폰에서 바로 쓰기 좋은 카드로 보이게. 레시피 = 장보기 체크 + 한 단계씩 넘기기, 여행 = 날짜별 시간표 + 지도
+import { useState } from 'react'
+import type { NoteCard as Card, RecipeCard, TripCard } from './connection'
+
+const ACCENT = '#FFC98A'
+const keyOf = (id: string) => 'tz_chk_' + id
+const loadChk = (id: string): number[] => { try { const v = JSON.parse(localStorage.getItem(keyOf(id)) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
+
+function Hero({ img, over, title, note }: { img?: string; over?: string; title: string; note?: string }) {
+  return (
+    <div className="relative -mx-4 -mt-4 mb-4 overflow-hidden rounded-t-2xl">
+      {img ? <div className="h-44 bg-cover bg-center" style={{ backgroundImage: `url('${img.replace(/'/g, '%27')}')` }} /> : <div className="h-20" />}
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(18,19,23,0) 25%,rgba(18,19,23,.92) 100%)' }} />
+      <div className="absolute inset-x-4 bottom-3">
+        {over && <div className="text-[14px] font-semibold" style={{ color: ACCENT }}>{over}</div>}
+        <h2 className="text-[24px] font-extrabold leading-tight tracking-tight">{title}</h2>
+        {note && <p className="mt-1 text-[14px] leading-snug text-sub">{note}</p>}
+      </div>
+    </div>
+  )
+}
+
+function Recipe({ id, c }: { id: string; c: RecipeCard }) {
+  const [chk, setChk] = useState<number[]>(() => loadChk(id))
+  const [step, setStep] = useState(0)
+  const toggle = (i: number) => setChk(v => { const n = v.includes(i) ? v.filter(x => x !== i) : [...v, i]; try { localStorage.setItem(keyOf(id), JSON.stringify(n)) } catch { /* 저장 못 해도 화면은 됨 */ } return n })
+  const n = c.steps.length, s = Math.min(step, n - 1)
+  return (
+    <>
+      <Hero img={c.img} over={c.sub} title={c.title} />
+      <section className="mb-5">
+        <div className="mb-2 flex items-baseline justify-between">
+          <h3 className="text-[18px] font-bold">장보기 목록</h3>
+          <span className="text-[14px] text-sub">{chk.length}/{c.ingredients.length} 담았어요</span>
+        </div>
+        <ul className="flex flex-col gap-1.5">
+          {c.ingredients.map((t, i) => {
+            const on = chk.includes(i)
+            return (
+              <li key={i}>
+                <button className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[17px] ${on ? 'bg-chip text-sub line-through' : 'bg-chip-press/60'}`} onClick={() => toggle(i)} aria-pressed={on}>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-[14px] font-bold" style={{ borderColor: on ? ACCENT : '#777', background: on ? ACCENT : 'transparent', color: '#121317' }}>{on ? '✓' : ''}</span>
+                  {t}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+      {n > 0 && (
+        <section className="mb-4">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h3 className="text-[18px] font-bold">한 단계씩 따라 하기</h3>
+            <span className="text-[14px] text-sub">{s + 1} / {n}</span>
+          </div>
+          <div className="rounded-2xl bg-chip p-4">
+            <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-full text-[17px] font-extrabold text-[#121317]" style={{ background: ACCENT }}>{s + 1}</div>
+            <p className="min-h-[56px] text-[20px] font-semibold leading-snug">{c.steps[s]}</p>
+            <div className="mt-3 flex gap-2">
+              <button className="h-12 flex-1 rounded-full bg-chip-press text-[16px] font-bold disabled:opacity-40" disabled={s === 0} onClick={() => setStep(s - 1)}>이전</button>
+              <button className="h-12 flex-[2] rounded-full text-[16px] font-bold text-[#121317] disabled:opacity-40" style={{ background: ACCENT }} disabled={s === n - 1} onClick={() => setStep(s + 1)}>{s === n - 1 ? '끝! 맛있게 드세요' : '다음 단계'}</button>
+            </div>
+          </div>
+        </section>
+      )}
+      {!!c.tips?.length && (
+        <section className="mb-2 rounded-xl border border-line p-3">
+          <h3 className="mb-1 text-[15px] font-bold">LG 가전이 있으면</h3>
+          {c.tips.map((t, i) => <p key={i} className="text-[15px] text-sub">· {t}</p>)}
+        </section>
+      )}
+      <p className="text-[12px] text-sub">LG ThinQ 연동 자리 · 지금은 LG 버디로 내 폰에 보내요</p>
+    </>
+  )
+}
+
+function Trip({ c }: { c: TripCard }) {
+  const [d, setD] = useState(0)
+  const day = c.days[Math.min(d, c.days.length - 1)]
+  const map = (q: string) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([q, c.place].filter(Boolean).join(' '))
+  return (
+    <>
+      <Hero img={c.img} over={c.place ? `${c.place} 여행 계획` : '여행 계획'} title={c.title} note={c.note} />
+      {c.days.length > 1 && (
+        <div className="mb-3 flex gap-2 overflow-x-auto">
+          {c.days.map((x, i) => (
+            <button key={i} className={`h-10 shrink-0 rounded-full px-4 text-[15px] font-bold ${i === d ? 'text-[#121317]' : 'bg-chip text-sub'}`} style={i === d ? { background: ACCENT } : undefined} onClick={() => setD(i)}>{x.label}</button>
+          ))}
+        </div>
+      )}
+      {day?.title && <h3 className="mb-3 text-[18px] font-bold">{day.title}</h3>}
+      <ol className="relative mb-3 ml-2 border-l-2 border-line pl-5">
+        {day?.stops.map((x, i) => (
+          <li key={i} className="relative mb-4">
+            <span className="absolute -left-[29px] top-1 h-4 w-4 rounded-full border-2 border-bg" style={{ background: ACCENT }} />
+            {x.time && <div className="text-[14px] font-bold" style={{ color: ACCENT }}>{x.time}</div>}
+            <div className="text-[18px] font-bold leading-snug">{x.title}</div>
+            {x.desc && <p className="mt-0.5 text-[15px] leading-snug text-sub">{x.desc}</p>}
+            <a className="mt-1 inline-block text-[14px] font-semibold text-white underline" href={map(x.title)} target="_blank" rel="noreferrer">지도에서 보기 ›</a>
+          </li>
+        ))}
+      </ol>
+      <p className="text-[12px] text-sub">LG Travel+ 연동 자리 · 여는 날과 시간은 가기 전에 확인해 주세요</p>
+    </>
+  )
+}
+
+export function NoteCard({ id, card }: { id: string; card: Card }) {
+  return card.kind === 'recipe' ? <Recipe id={id} c={card} /> : <Trip c={card} />
+}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { connect, type BuddyNote, type RemoteButton, type Status, type VoiceReply } from './connection'
 import { cannotListen, listen } from './listen'
 import { MicIcon, MinusIcon, PlusIcon, Triangle } from './icons'
+import { NoteCard } from './NoteCard'
 
 // 머리 로고·이름 (로고 원본 = public/logo_lg.svg)
 // 로고는 빌드 안에 넣음(?inline) → 서버가 한 장으로 내주는 /voice/phone 에서도 보임
@@ -323,11 +324,15 @@ export default function App() {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto py-3">
             {notes.map((n, i) => (
-              <article key={n.id} className={`mb-3 rounded-2xl p-4 ${i === 0 ? 'bg-panel' : 'bg-chip'}`}>
-                <h2 className="mb-1.5 text-[17px] font-bold">{n.title}</h2>
-                <p className="text-[16px] leading-relaxed break-words whitespace-pre-line">
-                  <Lines text={n.text} />
-                </p>
+              <article key={n.id} className={`mb-3 overflow-hidden rounded-2xl p-4 ${i === 0 ? 'bg-panel' : 'bg-chip'}`}>
+                {n.card ? <NoteCard id={n.id} card={n.card} /> : (
+                  <>
+                    <h2 className="mb-1.5 text-[17px] font-bold">{n.title}</h2>
+                    <p className="text-[16px] leading-relaxed break-words whitespace-pre-line">
+                      <Lines text={n.text} />
+                    </p>
+                  </>
+                )}
               </article>
             ))}
           </div>

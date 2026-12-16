@@ -10,6 +10,8 @@ import { FE,FW,Img } from '../components/media.tsx'
 import { PG } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
+import { useAccent } from '../lib/accent.ts'
+import { pic } from '../data/pics.ts'
 import { s13New } from '../state/tv.ts'
 
 const S11_DEF = { head: 'My Point+', img: 'coast', title: '방송 속 장소로 여행 일정을 만들어볼까요?', lines: ['포지타노를 포함한 아말피 해안 여행을', '내 취향에 맞춰 일정표로 정리해 드려요.'],
@@ -195,8 +197,8 @@ const FOOD_PERKS: { icon: string; top: string; bot: string }[] = [
   { icon: 'steps', top: '만드는 순서', bot: '폰에서 한 단계씩' },
   { icon: 'oven', top: 'LG 가전이 있으면', bot: '불·시간도 맞춰 줘요' },
 ]
-function PerkIcon({ k }: { k: string }) {
-  const c = { fill: 'none', stroke: '#FFD9A8', strokeWidth: 2.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+function PerkIcon({ k, color }: { k: string; color: string }) {
+  const c = { fill: 'none', stroke: color, strokeWidth: 2.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   return (
     <svg width="44" height="44" viewBox="0 0 24 24" {...c}>
       {k === 'cart' && <><path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6" /><circle cx="9.5" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></>}
@@ -209,7 +211,7 @@ function PerkIcon({ k }: { k: string }) {
 function S13Food() {
   const { st } = useTv()
   const m = st.prem, r = (m && m.result) || {}, vm = premVm(st, 's13'), sd = vm ? vm.side : S13_DEF.side
-  const sent = m && m.sent, img = r.img || (m && m.dish && m.dish.img) || 'table'
+  const sent = m && m.sent, img = r.img || (m && m.dish && m.dish.img) || 'table', accent = useAccent(pic(img))
   const title = m && m.loading ? '정리하고 있어요…' : r.error ? '정리하지 못했어요.' : r.title || (m && m.dish ? m.dish.name : '')
   // 12/16 사용자: 여행 결과(포지타노)처럼 사진을 오른쪽 위에 깔고 왼쪽으로 어둡게 번지게
   return (
@@ -221,14 +223,14 @@ function S13Food() {
       </div>
       <Page bg="" sub="My Point+ · AI 레시피">
         <div className="mt-[160px] flex w-[900px] flex-col">
-          {!r.error && r.sub && <div className="text-[28px] font-semibold tracking-[0.02em] text-[#FFD9A8]">{r.sub}</div>}
+          {!r.error && r.sub && <div className="text-[28px] font-semibold tracking-[0.02em]" style={{ color: accent }}>{r.sub}</div>}
           <div className="mt-3 whitespace-nowrap text-[96px] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">{title}</div>
           <div className="mt-8 text-[40px] font-medium leading-[1.35] tracking-[-0.02em] text-[#E8E9EC]">TV에서 보던 그 맛,<br /><span className="font-bold text-white">우리 집 식탁으로</span></div>
           {r.error ? <div className="mt-10"><FW wd={820} px={30} color="#C7CBD3" lines={3} lh={44}>{r.error}</FW></div> : (
             <div className="mt-12 flex gap-10">
               {FOOD_PERKS.map(p => (
                 <div key={p.icon} className="flex flex-col gap-3">
-                  <PerkIcon k={p.icon} />
+                  <PerkIcon k={p.icon} color={accent} />
                   <div className="text-[28px] font-bold leading-[1.3] text-white">{p.top}</div>
                   <div className="text-[28px] leading-[1.3] text-[#C7CBD3]">{p.bot}</div>
                 </div>

@@ -3,7 +3,9 @@ const F: Record<string, string> = {
   coast: 'new-coast', coast2: 'new-coast2', coastcard: 'new-coast_card', seaside: 'new-seaside', solo: 'new-solo',
   village: 'fig-village_hd', alley: 'img-alley', cinque: 'img-cinque', homehero: 'fig-hero_hd', sports: 'fig-sports', jog: 'fig-jog', dog: 'fig-dog', table: 'fig-table',
   amalfi: 'fig-amalfi', hanok: 'fig-hanok', mic74: 'fig-mic74', mic62: 'fig-mic62', easyhome: 'p-easyhome2',
-  concert: 'ph-concert', concert2: 'ph-concert_seat', golfsim: 'ph-screengolf', tiramisu: 'tiramisu',   // My Point+ (public/img/SOURCES.md)
+  concert: 'ph-concert', concert2: 'ph-concert_seat', golfsim: 'ph-screengolf', tiramisu: 'tiramisu',
+  // 12/16 레시피 사진 (위키미디어, public/img/SOURCES.md)
+  dish_kimchijjigae: 'dish-kimchijjigae', dish_budaejjigae: 'dish-budaejjigae', dish_yukgaejang: 'dish-yukgaejang', dish_gajibokkeum: 'dish-gajibokkeum', dish_gyeranmari: 'dish-gyeranmari', dish_jeyuk: 'dish-jeyuk', dish_gomtang: 'dish-gomtang', dish_galchijorim: 'dish-galchijorim', dish_samgyeopsal: 'dish-samgyeopsal', dish_muneo: 'dish-muneo',   // My Point+ (public/img/SOURCES.md)
 }
 const PHOTO = ['doenjang', 'baekban', 'bibimbap', 'gimjang', 'seorak', 'seorak2', 'palace', 'hwaseong', 'hanok_st', 'oldseoul', 'yeosu', 'seoul', 'baseball', 'baduk', 'lion', 'orchestra', 'vinyl_r']
 PHOTO.forEach(k => { F[k] = k })
@@ -25,3 +27,6 @@ export function pic(key) {
   if (key in F) return `${import.meta.env.BASE_URL}img/${F[key]}.webp`
   return key
 }
+
+// 폰에 보낼 때는 폰이 열 수 있는 전체 주소로 (12/16: 폰 레시피·여행 카드 사진)
+export const absPic = (key: string) => { try { return new URL(String(pic(key)), location.href).href } catch { return String(pic(key)) } }

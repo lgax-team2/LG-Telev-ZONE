@@ -2,6 +2,8 @@
 import { mpDish,mpPlace } from './selectors.ts'
 import type { makeZf } from './server.ts'
 import { enc } from './server.ts'
+import { absPic } from '../data/pics.ts'
+import { photoOf } from '../lib/premium-view.ts'
 import type { TvSnapshot } from './types.ts'
 
 export const AD_SEC = 3
@@ -15,7 +17,7 @@ interface PremiumContext {
   emit(): void
   go(screen: string, focus?: number): void
   grid(): string[][]
-  buddySend(title: string, text: string): unknown
+  buddySend(title: string, text: string, card?: unknown): unknown
   setTimer: typeof setTimeout
 }
 
@@ -73,6 +75,8 @@ export function createPremiumController(context: PremiumContext) {
             const one = x => String(x || '').replace(/\n/g, ' ')
             m.result = { title: '여행 계획이 준비됐어요.', name: t.title, note: t.note, shareTitle: '여행 계획',
               days: t.days.map(d => ({ label: d.label, title: d.title, stops: d.stops, items: d.stops.map(x => `${x.time} ${x.title}`) })),
+              card: { kind: 'trip', title: t.title, note: t.note || '', place: m.place.name, img: absPic(photoOf(m.place) || (/포지타노|아말피/.test(m.place.name) ? 'amalfi' : 'cinque')),
+                days: t.days.slice(0, 4).map(d => ({ label: d.label, title: one(d.title), stops: (d.stops || []).slice(0, 6).map(x => ({ time: x.time || '', title: x.title, desc: one(x.desc) })) })) },
               share: [`[여행 계획] ${t.title}`, ...t.days.flatMap(d => [`■ ${d.label} ${one(d.title)}`, ...d.stops.map(x => `· ${x.time} ${x.title} — ${one(x.desc)}`)]), r && r.share_text].filter(Boolean).join('\n') }
             context.lastApi = `POST …/features/trip → ${t.days.length}일 (${t.source === 'ai' ? 'AI 일정' : '기본 일정'})`; emit(); return
           }
@@ -91,8 +95,9 @@ export function createPremiumController(context: PremiumContext) {
         }).catch(fail)
     } else if (m.dish && m.dish.recipe) {   // 12/16 사용자: 요리 프로그램에 실제 나온 요리 예시 = 기사에 나온 재료·순서 그대로 (서버·AI 안 거침)
       const rc = m.dish.recipe; m.loading = false
-      m.result = { title: m.dish.name, sub: rc.from, img: m.dish.img, name: m.dish.name, note: rc.from, ing: rc.ingredients, steps: rc.steps, cook: [], shareTitle: `${m.dish.name} 요리 준비`,
+      m.result = { title: m.dish.name, sub: m.dish.show && m.dish.kind ? `${m.dish.show}에 나온 ${m.dish.kind}` : rc.from, img: m.dish.img, name: m.dish.name, note: rc.from, ing: rc.ingredients, steps: rc.steps, cook: [], shareTitle: `${m.dish.name} 요리 준비`,
         days: [{ label: '재료', items: rc.ingredients }, { label: '만드는 순서', items: rc.steps }],
+        card: { kind: 'recipe', title: m.dish.name, sub: m.dish.show && m.dish.kind ? `${m.dish.show}에 나온 ${m.dish.kind}` : rc.from, img: absPic(m.dish.img || 'table'), ingredients: rc.ingredients, steps: rc.steps },
         share: [`[요리 준비] ${m.dish.name}`, `(${rc.from})`, '■ 재료', ...rc.ingredients.map(x => '· ' + x), '■ 만드는 순서', ...rc.steps.map((x, i) => `${i + 1}. ${x}`)].join('\n') }
       context.lastApi = `요리 예시 ‘${m.dish.name}’ = 기사 출처 재료 ${rc.ingredients.length} · 순서 ${rc.steps.length} (서버 안 부름)`; emit()
     } else {
@@ -107,8 +112,10 @@ export function createPremiumController(context: PremiumContext) {
         const tip = r.steps.filter(x => /^(싱겁게|덜 맵게|부드럽게|간단하게):/.test(x)), base = r.steps.filter(x => !tip.includes(x))
         const share = [`[요리 준비] ${r.dish} ${cond}`, '■ 재료', ...ing.map(x => '· ' + x), '■ 만드는 순서', ...r.steps.map((x, i) => `${i + 1}. ${x}`),
           ...(cook.length ? ['■ LG 스마트 가전이 있으면 (ThinQ 연동 자리)', ...cook.map(x => '· ' + x)] : []), `(${r.label})`].join('\n')
-        m.result = { title: r.dish, sub: r.label, ing: r.ingredients.map(i => i.name), steps: base.slice(0, 5), name: `${r.dish} (${cond})`, note: '우리 집 조건에 맞춘 재료와 만드는 순서예요.',
-          days: [{ label: `재료 (${r.servings}인분)`, items: pack(ing, 7) }, { label: '만드는 순서', items: [...base.slice(0, 7 - tip.length).map((x, i) => `${NUM[i]} ${x}`), ...tip.map(x => '· ' + x)] }], cook, shareTitle: `${r.dish} 요리 준비`, share }
+        const rimg = String(r.image || '').replace(/^sample:/, '') || (m.dish && m.dish.img) || 'table'
+        m.result = { title: r.dish, sub: r.label, img: rimg, ing: r.ingredients.map(i => i.name), steps: base.slice(0, 5), name: `${r.dish} (${cond})`, note: '우리 집 조건에 맞춘 재료와 만드는 순서예요.',
+          days: [{ label: `재료 (${r.servings}인분)`, items: pack(ing, 7) }, { label: '만드는 순서', items: [...base.slice(0, 7 - tip.length).map((x, i) => `${NUM[i]} ${x}`), ...tip.map(x => '· ' + x)] }], cook, shareTitle: `${r.dish} 요리 준비`, share,
+          card: { kind: 'recipe', title: r.dish, sub: cond, img: absPic(rimg), ingredients: ing, steps: r.steps, tips: cook } }
         context.lastApi = `POST …/features/recipe {dish: ${r.dish}} → 재료 ${r.ingredients.length} · 순서 ${r.steps.length} · 가전 설정 제안 ${cook.length} (${r.label})`; emit()
       }).catch(fail)
     }
@@ -128,7 +135,7 @@ export function createPremiumController(context: PremiumContext) {
       if (id === 'trip') { context.state.trip = !context.state.trip; context.lastApi = '여행 상품 보기 = LG Travel+ 연동 자리 (시연, 실제 이동 없음)'; return true }   // 12/16 사용자: 'LG Travel+ 연동 중' 창
       if (id === 'thinq') {
         const r = m && m.result; if (!r || r.error || !r.share) { say('아직 보낼 내용이 없어요.'); return true }
-        m.sent = r.shareTitle; buddySend(r.shareTitle, r.share)
+        m.sent = r.shareTitle; buddySend(r.shareTitle, r.share, r.card)
         context.lastApi = m.kind === 'food' ? 'ThinQ로 레시피 보내기 = LG 가전 연동 자리 (가전을 직접 움직이지 않음) → 지금은 LG 버디로 내 폰에 재료·순서·불 세기를 보냄' : 'ThinQ에 저장 = 연동 자리 → 지금은 LG 버디로 내 폰에 보냄 (중계 buddy.note)'
         return true
       }
