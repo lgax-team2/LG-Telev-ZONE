@@ -35,7 +35,7 @@ SAY_LOOKING = "제가 한번 찾아볼게요. 잠시만요."
 SAY_NONE = "찾아봤는데 확실한 답을 못 찾았어요. 다른 걸 물어봐 주세요."
 
 PROMPT = (
-    '어르신이 TV 를 보다가 물은 질문입니다: "{q}".{ctx}\n'
+    '어르신이 TV 를 보다가 물은 질문입니다: "{q}".{ctx}\n오늘은 {today} 이고, 사는 곳은 서울이에요(날씨·근처 질문 기준).\n'
     "웹에서 믿을 만한 문서(공식 누리집·백과·언론)를 찾아 답하세요. "
     "답은 TV 가 소리로 읽어 줄 한국어 존댓말(~예요/~해요) 한두 문장, 80자 안, 목록·괄호·영어 없이. "
     '찾은 문서로 확인되지 않으면 "찾지 못했어요." 라고만 쓰세요.'
@@ -97,6 +97,14 @@ def _record(q: str, program: str, out: WebAnswer, ms: int) -> None:
         log.warning("웹 검색 기록 못 씀")
 
 
+def _today() -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    d = datetime.now(ZoneInfo("Asia/Seoul"))
+    return f"{d.year}년 {d.month}월 {d.day}일"
+
+
 def _ctx(program: str, history: list[tuple[str, str]]) -> str:
     out = f"\n보던 방송: {program}" if program else ""
     prev = [m for r, m in history if r == "assistant"][-1:]
@@ -146,6 +154,92 @@ def _grounded(res) -> str:
     return " ".join(keep) or " ".join(bits)
 
 
+# 12/16 배포 점검: 날씨·상식 질문이 전부 'no_cite q1 s0'(검색은 했는데 출처 0) → 7~14초 뒤 '못 찾았어요'.
+# 팀 어댑터의 기본 도구(web_search_20260209, 결과를 코드 실행으로 걸러 줌)는 문장 인용을 안 붙이는 때가 있어서,
+# 이 길만 기본형 도구(web_search_20250305: 인용이 문장에 붙음)로 직접 부르고, 검색 결과 목록도 출처로 받음.
+SEARCH_TOOL = "web_search_20250305"
+SEARCH_USES = 2  # 한 번에 최대 검색 수 (빠르게)
+SEARCH_TIMEOUT_S = 8.5  # 화면은 9초 넘으면 '확인이 어려워요'
+WHERE = {
+    "type": "approximate",
+    "city": "Seoul",
+    "country": "KR",
+    "timezone": "Asia/Seoul",
+}  # 날씨·근처 질문 기준
+COST_IN, COST_OUT, COST_SEARCH = 0.10e-6, 0.50e-6, 0.01  # Haiku 5.5 $/토큰 · 검색 1번 $
+
+
+@dataclass
+class _Gate:
+    last: float = 0.0
+
+
+class _DirectSearch:
+    """Claude 웹 검색 한 번 (기본형 도구 · 인용 + 검색 결과 목록). 테스트에선 안 씀 (ai 를 넘기면 그걸 씀)."""
+
+    def __init__(self) -> None:
+        from anthropic import Anthropic
+
+        self.gate = _Gate()
+        self._client = Anthropic(api_key=settings.anthropic_api_key, max_retries=0, timeout=SEARCH_TIMEOUT_S)
+        self.llm = self
+
+    def search(self, prompt: str):
+        from ..data.enrich.llm import SearchResult, Source
+
+        system = "웹 검색 결과에 근거해서만 답하세요. 출처에서 확인되지 않는 이름·숫자는 쓰지 마세요. 모르면 모른다고 쓰세요."
+        from anthropic import BadRequestError
+
+        def call(kind: str):
+            return self._client.messages.create(
+                model=env.search_model,
+                max_tokens=1024,
+                system=system,
+                messages=[{"role": "user", "content": prompt}],
+                tools=[{"type": kind, "name": "web_search", "max_uses": SEARCH_USES, "user_location": WHERE}],
+                output_config={"effort": "low"},
+            )
+
+        try:
+            resp = call(SEARCH_TOOL)
+        except BadRequestError:  # 기본형을 이 모델이 안 받으면 원래 쓰던 도구로
+            resp = call(settings.claude_search_tool)
+        text, sources, supports, queries, listed = "", [], [], [], []
+
+        def idx(url: str, title: str) -> int:
+            for i, s in enumerate(sources):
+                if s.uri == url:
+                    return i
+            sources.append(Source(url, title))
+            return len(sources) - 1
+
+        for b in resp.content:
+            t = getattr(b, "type", "")
+            if t == "text":
+                text += b.text
+                ids = {
+                    idx(getattr(c, "url", ""), getattr(c, "title", "") or "")
+                    for c in getattr(b, "citations", None) or []
+                    if getattr(c, "url", "")
+                }
+                if ids:
+                    supports.append((b.text, sorted(ids)))
+            elif t == "server_tool_use":
+                q = (getattr(b, "input", None) or {}).get("query")
+                if q:
+                    queries.append(str(q))
+            elif t == "web_search_tool_result" and isinstance(getattr(b, "content", None), list):
+                listed += [(getattr(r, "url", ""), getattr(r, "title", "") or "") for r in b.content]
+        if not sources:  # 인용이 하나도 없으면 검색 결과 목록을 출처로 (ask 가 '출처 있는 검색 답 글'로 읽음)
+            for url, title in listed[:3]:
+                if url:
+                    idx(url, title)
+        u = resp.usage
+        searches = getattr(getattr(u, "server_tool_use", None), "web_search_requests", 0) or 0
+        self.gate.last = u.input_tokens * COST_IN + u.output_tokens * COST_OUT + searches * COST_SEARCH
+        return SearchResult(text, sources, supports, queries)
+
+
 def ask(q: str, program: str = "", history: list[tuple[str, str]] = (), ai=None) -> WebAnswer:
     """질문 하나 → 웹 검색 답 (근거 있는 것만). 느림(3~8초) → 부르는 쪽이 스레드로."""
 
@@ -164,11 +258,9 @@ def ask(q: str, program: str = "", history: list[tuple[str, str]] = (), ai=None)
     t0 = time.monotonic()
     try:
         if ai is None:
-            from .adapters import ClaudeAI, ZoneGate
-
-            ai = ClaudeAI(ZoneGate(env.web_cap_usd))
+            ai = _DirectSearch()
         ai.gate.last = 0.0
-        res = ai.llm.search(PROMPT.format(q=q, ctx=_ctx(program, history)))
+        res = ai.llm.search(PROMPT.format(q=q, ctx=_ctx(program, history), today=_today()))
     except Exception as e:  # noqa: BLE001 — 한도·오류 → 원래 안내
         log.warning("웹 검색 못 함: %s", e)
         out = WebAnswer("error", why=f"{type(e).__name__}: {str(e)[:200]}")  # 점검용 (키는 안 들어감)

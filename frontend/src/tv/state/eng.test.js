@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTv, homeOrder } from './tv.ts'
-import { ENG, OFF, engItems, offPlan, resetEng } from './eng.ts'
+import { ENG, OFF, engItems, offPlan, recut, resetEng } from './eng.ts'
 import { DAY, LIST, ZONES } from '../data/demo.ts'
 import { KEYMAP } from '../remote/remote.ts'
 
@@ -23,7 +23,9 @@ function setup() {
   const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => { calls.push([u, o && o.body]); if (u.includes('/tv/plan')) return structuredClone(PLAN); if (u.includes('/tv/setup')) return { genres: [] }; throw new Error('없음') } })
   return { tv, calls }
 }
-afterEach(() => resetEng())
+// 12/16 받은 편성을 지금 시각으로 다시 자름(eng.recut) → 시험 시각을 편성 시각(10:00 KST)에 고정
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-01T10:00:00+09:00')) })
+afterEach(() => { resetEng(); vi.useRealTimers() })
 
 describe('하루표 엔진 (POST …/tv/plan)', () => {
   it('처음 설정을 마치면 고른 취향으로 편성을 받아 하루표·홈·ZONE 을 바꿈', async () => {
@@ -141,5 +143,14 @@ describe('채널 1분 5번 넘김 = 취향 더하기·넓히기 카드 (12/15 �
     tv.side('chDown'); await flush(); await flush()
     expect(tv.state().screen).toBe('s07'); expect(tv.view().wsug).toBeFalsy()
     expect(calls.filter(([u]) => u.includes('/watch/event')).map(([, b]) => b.kind)).toEqual(['channel', 'suggest_shown'])
+  })
+})
+
+describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
+  it('받은 편성 at 이 지났으면 지금 칸·at 을 지금 한국 시각으로', () => {
+    vi.setSystemTime(new Date('2026-12-01T10:42:00+09:00'))
+    const p = { date: '2026-12-01', at: at(10), now_index: 0, day: [{ end: at(10, 20) }, { end: at(11) }] }
+    expect(recut(p)).toMatchObject({ at: at(10, 42), now_index: 1 })
+    expect(recut({ ...p, at: at(10, 50) })).toMatchObject({ now_index: 0 })   // 더 늦은 편성은 그대로
   })
 })
