@@ -170,6 +170,9 @@ def test_llm_judges_everything_but_short_clear_commands():
     # 빼기: LLM 혼자 판단이면 되묻고, 규칙과 같은 뜻이면 바로
     assert run("저건 영 아니올시다", llm=StubLLM("exclude")).status == "confirm"
     assert run("이 프로는 앞으로 안 나오게 해줘", llm=StubLLM("exclude")).status == "do"
+    # 12/16 시연 녹화: 갈래 이름까지 말한 빼기는 Claude 가 빈 답을 해도 규칙대로 (전엔 '도와드리기 어려워요')
+    p = run("트로트 그만 나오게 해", llm=StubLLM("none"))
+    assert p.status == "do" and p.actions[0].intent == "exclude" and p.actions[0].topic == "트로트"
     # ZONE 은 키로 받음 (돌려 말해도 됨). 두 명령은 말한 순서
     p = run("어디 놀러 가는 방송이나 좀 볼까", llm=StubLLM("zone_on:travel"))
     assert p.actions[0].zone.ref == "theme:travel"

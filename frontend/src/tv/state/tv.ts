@@ -391,6 +391,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       asVoice(() => openFx('memory', mz ? mz.items.map(x => x[0]) : [snapshot.prog]), '좋아하는 가수를 고르시면 그분 공연을 찾아 드려요.')
       reply({ heard: text, status: 'do', say: '좋아하는 가수를 고르시면 그분 공연을 찾아 드려요.' }); return { status: 'do', actions: [], say: '좋아하는 가수를 고르시면 그분 공연을 찾아 드려요.', heard: text }
     }
+    // 12/16 시연 녹화: "저기 어디야"(포지타노) 다음 "거기 뭐 먹어?" 를 웹 검색이 'TV 가 뭘 먹냐'로 알아들음 → 방금 찾은 곳 이름으로 바꿔 물음
+    const pl = snapshot.s === 's10' && mpPlace(snapshot)
+    if (pl && pl.name && /거기|저기|그곳|그 동네|그 나라/.test(text)) text = /먹|음식|맛집|요리/.test(text) ? `${pl.name}에서 유명한 음식이 뭐예요?` : text.replace(/(거기|저기|그곳|그 동네|그 나라)(에서는|에선|에서|서|는|엔|에)?/, `${pl.name}에서 `).replace(/\s{2,}/g, ' ')
     let r = await voiceSession.request(text, alts)
     if (snapshot.hear && snapshot.hear.done && !snapshot.hear.look) { clearTimer(hearT); snapshot.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
@@ -404,6 +407,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
     lastKeys = r.status === 'do' && keys.length && keys.length === r.actions.length ? { actions: r.actions, say: speak, at: Date.now() } : (r.status === 'do' ? null : lastKeys)
     if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(snapshot.s)) { const y = ytNow(); point.prepareLook(r.heard || text, shot0 || (y && y.shot ? y.shot() : '')) }   // 영상이 나오면 화면 보고 답하기
+    // 12/16 시연 녹화: My Point 판이 열린 채 이어 물으면("저기 어디야" → "거기 뭐 먹어?") 답이 폰에만 가고 TV 판은 앞 답 그대로였음 → 판을 새 질문으로
+    if (r.status === 'answer') pointAnswer(r.heard || text, r.web ? null : speak)
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(snapshot.s)) { point.prepareAsk(r.heard || text); asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     // 12/16 "꺼 줘" = 화면 암전(진짜 전원 아님) / "볼 거 없어" = 우리 ZONE 으로 (방송 중이면 취향 카드, 아니면 ZONE 목록)
@@ -437,6 +442,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 12/15: 9초 안에 못 받으면 '조금만 더'라고 말하고 20초까지 기다림 (늦은 답도 버리지 않음)
   const WEB_WAIT_MS = 9000, WEB_MAX_MS = 20000
   let webTok = 0
+  function pointAnswer(q, ans) {
+    if (snapshot.s !== 's10') return
+    snapshot.mp = { ep: ans == null ? null : { status: 'answer', places: [], dishes: [], about: null, say: ans }, share: '', preview: false, q, voice: false, ask: q, sentDone: false }
+    snapshot.f = 0; emit()
+  }
   async function webAsk(q) {
     const tok = ++webTok, recent = voiceSession.beforeLast()
     const got = fetchJson(`/api/zones/${enc(zapi)}/voice/web`, { method: 'POST', body: { text: q, program: snapshot.prog || '', recent } }).catch(() => null)
@@ -451,6 +461,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const ans = r && r.status === 'found' ? r.say : '지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.'
     voiceSession.replaceAnswer(q, ans)
     lastApi = `웹 검색 → POST /api/zones/{id}/voice/web → ${r ? r.status + ' · ' + r.ms + 'ms' + (r.cached ? ' · 기억' : '') : '시간 초과'}`
+    if (snapshot.s === 's10' && snapshot.mp && snapshot.mp.q === q) pointAnswer(q, ans)
     asVoice(null, ans); emit()
     reply({ heard: q, status: 'answer', say: ans })
   }
