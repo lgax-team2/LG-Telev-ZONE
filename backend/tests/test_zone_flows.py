@@ -131,6 +131,23 @@ def test_make_zone_from_words_writes_nothing(db, client):
     assert found.zones == ["food"]
 
 
+def test_make_mix_has_every_part_and_nothing_ended(db):
+    """12/16 사용자: '트로트랑 여행'으로 만들었는데 여행 방송만, 끝난 방송까지 들어감 → 주제마다 남은 방송, 지금 이후만"""
+    s = next(open_session(db))
+    for clock in ("09:00", "15:00", "19:00"):
+        out = asyncio.run(
+            tvflow.tv_make(s, "demo1", tvflow.TvMakeRequest(clock=clock, text="트로트랑 여행 같이 보는 거"))
+        )
+        assert out.ok and out.kind == "mix" and set(out.parts) == {"memory", "travel"}
+        live = [i for i in out.items if i.source != "ad"]
+        at = live[0].start.replace(hour=int(clock[:2]), minute=0)
+        assert all(i.end > at for i in live), clock
+        for k in out.parts:  # 그날 남은 그 주제 방송이 있으면 꼭 들어감
+            assert any(k in (i.themes or []) for i in live), (clock, k, [(i.title, i.themes) for i in live])
+        assert [i.start for i in out.items] == sorted(i.start for i in out.items)
+    s.close()
+
+
 def test_make_asks_again_when_not_understood(client):
     r = client.post("/api/zones/demo1/tv/make", json={"text": "아무거나", "clock": "09:00"})
     assert r.status_code == 200, r.text
