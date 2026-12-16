@@ -30,7 +30,7 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
   }
   if (synth) { pickVoice(); synth.addEventListener('voiceschanged', pickVoice) }
 
-  const FILLER = '화면에 적어 드렸어요.'
+  const FILLER = '말씀하신 내용을 화면에 띄워 드렸어요. 천천히 읽어 보세요.'
   function browserSpeak(plain) {
     if (!synth || !koVoice) { restore(); return false }
     synth.cancel()
