@@ -5290,7 +5290,9 @@
               "zone_make",
               "zone_list",
               "search",
-              "singer_like"
+              "singer_like",
+              "power",
+              "browse"
             ],
             "title": "Intent"
           },

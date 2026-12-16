@@ -588,3 +588,61 @@ describe('01 장르 카드 사진 (12/15)', () => {
     expect(new Set(files).size).toBe(GEN.length)
   })
 })
+
+const say = async (tv, t) => { tv.voice(t); for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)) }   // voice() 는 기다리지 않음 → 서버 답 처리까지 흘려보냄
+
+describe('이어 말하기: 시킨 말도 대화에 남김 (12/16)', () => {
+  it('볼륨을 키운 뒤 다음 말에 앞 말이 같이 감', async () => {
+    const bodies = []
+    const fetchJson = async (u, opt) => {
+      if (u.endsWith('/voice')) {
+        bodies.push(opt.body)
+        return { heard: opt.body.text, status: 'do', actions: [{ intent: 'volume', value: 'up', press: 'volUp', count: 1 }], say: '소리를 키웠어요.', via: 'rule' }
+      }
+      throw new Error('offline')
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    await say(tv, '소리 키워줘')
+    await say(tv, '조금 더')
+    expect(bodies[0].recent).toEqual([])
+    expect(bodies[1].recent).toHaveLength(1)
+    expect(bodies[1].recent[0]).toMatchObject({ q: '소리 키워줘', a: '소리를 키웠어요.' })
+  })
+})
+
+describe('"한 번 더" = 방금 말로 누른 버튼 한 번 더 (12/16)', () => {
+  it('소리 키워줘 → 한 번 더 → 두 칸 오름', async () => {
+    const fetchJson = async (u, opt) => {
+      if (!u.endsWith('/voice')) throw new Error('offline')
+      if (opt.body.text === '소리 키워줘') return { heard: '소리 키워줘', status: 'do', actions: [{ intent: 'volume', value: 'up', press: 'volUp', count: 1 }], say: '소리를 키웠어요.', via: 'rule' }
+      return { heard: opt.body.text, status: 'guide', actions: [], say: '아직 그건 도와드리기 어려워요.', via: 'none' }
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    const v0 = tv.state().volume
+    await say(tv, '소리 키워줘')
+    const v1 = tv.state().volume
+    await say(tv, '한 번 더')
+    expect(v1).toBeGreaterThan(v0)
+    expect(tv.state().volume).toBeGreaterThan(v1)
+  })
+})
+
+describe('꺼 줘 = 화면 암전 · 볼 거 없어 = ZONE (12/16)', () => {
+  const server = (intent, value) => async (u, opt) => {
+    if (!u.endsWith('/voice')) throw new Error('offline')
+    return { heard: opt.body.text, status: 'do', actions: [{ intent, value }], say: '', via: 'rule' }
+  }
+  it('꺼 줘 → 검은 화면, 아무 버튼 → 다시 켜짐', async () => {
+    const tv = createTv({ zapi: 'demo1', fetchJson: server('power', 'off') })
+    await say(tv, '꺼 줘')
+    expect(tv.view().off).toBe(true)
+    tv.key('Enter')
+    expect(tv.view().off).toBe(false)
+  })
+  it('볼 거 없어 → 방송이 아니면 ZONE 목록', async () => {
+    const tv = createTv({ zapi: 'demo1', fetchJson: server('browse') })
+    tv.goto('s04')
+    await say(tv, '볼 거 없어')
+    expect(tv.view().panel && tv.view().panel.kind).toBe('drawer')
+  })
+})

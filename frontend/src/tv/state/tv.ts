@@ -179,13 +179,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     emit()
   }
   // 서버가 잦은 채널 전환을 감지하면 취향 카드로 안내한다. 묻지 않는 조건이면 기존 한 줄 제안을 사용한다.
-  function browseAsk() {
+  function browseAsk(byVoice = false) {
     if (snapshot.s !== 's03' || snapshot.askOff || snapshot.askDone || snapshot.skips >= 2 || !ZONES.length) return false
     snapshot.fromZone = true
     if (snapshot.zone === 'new') snapshot.zone = null
     snapshot.zi = Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
     startAsk()
-    say('채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
+    say(byVoice ? '우리 ZONE에서 취향에 맞춰 골라 드릴까요?' : '채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
     lastApi = 'POST …/watch/event channel ×5 (1분) → suggest browsing → 취향 더하기·넓히기 (07)'
     emit()
     return true
@@ -286,6 +286,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   let osdT = 0, volHook: (unmute: boolean) => void = () => {}
   function osd(o) { snapshot.osd = { ...o, until: Date.now() + OSD_MS }; clearTimer(osdT); osdT = setTimer(() => { snapshot.osd = null; emit() }, OSD_MS + 100) }
   function side(b) {
+    if (snapshot.off) { snapshot.off = false; emit(); return }
     if (engine.surf(b)) { emit(); return }   // 엔진 채널표가 있으면 셋톱 번호순
     const d = RC_SIDE[b]
     if (/^vol/.test(b)) {
@@ -344,19 +345,27 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function talkAdd(question: string, answer: string, subject: string, kind: string) {
     voiceSession.remember(question, answer, subject, kind)
   }
+  let lastKeys = null   // 마지막으로 말로 누른 리모컨 버튼 ("한 번 더" 용)
   async function voiceText(text, alts = []) {
     const y0 = zapi && snapshot.s === 's03' ? ytNow() : null, shot0 = y0 && y0.shot ? y0.shot() : ''   // 말한 순간의 화면 (서버 답을 기다리는 1초 사이 장면이 바뀌지 않게)
-    const r = await voiceSession.request(text, alts)
+    let r = await voiceSession.request(text, alts)
     if (snapshot.hear && snapshot.hear.done && !snapshot.hear.look) { clearTimer(hearT); snapshot.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
       speech.drop(); lastApi = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`
       snapshot.toast = '혹시 TV에게 하신 말씀이면 한 번 더 말씀해 주세요.'; emit()   // 12/15: 반응이 없으면 고장으로 보임 → 읽지는 않고 글자만 짧게
       reply({ heard: r.heard || text, status: r.status, say: '' }); return r
     }
+    // 12/16 "한 번 더"·"조금 더": 서버가 못 알아들었고 30초 안에 리모컨 버튼 같은 말(소리·채널)을 했으면 그걸 한 번 더
+    if (!['do', 'confirm'].includes(r.status) && lastKeys && Date.now() - lastKeys.at < 30000 && /^(한번만?더|조금만?더|좀더|더|하나더|또|또해|더해)(줘|주세요|해줘|해)?$/.test(squash(text)))
+      r = { ...r, status: 'do', actions: lastKeys.actions, say: lastKeys.say, via: 'rule' }
     const speak = r.say || '', a0 = r.actions[0], keys = r.actions.filter(a => a.press), num = r.actions.find(a => a.number)
+    lastKeys = r.status === 'do' && keys.length && keys.length === r.actions.length ? { actions: r.actions, say: speak, at: Date.now() } : (r.status === 'do' ? null : lastKeys)
     if (r.status === 'do' && a0 && a0.intent === 'where' && !SETUP(snapshot.s)) { const y = ytNow(); point.prepareLook(r.heard || text, shot0 || (y && y.shot ? y.shot() : '')) }   // 영상이 나오면 화면 보고 답하기
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(snapshot.s)) { point.prepareAsk(r.heard || text); asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
+    // 12/16 "꺼 줘" = 화면 암전(진짜 전원 아님) / "볼 거 없어" = 우리 ZONE 으로 (방송 중이면 취향 카드, 아니면 ZONE 목록)
+    else if (a0 && a0.intent === 'power') asVoice(() => { snapshot.off = a0.value !== 'on' }, speak)
+    else if (a0 && a0.intent === 'browse') asVoice(() => { if (!browseAsk(true) && !SETUP(snapshot.s)) panel.openDrawer() }, speak)
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
     else if (a0 && a0.intent === 'exclude' && a0.topic) asVoice(() => engine.off(a0.topic), speak)   // 12/15: 갈래 통째로 빼기
     else if (num) asVoice(() => tune(num.number), speak)
@@ -366,6 +375,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 판을 여는 말 (서버가 알아들은 뜻)
     if (a0 && r.status === 'do') { if (a0.intent === 'zone_list') panel.openDrawer(); else if (a0.intent === 'zone_make') panel.openMake(null, false) }
     lastApi = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ${r.status} ${r.actions.map(a => a.intent).join('+')}`
+    // 12/16 이어 말하기: 시킨 말도 대화에 남김 (대상 = 지금 틀어진 방송). "그거 언제 끝나?"·"왜 이거 틀었어?"가 앞 말을 앎
+    if (r.status === 'do' && !(a0 && a0.intent === 'where')) talkAdd(text, speak, snapshot.prog || '', snapshot.prog ? 'show' : '')
     emit()
     reply({ heard: r.heard || text, status: r.status, say: snapshot.toast || speak })
     if (r.web) webAsk(r.heard || text)
@@ -581,6 +592,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // k = 키보드 이름 (ArrowUp … Enter · Escape · Home)
   function key(k) {
     if (!['Escape', 'Home', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return false
+    if (snapshot.off) { snapshot.off = false; emit(); return true }   // 꺼 둔 화면: 아무 버튼 = 다시 켜기
     voiceUntil = 0; speech.drop()   // 버튼을 누르면 말 대답 차례 끝 (버튼 결과는 읽지 않음, 늦게 온 대답 소리도 버림)
     if (snapshot.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
     if (snapshot.ff) { engine.ffKey(k); return true }                 // 빨리 감기 전/후 판: 확인 = 바뀐 편성으로, 뒤로·홈 = 닫기
@@ -651,6 +663,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 폰 리모컨에서 말한 글자. 지금은 01-2 찾기만 (나머지 음성 명령은 음성 화면을 옮길 때)
   function voice(text, alts = []) {
     text = String(text || '').trim(); if (!text) return false
+    if (snapshot.off) { snapshot.off = false; emit(); return true }   // 꺼 둔 화면: 말을 걸면 다시 켜짐
     if (snapshot.panel && panel.voice(text)) { emit(); return true }
     if (snapshot.s === 's01b') { onbVoice(text); return true }   // 처음 설정 2단계에선 말 = 프로그램 찾기 (음성 명령 API 안 거침)
     voiceText(text, alts)

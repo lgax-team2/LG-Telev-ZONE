@@ -54,6 +54,9 @@ Intent = Literal[
     "zone_list",
     "search",
     "singer_like",
+    # 12/16 사용자: 화면 암전 · 볼 거 없을 때 ZONE 제안
+    "power",
+    "browse",
 ]
 # 뜻 → 폰 리모컨 버튼 (확인 화면 TVRemote.press 값). 버튼과 같은 길로 실행
 PRESS = {
@@ -354,7 +357,10 @@ async def _answer(
     except BaseException:
         gate.cancel()
         raise
-    if out.status == "do" and out.via == "rule" and len(voice.compact(req.text)) <= 8:
+    short = len(voice.compact(req.text)) <= 8
+    if (out.status == "do" and out.via == "rule" and short) or (
+        out.status in ("do", "confirm") and short and not clef.musing(req.text)
+    ):  # 12/16 실측: "먹는 존"·"여기 오디야"를 Clef 가 혼잣말로 봄 → 8자 이하로 시킨 말은 Clef 로 막지 않음
         gate.cancel()  # "소리 줄여" 같은 짧은 리모컨 말은 Clef 를 기다리지 않고 그대로
         return out
     v = await gate or clef.fallback(req.text)

@@ -1,5 +1,6 @@
 // TV 상태의 초기값. 새로 시작할 때마다 독립된 객체를 만든다.
 export const createInitialState = () => ({
+  off: false,   // 12/16 "꺼 줘" = 화면 암전 (아무 버튼·말이면 다시 켜짐)
   hear: null as { text: string; done: boolean; look?: boolean } | null,
   svPlaces: undefined, svOld: false, svTag: undefined, svi: 0, wsug: undefined,
   s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
