@@ -14,7 +14,7 @@ export * from './selectors.ts'
 import { CHANGE,DAY,LIST,NEWZONE,PG,THEME_OF,ZN,ZONES } from '../data/demo.ts'
 import { BYGEN,GEN,NAMES } from '../data/setup.ts'
 import { ENG,engAt,engCtx,engSync,makeEngine,resetEng } from './eng.ts'
-import { ALBUM,makeFx } from './fx.ts'
+import { ALBUM,fxAtQ,makeFx } from './fx.ts'
 import { focusId,moveFocus } from './grid.ts'
 import { dropMade,makePanel,zname } from './panel.ts'
 import { enc,engShort,jfetch,makeZf,zapiFrom } from './server.ts'
@@ -112,7 +112,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (!infoOn()) return
     infoTimer = setTimer(() => { if (infoOn()) { snapshot.info = false; snapshot.f = -1; emit() } }, snapshot.f < 0 ? INFO_IDLE : INFO_IDLE_FOC)
   }
+  let preAt: string | null = null   // 기능 답 미리 받은 시각 열쇠
   function emit() {
+    if (zapi && fxAtQ() !== preAt) { preAt = fxAtQ(); fxPre() }   // 12/16 사용자 'ZONE 기능 3초 안': 켜자마자·편성 시각이 10분 넘어갈 때마다 기능 답을 미리 받아 둠
     panel.sync(SETUP(snapshot.s))   // 다른 화면으로 넘어갔으면 판을 닫고, 판 포커스를 맞춤
     engine.beforeDraw()          // 처음 설정을 막 끝냈으면 엔진 하루표로 · 정보 띠·더하기/넓히기를 지금 상태에 맞춤
     const infoNow = infoOn() ? snapshot.prog || ' ' : ''
@@ -142,7 +144,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 여행 계획(AI 일정, 처음 한 번 약 10초)을 07.1 에 들어올 때 미리 → '이 정보로 여행 계획' 을 누르면 바로 (12/15 빨리빨리)
   function fxPre() {
     if (!zapi || !requestFeature.pre) return
-    const at = ENG.plan && ENG.plan.at ? `?date=${ENG.plan.date}&at=${enc(ENG.plan.at)}` : ''
+    const at = fxAtQ()
     requestFeature.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
   }
   const homeFocus = () => { snapshot.s = 's04'; snapshot.f = grid().flat().indexOf('watch'); svLoad() }

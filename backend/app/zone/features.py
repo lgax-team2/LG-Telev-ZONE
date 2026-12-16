@@ -1115,15 +1115,14 @@ def favorites(session: Session, sid: str, day: date, at: datetime | None = None)
         for p in _programs(session, _day0(day), _day0(day) + timedelta(days=7))
         if in_theme(memory, p) and (at is None or p.end > at)
     ]
-    candidates = [a for a in _people(ahead, 12) if a not in prefs.artists]
-    people = candidates[:3]
-    if not prefs.artists:
-        # 고를 보기 = 공연 일정을 보여 줄 수 있는 분 (실제 KOPIS 로 확인된 방송 출연자 → 받아 둔 일정의 가수)
-        matched: list[str] = []
-        src = make_concerts()
-        if candidates and not isinstance(src, FakeConcerts):
-            matched = list(_concerts_by_artist(src, candidates, concert_today(), 31)[0])
-        people = list(dict.fromkeys(matched + demo_artists(concert_today())))[:3]
+    candidates = _people(ahead, 12)
+    # 고를 보기 = 공연 일정을 보여 줄 수 있는 분 (실제 KOPIS 로 확인된 방송 출연자 → 받아 둔 일정의 가수).
+    # 12/16 사용자: 골라 둔 뒤에도 같은 보기를 늘 보여 줌 ('다른 분 고르기' 한 단계 없앰, 배우처럼 공연 없는 분은 안 넣음)
+    matched: list[str] = []
+    src = make_concerts()
+    if candidates and not isinstance(src, FakeConcerts):
+        matched = list(_concerts_by_artist(src, candidates, concert_today(), 31)[0])
+    people = list(dict.fromkeys(matched + demo_artists(concert_today())))[:3]
     items: dict[str, FavoriteItem] = {}
     for p in ahead:  # 좋아하는 분이 나오는 방송이 먼저 (직접 고른 것)
         who = next((a for a in prefs.artists if a in (p.title or "") or a in " ".join(p.cast or [])), "")

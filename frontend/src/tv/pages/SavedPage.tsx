@@ -39,13 +39,13 @@ export default function Saved() {
               <img src={icChev} alt="" className="select-none" draggable={false} />
             </FBox>
             {st.svMenu && (
-              <div role="menu" className="absolute left-0 top-[66px] z-30 w-[575px] rounded-[14px] border border-[#4A4F5A] bg-[#1E2128] py-2 shadow-[0_12px_32px_rgba(0,0,0,.6)]">
+              <div role="menu" className="absolute left-0 top-[66px] z-30 w-[820px] rounded-[14px] border border-[#4A4F5A] bg-[#1E2128] py-2 shadow-[0_12px_32px_rgba(0,0,0,.6)]">
                 {menu.map((m, i) => (
                   <div key={m.key}>
                     <div role="menuitem" aria-selected={i === (st.svMenuI || 0)} className={`mx-2 flex h-[60px] items-center gap-3 rounded-[10px] px-5 text-[28px] ${i === (st.svMenuI || 0) ? 'bg-[#C5D6F2] text-[#253043]' : 'text-white'}`}>
-                      <span className="font-semibold">{m.zone || m.label}</span>
-                      {m.zone && <span className={i === (st.svMenuI || 0) ? 'text-[#3E4A60]' : 'text-[#A9AEB8]'}>{m.label}</span>}
-                      {m.key === tag && <span className="ml-auto text-[24px]">✓</span>}
+                      <span className="shrink-0 whitespace-nowrap font-semibold">{m.zone || m.label}</span>
+                      {m.zone && <span className={`min-w-0 truncate ${i === (st.svMenuI || 0) ? 'text-[#3E4A60]' : 'text-[#A9AEB8]'}`}>{m.label}</span>}
+                      {m.key === tag && <span className="ml-auto shrink-0 text-[24px]">✓</span>}
                     </div>
                     {m.sep && i < menu.length - 1 && <div className="mx-4 my-2 h-px bg-[#3A3F4A]" />}
                   </div>

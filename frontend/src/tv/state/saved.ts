@@ -99,8 +99,7 @@ export function svBand(st, mpPlace, mpHead) {
 // 홈 '나의 저장 정보' 띠 (12/15 사용자 시안): 개수 + 실제 저장한 것으로 만든 한 줄 ('포지타노 위치와 방송 속 요리 정보를 다시 확인해보세요.')
 export function svSummary(st, mpPlace, mpHead) {
   const all = svAll(st, mpPlace, mpHead), place = all.find(x => x.tag === '여행'), dish = all.find(x => x.tag === '요리')
-  const count = all.filter(x => !x.ex).length
-  if (!count) return { count, line: '방송에서 본 곳·음식을 저장해 두면 여기서 다시 볼 수 있어요.' }
+  const count = all.length   // 12/16 사용자: 홈 개수 = 저장한 정보 목록 개수 그대로 (처음 예시 2개 포함)
   const line = place && dish ? `${place.name} 위치와 방송 속 요리 정보를 다시 확인해보세요.`
     : place ? `${place.name} 위치와 방송 속 여행 정보를 다시 확인해보세요.`
     : dish ? `방송 속 ${dish.name} 요리 정보를 다시 확인해보세요.`

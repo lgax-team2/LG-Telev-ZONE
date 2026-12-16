@@ -372,7 +372,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    expect(svSummary(tv.view(), () => null)).toEqual({ count: 2, line: '전남 고흥 위치와 방송 속 요리 정보를 다시 확인해보세요.' })   // 12/15 사용자 시안: 최근 저장한 곳으로 · 12/16 개수 = 실제 저장만(예시 칸 뺌)
+    expect(svSummary(tv.view(), () => null)).toEqual({ count: 3, line: '전남 고흥 위치와 방송 속 요리 정보를 다시 확인해보세요.' })   // 12/15 사용자 시안: 최근 저장한 곳으로 · 12/16 개수 = 실제 저장만(예시 칸 뺌)
     press(tv, 'up'); expect(tv.state().focus).toBe('nmic')   // 프로그램 검색하기
     press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
@@ -395,6 +395,11 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     tv.click('o1'); expect(tv.state().screen).toBe('s13')
     expect(tv.view().prem.result.steps).toHaveLength(5)
     press(tv, 'back'); expect(tv.state().screen).toBe('sv')   // 방송(s03)이 아니라 07.1 로
+  })
+  it('처음 저장한 정보 = 예시 2개(포지타노·밤 티라미수), 홈 개수도 2 (12/16 사용자)', () => {
+    const tv = createTv({})
+    expect(svView(tv.view(), null, () => null).list.map(x => x.name)).toEqual(['포지타노', '밤 티라미수'])
+    expect(svSummary(tv.view(), () => null).count).toBe(2)
   })
   it('여행 결과: 여행 상품 보기 = LG Travel+ 연결 중 창, 뒤로 = 창만 닫기 (12/16 사용자)', () => {
     const tv = createTv({})
