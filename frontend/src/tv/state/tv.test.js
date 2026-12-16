@@ -224,7 +224,7 @@ describe('10 My Point · 음성 예시 문장', () => {
     expect(tv.state()).toMatchObject({ screen: 's10', focus: 'kakao' })
     press(tv, 'right', 'ok')
     expect(tv.state().toast).toBe('저장했어요. (서버 없이 연 화면이라 실제로 저장되지는 않아요)')
-    expect(tv.state()).toMatchObject({ screen: 'sv', focus: 'more' })   // 피그마 07.1 저장한 정보
+    expect(tv.state()).toMatchObject({ screen: 'sv', focus: 'i0' })   // 피그마 07.1 저장한 정보 (12/16 2차 점검: 첫 포커스 = 첫 칸, '저장 한도 늘리기' 아님)
     press(tv, 'back'); expect(tv.state()).toMatchObject({ screen: 's10', focus: 'save' })
     press(tv, 'left', 'ok')
     expect(tv.state()).toMatchObject({ focus: 'pclose', toast: '지금 연결된 폰이 없어요. 폰 리모컨을 열면 도착해요.' })
@@ -324,7 +324,7 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'home', 'down', 'right', 'ok'); tv.goto('s10')
     tv.click('adv'); expect(tv.state().screen).toBe('sv')
     await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    press(tv, 'down'); expect(tv.state().focus).toBe('tz')   // 펼침 목록 (12/16 사용자)
+    press(tv, 'up'); expect(tv.state().focus).toBe('tz')   // 펼침 목록 (12/16 사용자)
     press(tv, 'ok'); expect(tv.view().svMenu).toBe(true)
     press(tv, 'down', 'ok'); expect(tv.view().svMenu).toBe(false); expect(svView(tv.view(), null, () => null).tag).toBe('여행')   // ↓ 확인 = 여행
     press(tv, 'ok', 'up', 'back'); expect(tv.view().svMenu).toBe(false); expect(tv.state().screen).toBe('sv'); expect(svView(tv.view(), null, () => null).tag).toBe('여행')   // 뒤로 = 닫기만

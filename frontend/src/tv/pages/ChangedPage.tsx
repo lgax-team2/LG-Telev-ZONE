@@ -10,7 +10,7 @@ export default function Changed() {
   const { st } = useTv(), c = CHANGE[st.change] || CHANGE.deeper
   return (
     <Page right="내 ZONE · 편성 변경">
-      <Title className="mt-[26px]" a="다음 방송을 이렇게 바꿨어요." b={`선택하신 ‘${c.label}’를 반영한 추천입니다.`} />
+      <Title className="mt-[26px]" a="다음 방송을 이렇게 바꿨어요." b={`선택하신 ‘${c.label}’를 반영한 추천이에요.`} />
       <div className="mt-[60px] flex h-[84px] shrink-0 items-center gap-[26px] rounded-3xl bg-[#313131] px-6">
         <div className="h-9 w-9 shrink-0 rounded-full bg-[#f4f5f7] text-center text-[24px] font-bold leading-9 text-[#111]">i</div>
         <T px={29}>{c.why}</T>
@@ -25,7 +25,7 @@ export default function Changed() {
         ))}
       </div>
       <div className="mt-auto flex items-end">
-        <T px={20} cls="d">원하지 않는 변경은 즉시 되돌릴 수 있어요. 반영 시 전체 편성표도 갱신됩니다.</T>
+        <T px={20} cls="d">원하지 않는 변경은 즉시 되돌릴 수 있어요. 반영 시 전체 편성표도 같이 바뀌어요.</T>
         <div className="ml-auto flex gap-5"><B id="undo" w={210} h={72}>되돌리기</B><B id="apply" w={186} h={72} pri>편성 확인</B></div>
       </div>
     </Page>

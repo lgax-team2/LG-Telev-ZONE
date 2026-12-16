@@ -6,7 +6,7 @@ import { useTv } from '../lib/context.ts'
 import { platOf,spanOf } from '../lib/program.ts'
 import { YT_WAIT,ytStore } from '../lib/yt.ts'
 import { engProg } from '../state/eng.ts'
-import { changed,nextItems,pgOf } from '../state/tv.ts'
+import { changed,fxLabel,nextItems,pgOf } from '../state/tv.ts'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
 const progOf = n => engProg(n) || [60, 24]   // [총 분, 남은 분] (엔진 하루표 시각, 없으면 시연 값)
@@ -67,7 +67,11 @@ export default function Play({ video }: any) {
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />
           <div className="pointer-events-none absolute inset-y-0 left-0 w-[800px] opacity-70" style={{ background: 'linear-gradient(90deg,#08090B,rgba(8,9,11,.96) 36%,rgba(8,9,11,.43) 68%,rgba(8,9,11,.04))' }} />
           <PlayPanel st={st} />
-          {changed(st) && <div className="absolute bottom-[514px] right-20"><FB id="undo3" w={200} h={55}>↺ 되돌리기</FB></div>}
+          {/* 12/16 2차 점검: 방송 중 리모컨(방향·확인)만으로 이 방송 ZONE 기능에 닿게. 띠가 보일 때 아무 방향키 = 이 단추 */}
+          <div className="absolute bottom-[514px] right-20 flex gap-4">
+            <FB id="mp3" w={fxLabel(st) ? 380 : 330} h={64} kind="pri" px={28}>{fxLabel(st) || '이 방송 더 알아보기'} ›</FB>
+            {changed(st) && <FB id="undo3" w={200} h={64} px={28}>↺ 되돌리기</FB>}
+          </div>
         </>
       )}
     </>

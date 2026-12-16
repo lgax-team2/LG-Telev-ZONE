@@ -53,15 +53,15 @@ export function musicPlan(artist: string, cons: Con[] = [], now = new Date()): P
       { label: '자리 고르기', title: '편한 자리\n추천', opts: SEATS.map(({ tag, title, desc }) => ({ tag, title, desc })) },
     ],
     side: sel => { const { s } = pick(sel); return { pic: 'concert2', title: `${s.title}에서 보이는 무대`, text: s.view } },
-    cta: sel => { const { c, s } = pick(sel); return { label: `${cut(venue(c))} ${s.title} 예매하기`, done: '예매처로 넘겼어요 (시연)', say: `${day(c.start || '')} ${venue(c)} ${s.title} 1매를 제휴 예매처에 담아 두었어요. 결제만 하시면 돼요. (시연)` } },
+    cta: sel => { const { c, s } = pick(sel); return { label: `${cut(venue(c))} ${s.title} 예매하기`, done: '예매처로 넘겼어요', say: `${day(c.start || '')} ${venue(c)} ${s.title} 1매를 제휴 예매처에 담아 두었어요. 내 폰에서 결제하시면 예매가 끝나요.` } },
     acts: [
-      { id: 'p0', label: '예매 오픈 알림 (이지 TV 알리미)', done: `알림 켰어요 · ${open.getMonth() + 1}/${open.getDate()} 저녁 8시`, say: '예매가 열리기 10분 전에 TV와 내 폰으로 알려 드릴게요. (시연)' },
-      { id: 'p1', label: '공식 굿즈 미리 사기 · 응원봉', done: '굿즈 장바구니에 담았어요', say: `${a} 공식 응원봉과 포토북을 장바구니에 담았어요. 공연 날 현장에서 받으세요. (시연)` },
+      { id: 'p0', label: '새 공연 예매 열림 알림 (이지 TV 알리미)', done: `알림 켰어요 · ${open.getMonth() + 1}/${open.getDate()} 저녁 8시`, say: '새 공연 예매가 열리기 10분 전에 TV와 내 폰으로 알려 드릴게요.' },
+      { id: 'p1', label: '공식 굿즈 미리 사기 · 응원봉', done: '굿즈 장바구니에 담았어요', say: `${a} 공식 응원봉과 포토북을 장바구니에 담았어요. 공연 날 현장에서 받으세요.` },
     ],
     shareTitle: `${a} 공연 예매`,
     share: sel => { const { c, s } = pick(sel); return [`[My Point+ · ${a} 공연]`, `· ${day(c.start || '')} ${venue(c)}`, `· 자리: ${s.title} — ${one(s.desc)}`, `· 시야: ${one(s.view)}`, `· 예매 오픈 ${open.getMonth() + 1}/${open.getDate()} 저녁 8시`, '같이 갈 수 있으면 답장해 주세요 :)'].join('\n') },
     card: sel => { const { c, s } = pick(sel); return { kind: 'ticket', over: `${a} 공연`, title: `${a} 콘서트`, when: `${day(c.start || '')} 저녁 7시`, where: `${venue(c)}${c.area ? ' · ' + c.area : ''}`,
-      rows: [['자리', s.title], ['값', s.desc.split('\n')[1] || ''], ['이 자리에선', one(s.view)]], open: `예매 오픈 ${open.getMonth() + 1}/${open.getDate()} 저녁 8시 · 10분 전에 알려 드려요`, img: 'concert', map: venue(c) } },
+      rows: [['자리', s.title], ['값', s.desc.split('\n')[1] || ''], ['이 자리에선', one(s.view)]], open: '예매처에 자리를 담아 뒀어요 · 결제는 이 폰에서 해요', img: 'concert', map: venue(c) } },
     note: `My Point+ AI 최애 모음 · 공연 ${cons.length ? '서버 일정(concerts)' : '시연 샘플 일정'} · 좌석 값·시야·남은 자리·굿즈 = 공개 안내를 참고한 시연 샘플 (예매처·굿즈 제휴 X)`,
   }
 }
@@ -98,10 +98,10 @@ export function activityPlan(watched: string[] = []): PlusView {
       { label: '시간 고르기', title: '편한\n시간', opts: TIMES },
     ],
     side: sel => { const { x } = pick(sel); return { pic: x.pic, title: `${x.title}, 이런 분께 좋아요`, text: x.fit } },
-    cta: sel => { const { x, t } = pick(sel); return { label: `${x.title} ${t.tag} 예약하기`, done: `${x.where}로 넘겼어요 (시연)`, say: `${t.tag} ${t.title} ${x.title} 자리를 ${x.where}에 잡아 두었어요. 내 폰에서 확인만 하시면 돼요. (시연)` } },
+    cta: sel => { const { x, t } = pick(sel); return { label: `${x.title} ${t.tag} 예약하기`, done: `${x.where}로 넘겼어요`, say: `${t.tag} ${t.title} ${x.title} 자리를 ${x.where}에 잡아 두었어요. 내 폰에서 확인만 하시면 돼요.` } },
     acts: [
-      { id: 'p0', label: '하루 전 알림 (이지 TV 알리미)', done: '알림 켰어요 · 하루 전 저녁', say: '체험 하루 전 저녁에 TV와 내 폰으로 알려 드릴게요. (시연)' },
-      { id: 'p1', label: '같이 갈 친구에게 보내기', done: '친구에게 보냈어요', say: '고른 체험과 시간을 친구에게 보냈어요. (시연)' },
+      { id: 'p0', label: '하루 전 알림 (이지 TV 알리미)', done: '알림 켰어요 · 하루 전 저녁', say: '체험 하루 전 저녁에 TV와 내 폰으로 알려 드릴게요.' },
+      { id: 'p1', label: '같이 갈 친구에게 보내기', done: '친구에게 보냈어요', say: '고른 체험과 시간을 친구에게 보냈어요.' },
     ],
     shareTitle: '이번 주 체험 예약',
     share: sel => { const { x, t } = pick(sel); return ['[My Point+ · 체험 예약]', `· ${x.title} (${x.tag}) — ${one(x.desc)}`, `· ${t.tag} ${t.title}`, `· ${one(x.fit)}`, `· 예약: ${x.where}`].join('\n') },

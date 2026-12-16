@@ -53,7 +53,13 @@ export const mpDish = st => st.mp && st.mp.ep && !mpPlace(st) && (st.mp.ep.dishe
 export const mpBare = (st, zapi) => !!(zapi && st.mp && st.mp.ep && !mpPlace(st) && !mpDish(st) && ['none', 'error', 'not_topic'].includes(st.mp.ep.status))
 export const mpHead = e => e && e.about ? `${e.about.number ? e.about.number + '번 ' : ''}${e.about.channel} ‘${e.title}’${e.about.rerun ? ' 재방송' : e.about.live ? ' 생방송' : ''}` : ''
 // 지금 방송의 ZONE (My Point → ZONE 들어가기)
-export const progZone = st => { const k = curTheme(st); return ZONES.findIndex(z => !z.hidden && z.key === (SIDE_ZONE[k] || k)) }
+export const progZone = st => {
+  if (st.fromZone && st.zone !== 'new' && ZONES[st.zi]) return st.zi   // 12/16 2차 점검: ZONE 에서 보는 중이면 그 ZONE
+  const k = curTheme(st); return ZONES.findIndex(z => !z.hidden && z.key === (SIDE_ZONE[k] || k))
+}
+// 12/16 2차 점검: ZONE 기능 이름 (방송 띠 단추 · My Point 줄). 저장한 정보 펼침 목록 이름과 같게
+export const FX_LABEL = { food: '우리 집 레시피', travel: '방송 속 그곳 담기', memory: '최애 가수 공연', culture: '가까운 체험 예약', animal: '우리 집 동물 앨범' }
+export const fxLabel = st => { const zi = progZone(st), z = zi >= 0 && ZONES[zi]; return (z && FX_LABEL[z.key.split('+')[0]]) || '' }
 export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
 
 // 01-2 후보: 고른 장르의 프로그램을 장르마다 번갈아 섞음 (최대 ONB_MAX). [제목, 사진 열쇠, 장르]
@@ -80,7 +86,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
-    case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
+    case 's03': return st.info ? (changed(st) ? [['mp3', 'undo3']] : [['mp3']]) : [['noop']]   // 12/16 2차 점검: 띠 위 단추 = 이 방송 ZONE 기능 (리모컨만으로 닿게)
     case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
     case 's05': return [['watch'], ...LIST.slice(1, 5).map((_, i) => ['l' + (i + 1)])]
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
@@ -98,3 +104,31 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
   }
 }
 
+// 12/16 사용자: 생각 중 문구도 질문에 맞게 여러 개 (늘 '찾고 있어요…' 한 줄이면 기계 같음). 같은 말이면 같은 문구 (깜빡임 X)
+const THINK: [RegExp, string[]][] = [
+  [/어디|장소|곳|동네|나라/, ['어디인지 찾아보고 있어요…', '화면 속 장소를 살펴보는 중이에요…', '지도에서 찾아보고 있어요…']],
+  [/음식|요리|레시피|뭐 먹|만드/, ['무슨 음식인지 살펴보고 있어요…', '요리 이름을 찾아보는 중이에요…', '재료랑 요리법을 알아보고 있어요…']],
+  [/누구|가수|배우|사람|출연/, ['누구신지 찾아보고 있어요…', '출연하신 분을 알아보는 중이에요…']],
+  [/노래|곡|음악/, ['무슨 노래인지 알아보고 있어요…', '곡 이름을 찾아보는 중이에요…']],
+  [/공연|콘서트|예매/, ['공연 일정을 살펴보고 있어요…', '가까운 공연을 찾아보는 중이에요…']],
+  [/동물|강아지|고양이|새|물고기/, ['어떤 동물인지 살펴보고 있어요…', '동물 이름을 찾아보는 중이에요…']],
+  [/날씨|비|눈|기온|미세/, ['오늘 날씨를 알아보고 있어요…', '바깥 날씨를 확인하는 중이에요…']],
+  [/언제|몇 시|시간|끝나/, ['방송 시간을 확인하고 있어요…', '편성표를 살펴보는 중이에요…']],
+]
+const THINK_ANY = ['잠깐만요, 알아보고 있어요…', '말씀하신 걸 찾아보는 중이에요…', '조금만 기다려 주세요, 확인하고 있어요…', '좋은 질문이에요. 알아보고 있어요…']
+export function thinkLine(text = '') {
+  const t = String(text), l = (THINK.find(([re]) => re.test(t)) || [null, THINK_ANY])[1]
+  let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return l[h % l.length]
+}
+// 12/16 사용자: TV 대답은 '~했습니다'·'~랍니다' 말고 '~했어요'처럼 자연스럽게. 서버·AI 가 만든 글 끝말만 바꿈 (녹음된 문장은 이미 ~요라 그대로)
+const YO: [RegExp, string][] = [
+  [/있습니다/g, '있어요'], [/없습니다/g, '없어요'], [/했습니다/g, '했어요'], [/됐습니다|되었습니다/g, '됐어요'], [/였습니다/g, '였어요'],
+  [/었습니다/g, '었어요'], [/았습니다/g, '았어요'], [/겠습니다/g, '게요'], [/합니다/g, '해요'], [/됩니다/g, '돼요'], [/랍니다/g, '래요'],
+  [/줍니다/g, '줘요'], [/옵니다/g, '와요'], [/집니다/g, '져요'], [/갑니다/g, '가요'], [/납니다/g, '나요'], [/봅니다/g, '봐요'],
+  [/드립니다/g, '드려요'], [/입니다/g, '이에요'], [/습니다/g, '어요'], [/ㅂ니다/g, '요'],
+]
+export function yoStyle(text = '') {
+  let t = String(text); for (const [re, to] of YO) t = t.replace(re, to)
+  return t.replace(/([가-힣])이에요/g, (m, c) => ((c.charCodeAt(0) - 0xAC00) % 28 ? m : c + '예요'))   // 받침 없으면 '~예요'
+}

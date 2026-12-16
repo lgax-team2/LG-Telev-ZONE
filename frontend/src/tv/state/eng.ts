@@ -5,7 +5,7 @@
 import { CHANGE,COPY,DAY,LIST,NEWZONE,PART_IMG,PART_ITEMS,PG,THEME_OF,ZN,ZONES } from '../data/demo.ts'
 import { hasPic,setPic } from '../data/pics.ts'
 import { GEN,HOME_DEF } from '../data/setup.ts'
-import { enc,engShort } from './server.ts'
+import { enc,engShort,tidyTitle } from './server.ts'
 import { delVideo,setVeto,setVideo } from './video.ts'
 
 // 엔진 결과엔 사진이 없어서 주제·장르별 그림을 붙임
@@ -171,9 +171,9 @@ function planVideos(p) {
   const each = x => {
     if (!x) return; const n = engShort(x.title)
     if (x.video && !VID.has.has(n)) {
-      VID.has.add(n); if (x.video.how === 'like') { VID.up.add(n); VID.full[n] = x.title; if (x.channel_id) VID.ch[n] = String(x.channel_id).slice(0, 40) }
+      VID.has.add(n); if (x.video.how === 'like') { VID.up.add(n); VID.full[n] = tidyTitle(x.title); if (x.channel_id) VID.ch[n] = String(x.channel_id).slice(0, 40) }
       kinds.forEach(k => setVideo(n, k, { id: x.video.id, start: x.video.start || 0, title: x.video.title, channel: x.video.channel, program: '', zone: k, checked: 1, how: x.video.how }))
-    } else if (!x.video && !x.embed_url) { VID.none.add(n); VID.full[n] = x.title; if (x.channel_id) VID.ch[n] = String(x.channel_id).slice(0, 40) }
+    } else if (!x.video && !x.embed_url) { VID.none.add(n); VID.full[n] = tidyTitle(x.title); if (x.channel_id) VID.ch[n] = String(x.channel_id).slice(0, 40) }
   }
   planRows(p).forEach(each)
   VID.none.forEach(n => { if (VID.has.has(n)) VID.none.delete(n); else kinds.forEach(k => delVideo(n, k)) })

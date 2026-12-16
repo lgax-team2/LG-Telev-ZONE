@@ -115,7 +115,7 @@ describe('TV 화면 (React)', () => {
     act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소' } }) })
     expect(screen.getByText('듣고 있어요…')).toBeTruthy(); expect(screen.getByText('저 장소')).toBeTruthy()
     act(() => { window.TVRemote.fromOutside({ type: 'voice.partial', data: { text: '저 장소 어디야', done: true } }) })
-    expect(screen.getByText('알아들었어요. 찾고 있어요…')).toBeTruthy(); expect(screen.getByText('저 장소 어디야')).toBeTruthy()
+    expect(screen.getByText(/어디인지 찾아보고|화면 속 장소를 살펴보는|지도에서 찾아보고/)).toBeTruthy(); expect(screen.getByText('저 장소 어디야')).toBeTruthy()
     expect(screen.getByText('My Point')).toBeTruthy()
   })
 
@@ -131,7 +131,7 @@ describe('TV 화면 (React)', () => {
     act(() => { window.TVRemote.press('ok') })
     expect(window.TVRemote.state().focus).toBe('thinq')   // 피그마 07.3 SVG: 방송으로 돌아가기 · ThinQ에 저장하기 가로 (처음 포커스 = 저장)
     act(() => { window.TVRemote.press('ok') })
-    expect(screen.getByRole('status').textContent).toBe('모바일 저장함에 저장했어요. (시연)')
+    expect(screen.getByRole('status').textContent).toBe('모바일 저장함에 저장했어요.')
     act(() => { window.TVRemote.press('left') }); act(() => { window.TVRemote.press('ok') })
     expect(window.TVRemote.state().screen).toBe('s03')
   })

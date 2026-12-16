@@ -490,6 +490,102 @@ def _no_overlap(items: list[TvItem]) -> list[TvItem]:
     return out
 
 
+SHORT_SLOT = timedelta(minutes=5)  # 이보다 짧은 칸(미니프로그램·예고)은 앞 칸에 붙임
+SURPLUS = (
+    4  # 고른 주제가 이만큼 넘게 남으면 그 칸 하나는 다른 고른 주제에 내줌 (트로트 10칸·요리 0칸 같은 쏠림)
+)
+MIN_PER_THEME = 2  # 고른 주제마다 하루표에 적어도 이만큼 (엔진이 0칸으로 낼 때만 채움)
+PICK_LEN = (timedelta(minutes=20), timedelta(minutes=100))
+PICK_REASON = "고르신 주제의 방송이에요"
+PICK_WHY = "처음에 고르신 주제라 넣었어요"
+MEAL_HOURS = {"food": (11, 12, 17, 18, 19)}
+
+
+def _cut_in(items: list[TvItem], c: TvItem) -> list[TvItem]:
+    """c 를 하루표에 끼움: 겹친 칸은 c 앞뒤로 잘라 남기고, 잘린 조각이 너무 짧으면 c 가 덮음."""
+    out: list[TvItem] = []
+    start, end = c.start, c.end
+    for x in items:
+        if x.end <= c.start or x.start >= c.end:
+            out.append(x)
+            continue
+        if x.start < c.start:
+            if c.start - x.start >= SHORT_SLOT:
+                out.append(x.model_copy(update={"end": c.start}))
+            else:
+                start = min(start, x.start)
+        if x.end > c.end:
+            if x.end - c.end >= SHORT_SLOT:
+                out.append(x.model_copy(update={"start": c.end}))
+            else:
+                end = max(end, x.end)
+    out.append(c.model_copy(update={"start": start, "end": end}))
+    return sorted(out, key=lambda i: i.start)
+
+
+def _free(items: list[TvItem], c: TvItem, chosen: set[str]) -> bool:
+    """c 자리에 있던 칸을 빼도 되나: 고른 주제가 아닌 칸이거나, 고른 주제라도 하루에 넉넉히(SURPLUS) 있는 주제만."""
+    hit = [x for x in items if x.start < c.end and c.start < x.end]
+    count = {k: sum(1 for x in items if k in x.themes) for k in chosen}
+    return bool(hit) and all(
+        count[k] - sum(1 for x in hit if k in x.themes) >= SURPLUS
+        for k in chosen
+        if any(k in x.themes for x in hit)
+    )
+
+
+def ensure_themes(
+    items: list[TvItem], live: list[TvItem], themes: list[str], at: datetime | None
+) -> list[TvItem]:
+    """고른 주제가 하루표에 MIN_PER_THEME 칸보다 적으면, 그 주제의 실시간 방송(live)을
+    고른 주제가 아닌 칸 자리에 끼움. 나중 시각·식사 때(음식)·이른 시각 순."""
+    chosen = set(themes)
+    out = list(items)
+    for k in themes:
+        need = MIN_PER_THEME - sum(1 for x in out if k in x.themes)
+        if need <= 0:
+            continue
+
+        pool = [
+            c
+            for c in live
+            if k in c.themes
+            and PICK_LEN[0] <= c.end - c.start <= PICK_LEN[1]
+            and all(c.title != x.title for x in out)
+        ]
+        pool.sort(
+            key=lambda c: (
+                at is not None and c.end <= at,
+                c.start.hour not in MEAL_HOURS.get(k, range(24)),
+                c.start,
+            )
+        )
+        titles: set[str] = set()
+        for c in pool:
+            if need <= 0:
+                break
+            if c.title in titles or not _free(out, c, chosen):
+                continue
+            out = _cut_in(out, c)
+            titles.add(c.title)
+            need -= 1
+    return out
+
+
+def squash_short(items: list[TvItem]) -> list[TvItem]:
+    """1~2분 칸(미니프로그램·예고·짧은 끝 조각)은 바로 앞 칸에 붙임 (맨 앞이면 다음 칸에)."""
+    out: list[TvItem] = []
+    for x in items:
+        if out and x.source != "ad" and x.end - x.start < SHORT_SLOT and x.start <= out[-1].end:
+            out[-1] = out[-1].model_copy(update={"end": max(out[-1].end, x.end)})
+            continue
+        out.append(x)
+    if len(out) > 1 and out[0].end - out[0].start < SHORT_SLOT and out[1].start <= out[0].end:
+        out[1] = out[1].model_copy(update={"start": out[0].start})
+        out.pop(0)
+    return out
+
+
 def _zone_items(
     session: Session,
     view: DayView,
@@ -1053,6 +1149,15 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> 
         entries = build_plan(progs, x.lg, x.senior, x.profile, x.rules, day, x.extra)
         day_items = [_day_item(e, x) for e in entries]
         day_items = _no_overlap(day_items)
+        # 12/16 2차 점검: 음식을 1순위로 골랐는데 하루표에 요리 0칸 / 1~2분 칸(미니프로그램) → 우리 응답에서만 고침 (엔진 그대로)
+        live = [
+            _item(p, x.numbers.get(p.channel_id), "pick", PICK_REASON).model_copy(
+                update={"why": PICK_WHY, "why_basis": "setup"}
+            )
+            for p in progs
+            if set(themes_of(p)) & set(themes)
+        ]
+        day_items = squash_short(ensure_themes(day_items, live, themes, at))
         order = themes + [t.key for t in THEMES if t.featured and t.key not in themes]
         screen = Screen(day, themes)
         day_items = screen.playable(day_items, [])  # 맞는 영상이 없는 칸은 그분이 고른 주제의 영상 칸으로
