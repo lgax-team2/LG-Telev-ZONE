@@ -4,6 +4,9 @@ import { useState } from 'react'
 import type { NoteCard as Card, RecipeCard, TicketCard, TripCard } from './connection'
 
 const ACCENT = '#FFC98A'
+// 12/16 사용자: 국내 = 카카오맵(길찾기 됨), 해외 = 구글 지도. 구글 지도가 한국 길찾기를 열면 여기 한 곳만 바꾸면 됨
+const mapLink = (q: string, abroad?: boolean) =>
+  abroad ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : 'https://map.kakao.com/link/search/' + encodeURIComponent(q)
 const keyOf = (id: string) => 'tz_chk_' + id
 const loadChk = (id: string): number[] => { try { const v = JSON.parse(localStorage.getItem(keyOf(id)) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
 
@@ -80,7 +83,7 @@ function Recipe({ id, c }: { id: string; c: RecipeCard }) {
 function Trip({ c }: { c: TripCard }) {
   const [d, setD] = useState(0)
   const day = c.days[Math.min(d, c.days.length - 1)]
-  const map = (q: string) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([q, c.place].filter(Boolean).join(' '))
+  const map = (q: string) => mapLink(c.abroad ? [q, c.place].filter(Boolean).join(' ') : q, c.abroad)
   return (
     <>
       <Hero img={c.img} over={c.place ? `${c.place} 여행 계획` : '여행 계획'} title={c.title} note={c.note} />
@@ -110,7 +113,7 @@ function Trip({ c }: { c: TripCard }) {
 
 // 공연·체험 = 표 한 장처럼 (12/16 사용자: 문화생활도 비슷하게)
 function Ticket({ c }: { c: TicketCard }) {
-  const map = c.map ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(c.map) : null
+  const map = c.map ? mapLink(c.map, c.abroad) : null
   return (
     <>
       <Hero img={c.img} over={c.over} title={c.title} />
