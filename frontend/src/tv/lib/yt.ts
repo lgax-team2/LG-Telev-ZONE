@@ -59,7 +59,8 @@ let want = null, el = null, timer = null
 // v = 지금 틀 영상 (없으면 멈춤)
 export function sync(v, mount = el) {
   want = v; el = mount
-  if (!v) { if (yt.ready && yt.cur) try { yt.player.pauseVideo() } catch { /* 없음 */ } return }
+  // 12/16 사용자: ZONE 기능에서 뒤로 오면 화면이 까맣게 멈춤 → 멈출 때 playing 도 내려서(그동안은 그림) 다시 돌 때 onStateChange 가 올림
+  if (!v) { if (yt.ready && yt.cur) { try { yt.player.pauseVideo() } catch { /* 없음 */ } if (yt.playing) { yt.playing = false; emit() } } return }
   if (!yt.api) return el && load(el)
   if (!yt.ready) return
   if (yt.cur !== v.id) {
@@ -67,7 +68,11 @@ export function sync(v, mount = el) {
     setTimeout(() => { if (yt.cur === v.id && !yt.playing) emit() }, YT_WAIT + 100)
     clearTimeout(timer)   // 소리 있는 자동 재생이 막힌 브라우저면 소리를 끄고 시작
     timer = setTimeout(() => { if (yt.cur === v.id && !yt.playing) try { yt.player.mute(); yt.player.playVideo() } catch { /* 없음 */ } }, 2500)
-  } else try { if (yt.player.getPlayerState() === 2) yt.player.playVideo() } catch { /* 없음 */ }
+  } else if (!yt.playing) {   // 같은 영상으로 돌아옴 = 이어서 재생 (멈춤·준비·버퍼 어떤 상태든). 2.5초 안에 안 돌면 소리 끄고 다시
+    try { yt.player.playVideo() } catch { /* 없음 */ }
+    clearTimeout(timer); const id = v.id
+    timer = setTimeout(() => { if (yt.cur === id && !yt.playing) try { yt.player.mute(); yt.player.playVideo() } catch { /* 없음 */ } }, 2500)
+  }
 }
 export const ytDead = () => !!yt.dead
 export function ytPos() { try { return { t: yt.player.getCurrentTime(), dur: yt.player.getDuration() } } catch { return { t: null, dur: null } } }

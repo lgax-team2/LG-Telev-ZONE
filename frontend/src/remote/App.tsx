@@ -70,6 +70,7 @@ export default function App() {
   const [answer, setAnswer] = useState('') // TV 의 대답 (TV 가 소리로도 읽음)
   const [notes, setNotes] = useState<BuddyNote[]>(loadNotes) // TV 가 '내 폰으로 보내기'로 보낸 글 (새 글이 앞)
   const [showNotes, setShowNotes] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null)   // 12/16 사용자: 받은 글 = 목록에서 골라 하나씩 (null = 목록)
   const file = useRef<HTMLInputElement | null>(null)
   const conn = useRef<ReturnType<typeof connect> | null>(null)
   const mic = useRef<{ stop(): void } | null>(null)
@@ -89,6 +90,7 @@ export default function App() {
         setNotes((old) => {
           return [n, ...old.filter((x) => x.id !== n.id)].slice(0, 10)
         })
+        setOpenId(n.id)   // 새 글은 바로 그 글을 펼침, ← 로 목록
         setShowNotes(true)
       },
     )
@@ -219,7 +221,7 @@ export default function App() {
         {notes.length > 0 && (
           <button
             className="rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press"
-            onClick={() => setShowNotes(true)}
+            onClick={() => { setOpenId(null); setShowNotes(true) }}
           >
             받은 글 {notes.length}
           </button>
@@ -313,23 +315,49 @@ export default function App() {
       {/* TV 가 'LG 버디로 내 폰에 보내기'로 보낸 글 (장보기 목록·나들이 계획·공연 일정). 새 글이 오면 저절로 열림 */}
       {showNotes && (
         <div className="fixed inset-0 z-10 flex flex-col bg-bg px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)]">
-          <div className="flex items-center border-b-[1.5px] border-line pb-3.5">
-            <strong className="text-[18px] font-bold">TV에서 보낸 글</strong>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto py-3">
-            {notes.map((n, i) => (
-              <article key={n.id} className={`mb-3 overflow-hidden rounded-2xl p-4 ${i === 0 ? 'bg-panel' : 'bg-chip'}`}>
-                {n.card ? <NoteCard id={n.id} card={n.card} /> : (
-                  <>
-                    <h2 className="mb-1.5 text-[17px] font-bold">{n.title}</h2>
-                    <p className="text-[16px] leading-relaxed break-words whitespace-pre-line">
-                      <Lines text={n.text} />
-                    </p>
-                  </>
-                )}
-              </article>
-            ))}
-          </div>
+          {(() => {
+            const cur = notes.find((x) => x.id === openId)
+            if (cur) return (
+              <>
+                <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
+                  <button className="-ml-1 rounded-full px-2 py-1 text-[16px] font-semibold text-sub active:bg-chip" onClick={() => setOpenId(null)}>← 받은 글 {notes.length}</button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto py-3">
+                  <article className="overflow-hidden rounded-2xl bg-panel p-4">
+                    {cur.card ? <NoteCard id={cur.id} card={cur.card} /> : (
+                      <>
+                        <h2 className="mb-1.5 text-[17px] font-bold">{cur.title}</h2>
+                        <p className="text-[16px] leading-relaxed break-words whitespace-pre-line"><Lines text={cur.text} /></p>
+                      </>
+                    )}
+                  </article>
+                </div>
+              </>
+            )
+            return (
+              <>
+                <div className="flex items-center border-b-[1.5px] border-line pb-3.5">
+                  <strong className="text-[18px] font-bold">TV에서 보낸 글 {notes.length}</strong>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto py-3">
+                  {notes.map((n, i) => {
+                    const c = n.card, img = c && 'img' in c ? c.img : undefined
+                    const kind = !c ? '글' : c.kind === 'recipe' ? '레시피' : c.kind === 'trip' ? '여행 계획' : '예매·예약'
+                    return (
+                      <button key={n.id} className="mb-2.5 flex w-full items-center gap-3 rounded-2xl bg-chip p-3 text-left active:bg-chip-press" onClick={() => setOpenId(n.id)}>
+                        <div className="h-14 w-14 shrink-0 rounded-xl bg-panel bg-cover bg-center" style={img ? { backgroundImage: `url('${img.replace(/'/g, '%27')}')` } : undefined} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-semibold text-sub">{kind}{i === 0 ? ' · 새 글' : ''}</div>
+                          <div className="truncate text-[16px] font-bold">{c ? c.title : n.title}</div>
+                        </div>
+                        <span className="text-[20px] text-sub">›</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )
+          })()}
           <button className="h-14 rounded-full bg-accent text-[17px] font-bold active:bg-accent-press" onClick={() => setShowNotes(false)}>
             닫기
           </button>
