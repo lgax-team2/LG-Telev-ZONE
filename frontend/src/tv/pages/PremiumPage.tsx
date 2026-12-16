@@ -189,6 +189,23 @@ export function S13() {
 
 // 12/16 사용자: 요리 결과 = 글 적게, 크게, 한눈에. 왼쪽 = 재료 칩 + 순서(번호·한 줄), 오른쪽 = 'ThinQ로 우리 집에 맞춰 보내기' 한 판
 // 12/16 사용자: TV 앞에서 요리하진 않음 → TV = 사진으로 '먹고 싶다' + 보내기만. 재료·순서는 폰·ThinQ 로 (공유 글에 그대로)
+// 보내면 뭐가 편한지 = 그림 + 짧은 두 줄 (12/16 사용자: 왜 ThinQ로 보내는지 한눈에)
+const FOOD_PERKS: { icon: string; top: string; bot: string }[] = [
+  { icon: 'cart', top: '장보기 목록', bot: '폰에 바로 떠요' },
+  { icon: 'steps', top: '만드는 순서', bot: '폰에서 한 단계씩' },
+  { icon: 'oven', top: 'LG 가전이 있으면', bot: '불·시간도 맞춰 줘요' },
+]
+function PerkIcon({ k }: { k: string }) {
+  const c = { fill: 'none', stroke: '#FFD9A8', strokeWidth: 2.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  return (
+    <svg width="44" height="44" viewBox="0 0 24 24" {...c}>
+      {k === 'cart' && <><path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6" /><circle cx="9.5" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></>}
+      {k === 'steps' && <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M9.5 8h5M9.5 12h5M9.5 16h3" /></>}
+      {k === 'oven' && <><rect x="3" y="4" width="18" height="16" rx="2.5" /><rect x="6" y="9" width="12" height="8" rx="1.2" /><path d="M7 6.5h.01M10 6.5h.01M17 6.5h-3" /></>}
+    </svg>
+  )
+}
+
 function S13Food() {
   const { st } = useTv()
   const m = st.prem, r = (m && m.result) || {}, vm = premVm(st, 's13'), sd = vm ? vm.side : S13_DEF.side
@@ -200,19 +217,28 @@ function S13Food() {
       <div className="absolute inset-0 bg-tv" />
       <div className="absolute right-0 top-0 h-[941px] w-[1672px]">
         <Img w="100%" h="100%" r={0} k={img} />
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.85) 30%,rgba(8,9,11,.2) 70%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 45%)' }} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.88) 32%,rgba(8,9,11,.2) 72%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 45%)' }} />
       </div>
       <Page bg="" sub="My Point+ · AI 레시피">
-        <div className="mt-[170px] flex w-[860px] flex-col">
-          {!r.error && r.sub && <div className="self-start rounded-[28px] bg-white/15 px-6 py-2"><FT px={28} color="#FAFAFB">{r.sub}</FT></div>}
-          <div className="mt-6"><FE wd={860} px={80} color="#FFFFFF" w={700}>{title}</FE></div>
-          <div className="mt-14"><FT px={44} w={600}>TV에서 보던 그 맛,</FT></div>
-          <div className="mt-2"><FT px={44} w={600}>우리 집 식탁으로</FT></div>
-          <div className="mt-6"><FW wd={760} px={30} color="#C7CBD3" lines={3} lh={44}>{r.error ? r.error : '재료와 만드는 순서를 폰으로 보내 드려요.'}</FW></div>
-          {sent && <div className="mt-6"><FW wd={760} px={28} color="#9FD3A8" lines={2} lh={38}>{sd.status}</FW></div>}
-          <div className="mt-14 flex gap-6">
-            <B id={sd.save.id} w={360} h={84} kind="pri s13p" px={30}>{sent ? sd.save.label : 'ThinQ로 보내기'}</B>
-            <B id={sd.back.id} w={360} h={84} kind="s13o" px={30}>{sd.back.label}</B>
+        <div className="mt-[160px] flex w-[900px] flex-col">
+          {!r.error && r.sub && <div className="text-[28px] font-semibold tracking-[0.02em] text-[#FFD9A8]">{r.sub}</div>}
+          <div className="mt-3 whitespace-nowrap text-[96px] font-extrabold leading-[1.1] tracking-[-0.03em] text-white">{title}</div>
+          <div className="mt-8 text-[40px] font-medium leading-[1.35] tracking-[-0.02em] text-[#E8E9EC]">TV에서 보던 그 맛,<br /><span className="font-bold text-white">우리 집 식탁으로</span></div>
+          {r.error ? <div className="mt-10"><FW wd={820} px={30} color="#C7CBD3" lines={3} lh={44}>{r.error}</FW></div> : (
+            <div className="mt-12 flex gap-10">
+              {FOOD_PERKS.map(p => (
+                <div key={p.icon} className="flex flex-col gap-3">
+                  <PerkIcon k={p.icon} />
+                  <div className="text-[28px] font-bold leading-[1.3] text-white">{p.top}</div>
+                  <div className="text-[28px] leading-[1.3] text-[#C7CBD3]">{p.bot}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {sent && <div className="mt-6"><FW wd={820} px={28} color="#9FD3A8" lines={2} lh={38}>{sd.status}</FW></div>}
+          <div className="mt-12 flex gap-6">
+            <B id={sd.save.id} w={400} h={84} kind="pri s13p" px={30}>{sent ? sd.save.label : 'ThinQ로 우리 집에 보내기'}</B>
+            <B id={sd.back.id} w={320} h={84} kind="s13o" px={30}>{sd.back.label}</B>
           </div>
         </div>
         {m && m.loading && <div className="absolute inset-0 flex items-center justify-center"><Spin /></div>}
