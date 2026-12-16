@@ -10,11 +10,21 @@ import { installRemote } from './remote/remote.ts'
 import { onPic } from './state/eng.ts'
 import { installRoute } from './state/route.ts'
 import { createTv } from './state/tv.ts'
+import { OPENING_KINDS } from './overlays/Opening.tsx'
+
+const OPENING_KIND = 1   // 기본 오프닝 시안
 
 const tv = createTv()
 installRemote(tv)
 installRelay(tv, window.TVRemote)
+const opBoot = location.hash   // 오프닝 시안 주소(#op2)는 화면 주소로 바뀌기 전에 읽어 둠
 installRoute(tv)   // 화면마다 주소 (#/main · #/zone/food …). 크롬 ← 는 remote.js 가 리모컨 뒤로로
+// 12/16 오프닝: 첫 화면(이지 TV 홈)으로 열 때만. ?op=off = 건너뜀, #/main 같은 바로가기 주소로 열면 안 띄움
+// 시안 = 주소 #op2 또는 ?op=2 (1~4, 기본 OPENING_KIND). 진행자 Shift+O = 다음 시안으로 다시 보기
+const opQ = new URLSearchParams(location.search).get('op'), opH = /^#op([1-9])$/.exec(opBoot)
+let opKind = Number(opH?.[1] || opQ) || OPENING_KIND
+if (tv.view().s === 's00' && opQ !== 'off') tv.opening(opKind)
+addEventListener('keydown', e => { if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyO') { opKind = opKind % OPENING_KINDS + 1; tv.opening(opKind) } })
 tv.setVolHook(ytVolume)
 tv.setYtHook(() => ({ ...ytStore.get(), pos: ytPos, shot: eyeShot }))
 installEye({ on: tv.zapiOn, videoOnly: () => { const s = tv.state(); return s.screen === 's03' && !tv.view().panel && ytStore.get().playing }, log: t => console.info('[eye]', t) })

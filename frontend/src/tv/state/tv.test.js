@@ -16,6 +16,15 @@ describe('처음 설정 흐름 (옛 확인 화면에서 같은 키로 잰 결과
     ])
   })
 
+  it('오프닝 중 첫 버튼은 건너뛰기만 (화면·포커스 그대로), 다음 버튼부터 원래대로', () => {
+    const tv = createTv()
+    tv.opening(true)
+    press(tv, 'ok')
+    expect(tv.view().op).toBe(0)
+    expect(tv.state()).toMatchObject({ screen: 's00', focus: 'ez0' })
+    expect(press(tv, 'ok')).toEqual(['ok s01 g0'])
+  })
+
   it('장르를 하나도 안 고르고 다음 → 안내, 고르면 01-2 로', () => {
     const tv = createTv()
     press(tv, 'ok', 'up', 'ok')
