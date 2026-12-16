@@ -11,7 +11,7 @@ export default function Osd({ st }) {
     <div className="absolute right-20 top-[300px] flex h-[480px] w-[200px] flex-col items-center rounded-3xl pt-[30px] text-white" style={{ background: BG }}>
       <div className="text-[30px] font-semibold leading-[1.19]">음량</div>
       <div className="relative mt-6 h-[300px] w-12 overflow-hidden rounded-3xl bg-[#3a3f49]">
-        <div className="absolute bottom-0 left-0 w-12 bg-[#f4f5f7]" style={{ height: st.vol * 3 }} />
+        <div className="absolute bottom-0 left-0 w-12 bg-[#f4f5f7]" style={{ height: st.vol * 3, transition: 'height .2s ease-out' }} />
       </div>
       <div className="mt-3 text-[44px] font-bold leading-[1.19]">{st.vol}</div>
     </div>

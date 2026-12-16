@@ -370,7 +370,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
     else if (a0 && a0.intent === 'exclude' && a0.topic) asVoice(() => engine.off(a0.topic), speak)   // 12/15: 갈래 통째로 빼기
     else if (num) asVoice(() => tune(num.number), speak)
-    else if (keys.length) { keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) { if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press) } }); asVoice(null, speak) }
+    else if (keys.length) {
+      // 12/16 사용자: 말로 소리를 바꾸면 실제 TV 처럼 음량 바가 뜨고 한 칸씩 움직이게 (첫 칸은 바로, 다음 칸은 0.25초마다)
+      keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) {
+        if (/^vol/.test(a.press) && i > 0) setTimer(() => { side(a.press); emit() }, i * 250)
+        else if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press)
+      } })
+      asVoice(null, speak)
+    }
     else if (r.match) asVoice(VOICE.find(([t]) => t === r.match)[1], speak)
     else asVoice(() => zoneVoice(r), speak)
     // 판을 여는 말 (서버가 알아들은 뜻)

@@ -1075,7 +1075,10 @@ def done(a: Action, screen: str | None, program: str | None) -> str:
         "caption": "자막을 켰어요." if a.value != "off" else "자막을 껐어요.",
         "where": "화면에 나온 걸 찾아 드릴게요.",
         "recipe": "요리법은 AI가 정리해 드릴 수 있어요. 안내해 드릴게요.",
-        "volume": f"소리를 {a.count}칸 " + ("키웠어요." if a.value == "up" else "줄였어요."),
+        "volume": "소리를 "
+        + (
+            "키웠어요." if a.value == "up" else "줄였어요."
+        ),  # 12/16: 칸 수는 음량 바로 보임, 숫자 없는 말 = 내 목소리 WAV
         "channel": f"{_ch(a)} 채널로 돌릴게요."
         if a.value == "set"
         else ("다음 채널로 넘겼어요." if a.value == "up" else "앞 채널로 돌렸어요."),

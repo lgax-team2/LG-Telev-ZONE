@@ -625,3 +625,11 @@ def test_llm_noise_fixes_1216():
         ("caption", "off")
     ]
     assert len(voice.from_llm("zone_on:food+caption:on", ZONES)) == 2
+
+
+def test_channel_digit_by_digit_1216():
+    """12/16 사용자 '999번': '구구구번'도 999 (자리마다 읽기)."""
+    from app.zone.channels import sino
+
+    assert sino("구구구") == 999 and sino("일일") == 11 and sino("구백구십구") == 999 and sino("칠") == 7
+    assert run("구구구번 틀어줘").actions[0].number == 999
