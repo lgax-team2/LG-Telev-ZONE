@@ -494,7 +494,10 @@ SHORT_SLOT = timedelta(minutes=5)  # 이보다 짧은 칸(미니프로그램·�
 SURPLUS = (
     4  # 고른 주제가 이만큼 넘게 남으면 그 칸 하나는 다른 고른 주제에 내줌 (트로트 10칸·요리 0칸 같은 쏠림)
 )
-MIN_PER_THEME = 2  # 고른 주제마다 하루표에 적어도 이만큼 (엔진이 0칸으로 낼 때만 채움)
+MIN_PER_THEME = (
+    3  # 고른 주제마다 남은 하루표에 적어도 이만큼 (12/16 사용자: 2칸은 짜 놓은 편성처럼 안 보임 → 3칸)
+)
+SPREAD = timedelta(hours=3)  # 같은 주제 칸끼리 이만큼은 떨어지게 (한 시간대에 몰리지 않게)
 PICK_LEN = (timedelta(minutes=20), timedelta(minutes=100))
 PICK_REASON = "고르신 주제의 방송이에요"
 PICK_WHY = "처음에 고르신 주제라 넣었어요"
@@ -537,37 +540,46 @@ def _free(items: list[TvItem], c: TvItem, chosen: set[str]) -> bool:
 def ensure_themes(
     items: list[TvItem], live: list[TvItem], themes: list[str], at: datetime | None
 ) -> list[TvItem]:
-    """고른 주제가 하루표에 MIN_PER_THEME 칸보다 적으면, 그 주제의 실시간 방송(live)을
-    고른 주제가 아닌 칸 자리에 끼움. 나중 시각·식사 때(음식)·이른 시각 순."""
+    """고른 주제가 하루표(지금부터 남은 칸)에 MIN_PER_THEME 칸보다 적으면, 그 주제의 실시간 방송(live)을
+    고른 주제가 아닌 칸(또는 넉넉한 주제 칸) 자리에 끼움. 같은 주제 칸끼리 시간이 멀리 떨어지게(SPREAD),
+    같으면 식사 때(음식)·이른 시각 순."""
     chosen = set(themes)
     out = list(items)
+
+    def ahead(x: TvItem) -> bool:
+        return at is None or x.end > at
+
     for k in themes:
-        need = MIN_PER_THEME - sum(1 for x in out if k in x.themes)
+        need = MIN_PER_THEME - sum(1 for x in out if k in x.themes and ahead(x))
         if need <= 0:
             continue
-
         pool = [
             c
             for c in live
             if k in c.themes
+            and ahead(c)
             and PICK_LEN[0] <= c.end - c.start <= PICK_LEN[1]
             and all(c.title != x.title for x in out)
         ]
-        pool.sort(
-            key=lambda c: (
-                at is not None and c.end <= at,
-                c.start.hour not in MEAL_HOURS.get(k, range(24)),
-                c.start,
-            )
-        )
-        titles: set[str] = set()
-        for c in pool:
-            if need <= 0:
+        while need > 0:
+            ok = [c for c in pool if _free(out, c, chosen)]
+            if not ok:
                 break
-            if c.title in titles or not _free(out, c, chosen):
-                continue
+            mine = [x.start for x in out if k in x.themes and ahead(x)]
+
+            def gap(c: TvItem, mine: list[datetime] = mine) -> float:
+                return min((abs((c.start - t).total_seconds()) for t in mine), default=86400.0)
+
+            c = min(
+                ok,
+                key=lambda c: (
+                    min(gap(c), SPREAD.total_seconds()) * -1,
+                    c.start.hour not in MEAL_HOURS.get(k, range(24)),
+                    c.start,
+                ),
+            )
             out = _cut_in(out, c)
-            titles.add(c.title)
+            pool = [x for x in pool if x.title != c.title]
             need -= 1
     return out
 
