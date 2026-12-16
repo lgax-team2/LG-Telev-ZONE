@@ -5,7 +5,7 @@ import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { svView } from './saved.ts'
-import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -172,10 +172,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (!news(d) && news(d === 'deeper' ? 'wider' : 'deeper')) d = d === 'deeper' ? 'wider' : 'deeper'   // 더할 방송이 없으면 넓히기로 (반대도)
     snapshot.zone = null; snapshot.zi = i; snapshot.askDone = d; snapshot.change = d
     snapshot.applied = { ...was, [i]: d }; engSync(snapshot)
-    const rows = schedRows(snapshot), k = rows.findIndex((r, j) => j > 0 && r[2])
-    go('s05'); if (k > 0) snapshot.f = grid().flat().indexOf('l' + k)
-    say(k > 0 ? `‘${CHANGE[d].label}’를 반영했어요. 오늘의 편성표에 새 방송 ${rows.filter(r => r[2]).length}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 방송이 없어 편성 그대로예요.`)
-    lastApi = `음성 → POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 오늘의 편성표에 새 칸 표시`
+    // 12/16 사용자: 편성표 화면을 따로 띄우지 않음 → 보던 방송 그대로, 아래 띠에 바뀐 칸을 크게 표시 (방송 중이 아니면 지금 방송 틀고 띠)
+    if (snapshot.s !== 's03') { const r0 = schedRows(snapshot)[0]; if (r0) play(r0[1], false) }
+    snapshot.info = true
+    const n = bandChanged(snapshot)
+    if (n) snapshot.f = grid().flat().indexOf('undo3')
+    say(n ? `‘${CHANGE[d].label}’를 반영했어요. 아래에 새로 들어온 방송을 표시했어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 방송이 없어 편성 그대로예요.`)
+    lastApi = `음성 → POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 아래 띠에 바뀐 칸 표시`
   }
   function nextInZone(msg) { const z = zoneOf(snapshot), i = z.items.findIndex(x => x[0] === snapshot.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
   // 05.1: 고른 뒤 8초(또는 확인) 바뀐 편성을 보여 주고 다음 방송으로
@@ -477,7 +480,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'sall') onbClear()
       else if (/^p\d+$/.test(id)) { const t = onbList(snapshot, programsByGenre)[+id.slice(1)][0]; snapshot.picked = snapshot.picked.includes(t) ? snapshot.picked.filter(x => x !== t) : [...snapshot.picked, t] }
     } else if (s === 's03') {
-      if (id === 'undo3') { snapshot.applied = { ...snapshot.applied, [snapshot.zi]: null }; snapshot.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 바뀜 표시 사라짐' }
+      if (id === 'undo3') { snapshot.applied = snapshot.fromZone ? { ...snapshot.applied, [snapshot.zi]: null } : {}; snapshot.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 바뀜 표시 사라짐' }
       else snapshot.info = !snapshot.info
     } else if (s === 's04') {
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); lastApi = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }

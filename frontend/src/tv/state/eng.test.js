@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTv, homeOrder } from './tv.ts'
-import { schedRows } from './selectors.ts'
+import { nextItems, schedRows } from './selectors.ts'
 import { ENG, OFF, engItems, offPlan, recut, resetEng } from './eng.ts'
 import { DAY, LIST, ZONES } from '../data/demo.ts'
 import { KEYMAP } from '../remote/remote.ts'
@@ -156,7 +156,7 @@ describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
   })
 
   // 12/16 사용자: 취향 반영이 엔진에만 있고 화면에 안 보이면 반영 안 된 것 → 오늘의 편성표에 새 칸이 보여야 함
-  it('"이런 거 더 보여줘" = 취향 더하기 → 오늘의 편성표를 열어 새 방송을 같은 시각 칸에 끼우고 표시, 되돌리기 가능', async () => {
+  it('"이런 거 더 보여줘" = 취향 더하기 → 보던 방송 그대로 아래 띠에 새 방송 표시, 오늘의 편성표에도 같은 시각 칸에 끼움, 되돌리기', async () => {
     const deeper = { why: '더 넣었어요', items: [item('[재] 한국인의 밥상', 10, KBS1), item('최고의 요리비결', 11, KBS1, { changed: true }), item('LG 집밥', 12, LG, { kind: 'lg' })], pick: null }
     const tv = createTv({ zapi: 'demo1', fetchJson: async (u) => {
       if (u.includes('/tv/setup')) return { genres: [] }
@@ -165,13 +165,14 @@ describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
     press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok'); await flush(); await flush()
     expect(schedRows(tv.view()).map(r => r[1])).toEqual(['한국인의 밥상', '동네 한 바퀴', 'LG 집밥'])
     tv.say('이런 거 더 보여줘')
-    expect(tv.state()).toMatchObject({ screen: 's05', focus: 'l1' })
-    expect(tv.state().toast).toContain('새 방송 1개')
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', focus: 'undo3' })
+    expect(nextItems(tv.view())[0]).toEqual(['최고의 요리비결', '11:00', true, '동네 한 바퀴'])
+    expect(tv.state().toast).toContain('아래에 새로 들어온 방송')
     expect(schedRows(tv.view())).toEqual([
       ['10:00', '한국인의 밥상', false, '', '10:00 – 11:00'],
       ['11:00', '최고의 요리비결', true, '동네 한 바퀴', '11:00 – 12:00'],
       ['12:00', 'LG 집밥', false, '', '12:00 – 13:00']])
-    tv.click('undo5')
+    tv.click('undo3')
     expect(schedRows(tv.view()).map(r => r[2])).toEqual([false, false, false])
   })
 })

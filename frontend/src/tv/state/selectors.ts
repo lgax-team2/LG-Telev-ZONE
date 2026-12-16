@@ -27,11 +27,19 @@ export function curTheme(st) {
   return parts.includes(own) ? own : parts[Math.max(0, z.items.findIndex(x => x[0] === st.prog)) % parts.length]
 }
 // 정보 띠 다음 3칸: ZONE 에서 틀었으면 그 ZONE 편성, 아니면 하루표 [이름, 시각, 바뀜]
+// 12/16 사용자: 취향을 반영해 바뀌면 편성표 화면을 따로 띄우지 않고 이 띠에서 확 보이게 → 바뀐 칸이 3칸 밖이면 뒤 칸을 빼고 당겨 옴
 export function nextItems(st) {
-  const band = st.fromZone && engBand(st); if (band) return band.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch, was]) => [n, when.split(' · ')[1] || '', ch, was])
-  return st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).slice(0, 3).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch])
-    : DAY.filter(([, n]) => n !== st.prog).slice(0, 3).map(([t, n]) => [n, t, false])
+  const band = st.fromZone && engBand(st)
+  const all = band ? band.filter(([n]) => n !== st.prog).map(([n, when, ch, was]) => [n, when.split(' · ')[1] || '', ch, was])
+    : st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch, ''])
+      : Object.values(st.applied || {}).some(Boolean) ? schedRows(st).filter(r => r[1] !== st.prog).map(([t, n, ch, was]) => [n, t, ch, was])
+        : DAY.filter(([, n]) => n !== st.prog).map(([t, n]) => [n, t, false, ''])
+  const keep = all.slice(0, 3), more = all.slice(3).filter(x => x[2])
+  while (more.length) { const j = keep.map(x => !!x[2]).lastIndexOf(false); if (j < 0) break; keep.splice(j, 1); keep.push(more.shift()) }
+  return keep
 }
+// 지금 띠에 바뀐 칸이 있으면 (띠 위 알림 줄 + 되돌리기)
+export const bandChanged = st => nextItems(st).filter(x => x[2]).length
 // 04 홈 '나의 ZONE' 줄: 고정한 ZONE 먼저, 숨은·뺀 ZONE 빼고 6개 (새로 만든 ZONE 이 있으면 맨 앞)
 export function homeOrder(st, order = ENG.order || HOME_DEF) {
   const base = order.filter(i => !ZONES[i].hidden && !st.pinned.includes(i) && !st.dropped.includes(i))
@@ -81,7 +89,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
-    case 's03': return st.info && changed(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
+    case 's03': return st.info && bandChanged(st) ? [['undo3']] : [['noop']]   // 정보 띠 위 버튼은 12/11 에 없앰 (사이드바 = 확인 두 번)
     case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
     case 's05': { const r = schedRows(st); return [r.some(x => x[2]) ? ['undo5', 'watch'] : ['watch'], ...r.slice(1, 5).map((_, i) => ['l' + (i + 1)])] }
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
