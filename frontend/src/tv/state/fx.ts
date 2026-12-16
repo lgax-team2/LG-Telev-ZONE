@@ -271,7 +271,7 @@ export function makeFx(c) {
     // 12/14 사용자: 사진 한 장 크게 말고 사진첩처럼 → 왼쪽에 받은 사진 격자(최대 6장)
     if (v.kind === 'album' && v.photos.length) {
       const a = v.photos[0], big = free.filter(b => /크게/.test(b.label)).map(b => ({ ...b, sub: `${v.photos.length}장 · 한 장씩 액자처럼` })), watch = free.filter(b => !/크게/.test(b.label)).map(b => ({ ...b, sub: '오늘 동물 방송' }))
-      return { gallery: v.photos.slice(0, 6), name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...paid, ...lg, ...watch], other }
+      return { gallery: v.photos.slice(0, 6), pic: { src: a.src }, name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...paid, ...lg, ...watch], other }
     }
     return null
   }

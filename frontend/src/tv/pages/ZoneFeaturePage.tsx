@@ -540,7 +540,12 @@ function Hero({ v, x, t }: any) {
   const btns = x.btns.slice(0, 4), links = [...(x.other ? [[x.other.id, '다른 방송 보기 ›']] : []), ['close', '↶ 닫기']]
   return (
     <>
-      {x.gallery ? <div className={`${SHADE} bg-[#101114]`} /> : <>
+      {x.gallery ? <>
+        {/* 12/16 사용자: 동물 앨범 배경도 사진 그라데이션 (받은 첫 사진을 흐리게 깔고 어둡게) */}
+        <div className={`${SHADE} bg-[#101114]`} />
+        {x.pic && x.pic.src && <div className="absolute inset-0 scale-110 bg-cover bg-center blur-[28px]" style={{ backgroundImage: `url('${String(x.pic.src).replace(/'/g, '%27')}')` }} />}
+        <div className={SHADE} style={{ background: 'linear-gradient(90deg,rgba(8,9,11,.55) 0%,rgba(8,9,11,.6) 50%,rgba(8,9,11,.9) 62%,#08090B 76%)' }} />
+        <div className={SHADE} style={{ background: 'linear-gradient(180deg,rgba(8,9,11,.7) 0%,rgba(8,9,11,0) 30%,rgba(8,9,11,0) 66%,rgba(8,9,11,.88) 100%)' }} /></> : <>
         <div className="absolute inset-0 bg-card bg-cover bg-no-repeat" style={{ backgroundImage: `url('${String((x.pic && x.pic.src) || '').replace(/'/g, '%27')}')`, backgroundPosition: '30% center' }} />
         <div className={SHADE} style={{ background: 'linear-gradient(90deg,rgba(8,9,11,.15) 0%,rgba(8,9,11,.35) 42%,rgba(8,9,11,.93) 60%,#08090B 74%)' }} />
         <div className={SHADE} style={{ background: 'linear-gradient(180deg,rgba(8,9,11,.85) 0%,rgba(8,9,11,0) 30%,rgba(8,9,11,0) 66%,rgba(8,9,11,.88) 100%)' }} /></>}
