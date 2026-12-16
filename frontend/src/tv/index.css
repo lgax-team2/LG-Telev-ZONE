@@ -102,3 +102,5 @@
 @keyframes nudge-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.035) } }
 @keyframes nudge-ring { 0% { opacity: .95; transform: scale(1) } 100% { opacity: 0; transform: scale(1.12, 1.25) } }
 @keyframes nudge-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+/* 12/16 진행자 '써 볼수록 바뀌는 하루표' (Shift+F): 날짜가 넘어갈 때 판·새 칸이 살짝 올라오며 나타남 */
+@keyframes ff-in { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }

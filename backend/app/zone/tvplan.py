@@ -643,7 +643,11 @@ def _zone_items(
         )
     if screen is None:
         return out
-    return cap_youtube(_zone_play(out, r, at, screen, aired))
+    # 유튜브 도배 상한을 먼저 지키고(12/11), 그래서 생긴 빈 시간을 LG 채널(먼저)·유튜브로 채움(12/16)
+    keys = [t.key for t in r.parts]
+    return cap_youtube(
+        _fill_gaps(cap_youtube(_zone_play(out, r, at, screen, aired)), keys, at, screen, aired)
+    )
 
 
 def _zone_play(
@@ -666,6 +670,31 @@ def _zone_play(
     return out
 
 
+GAP_FILL_MIN = timedelta(minutes=15)  # ZONE 편성 칸 사이가 이보다 비면 LG 채널·유튜브로 채움
+
+
+def _fill_gaps(
+    out: list[TvItem], keys: list[str], at: datetime | None, screen: "Screen", aired: set[str]
+) -> list[TvItem]:
+    """12/16 사용자: "하루표 칸이 모자라면(여행 1~2칸) 채널플러스(LG 채널)·유튜브로 채우기" →
+    ZONE 칸 사이 빈 시간(예: 10:41 다음 칸이 19:00)을 그 ZONE 주제의 LG 채널(먼저)·유튜브 칸으로. 지난 시각은 안 채움."""
+    if len(out) < 1:
+        return out
+    taken = {x.program_id for x in out if x.source in ("youtube", "lgch")}
+    taken |= {f"yt:{x.video.id}" for x in out if x.video}
+    res: list[TvItem] = []
+    for x, nxt in zip(out, [*out[1:], None], strict=True):
+        res.append(x)
+        if nxt is None:
+            continue
+        a = max(x.end, at) if at else x.end
+        a += timedelta(seconds=config.AD_RESERVE_SEC)
+        b = nxt.start - timedelta(seconds=config.AD_RESERVE_SEC)
+        if b - a >= GAP_FILL_MIN:
+            res += screen.fill(a, b, keys, set(), taken, aired, swapped="빈 시간", lg_first=True, most=12)
+    return res
+
+
 YT_MIN = 2  # 실시간·LG 채널이 거의 없는 주제도 이만큼은 유튜브로 (빈 ZONE 이 되지 않게)
 
 
@@ -676,7 +705,9 @@ def cap_youtube(items: list[TvItem]) -> list[TvItem]:
     room = max(YT_MIN, others // 2)
     out: list[TvItem] = []
     for x in items:
-        if x.source == "youtube":
+        if (
+            x.source == "youtube" and not x.swapped
+        ):  # 맞는 영상이 없어 바꾼·빈 시간을 채운 칸은 셈에서 뺌 (12/16 사용자: 채우기)
             if room <= 0:
                 continue
             room -= 1
@@ -757,6 +788,33 @@ def place_clash(slot: str, video: str) -> bool:
     return False
 
 
+# 방송사 (12/16 사용자 PC 실측: 5번 SBS 칸에 MBC 뉴스) — 칸의 방송사와 영상의 방송사가 둘 다 보이는데 다르면 안 틂
+BRANDS = (
+    ("KBS", re.compile(r"KBS", re.IGNORECASE)),
+    ("MBC", re.compile(r"MBC|옛드", re.IGNORECASE)),
+    ("SBS", re.compile(r"SBS", re.IGNORECASE)),
+    ("EBS", re.compile(r"EBS|골라듄", re.IGNORECASE)),
+    ("JTBC", re.compile(r"JTBC", re.IGNORECASE)),
+    ("TV조선", re.compile(r"TV\s?조선|TV\s?CHOSUN|TVC\b", re.IGNORECASE)),
+    ("MBN", re.compile(r"MBN", re.IGNORECASE)),
+    ("채널A", re.compile(r"채널\s?A|Channel\s?A", re.IGNORECASE)),
+    ("YTN", re.compile(r"YTN", re.IGNORECASE)),
+    ("연합뉴스", re.compile(r"연합뉴스", re.IGNORECASE)),
+    ("tvN", re.compile(r"tvN", re.IGNORECASE)),
+)
+
+
+def brands(text: str) -> set[str]:
+    return {b for b, rx in BRANDS if rx.search(text or "")}
+
+
+def brand_clash(slot_channel: str, video_channel: str, video_title: str = "") -> bool:
+    """칸 채널이 방송사 채널인데 영상은 다른 방송사 것만 보이면 True."""
+    a = brands(slot_channel)
+    b = brands(video_channel) or brands(video_title)
+    return bool(a and b and not (a & b))
+
+
 def _hash(t: str) -> int:
     return int(hashlib.sha256(t.encode()).hexdigest()[:8], 16)
 
@@ -788,9 +846,24 @@ class Screen:
                     x.title, self.day, self.used, x.channel_id
                 ) or ytsearch.cached(x.title, self.found)  # 손 목록에 없으면 전에 유튜브에서 찾아 둔 것
             pick = self.by_title[x.title]
-        if pick and pick.id not in listed and not place_clash(x.title, pick.title):
+        if pick and pick.id not in listed and self.fits(x, pick):
             return TvVideo(id=pick.id, title=pick.title, channel=pick.channel, start=pick.start, how=pick.how)
-        return self.like(x, listed)
+        # 12/16 사용자 "영상 연결 다 매칭되게": '같은 주제' 아무 영상(how=like)은 안 붙임 — 어린이 만화에 심장병 강의,
+        # 금융 뉴스에 바이올린 협주곡이 걸렸음. 맞는 영상이 없으면 None → 하루표·ZONE 은 그 자리를 LG 채널·유튜브 칸으로 바꿈
+        return None
+
+    @staticmethod
+    def fits(x: TvItem, pick: vmatch.Pick) -> bool:
+        """칸과 영상이 정말 같은 것인가: 곳·음식이 대놓고 다르지 않고, 방송사가 다르지 않고,
+        사람이 짝 짓지 않은 목록 영상(제목에 프로그램 이름만 든 것)은 공식 방송사 채널 것만 ('무엇이든 물어보세요' 칸에 관광공사 영상)."""
+        if place_clash(x.title, pick.title):
+            return False
+        if pick.how != "stand_in" and brand_clash(x.channel_id, pick.channel, pick.title):
+            return False
+        k = vmatch.known().get(pick.id)
+        if pick.how == "program" and k is not None and not k.curated:
+            return ytsearch.official(pick.channel, x.channel_id)
+        return True
 
     def like(self, x: TvItem, listed: set[str] = frozenset()) -> TvVideo | None:
         """12/11 사용자: "그림만 나오는 칸은 단 하나도 없어야 해" → 같은 프로그램 영상이 없으면 같은 주제의 공식 영상 (how=like).
@@ -836,6 +909,7 @@ class Screen:
         aired: set[str] = frozenset(),
         swapped: str = "",
         lg_first: bool = False,
+        most: int = SWAP_MAX_ITEMS,
     ) -> list[TvItem]:
         """[start, end) 를 유튜브 영상 칸으로 (들어가는 것 중 긴 것부터, 최대 SWAP_MAX_ITEMS).
 
@@ -849,13 +923,18 @@ class Screen:
             keys = [t.key for t in THEMES if t.featured and t.key in pool]
         out: list[TvItem] = []
         cursor = start
-        while keys and len(out) < SWAP_MAX_ITEMS:
+        while keys and len(out) < most:
             room = (end - cursor).total_seconds() / 60
             if room < SWAP_MIN_MIN:
                 break
             turn = 0 if themes else self.turn % len(keys)
             order = keys[turn:] + keys[:turn]
-            lg = [v for v in fill.lg_samples() if lg_first and set(v.themes) & set(order)]
+            # LG 채널 샘플은 짝 지은 영상(lg_stand_in)이 있는 것만 (없으면 까만 화면·엉뚱한 영상)
+            lg = [
+                v
+                for v in fill.lg_samples()
+                if lg_first and set(v.themes) & set(order) and vmatch.for_lg(v.id) is not None
+            ]
             cands = [
                 (v, i)
                 for i, k in enumerate(order)
@@ -900,7 +979,8 @@ class Screen:
             )
             cursor = stop + timedelta(seconds=config.AD_RESERVE_SEC)  # 팀원 ZONE 채우기와 같은 광고 자리
         # LG 채널 칸도 틀 영상을 붙임 (그림만 나오는 칸 없음)
-        return [x.model_copy(update={"video": self.video(x)}) if x.source == "lgch" else x for x in out]
+        out = [x.model_copy(update={"video": self.video(x)}) if x.source == "lgch" else x for x in out]
+        return [x for x in out if x.source != "lgch" or x.video]
 
     def playable(self, items: list[TvItem], themes: list[str]) -> list[TvItem]:
         """목록의 칸마다 영상을 붙이고, 맞는 영상이 없는 방송·LG 채널 칸은 그 자리를 유튜브 영상 칸으로 바꿈.
@@ -918,9 +998,20 @@ class Screen:
                 taken.add(f"yt:{v.id}")
                 out.append(x.model_copy(update={"video": v}))
                 continue
-            out.append(
-                x
-            )  # 12/11 오후 사용자: 셋톱 방송은 그대로 (영상이 없으면 화면이 이름·그림). 유튜브로 안 바꿈
+            # 12/16 사용자: "하루표에 (맞는 영상이) 없으면 채널플러스(LG 채널)나 유튜브로 채우는 식으로" →
+            # 그 자리를 LG 채널(먼저)·유튜브 칸으로 (제목 = 나오는 영상이라 어긋날 일 없음). 채울 게 없으면 칸 그대로(그림)
+            # (12/11 오후 '셋톱 방송은 그대로'를 대체. 채널 ▲▼ 는 진짜 채널이라 바꾸지 않고 그림만)
+            facets = {FACET_ALIAS.get(g, g) for g in (x.genres or [])}
+            keys = themes or [
+                k for k in x.themes if k in self.themes
+            ]  # 하루표: 칸 주제가 그분 취향이면 그것, 아니면 취향 돌아가며
+            got = self.fill(x.start, x.end, keys, facets, taken, swapped=x.title, lg_first=True)
+            if got:
+                listed |= {g.program_id.removeprefix("yt:") for g in got if g.source == "youtube"}
+                listed |= {g.video.id for g in got if g.video}
+                out.extend(got)
+            else:
+                out.append(x)
         while out and out[0].source == "ad":  # 앞 칸이 빠져 맨 앞에 남은 광고
             out.pop(0)
         while out and out[-1].source == "ad":
@@ -1691,6 +1782,8 @@ def get_find(
     """틀 영상이 없는 칸을 틀었을 때 화면이 부름: 그 프로그램 영상을 유튜브 공식 채널에서 찾아 봄 (ytsearch.py).
     못 찾으면 video 없음 → 화면은 방송 이름·그림 그대로 (다른 영상으로 메우지 않음)."""
     pick, status = ytsearch.find(title, own=channel)
+    if pick and brand_clash(channel, pick.channel, pick.title):  # 12/16: SBS 칸에 MBC 영상 금지
+        pick, status = None, "none"
     video = pick and TvVideo(
         id=pick.id, title=pick.title, channel=pick.channel, start=pick.start, how=pick.how
     )

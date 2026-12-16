@@ -19,7 +19,7 @@ const ENG_KW: [RegExp, string][] = [[/바둑|장기/, 'baduk'], [/야구|KBO|프
   [/트로트|가요|노래|콘서트|가수|음악|명곡/, 'concert'], [/추억|그 시절|옛날|레코드|LP/, 'vinyl_r'], [/옛 서울|그때 그|서울의 옛|60년대|70년대/, 'oldseoul'], [/클래식|오케스트라|교향|열린음악회/, 'orchestra'], [/피아노/, 'hobby_music'], [/사극|역사|조선|왕조|궁궐|고궁/, 'palace'],
   [/밥상|백반|찌개|한식|맛|요리|식당|먹/, 'baekban'], [/김치|김장/, 'gimjang'], [/비빔밥|전주/, 'bibimbap'], [/등산|산행|명산|산이 좋다|영상앨범 산|트레킹|국립공원/, 'seorak'],
   [/휴먼|러빙|공감다큐|사노라면|인간극장|이웃/, 'market_old'], [/시장|장터/, 'market'], [/사이언스|과학|기술|우주/, 'seoul'],
-  [/바다|섬|어촌|항구|여수|포구/, 'seaside'], [/한옥|골목|마을|고향/, 'hanok_st'], [/정원|텃밭|농사|귀농|원예/, 'hobby_garden'], [/서예|붓/, 'hobby_calligraphy'],
+  [/바다|섬|어촌|항구|여수|포구/, 'seaside'], [/유럽|이탈리아|지중해|스위스|프랑스|그리스/, 'amalfi'], [/한옥|골목|마을|고향/, 'hanok_st'], [/정원|텃밭|농사|귀농|원예/, 'hobby_garden'], [/서예|붓/, 'hobby_calligraphy'],
   [/뜨개|공예|만들기/, 'hobby_craft'], [/고양이|냥/, 'animal_cat'], [/강아지|개는|반려견|댕댕/, 'animal_dog'], [/철새|두루미|새들|조류/, 'animal_bird'],
   [/바다 생물|고래|돌고래|수족관/, 'animal_sea'], [/동물농장|농장|목장/, 'animal_farm'], [/동물의 왕국|사자|야생|사파리|초원/, 'lion'], [/걷기|체조|운동|건강/, 'jog']]
 const ENG_GENRE = { 요리: 'food', 트로트: 'memory', 가요: 'memory', 드라마: 'drama', 사극: 'drama', 영화: 'drama', 예능: 'variety', 뉴스: 'news', 시사: 'news',
@@ -75,8 +75,9 @@ export function engLearn(x) {
     : [x.channel_number ? x.channel_number + '번' : '', ENG.station[x.channel_id] || x.channel_id].filter(Boolean).join(' ')
   const v = engVid(x.embed_url)   // 유튜브·광고 칸은 그 영상을 그대로 틂
   if (v) Object.keys(ZN).forEach(k => setVideo(n, k, { ...v, title: x.title, channel: x.channel_id, zone: k, checked: 1 }))
-  // 그림은 그 방송 것: 유튜브·광고 칸은 제 영상, 방송·LG 칸은 같은 프로그램 영상(how=program)일 때만 썸네일
-  const yid = v ? v.id : x.video && x.video.how === 'program' ? x.video.id : ''
+  // 그림은 그 방송 것: 유튜브·광고 칸은 제 영상, 방송·LG 칸은 그 칸에 짝 지은 영상(같은 프로그램·LG 샘플 짝·찾은 공식 영상)일 때 썸네일
+  // (12/16: LG '유럽 작은 마을' 칸이 제목의 '마을' 낱말 그림(한옥)으로 나와 영상과 어긋났음)
+  const yid = v ? v.id : x.video && ['program', 'stand_in', 'search'].includes(x.video.how) ? x.video.id : ''
   PG[n] = { img: yid ? ytPic(yid) : old && (old.yt || !old.eng) ? old.img : engImg(x), yt: !!yid || !!(old && old.yt), sub: [where, (x.genres || [])[0]].filter(Boolean).join(' · '), eng: 1,
     about: x.summary || (old && old.about) || '', kw: (x.keywords && x.keywords.length ? x.keywords : old && old.kw) || [] }   // 12/15 영상 정보 카드 한 줄 소개·낱말
   if (!ENG.item[n] || (src !== 'live' && engSrc(ENG.item[n]) === 'live')) ENG.item[n] = x   // 하루표 칸 먼저
@@ -283,7 +284,15 @@ export function makeEngine(c) {
     copy = C
     C.then(J => { if (!st().added && J.mixes[p.suggest]) { setNew(p.suggest, J); c.emit() } }).catch(() => {})
   }
-  function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p) }
+  function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p); ffWarm(p) }
+  // 진행자 Shift+F 를 눌렀을 때 바로 뜨게: 처음 설정 편성이 오면 4일째·8일째 편성을 뒤에서 미리 짜 둠 (서버가 기억, 저장 없음)
+  const FF_STEPS = [0, 3, 7], FF_MS = 3200   // 1일째·4일째·8일째, 날짜 하나에 3.2초
+  let ffWarmed = ''
+  function ffWarm(p) {
+    if (!c.zapi || p.lite || p.stand_in || ENG.ffBase || c.setup()) return
+    const k = JSON.stringify(req()); if (k === ffWarmed) return; ffWarmed = k
+    c.setTimer(() => { if (!ENG.ffBase) FF_STEPS.slice(1).forEach(d => c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/plan`, { method: 'POST', body: { ...req(), lite: false, days_after: d, watched: [] } }).catch(() => {})) }, 8000)
+  }
   // 12/15: "트로트 그만 나오게 해" = 그 갈래 방송을 하루표·ZONE 편성에서 통째로 뺌 (이 TV 에 기억, 받은 편성을 다시 거름)
   function off(word, save = true) {   // save=false: "이 방송 빼줘" = 오늘만 (기억 안 함)
     if (!word || OFF.includes(word)) return
@@ -458,47 +467,78 @@ export function makeEngine(c) {
     const d = ENG.day.map(x => engShort(x.title)); let i = d.findIndex((t, k) => t === s.prog && k >= ENG.now); if (i < 0) i = d.indexOf(s.prog)
     c.play(d[i < 0 ? ENG.now : (i + 1) % d.length], false); return true
   }
-  // ── 시연용 빨리 감기 (진행자만: Shift+F = 3일 뒤로 · Shift+R = 되돌리기) ──
+  // ── 시연용 '써 볼수록 바뀌는 하루표' (진행자만: Shift+F = 1일째 → 4일째 → 8일째 넘김 · Shift+R = 되돌리기) ──
+  // 12/16 사용자: 예전 Shift+F(3일 뒤 전/후 표)는 날짜도 안 바뀌고 한눈에 안 들어옴 → 날짜가 넘어가며 칸이 바뀌는 화면.
+  // 같은 날 편성표에 3일·7일 치 가상 시청 기록을 넣어 팀 엔진을 다시 돌린 것 (저장 없음). 날짜는 '써 본 날수'를 보이려고 더함
+  let ffT = 0
+  function ffRun(v, i) {
+    c.clearTimer(ffT); const s = st(); if (s.ff !== v) return
+    v.idx = i; c.emit()
+    if (i < v.steps.length - 1 && !v.hold) ffT = c.setTimer(() => ffRun(v, i + 1), FF_MS)
+  }
   function fastForward() {
     const s = st()
     if (!c.zapi || !ENG.plan) { c.say('서버로 연 화면에서만 빨리 감을 수 있어요.'); c.emit(); return }
     if (c.setup()) { c.say('처음 설정을 마친 뒤에 빨리 감을 수 있어요.'); c.emit(); return }
-    const days = Math.min(7, ENG.ffDays + 3), before = ENG.plan, t0 = Date.now()
+    if (s.ff) { ffRun(s.ff, 0); return }   // 판이 떠 있으면 처음부터 다시 넘김
+    const base = ENG.ffBase || ENG.plan, t0 = Date.now()
     const watched = [...new Set([...ENG.seen, ...(s.s === 's03' ? [s.prog] : [])].map(n => ENG.sk[n] || ENG.series[n]).filter(Boolean))].slice(-5)
-    const r = { ...req(), days_after: days, watched }
-    c.say(`${days}일 뒤로 빨리 감는 중이에요…`); c.emit()
-    c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/plan`, { method: 'POST', body: r }).then(p => {
-      const s2 = st(); ENG.ffBase ??= before; ENG.ffDays = days; s2.ff = { before, after: p, days }
-      if (/빨리 감는/.test(s2.toast)) s2.toast = ''
-      c.api(`[시연용 빨리 감기] POST …/tv/plan {days_after: ${days}, watched: [${watched.join(', ') || '없음'}]} → 가상 시청 기록 ${p.history.length}개 (저장 없음) → 팀 엔진 다시 (${((Date.now() - t0) / 1000).toFixed(1)}초)`)
-      c.emit()
+    c.say('일주일 동안 보신 걸 넣어 보는 중이에요…'); c.emit()
+    Promise.all(FF_STEPS.slice(1).map(d => c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/plan`, { method: 'POST', body: { ...req(), lite: false, days_after: d, watched } }))).then(ps => {
+      const s2 = st(), last = ps[ps.length - 1]
+      ENG.ffBase ??= base; ENG.ffDays = FF_STEPS[FF_STEPS.length - 1]
+      const v = { before: base, after: last, days: ENG.ffDays, steps: [base, ...ps].map((p, k) => ({ days: FF_STEPS[k], p })), idx: 0, hold: false }
+      s2.ff = v
+      if (/보는 중/.test(s2.toast)) s2.toast = ''
+      c.api(`[시연용 써 볼수록] POST …/tv/plan {days_after: ${FF_STEPS.slice(1).join('·')}, watched: [${watched.join(', ') || '없음'}]} → 가상 시청 기록 ${last.history.length}개 (저장 없음) → 팀 엔진 다시 (${((Date.now() - t0) / 1000).toFixed(1)}초)`)
+      ffRun(v, 0)
     }).catch(e => { c.say(`빨리 감지 못했어요. (${e.message})`); c.emit() })
   }
   function ffClose(go) {
-    const s = st(), v = s.ff; s.ff = null; if (!v) return
+    c.clearTimer(ffT); const s = st(), v = s.ff; s.ff = null; if (!v) return
     if (go) { apply(v.after); s.hist = []; if (ENG.hero) c.play(ENG.hero.title); c.say(`${v.days}일 동안 보신 걸 반영한 오늘 편성이에요.`) }
     c.emit()
   }
   function ffUndo() {
+    c.clearTimer(ffT)
     if (!ENG.ffBase) return; const s = st(); s.ff = null; apply(ENG.ffBase); ENG.ffBase = null; ENG.ffDays = 0
     if (!c.setup() && ENG.hero) { s.hist = []; c.play(ENG.hero.title) }
     c.say('빨리 감기 전(처음 설정만 한 편성)으로 되돌렸어요.'); c.api('[시연용 빨리 감기] 되돌리기 → 처음 설정 편성'); c.emit()
   }
-  function ffKey(k) { if (k === 'Enter') ffClose(true); else if (k === 'Escape' || k === 'Home') ffClose(false) }
+  // 확인 = 마지막 날 편성으로 보기 · ◀▶ = 날짜 하나씩 (자동 넘김 멈춤) · 뒤로·홈 = 닫기
+  function ffKey(k) {
+    const v = st().ff; if (!v) return
+    if (k === 'Enter') ffClose(true)
+    else if (k === 'Escape' || k === 'Home' || k === 'Back') ffClose(false)
+    else if (k === 'ArrowRight' || k === 'ArrowLeft') { v.hold = true; ffRun(v, Math.max(0, Math.min(v.steps.length - 1, v.idx + (k === 'ArrowRight' ? 1 : -1)))) }
+  }
   function reset() { tok++; Object.keys(cache).forEach(k => { delete cache[k] }); wasSetup = true; last = 's00'; c.clearTimer(osdT); c.clearTimer(pre.t); pre = { k: '', t: 0 } }
   const fromSetup = () => { last = 's02'; wasSetup = true }   // 처음 설정을 막 마친 것과 같은 길 (기억한 취향으로 이어 볼 때)
   // ③ 관심 활용 KPI (12/16): save = My Point 저장 · send = 폰으로 보내기 · plus_pick = My Point+ 이용 방식(value ad·once·sub)
   const track = (kind, value = '') => watchEvent(kind, value ? { value } : {}, true)
   return { off, sugAnswer, req, track, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
 }
-// 빨리 감기 전/후 판 내용 (그림은 tv/EngOsd.jsx)
+// '써 볼수록 바뀌는 하루표' 판 내용 (그림은 overlays/EngLayer.tsx)
+const FF_ROWS = 6
+const WEEK = '일월화수목금토'
 export function ffView(v) {
-  const row = (p, n) => p.day.slice(p.now_index ?? 0, (p.now_index ?? 0) + n)
-  const had = new Set(v.before.day.map(x => engShort(x.title)))
-  const zname = p => p.themes.filter(k => ZONES.some(z => z.key === k && !z.hidden)).slice(0, 3).map((k, i) => `${i + 1}. ${ZONES.find(z => z.key === k).name.replace(/ ZONE$/, '')}`).join('   ')
-  const top: Record<string, { n: number; m: number }> = {}; v.after.history.forEach(h => { const t = top[h.title] ||= { n: 0, m: 0 }; t.n++; t.m += h.minutes })
-  const fav = Object.entries(top).sort((a, b) => b[1].m - a[1].m).slice(0, 3).map(([t, x]) => `${engShort(t)} ${x.n}번`).join(' · ')
-  const col = (p, mark) => row(p, 5).map(it => { const n = engShort(it.title); return { hm: engHm(it.start), n, nu: mark && !had.has(n) } })
-  return { days: v.days, fav: fav || '-', beforeHead: v.before.history.length ? '빨리 감기 전' : '처음 설정만 했을 때', before: col(v.before, false), after: col(v.after, true), zBefore: zname(v.before), zAfter: zname(v.after) }
+  const step = v.steps[v.idx] || v.steps[0], first = v.steps[0].p, p = step.p
+  const all = q => q.day.filter(x => x.source !== 'ad'), hs = q => new Set(q.history.map(h => h.series_key))
+  const at = String(first.at || ''), row = q => q.day.filter(x => x.source !== 'ad' && (!at || String(x.end) > at)).slice(0, FF_ROWS)   // 세 날 모두 같은 시각부터
+  const had = new Set(all(first).map(x => engShort(x.title)))
+  const today = new Set(all(p).map(x => x.series_key))
+  // 오른쪽 판 = 그날까지 자주 보신 방송 순위 (가상 기록) + 오늘 편성에 들어왔으면 ✓ — 1일째엔 비어 있다가 날마다 쌓임
+  const top: Record<string, { n: number; m: number; k: string }> = {}; p.history.forEach(h => { const t = top[h.title] ||= { n: 0, m: 0, k: h.series_key }; t.n++; t.m += h.minutes })
+  const rank = Object.entries(top).sort((x, y) => y[1].m - x[1].m).slice(0, 4).map(([t, x]) => ({ n: engShort(t), times: x.n, on: today.has(x.k) }))
+  const rows = row(p).map(it => { const n = engShort(it.title); return { hm: engHm(it.start), n, nu: step.days > 0 && !had.has(n), mine: hs(p).has(it.series_key) } })
+  const changed = step.days ? all(p).filter(x => !had.has(engShort(x.title))).length : 0
+  const d = new Date(`${String(first.date).slice(0, 10)}T12:00:00`); d.setDate(d.getDate() + step.days)
+  return {
+    idx: v.idx, total: v.steps.length, hold: v.hold,
+    date: `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEK[d.getDay()]})`, dayNo: `${step.days + 1}일째`,
+    steps: v.steps.map(x => `${x.days + 1}일째`),
+    rows, rank, changed, of: all(p).length,
+    seen: step.days ? `${step.days}일 동안 보신 걸 넣어 다시 짠 오늘 편성이에요` : '처음 설정만 한 날이에요',
+  }
 }
 export { COPY }

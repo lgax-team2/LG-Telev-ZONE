@@ -2,7 +2,7 @@
 import { PG,THEME_OF } from '../data/demo.ts'
 import type { ytPos,ytStore } from '../lib/yt.ts'
 import { engEndSay,engLike,engSrc,engSrcName,mpItem } from './eng.ts'
-import { curTheme,eul,ida,mpHead,mpPlace } from './selectors.ts'
+import { curTheme,eul,ida,mpHead,mpPlace,mpProgLine } from './selectors.ts'
 import type { makeZf } from './server.ts'
 import { enc,tidyTitle } from './server.ts'
 import type { SpeechOutput,TvSnapshot } from './types.ts'
@@ -30,6 +30,12 @@ export function createPointController(context: PointContext) {
   let screenQuestionTimer: ReturnType<typeof setTimeout>
   const MP_WANT = ['food', 'travel', 'culture']
   // 서버 편성표에 없는 칸(LG 채널·유튜브·예시 방송): 화면에 이미 보이는 정보(어디서 하는지·전체 제목)만으로 한 줄
+  // 12/16 사용자: "저기 어디야" 류는 장소를 먼저, 프로그램은 아래 부연 ('○○ 프로그램이에요'). 곳을 모르면 영상 한 줄 소개(곳이 든 경우가 많음) 먼저
+  const PLACE_Q = /어디|장소|동네|마을|나라|도시|바다|섬|시장/
+  const isPlaceQ = () => { const m = context.state.mp; return !!m && PLACE_Q.test(String(m.q || m.ask || '')) }
+  const localPlaceAnswer = t => { const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() : '') || t, where = ((PG[t] || {}).sub || '').split(' · ')[0], sum = it && it.summary ? String(it.summary) : ''
+    return `${sum || '어느 곳인지는 아직 찾지 못했어요.'} ${where ? where + ' ' : ''}‘${n}’ 프로그램이에요.` }
+  const fallbackAnswer = t => isPlaceQ() ? localPlaceAnswer(t) : localProgramAnswer(t)
   const localProgramAnswer = t => { const it = mpItem(t), n = (it && it.title ? String(it.title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() : '') || t, where = ((PG[t] || {}).sub || '').split(' · ')[0]; return `지금 보시는 건 ${where ? where + ' ' : ''}‘${n}’${ida(n)}.` }
   // 지금 재생 중인 시연용 대체 영상 제목 (앞 [..] 꼬리표·끝 '방송사 날짜 방송' 뗌). 안 나오는 중이면 ''
   function currentVideoTitle() {
@@ -38,7 +44,9 @@ export function createPointController(context: PointContext) {
     return tidyTitle(String(v.title || '')).replace(/[“”"]/g, '').trim()   // 12/16: 유튜브 제목 정리 한 곳(server.tidyTitle)
   }
   // 말로 물었을 때만: 서버의 짧은 대답('찾아 드릴게요')이 먼저 나간 뒤에 진짜 답으로 바꿔 읽음 (0초 뒤 = 그 대답 다음 차례)
-  const mpSpeakText = e => !e ? '' : e.status === 'found' ? (e.about ? `${mpHead(e)}${ida(e.about.rerun || e.about.live ? '방송' : e.title)}. ` : '') + e.say : e.say
+  // 곳을 찾은 답은 곳 먼저 읽고 프로그램은 뒤에 (12/16 사용자: 장소 먼저, 부연으로 '○○ 프로그램이에요')
+  const mpSpeakText = e => !e ? '' : (e.places || []).length ? (String(e.say || '').includes(mpProgLine(e)) ? e.say : `${e.say || ''} ${mpProgLine(e)}`.trim())
+    : e.status === 'found' ? (e.about ? `${mpHead(e)}${ida(e.about.rerun || e.about.live ? '방송' : e.title)}. ` : '') + e.say : e.say
   function speakPoint(mp) {
     if (!mp.voice) return
     setTimer(() => { if (context.state.mp !== mp || !mp.ep) return; context.speech.out(mpSpeakText(mp.ep)); if (context.state.s === 's10') { context.state.toast = ''; emit() } }, 0)
@@ -52,7 +60,7 @@ export function createPointController(context: PointContext) {
       if (ep.status === 'none') { const v = currentVideoTitle(), sum = it && it.summary ? String(it.summary) : ''; if (v) ep.say += ` 지금 화면엔 ‘${v}’ 영상이 나와요.`; if (sum && !ep.say.includes(sum)) ep.say += ` ${sum}` }
       context.lastApi = `GET …/features/${decodeURIComponent(u)} → ${a.kind} · ${a.status}${(a.names || []).length ? ' · ' + a.names.join(', ') : ''}`
       mp.ep = ep; emit(); speakPoint(mp)
-    }).catch(() => { if (context.state.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: localProgramAnswer(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit(); speakPoint(mp) } })
+    }).catch(() => { if (context.state.mp === mp) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: isPlaceQ() ? localPlaceAnswer(t) : localProgramAnswer(t) + ' 그건 지금 찾아 드리지 못했어요.' }; emit(); speakPoint(mp) } })
   }
   // 영상(유튜브)이 나오는 중에 말로 물은 화면 질문 → 화면 한 장(없으면 유튜브 장면)을 보고 답함 (서버 scene.py, 옛 mpLook)
   function lookAtScreen(mp, t, th, q) {
@@ -114,7 +122,7 @@ export function createPointController(context: PointContext) {
     if (!zapi) return
     const t = context.state.prog, mp = context.state.mp, it = mpItem(t), th = THEME_OF[t] || '', k = MP_WANT.includes(th) ? th : ''
     // 어느 길이든 6초 안에 답이 없으면 편성표로 아는 것으로 확정 ('찾는 중이에요…'에 멈추지 않게)
-    setTimer(() => { if (context.state.mp === mp && !mp.ep) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: localProgramAnswer(t) }; context.lastApi = 'My Point: 6초 안에 답 없음 → 편성표 정보로 답'; emit() } }, 6000)
+    setTimer(() => { if (context.state.mp === mp && !mp.ep) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: fallbackAnswer(t) }; context.lastApi = 'My Point: 6초 안에 답 없음 → 편성표 정보로 답'; emit() } }, 6000)
     const lq = pendingScreenQuestion || mp.ask; pendingScreenQuestion = ''
     if (lq && currentVideoTitle()) return lookAtScreen(mp, t, th, lq)
     if (mp.ask) return askPoint(mp, t, th)
@@ -129,14 +137,15 @@ export function createPointController(context: PointContext) {
       // 12/16 2차 점검: 끝 시각은 화면 띠와 같은 칸 기준 / 방송 대신 비슷한 영상을 트는 중이면 그 말을 먼저 (다른 영상 얘기로 헷갈리지 않게)
       const end = engEndSay(t); if (end) e.say = String(e.say || '').replace(/(오전|오후)\s?\d{1,2}시(\s?\d{1,2}분)?(?=까지)/, end)
       if (v && engSrc(it) === 'live' && engLike(t)) e.say = `지금은 이 방송 대신 비슷한 영상을 틀어 드렸어요. ${e.say}`
+      else if (bare && isPlaceQ()) e.say = localPlaceAnswer(t)   // 곳을 못 찾은 '어디야': 영상 소개(곳) 먼저, 프로그램은 뒤
       else if (v && bare) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; if (sum && !e.say.includes(sum)) e.say = `${e.say} ${sum}`; mp.ep = e; emit(); speakPoint(mp) }
-    if (!u) { context.lastApi = `My Point: ${t} = ${engSrcName(it) || '편성표 밖'} 칸 → 화면 정보로 답 (서버 안 부름)`; done({ status: 'not_topic', places: [], dishes: [], about: null, say: localProgramAnswer(t) }); return }
+    if (!u) { context.lastApi = `My Point: ${t} = ${engSrcName(it) || '편성표 밖'} 칸 → 화면 정보로 답 (서버 안 부름)`; done({ status: 'not_topic', places: [], dishes: [], about: null, say: fallbackAnswer(t) }); return }
     zf(u).then(e => {
       if (context.state.mp !== mp) return
       if (!e.about && e.status !== 'found') e.say = localProgramAnswer(t) + (k ? ' 이 회차에 나온 곳·음식 정보는 아직 없어요.' : '')
       context.lastApi = `GET …/features/${decodeURIComponent(u)} → ${e.status}${e.about ? ' · about' : ''}`
       done(e)
-    }).catch(() => { if (context.state.mp === mp) done({ status: 'error', places: [], dishes: [], about: null, say: localProgramAnswer(t) }) })   // 서버가 못 찾아도 화면이 아는 건 답함
+    }).catch(() => { if (context.state.mp === mp) done({ status: 'error', places: [], dishes: [], about: null, say: fallbackAnswer(t) }) })   // 서버가 못 찾아도 화면이 아는 건 답함
   }
   async function savePoint(share) {
     const p = mpPlace(context.state), e = context.state.mp && context.state.mp.ep

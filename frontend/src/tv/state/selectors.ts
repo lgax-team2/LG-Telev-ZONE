@@ -61,6 +61,8 @@ export const mpDish = st => st.mp && st.mp.ep && !mpPlace(st) && (st.mp.ep.dishe
 // 답을 못 찾았을 때만 '닫기' 하나 (12/14 사용자: 답이 있으면 피그마 07 처럼 나에게 보내기·정보 저장하기)
 export const mpBare = (st, zapi) => !!(zapi && st.mp && st.mp.ep && !mpPlace(st) && !mpDish(st) && ['none', 'error', 'not_topic'].includes(st.mp.ep.status))
 export const mpHead = e => e && e.about ? `${e.about.number ? e.about.number + '번 ' : ''}${e.about.channel} ‘${e.title}’${e.about.rerun ? ' 재방송' : e.about.live ? ' 생방송' : ''}` : ''
+// 12/16 사용자: "저기 어디야" = 장소를 먼저, 그 아래 부연으로 '○○ 프로그램이에요' (air_date 가 없는 화면 답에 'undefined' 가 찍히던 것도 이 줄로 대체)
+export const mpProgLine = e => { const t = e && (e.title || (e.about && e.about.title)); if (!t) return ''; const a = e.about, ch = a && a.channel ? `${a.number ? a.number + '번 ' : ''}${a.channel} ` : ''; return `${ch}‘${t}’ 프로그램이에요.` }
 // 지금 방송의 ZONE (My Point → ZONE 들어가기)
 export const progZone = st => {
   if (st.fromZone && st.zone !== 'new' && ZONES[st.zi]) return st.zi   // 12/16 2차 점검: ZONE 에서 보는 중이면 그 ZONE

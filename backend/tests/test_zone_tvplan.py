@@ -13,7 +13,7 @@ from app.models.db import PlanItem, Program, Senior
 from app.zone import tvplan
 
 EXTRA = [  # 시연일(12/1)에 요리·여행 방송을 더 넣음
-    ("t-bapsang", "MBC", "한국인의 밥상", "bapsang", "요리", 11, 0, 50),
+    ("t-bapsang", "KBS1", "한국인의 밥상", "bapsang", "요리", 11, 0, 50),
     ("t-cook", "KBS1", "최고의 요리비결", "cook", "요리", 15, 0, 30),
     ("t-world", "EBS1", "세계테마기행", "worldtheme", "교양", 9, 30, 50),
     ("t-walk", "KBS2", "걸어서 세계속으로", "walkworld", "교양", 17, 0, 50),

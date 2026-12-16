@@ -81,7 +81,21 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "나들이",
         "놀러가는",
     ),
-    "food": ("금강산도", "식후경", "뭐먹지", "요리", "음식", "먹방", "먹는방송", "밥상", "집밥"),
+    "food": (
+        "금강산도",
+        "식후경",
+        "뭐먹지",
+        "요리",
+        "음식",
+        "먹방",
+        "먹는방송",
+        "먹는존",
+        "먹는거",
+        "먹거리",
+        "맛집",
+        "밥상",
+        "집밥",
+    ),
     "culture": (
         "나도한번해볼까",
         "한번해볼까",
@@ -93,6 +107,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "역사",
         "취미",
         "원예",
+        "배우는존",
+        "배우는거",
     ),
     # 12/9 숨겨 두는 ZONE (앞에 안 보여도 말하면 바로 나옴)
     "news": ("별일없었나", "무슨일있었지", "뉴스", "시사", "토론"),
@@ -995,7 +1011,8 @@ def from_llm(answer: str, zones: list[ZoneName]) -> list[Action] | None:
     for a in out:
         a.sure = not unsure
     # 12/16 잡음 실측: "자막 켜 아니(→하니·어니) 꺼"처럼 고쳐 말하기 낱말이 뭉개지면 같은 뜻 둘(켜+끄)이 옴 → 마지막 말만
-    if len(out) == 2 and out[0].intent == out[1].intent and out[0].value != out[1].value:
+    # 12/16 사용자: "여행 존 틀어 아니 먹는 존" 에 두 ZONE 이 다 켜짐 → 같은 뜻 둘(다른 ZONE·채널·값)이면 늘 마지막 말만
+    if len(out) == 2 and out[0].intent == out[1].intent and _key(out[0]) != _key(out[1]):
         out = out[1:]
     return out or None
 
