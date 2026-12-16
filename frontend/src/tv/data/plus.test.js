@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { activityPlan } from './plus.ts'
+
+// 12/16 사용자: 체험 순서 = 오늘 본 방송 따라 (골프 방송 → 골프 먼저, 건강·체조 → 아쿠아로빅 먼저)
+const first = v => v.rows[0].opts[0].title
+describe('AI 체험 예약 순서 = 본 방송', () => {
+  it('본 방송이 없으면 기본 순서, 이유 줄 없음', () => {
+    const v = activityPlan([])
+    expect(first(v)).toBe('파크골프 교실')
+    expect(v.why).toBeUndefined()
+  })
+  it('골프 방송을 봤으면 골프 둘이 앞, 이유에 그 방송 이름', () => {
+    const v = activityPlan(['KLPGA 투어 하이라이트'])
+    expect(v.rows[0].opts.slice(0, 2).map(o => o.title).sort()).toEqual(['스크린골프', '파크골프 교실'])
+    expect(v.why).toContain('KLPGA 투어 하이라이트')
+  })
+  it('건강·체조 방송을 봤으면 아쿠아로빅이 먼저', () => {
+    const v = activityPlan(['생로병사의 비밀'])
+    expect(first(v)).toBe('아쿠아로빅')
+    expect(v.why).toContain('생로병사의 비밀')
+  })
+  it('고른 칸·예약 버튼은 바뀐 순서 기준', () => {
+    const v = activityPlan(['아침마당 건강 체조'])
+    expect(v.cta([0, 0]).label).toContain('아쿠아로빅')
+    expect(v.side([0, 0]).pic).toBe('aqua')
+  })
+})
