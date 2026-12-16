@@ -3,7 +3,7 @@ import { createPointController } from './point.ts'
 import { PORTED } from './ported.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { svView } from './saved.ts'
-import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -15,7 +15,7 @@ import { BYGEN,GEN,NAMES } from '../data/setup.ts'
 import { ENG,engAt,engCtx,engSync,makeEngine,resetEng } from './eng.ts'
 import { ALBUM,makeFx } from './fx.ts'
 import { focusId,moveFocus } from './grid.ts'
-import { dropMade,makePanel } from './panel.ts'
+import { dropMade,makePanel,zname } from './panel.ts'
 import { enc,engShort,jfetch,makeZf,zapiFrom } from './server.ts'
 import { DV,dvNext,curVideo as pickVideo,setVideo } from './video.ts'
 
@@ -489,7 +489,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'kakao') { snapshot.mp.sentDone = true; point.save(true) }
       else if (id === 'close') { snapshot.s = 's03'; snapshot.f = 0 }
       else if (id === 'adv') {
-        if (progZone(snapshot) >= 0) {
+        if (mpBare(snapshot, zapi) && progZone(snapshot) >= 0) {   // 12/16: 정보 없는 방송 → 그 ZONE 에서 비슷한 방송 (저장함으로 안 감)
+          snapshot.zone = null; snapshot.zi = progZone(snapshot)
+          const z = zoneOf(snapshot); say(`‘${zname(z)}’에서 비슷한 방송을 틀어 드릴게요.`); play(z.items[0][0], true)
+          lastApi = `My Point(정보 없음) → ${z.key} ZONE 재생`
+        } else if (progZone(snapshot) >= 0) {
           snapshot.zone = null; snapshot.zi = progZone(snapshot)
           const z = zoneOf(snapshot)
           if (z.key.split('+')[0] === 'travel') go('sv')
@@ -509,7 +513,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'thinq') { snapshot.saved13 = true; say('모바일 저장함에 저장했어요. (시연)') } else { snapshot.s = 's03'; snapshot.f = 0; snapshot.info = true }
     } else if (s === 'sv') {   // 07.1 저장한 정보: 이 정보로 계획 · 저장 한도 늘리기 → 07.2 이용권, 저장한 칸 → My Point
       const v = svView(snapshot, null, mpPlace, mpHead), cur = v.cur || {}
-      if ((id === 'plan' || /^i\d$/.test(id)) && cur.fx) openFx(cur.fx, [], null, true)   // 기능 주제 칸 = 그 기능 화면
+      if ((id === 'plan' || /^i\d+$/.test(id)) && cur.fx) openFx(cur.fx, [], null, true)   // 기능 주제 칸 = 그 기능 화면
       else if (id === 'plan') {
         // 고른 칸으로 바로 계획 (12/15 사용자: 예시 칸도 따로 저장 없이). 곳 = 여행 계획, 음식 = 요리 정리
         const pl = cur.place, dish = cur.dish
@@ -518,8 +522,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       }
       else if (id === 'sort') snapshot.svOld = !snapshot.svOld
       else if (id === 'tz') { snapshot.svTag = v.tags[(v.tags.indexOf(v.tag) + 1) % v.tags.length]; snapshot.svi = 0 }   // 토글: 다음 기능 주제 (12/15 사용자)
-      else if (id === 'more') go('s12')
-      else if (/^i\d$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
+      else if (id === 'more') go('sub')   // 12/16 사용자: 저장 한도 늘리기 = ZONE+ 구독 안내
+      else if (/^i\d+$/.test(id) && (cur.show || cur.prog)) play(cur.show || cur.prog)   // 12/15 사용자: 저장한 칸 = 그 방송으로 (My Point 안 띄움)
+    } else if (s === 'sub') {   // ZONE+ 구독 안내 (시연: 결제 없음)
+      if (id === 'go' && !snapshot.pass.sub) { snapshot.pass.sub = true; lastApi = '구독 시작 (시연: 결제 없음)'; say('ZONE+ 구독을 시작했어요. 이제 마음껏 저장하세요.') }
+      snapshot.s = snapshot.hist.pop() || 'sv'; snapshot.f = 0
     } else if (s === 's09') {
       if (id === 'add') { snapshot.added = true; snapshot.zone = 'new'; play(zoneOf(snapshot).items[0][0], true); say(`‘${NEWZONE.name}’${eul(NEWZONE.name)} 나의 ZONE에 추가했어요.`); lastApi = `POST /api/zones/{senior_id}/mix  {key: ${NEWZONE.key}} → 201 ZoneCard (이름·소개는 copy.json)` }
       else { homeFocus(); say('알겠어요. 다음에 다시 알려 드릴게요.') }
@@ -538,10 +545,16 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 07.1 저장한 정보: 왼쪽 어느 칸에서든 → = 오른쪽 계획 카드, 계획에서 ← = 마지막에 고른 칸 (보던 정보로 계획)
   function svKey(k) {
     const g = grid(), id = focusedId(), at = x => g.flat().indexOf(x)
-    if (k === 'ArrowRight' && id !== 'plan' && id !== 'tz') snapshot.f = at('plan')   // 토글 줄은 옆 정렬로
+    if (id === 'tz' && (k === 'ArrowLeft' || k === 'ArrowRight')) {   // 12/16 사용자: 주제 탭 = ← → 로 바로 바뀜, 끝에서 → = 정렬
+      const v = svView(snapshot, null, mpPlace, mpHead), i = v.tags.indexOf(v.tag), j = i + (k === 'ArrowRight' ? 1 : -1)
+      if (j >= v.tags.length) snapshot.f = at('sort')
+      else if (j >= 0) { snapshot.svTag = v.tags[j]; snapshot.svi = 0 }
+      return
+    }
+    if (k === 'ArrowRight' && id !== 'plan' && id !== 'sort') snapshot.f = at('plan')
     else if (k === 'ArrowLeft' && id === 'plan') snapshot.f = at('i' + (snapshot.svi || 0))
     else snapshot.f = moveFocus(g, snapshot.f, k)
-    const now = focusedId(); if (/^i\d$/.test(now)) snapshot.svi = +now.slice(1)
+    const now = focusedId(); if (/^i\d+$/.test(now)) snapshot.svi = +now.slice(1)
   }
 
   function back() {
@@ -557,6 +570,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (s === 's05' || s === 's09') snapshot.s = 's04'
     else if (s === 's07') { if (snapshot.auto) { act('skip7'); return } snapshot.s = snapshot.fromZone ? 's03' : 's04' }
     else if (s === 's08') snapshot.s = 's07'
+    else if (s === 'sub') snapshot.s = snapshot.hist.pop() || 'sv'
     else if (s === 'sv') { snapshot.s = 's10'; snapshot.f = 1; return }
     else if ((s === 's12' || s === 's11') && snapshot.hist.includes('sv')) { while (snapshot.hist.length && snapshot.hist[snapshot.hist.length - 1] !== 'sv') snapshot.hist.pop(); snapshot.s = snapshot.hist.pop() || 'sv'; snapshot.f = 0; return }   // 07.1 에서 온 07.2 → 뒤로 = 07.1
     else if (s === 's10') { if (snapshot.mp && snapshot.mp.preview) { snapshot.mp.preview = false; snapshot.f = 0; return } snapshot.s = 's03' }

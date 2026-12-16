@@ -100,7 +100,7 @@ export function engSpan(n, st) {
 }
 // 03 정보 띠 진행 막대 [총 분, 남은 분]
 export function engProg(n) {
-  const x = ENG.item[n], at = engAt()
+  const x = ENG.item[n], at0 = engAt(), live = !CLOCK_FIXED && ENG.plan && ENG.plan.date ? `${ENG.plan.date}T${kst().hm}:00` : '', at = live > at0 ? live : at0   // 12/16: 남은 분이 멈추지 않게 지금 시각
   if (x && at && x.start && x.end) { const s = Date.parse(x.start), e = Date.parse(x.end), now = Date.parse(at), tot = Math.max(1, Math.round((e - s) / 6e4)); return [tot, Math.min(tot, Math.max(0, Math.round((e - now) / 6e4)))] }
   return null
 }
@@ -197,7 +197,17 @@ export function kst(now = new Date()) {
   return { hm: CLOCK_FIXED ? CLOCK_Q : `${p.hour === '24' ? '00' : p.hour}:${p.minute}`, month: +p.month, day: +p.day }
 }
 // 받은 편성을 화면 표에 (옛 engApply + flows.js 감싸기: planVideos · spreadPics · 만든 ZONE 편성 다시)
+// 12/16: 서버가 미리 짜 둔 편성(켤 때 계산·10분 기억·대신 편성)은 그때 시각(at) 기준이라 '지금 방송'이 이미 끝난 칸에 멈춰 있었음
+// (점검: 10:42 에 10:00–10:20 칸·종료까지 6분). 받은 편성의 지금 칸·at 을 이 TV 의 지금 한국 시각으로 다시 자름. ?clock= 고정이면 그대로
+export function recut(p) {
+  if (!p || CLOCK_FIXED || !p.date || !Array.isArray(p.day)) return p
+  const now = `${p.date}T${kst().hm}`
+  if (!p.at || String(p.at).slice(0, 16) >= now) return p
+  const i = p.day.findIndex(x => String(x.end).slice(0, 16) > now)
+  return { ...p, at: `${now}:00`, now_index: i >= 0 ? i : p.now_index }
+}
 export function engApply(p, st) {
+  p = recut(p)
   ENG.plan = p; ENG.item = {}; ENG.station = Object.fromEntries(p.channels.map(c => [c.channel_id, c.name]))
   planRows(p).filter(Boolean).forEach(engLearn)
   ENG.day = p.day; ENG.now = p.now_index ?? 0
@@ -265,14 +275,18 @@ export function makeEngine(c) {
     OFF.push(word); try { localStorage.setItem('tz_off', JSON.stringify(OFF)) } catch { /* 기억 못 해도 이번 화면은 뺌 */ }
     if (ENG.raw) { engApply(offPlan(ENG.raw), st()); c.emit() }
   }
-  function start(fromSetup) {
+  // 12/16: 받은 편성을 이 TV 에 남겨 둠 → 서버가 잠깐 안 될 때(504·재배포) 예시 편성 대신 마지막으로 받은 편성을 지금 시각으로 잘라 바로 보여 줌
+  const LAST = 'tz_plan_last'
+  const keep = (r, p) => { try { localStorage.setItem(LAST, JSON.stringify({ k: JSON.stringify([r.genres, r.series]), p })) } catch { /* 너무 크거나 못 쓰면 안 남김 */ } }
+  const kept = r => { try { const v = JSON.parse(localStorage.getItem(LAST) || 'null'); return v && v.k === JSON.stringify([r.genres, r.series]) && v.p && v.p.date ? v.p : null } catch { return null } }
+  function start(fromSetup, tries = 0) {
     if (!c.zapi) return
     const r = req(), my = ++tok, s0 = st(), autoProg = s0.s === 's03' ? s0.prog : null, t0 = Date.now()
     ENG.waiting = true
     if (fromSetup) { s0.fresh = true; ENG.seen = []; ENG.watching = null; ENG.ffBase = null; ENG.ffDays = 0; s0.ff = null }
     if (fromSetup) { c.say('고르신 취향으로 오늘 편성을 만들고 있어요…'); c.api(`POST /api/zones/${c.zapi}/tv/plan  ${JSON.stringify(r)} → 팀 엔진 하루표 만드는 중…`) }
     fetchPlan(r).then(p => {
-      if (my !== tok) return; ENG.waiting = false; const s = st(); s.fresh = false; apply(p)
+      if (my !== tok) return; ENG.waiting = false; const s = st(); s.fresh = false; apply(p); if (!p.stand_in) keep(r, p)
       if (fromSetup && autoProg && s.s === 's03' && s.prog === autoProg && ENG.hero) { s.prog = ENG.hero.title; s.fromZone = false; s.info = true }
       if (fromSetup) {
         if (/편성을 만들고/.test(s.toast)) s.toast = ''
@@ -298,8 +312,13 @@ export function makeEngine(c) {
         c.emit()
       })
     }).catch(e => {
-      if (my !== tok) return; ENG.waiting = false; st().fresh = false
-      if (fromSetup) { c.say('편성 서버에 연결하지 못해 예시 편성으로 보여 드려요.'); c.api(`POST …/tv/plan 실패: ${e.message} → 고정 예시`) }
+      if (my !== tok) return
+      // 12/16: 한 번 실패로 바로 예시로 가지 않음 — 남겨 둔 편성이 있으면 그걸 먼저 보여 주고, 뒤에서 두 번까지 다시 받음
+      const old = !ENG.plan && kept(r)
+      if (old) { ENG.waiting = false; st().fresh = false; apply(old); if (/편성을 만들고/.test(st().toast)) st().toast = ''; c.api(`POST …/tv/plan 실패: ${e.message} → 이 TV 에 남겨 둔 편성(${old.date})을 지금 시각으로`); c.emit() }
+      if (tries < 2) { c.setTimer(() => { if (my === tok) start(fromSetup && !old && !ENG.plan, tries + 1) }, 1500 * (tries + 1)); return }
+      ENG.waiting = false; st().fresh = false
+      if (fromSetup && !ENG.plan) { c.say('편성 서버에 연결하지 못해 예시 편성으로 보여 드려요.'); c.api(`POST …/tv/plan 실패: ${e.message} → 고정 예시`) }
       c.emit()
     })
   }

@@ -1037,6 +1037,12 @@ export interface components {
              * @description 앞으로 7일 방송
              */
             airings?: components["schemas"]["FavoriteAiring"][];
+            /**
+             * Thumb
+             * @description 그 방송 공식 유튜브 영상 ID (카드 사진 = i.ytimg.com 썸네일, 없으면 빈 칸)
+             * @default
+             */
+            thumb: string;
         };
         /** FavoritesResponse */
         FavoritesResponse: {

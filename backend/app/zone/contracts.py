@@ -422,6 +422,9 @@ class FavoriteItem(BaseModel):
     series_key: str
     reason: str = Field(description="'요즘 자주 보신 방송' · '좋아하는 ○○ 나옴'")
     airings: list[FavoriteAiring] = Field(default_factory=list, description="앞으로 7일 방송")
+    thumb: str = Field(
+        default="", description="그 방송 공식 유튜브 영상 ID (카드 사진 = i.ytimg.com 썸네일, 없으면 빈 칸)"
+    )
 
 
 class FavoritesResponse(BaseModel):
