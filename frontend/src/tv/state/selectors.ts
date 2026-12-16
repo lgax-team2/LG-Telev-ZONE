@@ -86,7 +86,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
     case 's08': return [['undo', 'apply']]
     case 's09': return [['later', 'add']]
-    case 's10': return st.mp && st.mp.preview ? [['pclose']] : mpBare(st, zapi) ? [['close'], ['adv']] : [['kakao', 'save'], ['adv']]
+    case 's10': return st.mp && st.mp.preview ? [['pclose']] : mpBare(st, zapi) ? (progZone(st) >= 0 ? [['close'], ['adv']] : [['close']]) : [['kakao', 'save'], ['adv']]
     case 'fx': return fx && st.fx ? fx.fxGrid(st) : [['close']]
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]

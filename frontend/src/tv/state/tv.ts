@@ -3,7 +3,7 @@ import { createPointController } from './point.ts'
 import { PORTED } from './ported.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { svView } from './saved.ts'
-import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,curTheme,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpBare,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,progZone,s13New,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -15,7 +15,7 @@ import { BYGEN,GEN,NAMES } from '../data/setup.ts'
 import { ENG,engAt,engCtx,engSync,makeEngine,resetEng } from './eng.ts'
 import { ALBUM,makeFx } from './fx.ts'
 import { focusId,moveFocus } from './grid.ts'
-import { dropMade,makePanel } from './panel.ts'
+import { dropMade,makePanel,zname } from './panel.ts'
 import { enc,engShort,jfetch,makeZf,zapiFrom } from './server.ts'
 import { DV,dvNext,curVideo as pickVideo,setVideo } from './video.ts'
 
@@ -478,7 +478,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'kakao') { snapshot.mp.sentDone = true; point.save(true) }
       else if (id === 'close') { snapshot.s = 's03'; snapshot.f = 0 }
       else if (id === 'adv') {
-        if (progZone(snapshot) >= 0) {
+        if (mpBare(snapshot, zapi) && progZone(snapshot) >= 0) {   // 12/16: 정보 없는 방송 → 그 ZONE 에서 비슷한 방송 (저장함으로 안 감)
+          snapshot.zone = null; snapshot.zi = progZone(snapshot)
+          const z = zoneOf(snapshot); say(`‘${zname(z)}’에서 비슷한 방송을 틀어 드릴게요.`); play(z.items[0][0], true)
+          lastApi = `My Point(정보 없음) → ${z.key} ZONE 재생`
+        } else if (progZone(snapshot) >= 0) {
           snapshot.zone = null; snapshot.zi = progZone(snapshot)
           const z = zoneOf(snapshot)
           if (z.key.split('+')[0] === 'travel') go('sv')
