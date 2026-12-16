@@ -220,7 +220,7 @@ export function makeFx(c) {
   async function fxAnimals() {
     const r = await c.zf('animals' + fxAt()), airs = r.groups.flatMap(g => g.airings.slice(0, 1).map(a => ({ a, g }))).sort((x, y) => new Date(x.a.start).getTime() - new Date(y.a.start).getTime()).slice(0, 3)
     const v = withFeatureControls({ kind: 'album', key: 'animal', r, photos: ALBUM.slice(0, 6), total: ALBUM.length, acts: [],
-      why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 LG 버디로 사진을 보내면 여기에 모여요',
+      why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 사진을 보내 주면 여기에 모여요',
       note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` })
     // 12/16 사용자: 오른쪽 버튼 = 앨범과 이어지는 것 (크게 보기 · 가족에게 사진 부탁 · 오늘 동물 방송 하나)
     if (ALBUM.length) v.acts.push(['사진 크게 보기', () => { const f = st().fx; f.preview = 'photo'; f.pi = 0; st().f = idx('pnext'); c.emit() }])

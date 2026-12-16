@@ -26,8 +26,22 @@ export async function jfetch(url: string, options: JsonRequest = {}) {
 }
 
 // 화면 칸에 들어갈 제목: 앞의 [머리말]을 빼고 13자로 줄인다.
+// 12/16 2차 점검: 유튜브 제목 그대로('｜#골라듄다큐'·이모지·'| KBS 20201226 방송')를 화면·My Point 가 읽던 것 → 사람이 읽는 제목만
+const BCAST = '(?:KBS\\d?|MBC|SBS|EBS|MBN|JTBC|TV조선|채널A|tvN|OBS)'
+export function tidyTitle(title: string) {
+  const raw = String(title || '')
+  let t = raw.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu, '').replace(/\uFE0F|\u200D/g, '')
+  t = t.replace(/#[^\s#|｜]+/g, ' ')
+  const parts = t.split(/\s*[|｜]\s*/).map(x => x.trim()).filter(Boolean)
+  t = parts.length > 1 && parts[0].length >= 4 ? parts[0] : parts.join(' ')
+  t = t.replace(/^(\[[^\]]*\]\s*)+/, '')
+  t = t.replace(new RegExp(`(\\s*\\[[^\\]]*\\])*\\s*${BCAST}?\\s*\\d{4,8}\\s*방송\\s*$`), '')
+  t = t.replace(/(\s*\[[^\]]*\])+\s*$/, '').replace(/\s{2,}/g, ' ').replace(/[\s~·,-]+$/, '').trim()
+  return t || raw.trim()
+}
+
 export function engShort(title: string) {
-  const clean = String(title).replace(/^(\[[^\]]*\]\s*)+/, '').trim() || String(title)
+  const clean = tidyTitle(title)
   return clean.length > 13 ? clean.slice(0, 12) + '…' : clean
 }
 

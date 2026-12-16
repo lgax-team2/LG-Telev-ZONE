@@ -12,7 +12,7 @@ export function premVm(st, s) {
     lines: t ? [`‘${nm}’${eul(nm)} 포함해 담아 두신 곳을`, '가까운 순서로 묶어 계획표로 정리해 드려요.'] : [`‘${nm}’ 재료와 만드는 순서를 식구 수에 맞춰 정리해 드려요.`, 'LG 스마트 가전이 있으면 조리할 때도 도와드려요.'],
     card: t ? { title: 'AI 나들이 플래너', sub: '갈 곳 · 도는 순서 · 가기 전에 확인할 것' } : { title: 'AI 요리 도우미', sub: '우리 식구 수 · 싱겁게 · 부드럽게 맞춘 재료와 순서' },
     make: { id: 'make', label: t ? '나들이 계획 만들기' : '요리 준비 정리하기' }, skip: { id: 'skip', label: '다음에 할게요' },
-    foot: '기본 장소·음식 안내는 무료입니다. 계획표·정리 만들기는 선택형 고급 기능이에요.' }
+    foot: '기본 장소·음식 안내는 무료예요. 계획표·정리 만들기는 선택형 고급 기능이에요.' }
   if (s !== 's13') return null
   const r = m.result || {}, sent = m.sent ? buddyLine(st, m.sent) : '', arrived = /^✓/.test(sent)
   const save = { id: 'thinq', label: arrived ? '내 폰에 도착했어요' : m.sent ? '다시 보내기' : t ? 'ThinQ에 저장' : 'ThinQ로 레시피 보내기' }

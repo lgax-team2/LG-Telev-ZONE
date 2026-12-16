@@ -12,6 +12,7 @@ import { homeOrder,mpHead,mpPlace } from '../state/tv.ts'
 // 04 서비스 메인 홈 (피그마 03 LG 테레비 ZONE 메인홈). 색·글자 크기는 피그마 그대로, 배치는 flex (반응형)
 
 // 12/15 사용자 스크린샷 기준: 칸 색·아이콘은 자리 순서대로 (어느 ZONE 이 오든) 파랑·냄비 → 보라·음표 → 청록·비행기 → 주황·책
+const KEY_ICON = { food: 'pot', travel: 'plane', memory: 'note', culture: 'book' }
 const SLOT = [['#487DD5', '#0E2752', 'pot', '#3562B0'], ['#6E3EA8', '#300860', 'note', '#6E3EA8'], ['#1B6D89', '#042F48', 'plane', '#427D90'], ['#E47549', '#B33300', 'book', '#E48A67']]
 // '취향 추천' 배지 (12/14 사용자: 위 큰 화면 = '나만의 편성표', 아래 ZONE = '취향 추천') = 칸 바탕색을 연하게, 글자는 같은 색 진하게 (대비 4.5 이상)
 const hexMix = (a, b, t) => '#' + [1, 3, 5].map(i => { const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, '0') }).join('')
@@ -38,7 +39,9 @@ export function FIcon({ ic, cx, cy }: any) {
 
 // ZONE 칸 (반응형: 줄 너비를 4칸이 나눠 가짐, 높이 220 고정. 안의 원·아이콘은 오른쪽에 붙음)
 function ZoneTile({ k, i }: any) {
-  const z = k === 'new' ? NEWZONE : ZONES[k], [c1, c2, ic, cc] = SLOT[i % SLOT.length]
+  const z = k === 'new' ? NEWZONE : ZONES[k], [c1, c2, ic0, cc] = SLOT[i % SLOT.length]
+  // 12/16 2차 점검: 아이콘은 칸 순서가 아니라 ZONE 주제로 (여행 칸에 음표·추억 칸에 비행기가 뜨던 것)
+  const ic = (z && z.key && KEY_ICON[z.key.split('+')[0]]) || ic0
   const { on, props } = useFocusable('z' + k), [pb, pf] = pillOf(c1, c2)
   return (
     <div {...props} className={`relative h-[220px] min-w-0 flex-1 cursor-pointer overflow-hidden rounded-[28px] ${on ? 'tv-focus' : ''}`} style={{ background: `linear-gradient(90deg,${c1},${c2})` }}>

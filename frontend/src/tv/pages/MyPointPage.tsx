@@ -4,7 +4,7 @@ import { ZONES } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { zoneName as zname } from '../lib/zone-label.ts'
-import { mpBare,mpDish,mpHead,mpPlace,pgOf,progZone } from '../state/tv.ts'
+import { fxLabel,thinkLine,yoStyle,mpBare,mpDish,mpHead,mpPlace,pgOf,progZone } from '../state/tv.ts'
 import { PlayBg } from './PlayPage.tsx'
 
 const MicIcon = () => (
@@ -22,17 +22,17 @@ function Answer({ st, zapi }: any) {
   )
   if (!zapi) return (
     <>
-      {A('이탈리아 남부 아말피 해안의 포지타노로 알려진 마을입니다.')}
+      {A('이탈리아 남부 아말피 해안의 포지타노로 알려진 마을이에요.')}
       <div className="mt-[13px] flex flex-col text-[26px] leading-[39px] text-[#C8C8C8]">
-        {['포지타노는 이탈리아 아말피 해안의 대표적인 관광지예요.', '절벽을 따라 형성된 마을과 좁은 골목길, 아름다운 해변으로 유명하며', '세계 각지에서 많은 여행객이 찾아옵니다.'].map((t, i) => <div key={i} className="whitespace-nowrap">{t}</div>)}
+        {['포지타노는 이탈리아 아말피 해안의 대표적인 관광지예요.', '절벽을 따라 형성된 마을과 좁은 골목길, 아름다운 해변으로 유명하며', '세계 각지에서 많은 여행객이 찾아와요.'].map((t, i) => <div key={i} className="whitespace-nowrap">{t}</div>)}
       </div>
     </>
   )
   if (!e) return A('무슨 방송인지 찾는 중이에요…')
   const hd = mpHead(e) + (e.about && e.about.genre ? ' · ' + e.about.genre : '')
-  if (!p && !d) { const t = String(e.say || ''), k = t.search(/[.?!요]\s/); return k > 0 ? A(t.slice(0, k + 1), t.slice(k + 2)) : A(t) }
+  if (!p && !d) { const t = yoStyle(String(e.say || '')), k = t.search(/[.?!요]\s/); return k > 0 ? A(t.slice(0, k + 1), t.slice(k + 2)) : A(t) }
   if (d) return A(`오늘 방송 음식은 ${(e.dishes || []).slice(0, 2).map(x => x.name).join(' · ')}이에요.`, [hd, '몇 인분으로 정리해 드릴까요?'].filter(Boolean).join(' '))
-  return A(`${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳입니다.`.replace(/^ /, ''),
+  return A(`${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`.replace(/^ /, ''),
     [p.note || `‘${e.title}’ ${e.air_date} 방송에 나왔어요.`, e.places.length > 1 ? `이 방송에 나온 곳이 ${e.places.length - 1}곳 더 있어요.` : '', hd].filter(Boolean).join(' '))
 }
 
@@ -77,7 +77,7 @@ export function MpListen({ h }: any) {
   return (
     <div className="pointer-events-none absolute inset-0 z-40">
       <MpPanel q={h.text || '말씀해 주세요'} ring shadow>
-        <FT px={32} w={600} color="#F9A8B8">{h.look ? '화면 보는 중…' : h.done ? '알아들었어요. 찾고 있어요…' : '듣고 있어요…'}</FT>
+        <FT px={32} w={600} color="#F9A8B8">{h.look ? '화면을 살펴보는 중이에요…' : h.done ? thinkLine(h.text) : '듣고 있어요…'}</FT>
       </MpPanel>
     </div>
   )
@@ -109,13 +109,13 @@ export default function Point({ video }: any) {
         {/* 12/16: 방송 정보가 없으면(bare) 엉뚱한 저장함 대신 이 방송의 ZONE 에서 비슷한 방송 보기. ZONE 도 없으면 줄을 안 그림 */}
         {bare ? (zi >= 0 && (
           <div className="mt-[22px] flex items-center">
-            <FE wd={500} px={20} color="#C8C8C8">{`‘${zname(ZONES[zi])}’에서 비슷한 방송을 더 볼 수 있어요.`}</FE>
-            <AdvLink label="비슷한 방송 보기" />
+            <FE wd={480} px={20} color="#C8C8C8">{`‘${zname(ZONES[zi])}’ 기능으로 이어서 즐겨 보세요.`}</FE>
+            <AdvLink label={`${fxLabel(st) || '기능 열기'} ›`} />
           </div>
         )) : (
           <div className="mt-[22px] flex items-center">
             <FE wd={540} px={20} color="#C8C8C8">{zi >= 0 ? `‘${zname(ZONES[zi])}’에서 이 방송과 이어지는 기능을 만나요.` : dish ? 'AI로 레시피와 장보기 목록을 정리해드려요.' : 'AI로 손쉽게 나만의 여행 일정을 만들어드려요.'}</FE>
-            <AdvLink />
+            <AdvLink label={fxLabel(st) ? `${fxLabel(st)} ›` : undefined} />
           </div>
         )}
       </MpPanel>

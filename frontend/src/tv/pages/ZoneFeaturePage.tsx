@@ -331,7 +331,7 @@ function Body({ v }: any) {
     if (!v.photos.length) return (
       <Box cls="dash" className="flex h-full flex-col gap-8 px-10 pt-[60px]">
         <TX px={38} cls="b" lines={1}>아직 받은 사진이 없어요</TX>
-        <TX px={30} cls="pre" lines={4} lh={1.6}>{'가족이 LG 버디로 우리 집 강아지·고양이 사진을 보내면 여기에 앨범처럼 모여요.\n폰 리모컨에서 ‘사진 보내기’를 눌러 한 장 보내 보세요.'}</TX>
+        <TX px={30} cls="pre" lines={4} lh={1.6}>{'가족이 보내 준 우리 집 강아지·고양이 사진이 여기에 앨범처럼 모여요.\n폰 리모컨에서 ‘사진 보내기’를 눌러 한 장 보내 보세요.'}</TX>
       </Box>
     )
     return (

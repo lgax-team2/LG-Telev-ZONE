@@ -8,7 +8,7 @@ import { YT_WAIT,ytStore } from '../lib/yt.ts'
 import { engProg } from '../state/eng.ts'
 import { CHANGE } from '../data/demo.ts'
 import { bandChanged } from '../state/selectors.ts'
-import { nextItems,pgOf } from '../state/tv.ts'
+import { fxLabel,nextItems,pgOf } from '../state/tv.ts'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
 const progOf = n => engProg(n) || [60, 24]   // [총 분, 남은 분] (엔진 하루표 시각, 없으면 시연 값)
@@ -69,15 +69,18 @@ export default function Play({ video }: any) {
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />
           <div className="pointer-events-none absolute inset-y-0 left-0 w-[800px] opacity-70" style={{ background: 'linear-gradient(90deg,#08090B,rgba(8,9,11,.96) 36%,rgba(8,9,11,.43) 68%,rgba(8,9,11,.04))' }} />
           <PlayPanel st={st} />
-          {/* 12/16 사용자: 취향 반영으로 바뀌면 편성표 화면 대신 이 띠에서 확 알게 — 위 알림 줄 + 되돌리기 */}
-          {bandChanged(st) > 0 && (
-            <div className="absolute bottom-[514px] left-16 right-20 flex items-center justify-between">
+          {/* 12/16 사용자: 취향 반영으로 바뀌면 이 띠에서 확 알게 — 위 알림 줄 + 되돌리기. 12/16 2차 점검: 오른쪽 단추 = 이 방송 ZONE 기능 (리모컨만으로) */}
+          <div className="absolute bottom-[514px] left-16 right-20 flex items-center justify-between gap-4">
+            {bandChanged(st) > 0 ? (
               <div className="rounded-full bg-white px-8 py-3 text-[30px] font-semibold text-[#111]">
                 ✓ {(CHANGE[st.change] || CHANGE.deeper).label} 반영 · 새 방송 {bandChanged(st)}개가 편성에 들어왔어요
               </div>
-              <FB id="undo3" w={200} h={55}>↺ 되돌리기</FB>
+            ) : <div />}
+            <div className="flex gap-4">
+              {bandChanged(st) > 0 && <FB id="undo3" w={200} h={64} px={28}>↺ 되돌리기</FB>}
+              <FB id="mp3" w={fxLabel(st) ? 380 : 330} h={64} kind="pri" px={28}>{fxLabel(st) || '이 방송 더 알아보기'} ›</FB>
             </div>
-          )}
+          </div>
         </>
       )}
     </>

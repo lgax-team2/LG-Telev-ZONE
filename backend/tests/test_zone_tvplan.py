@@ -393,3 +393,42 @@ def test_stand_in_prefers_same_pair(monkeypatch):
     tvplan._stand[tvplan._stand_key(d, ["여행·기행", "요리·음식"])] = two
     assert tvplan._stand_for(d, ["여행·기행", "요리·음식"]) is two
     assert tvplan._stand_for(d, ["트로트·가요", "요리·음식", "여행·기행"]) is two
+
+
+def _ti(title, h1, m1, h2, m2, themes=(), source="live"):
+    d = datetime(2026, 12, 16)
+    return tvplan.TvItem(
+        program_id=title,
+        title=title,
+        series_key=title,
+        channel_id="c",
+        channel_number=1,
+        start=d.replace(hour=h1, minute=m1),
+        end=d.replace(hour=h2, minute=m2),
+        kind="pick",
+        reason="",
+        themes=list(themes),
+        source=source,
+    )
+
+
+def test_chosen_theme_gets_slots_when_engine_gives_none():
+    # 12/16 2차 점검: 음식을 골랐는데 하루표 요리 0칸 → 그 시각 실시간 요리 방송을 고르지 않은 주제 칸 자리에
+    day = [
+        _ti("가요", 18, 0, 19, 0, ["memory"]),
+        _ti("뉴스", 19, 0, 20, 0),
+        _ti("법률쇼", 20, 0, 21, 0),
+        _ti("다큐", 21, 0, 22, 0, ["travel"]),
+    ]
+    live = [_ti("요리 A", 19, 30, 20, 0, ["food"]), _ti("요리 B", 21, 0, 22, 0, ["food"])]
+    out = tvplan.ensure_themes(day, live, ["food", "travel", "memory"], None)
+    titles = [x.title for x in out]
+    assert "요리 A" in titles and "요리 B" not in titles  # 고른 주제(다큐) 칸은 안 밀어냄
+    assert all(a.end <= b.start for a, b in pairwise(out))
+    assert [x.title for x in out if x.start.hour == 19] == ["뉴스", "요리 A"]
+
+
+def test_short_slots_merge_into_previous():
+    day = [_ti("다큐", 14, 0, 14, 30), _ti("기행", 14, 30, 14, 31), _ti("타미아", 14, 31, 15, 0)]
+    out = tvplan.squash_short(day)
+    assert [(x.title, x.end.minute) for x in out] == [("다큐", 31), ("타미아", 0)]
