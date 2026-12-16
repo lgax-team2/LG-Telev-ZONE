@@ -52,12 +52,19 @@ export function makeZf(seniorId: string | null, fetchJson = jfetch) {
     const resolvedId = await resolveSenior()
     const url = `/api/zones/${enc(resolvedId)}/features/${path}`
     if (options?.method && options.method.toUpperCase() !== 'GET') {
-      cache.clear()
+      // 저장(prefs·places)만 기억을 비움. hobby·recipe·trip·look 같은 계산 요청은 미리 받아 둔 답을 지우지 않음 (12/16 '기능 3초 안')
+      const saves = /^(prefs|places)\b/.test(path)
+      if (saves) cache.clear()
       try { return await fetchJson(url, options) }
-      finally { cache.clear() } // 저장 도중 읽어 온 이전 값도 다시 읽도록 한다.
+      finally { if (saves) cache.clear() } // 저장 도중 읽어 온 이전 값도 다시 읽도록 한다.
     }
     const cached = cache.get(url)
     if (cached && Date.now() - cached.at < GET_TTL) return cached.response
+    // 오래된 답이 있으면 그걸 바로 주고 뒤에서 새로 받음 (기다림 없이)
+    if (cached) { refresh(url, options); return cached.response }
+    return refresh(url, options)
+  }
+  function refresh(url: string, options?: JsonRequest) {
     const response = fetchJson(url, options)
     cache.set(url, { at: Date.now(), response })
     response.catch(() => {

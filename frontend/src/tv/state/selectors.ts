@@ -93,7 +93,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 'sub': return [['go', 'later']]
     case 'mpp': return [['tv', 'send'], ['k0', 'k1', 'k2', 'p2'], ['j0', 'j1', 'j2', 'p0'], ['p1']]   // My Point+ 결과 (pages/PlusPage): 고르는 칸 + 제휴 랜딩 p2
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : [['thinq'], ['tv']]   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
-    case 'sv': { const v = svView(st, null, mpPlace, mpHead); return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan']))] }   // tz = ZONE 이름 토글
+    case 'sv': { const v = svView(st, null, mpPlace, mpHead), sub = st.pass && st.pass.sub; return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan'])), ...(sub ? [] : [['lock']])] }   // tz = 펼침 목록(ZONE 이름 · 기능), lock = 무료 2칸 아래 잠금
     default: return [['noop']]
   }
 }

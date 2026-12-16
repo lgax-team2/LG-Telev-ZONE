@@ -15,6 +15,8 @@ export interface PlusView {
   cta(sel: number[]): { label: string; done: string; say: string }   // 제휴사 랜딩 자리 (여행 = LG Travel+ 처럼)
   acts: PlusAct[]
   shareTitle: string; share(sel: number[]): string; note: string
+  // 12/16: 폰에 글 대신 '티켓' 카드로 (공연·체험). img = 사진 열쇠 (보낼 때 주소로 바꿈)
+  card?(sel: number[]): { kind: 'ticket'; over: string; title: string; when: string; where: string; rows: [string, string][]; open?: string; img: string; map?: string }
 }
 // 서버가 준 공연 일정 (ConcertItem 의 일부)
 interface Con { title?: string; venue?: string; area?: string; start?: string }
@@ -56,6 +58,8 @@ export function musicPlan(artist: string, cons: Con[] = [], now = new Date()): P
     ],
     shareTitle: `${a} 공연 예매`,
     share: sel => { const { c, s } = pick(sel); return [`[My Point+ · ${a} 공연]`, `· ${day(c.start || '')} ${venue(c)}`, `· 자리: ${s.title} — ${one(s.desc)}`, `· 시야: ${one(s.view)}`, `· 예매 오픈 ${open.getMonth() + 1}/${open.getDate()} 저녁 8시`, '같이 갈 수 있으면 답장해 주세요 :)'].join('\n') },
+    card: sel => { const { c, s } = pick(sel); return { kind: 'ticket', over: `${a} 공연`, title: `${a} 콘서트`, when: `${day(c.start || '')} 저녁 7시`, where: `${venue(c)}${c.area ? ' · ' + c.area : ''}`,
+      rows: [['자리', s.title], ['값', s.desc.split('\n')[1] || ''], ['이 자리에선', one(s.view)]], open: `예매 오픈 ${open.getMonth() + 1}/${open.getDate()} 저녁 8시 · 10분 전에 알려 드려요`, img: 'concert', map: venue(c) } },
     note: `My Point+ AI 최애 모음 · 공연 ${cons.length ? '서버 일정(concerts)' : '시연 샘플 일정'} · 좌석 값·시야·남은 자리·굿즈 = 공개 안내를 참고한 시연 샘플 (예매처·굿즈 제휴 X)`,
   }
 }
@@ -87,6 +91,8 @@ export function activityPlan(): PlusView {
     ],
     shareTitle: '이번 주 체험 예약',
     share: sel => { const { x, t } = pick(sel); return ['[My Point+ · 체험 예약]', `· ${x.title} (${x.tag}) — ${one(x.desc)}`, `· ${t.tag} ${t.title}`, `· ${one(x.fit)}`, `· 예약: ${x.where}`].join('\n') },
+    card: sel => { const { x, t } = pick(sel); return { kind: 'ticket', over: '이번 주 체험 예약', title: x.title, when: `${t.tag} ${t.title}`, where: x.desc.split('\n')[0],
+      rows: [['혜택', x.tag], ['이런 분께', one(x.fit)], ['예약', x.where]], open: '하루 전 저녁에 알려 드려요', img: 'golfsim', map: `${x.title} ${x.desc.split('\n')[0].split(' · ')[0]}` } },
     note: 'My Point+ AI 체험 예약 · 파크골프 교실·스크린골프 할인·아쿠아로빅 빈자리·시간 = 구청 공지 형식을 참고한 시연 샘플 (실제 예약 연동 X)',
   }
 }
