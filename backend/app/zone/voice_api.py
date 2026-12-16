@@ -21,11 +21,10 @@ from sqlalchemy.orm import Session
 
 from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
-from ..llm import make_llm
 from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
-from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice, web
+from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice, voicellm, web
 from .day import demo_day
 
 router = APIRouter(tags=["zones"])
@@ -393,7 +392,9 @@ async def _decide(
         )
     if pending is not None and pending.intent in flowtalk.INTENTS:
         pending = None  # 새 뜻의 되물음에 다른 말을 함 → 그 말을 새로 알아들음
-    llm = None if settings.profile == "test" or settings.llm_provider == "fake" else make_llm(settings)
+    llm = (
+        voicellm.get()
+    )  # 12/16: 생각 끔·effort low (팀 어댑터는 Haiku 5.5 생각에 300토큰을 다 써 빈 답이 났음)
     p = await voice.understand(
         req.text,
         zones,
@@ -516,6 +517,25 @@ async def voice_audio(
 
 class SpeakRequest(BaseModel):
     text: str = Field(max_length=500, description="TV 가 읽을 대답 한 줄")
+
+
+@router.get("/{senior_id}/voice/llm", include_in_schema=False)
+async def voice_llm_status(senior_id: str, ping: bool = False) -> dict:
+    """확인용: 음성 뜻 판단 Claude 가 실제로 답하는지 (키·문장은 안 보임). ?ping=1 이면 짧게 한 번 불러 봄 (유료, 몇십 토큰)."""
+    if ping:
+        llm = voicellm.get()
+        if llm is None:
+            return {"ping": "LLM 꺼짐 (LLM_PROVIDER=fake 또는 test)", **voicellm.status()}
+        from ..llm.base import Message
+
+        t0 = time.perf_counter()
+        try:
+            got = await asyncio.wait_for(llm.reply("이름표 하나만 답한다: ok", [Message("user", "확인")]), 5)
+            ping_out = {"ping": "ok" if got else "빈 답", "ms": round((time.perf_counter() - t0) * 1000)}
+        except Exception as e:  # noqa: BLE001
+            ping_out = {"ping": f"실패 {type(e).__name__} {getattr(e, 'status_code', '') or ''}".strip()}
+        return {**ping_out, **voicellm.status()}
+    return voicellm.status()
 
 
 @router.post("/{senior_id}/voice/speak", include_in_schema=False)
