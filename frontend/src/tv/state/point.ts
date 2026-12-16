@@ -1,10 +1,10 @@
 // My Point: 방송 정보 조회·화면 질문·저장. 늦게 온 응답은 현재 질문과 일치할 때만 반영한다.
 import { PG,THEME_OF } from '../data/demo.ts'
 import type { ytPos,ytStore } from '../lib/yt.ts'
-import { engSrc,engSrcName,mpItem } from './eng.ts'
+import { engEndSay,engLike,engSrc,engSrcName,mpItem } from './eng.ts'
 import { curTheme,eul,ida,mpHead,mpPlace } from './selectors.ts'
 import type { makeZf } from './server.ts'
-import { enc } from './server.ts'
+import { enc,tidyTitle } from './server.ts'
 import type { SpeechOutput,TvSnapshot } from './types.ts'
 import { curVideo as pickVideo } from './video.ts'
 
@@ -35,7 +35,7 @@ export function createPointController(context: PointContext) {
   function currentVideoTitle() {
     const y = ytNow(), v = y && !y.dead && (context.state.s === 's03' || context.state.s === 's10') ? pickVideo(context.state.prog, curTheme(context.state)) : null
     if (!v || !(y.playing && y.cur === v.id)) return ''
-    return String(v.title || '').replace(/^(\s*\[[^\]]*\])+\s*/, '').replace(/\s*[A-Za-z가-힣]+\s*\d{6}\s*방송\s*$/, '').replace(/[“”"]/g, '').trim()
+    return tidyTitle(String(v.title || '')).replace(/[“”"]/g, '').trim()   // 12/16: 유튜브 제목 정리 한 곳(server.tidyTitle)
   }
   // 말로 물었을 때만: 서버의 짧은 대답('찾아 드릴게요')이 먼저 나간 뒤에 진짜 답으로 바꿔 읽음 (0초 뒤 = 그 대답 다음 차례)
   const mpSpeakText = e => !e ? '' : e.status === 'found' ? (e.about ? `${mpHead(e)}${ida(e.about.rerun || e.about.live ? '방송' : e.title)}. ` : '') + e.say : e.say
@@ -124,7 +124,12 @@ export function createPointController(context: PointContext) {
     const u = !q0 ? '' : vt ? `point?${q0}&video=${enc(vt.slice(0, 300))}${q0.includes('theme=') ? '' : '&theme=' + (k || th || 'travel')}` : `where?${q0}`
     // 시연용 대체 영상이 나오는 중이면 화면에 보이는 건 그 영상 → 곳·음식을 못 찾았을 때 영상 제목(사실)으로 덧붙임
     // 12/16: 곳·음식을 못 찾았으면 영상 정보 카드의 한 줄 소개(vidmeta, 제목·설명에 쓰인 것만)를 덧붙여 '모른다'로 끝나지 않게
-    const done = e => { const v = currentVideoTitle(), bare = !(e.places || []).length && !(e.dishes || []).length, sum = bare && it && it.summary ? String(it.summary) : ''; if (v && bare) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; if (sum && !e.say.includes(sum)) e.say = `${e.say} ${sum}`; mp.ep = e; emit(); speakPoint(mp) }
+    const done = e => {
+      const v = currentVideoTitle(), bare = !(e.places || []).length && !(e.dishes || []).length, sum = bare && it && it.summary ? String(it.summary) : ''
+      // 12/16 2차 점검: 끝 시각은 화면 띠와 같은 칸 기준 / 방송 대신 비슷한 영상을 트는 중이면 그 말을 먼저 (다른 영상 얘기로 헷갈리지 않게)
+      const end = engEndSay(t); if (end) e.say = String(e.say || '').replace(/(오전|오후)\s?\d{1,2}시(\s?\d{1,2}분)?(?=까지)/, end)
+      if (v && engSrc(it) === 'live' && engLike(t)) e.say = `지금은 이 방송 대신 비슷한 영상을 틀어 드렸어요. ${e.say}`
+      else if (v && bare) e.say = `${e.say} 지금 화면엔 ‘${v}’ 영상이 나와요.`; if (sum && !e.say.includes(sum)) e.say = `${e.say} ${sum}`; mp.ep = e; emit(); speakPoint(mp) }
     if (!u) { context.lastApi = `My Point: ${t} = ${engSrcName(it) || '편성표 밖'} 칸 → 화면 정보로 답 (서버 안 부름)`; done({ status: 'not_topic', places: [], dishes: [], about: null, say: localProgramAnswer(t) }); return }
     zf(u).then(e => {
       if (context.state.mp !== mp) return

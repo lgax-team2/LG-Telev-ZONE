@@ -93,17 +93,28 @@ export const engItems = all => {
   return xs.slice(from, from + 3).map((x, i) => [engShort(x.title), engWhen(x, i), !!x.changed])
 }
 // 방송 시각 'HH:MM – HH:MM' (ZONE 에서 보는 중이면 그 ZONE 편성 칸 시각 먼저). 모르면 ''
-export function engSpan(n, st) {
-  if (!ENG.plan) return ''
+// 12/16 2차 점검: 같은 방송 끝 시각이 띠·진행 막대·My Point 에서 셋으로 갈리던 것 → 셋 다 이 한 칸(지금 보는 편성의 칸)을 봄
+export function engItemOf(n, st = engCtx.st) {
+  if (!ENG.plan) return null
   // 취향 더하기·넓히기 뒤엔 다시 짠 편성 시각 먼저
   const z = st && st.fromZone && ZONES[st.zi] && ZONES[st.zi].eng, c = z && st.zone !== 'new' && st.applied[st.zi]
   const pool = z ? [...(c && z[c] ? z[c].items : []), ...z.items] : [], zx = pool.find(y => y.source !== 'ad' && engShort(y.title) === n)
-  if (zx) return `${engHm(zx.start)} – ${engHm(zx.end)}`
-  const x = (ENG.day || []).find(y => engShort(y.title) === n); return x ? `${engHm(x.start)} – ${engHm(x.end)}` : ''
+  return zx || (ENG.day || []).find(y => engShort(y.title) === n) || null
 }
+export function engSpan(n, st) {
+  const x = engItemOf(n, st); return x ? `${engHm(x.start)} – ${engHm(x.end)}` : ''
+}
+// 끝 시각을 말로 ('오후 8시' · '오후 7시 30분'). 편성 칸이 없으면 ''
+export function engEndSay(n, st = engCtx.st) {
+  const x = engItemOf(n, st), hm = x && engHm(x.end); if (!hm) return ''
+  const h = +hm.slice(0, 2), m = +hm.slice(3, 5), h12 = h % 12 || 12
+  return `${h < 12 ? '오전' : '오후'} ${h12}시${m ? ` ${m}분` : ''}`
+}
+// 실시간 방송 칸인데 그 방송 영상이 아니라 비슷한 영상을 대신 트는 중인지 (서버 video.how = 'like')
+export const engLike = n => VID.up.has(n)
 // 03 정보 띠 진행 막대 [총 분, 남은 분]
 export function engProg(n) {
-  const x = ENG.item[n], at0 = engAt(), live = !CLOCK_FIXED && ENG.plan && ENG.plan.date ? `${ENG.plan.date}T${kst().hm}:00` : '', at = live > at0 ? live : at0   // 12/16: 남은 분이 멈추지 않게 지금 시각
+  const x = engItemOf(n) || ENG.item[n], at0 = engAt(), live = !CLOCK_FIXED && ENG.plan && ENG.plan.date ? `${ENG.plan.date}T${kst().hm}:00` : '', at = live > at0 ? live : at0   // 12/16: 남은 분이 멈추지 않게 지금 시각
   if (x && at && x.start && x.end) { const s = Date.parse(x.start), e = Date.parse(x.end), now = Date.parse(at), tot = Math.max(1, Math.round((e - s) / 6e4)); return [tot, Math.min(tot, Math.max(0, Math.round((e - now) / 6e4)))] }
   return null
 }
