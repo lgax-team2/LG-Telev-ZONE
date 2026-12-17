@@ -414,9 +414,10 @@ export function makeEngine(c) {
     if (cur === ENG.osdProg) return; ENG.osdProg = cur
     const z = s.fromZone && ZONES[s.zi] && ZONES[s.zi].eng, same = y => engShort(y.title) === cur
     const x = cur && ((z && z.items.find(same)) || (ENG.day || []).find(same) || ENG.item[cur]); if (!x || (s.engOsd && s.engOsd.title === cur && Date.now() < s.engOsd.until)) return
-    const src = engSrc(x), lg = src === 'lg'
-    showOsd({ n: x.channel_number, name: lg ? engLgName(x) : ENG.station[x.channel_id] || x.channel_id, title: cur, lg, head: src === 'live' ? '' : engSrcName(x), time: `${engHm(x.start)} – ${engHm(x.end)}`, next: '' })
-    if (src !== 'live') c.api(`ZONE ${engSrcName(x)} 칸 ‘${x.title}’ (${engHm(x.start)}–${engHm(x.end)}) — 팀 ZONE 자동 편성: ${x.reason || x.label}${lg ? ' · 무료·광고 방송 = 광고 수익 자리' : ''}`)
+    // 12/17 사용자(카드): 실제로는 유튜브 영상이 나오는 LG 채널 칸엔 '무료·광고' 표시를 안 붙임 (다른 플랫폼 영상 안엔 광고 X)
+    const src = engSrc(x), lg = src === 'lg', yt = !!(x.video && x.video.id)
+    showOsd({ n: x.channel_number, name: lg ? engLgName(x) : ENG.station[x.channel_id] || x.channel_id, title: cur, lg: lg && !yt, head: src === 'live' ? '' : engSrcName(x), time: `${engHm(x.start)} – ${engHm(x.end)}`, next: '' })
+    if (src !== 'live') c.api(`ZONE ${engSrcName(x)} 칸 ‘${x.title}’ (${engHm(x.start)}–${engHm(x.end)}) — 팀 ZONE 자동 편성: ${x.reason || x.label}${lg && !yt ? ' · 무료·광고 방송 = 광고 수익 자리' : ''}`)
   }
   // 시연 중 '본 방송' = 8초 넘게 머문 방송 (채널을 휙휙 넘긴 건 안 셈)
   function seen() {

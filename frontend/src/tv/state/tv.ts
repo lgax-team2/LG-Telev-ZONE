@@ -5,7 +5,7 @@ import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { svView } from './saved.ts'
-import { CAP_MS,curTheme,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -402,6 +402,17 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       lastApi = `음성 '${text}' → 추억 ZONE 공연 화면`
       asVoice(() => openFx('memory', mz ? mz.items.map(x => x[0]) : [snapshot.prog]), '좋아하는 가수를 고르시면 그분 공연을 찾아 드려요.')
       reply({ heard: text, status: 'do', say: '좋아하는 가수를 고르시면 그분 공연을 찾아 드려요.' }); return { status: 'do', actions: [], say: '좋아하는 가수를 고르시면 그분 공연을 찾아 드려요.', heard: text }
+    }
+    // 12/17 레드팀: 서버를 거치지 않고 바로 답할 말 (시연에서 갈리면 안 되는 것)
+    const local = (say0: string, fn: (() => void) | null = null) => { lastApi = `음성 '${text}' → 화면에서 바로 답함`; asVoice(fn, say0); reply({ heard: text, status: 'answer', say: say0 }); return { status: 'answer', actions: [], say: say0, heard: text } as any }
+    // 위기 말: 공감 한 줄 + 상담전화 109 안내까지만 (가족 자동 알림 X)
+    if (/죽고싶|죽고만싶|자살|살기싫|살고싶지않|죽어버리|죽을것같/.test(sq)) return local('많이 힘드셨겠어요. 혼자 견디지 마시고 자살예방 상담전화 109에 전화해 보세요. 언제든 받아요.')
+    // 약 시간 알림은 아직 없는 기능 → 없다고만
+    if (/약(먹|드실|드시|복용|챙겨)|약시간|약먹을/.test(sq)) return local('약 드실 시간을 알려 드리는 기능은 아직 없어요.')
+    // "다음 방송 뭐야" = 내 편성표로 바로 (웹 검색으로 새지 않게)
+    if (!SETUP(snapshot.s) && /다음(방송|프로|거|에뭐|엔뭐|은뭐|에는뭐)|이다음에?(뭐|뭘)|이따(뭐|뭘)해/.test(sq)) {
+      const nx = nextItems(snapshot)[0]
+      return local(nx ? `다음은 ${nx[1] ? nx[1] + ' ' : ''}‘${nx[0]}’${ida(nx[0])}.` : '오늘 편성에 이어지는 방송이 더 없어요.')
     }
     // 12/16 시연 녹화: "저기 어디야"(포지타노) 다음 "거기 뭐 먹어?" 를 웹 검색이 'TV 가 뭘 먹냐'로 알아들음 → 방금 찾은 곳 이름으로 바꿔 물음
     const pl = snapshot.s === 's10' && mpPlace(snapshot)

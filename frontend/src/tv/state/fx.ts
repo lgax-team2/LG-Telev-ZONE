@@ -112,7 +112,7 @@ export function makeFx(c) {
     t = fullOf(t)
     const u = `where?title=${enc(t)}&theme=food`
     let e
-    try { e = await within(c.zf(u), FOOD_WAIT) } catch { return fxRecipe(FOOD_DEFAULT, null, 0, null).then((v: any) => v.kind !== 'recipe' ? v : Object.assign(v, { why: `오늘 같이 해 보기 좋은 집밥 ‘${FOOD_DEFAULT}’를 ${v.r.servings}인분으로 정리했어요`, note: `GET …/features/${decodeURIComponent(u)} 6초 넘음 → 기본 레시피 ${FOOD_DEFAULT}` })) }
+    try { e = await within(c.zf(u), FOOD_WAIT) } catch { return fxRecipe(FOOD_DEFAULT, null, 0, null).then((v: any) => v.kind !== 'recipe' ? v : Object.assign(v, { why: `오늘의 제철 요리 ‘${FOOD_DEFAULT}’를 ${v.r.servings}인분으로 정리했어요`, note: `GET …/features/${decodeURIComponent(u)} 6초 넘음 → 기본 레시피 ${FOOD_DEFAULT}` })) }
     const note = `GET …/features/${decodeURIComponent(u)} → ${e.status}`
     if (!e.dishes.length) return { kind: 'msg', lines: [`‘${e.title}’`, e.say], acts: [], note }
     return fxRecipe(e.dishes[0].name, e.program_id, 0, { e, title: t, note })
