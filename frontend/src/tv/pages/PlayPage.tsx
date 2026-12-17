@@ -68,7 +68,7 @@ export default function Play({ video }: any) {
           <div className="pointer-events-none absolute inset-y-0 left-0 w-[800px] opacity-70" style={{ background: 'linear-gradient(90deg,#08090B,rgba(8,9,11,.96) 36%,rgba(8,9,11,.43) 68%,rgba(8,9,11,.04))' }} />
           <PlayPanel st={st} />
           {/* 12/17 사용자: 취향 반영 뒤엔 띠 위 알림 줄·되돌리기·ZONE 기능 단추를 다 뺌 (바뀐 칸은 흰 테두리로만, 되돌리기는 편성표에서) */}
-          {!bandChanged(st) && (
+          {!bandChanged(st) && !(ENG.chProg === st.prog && !st.fromZone) && (   // 12/17: 채널 ▲▼ 로 닿은 방송엔 ZONE 기능 단추 X (ZONE 에서 튼 방송만)
             <div className="absolute bottom-[514px] right-20">
               <FB id="mp3" w={fxLabel(st) ? 380 : 330} h={64} kind="pri" px={28}>{fxLabel(st) || '이 방송 더 알아보기'} ›</FB>
             </div>
