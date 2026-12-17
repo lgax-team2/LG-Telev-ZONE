@@ -239,7 +239,9 @@ export function engApply(p, st) {
   try { planVideos(p) } catch (e) { console.error('plan videos', e) }
   try { spreadPics(p) } catch (e) { console.error('pics', e) }
   ZONES.forEach(z => { if (z.made && z.madeEng) { z.madeEng.items.forEach(engLearn); z.eng = z.madeEng; z.items = engItems(z.madeEng.items) } })
-  const d = kst(); ENG.today = `오늘 · ${d.month}월 ${d.day}일 · 지금 ${d.hm}`
+  // 12/17 사용자: 편성표 위 날짜 = 실제 오늘 말고 편성 날짜(시연 12/11). Shift+F 적용 뒤엔 그 날짜에 지난 날 수를 더함
+  const d = kst(), pd = new Date(`${String(p.date).slice(0, 10)}T12:00:00`); if (ENG.ffBase) pd.setDate(pd.getDate() + ENG.ffDays)
+  ENG.today = isNaN(+pd) ? `오늘 · ${d.month}월 ${d.day}일 · 지금 ${d.hm}` : `오늘 · ${pd.getMonth() + 1}월 ${pd.getDate()}일 · 지금 ${d.hm}`
   const swapped = p.day.filter(x => x.swapped).length
   if (swapped) console.info(`[tv/plan] 하루표 ${p.day.length}칸 중 ${swapped}칸은 맞는 영상이 없어 같은 주제 유튜브 영상 칸으로 바꿈 (편성표 원본 ${p.date})`)
 }
@@ -316,7 +318,7 @@ export function makeEngine(c) {
     // → 대신 편성은 보여 주지 않고 고른 대로 짠 편성(lite, 보통 2~3초)을 기다림. 12초 넘게 안 오면 그때만 대신 편성
     const firstReal = (p, t0w = Date.now()) => !p.stand_in ? Promise.resolve(p) : new Promise(res => {
       const url = `/api/zones/${enc(c.zapi)}/tv/plan`
-      const again = () => c.setTimer(() => { if (my !== tok) return res(p); c.fetchJson(url, { method: 'POST', body: { ...r, lite: true } }).then(g => (g && !g.stand_in ? res(g) : Date.now() - t0w > 12000 ? res(p) : again()), () => (Date.now() - t0w > 12000 ? res(p) : again())) }, 1500)
+      const again = () => c.setTimer(() => { if (my !== tok) return res(p); c.fetchJson(url, { method: 'POST', body: { ...r, lite: true } }).then(g => (g && !g.stand_in ? res(g) : Date.now() - t0w > 8000 ? res(p) : again()), () => (Date.now() - t0w > 8000 ? res(p) : again())) }, 1500)
       again()
     })
     fetchPlan(r).then(p0 => firstReal(p0)).then((p: any) => {
