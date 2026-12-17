@@ -397,11 +397,9 @@ def test_pool_files(name, key):
             ]  # topic_off 로 빠지는 것은 안 셈
             # 12/14 풀 확대: ZONE 당 120~165개, 20분 이상이 절반 가까이 (음식은 새 채널의 짧은 영상이 많아 49%)
             # 상한 165: 추억은 release 가 더한 12개(c50f83a)와 main 의 150개를 합쳐 162개 (release 가 뺀 2개는 그대로 둠)
-            # 12/17 사용자 "요리 예능·요리 방송 영상 싹 다 채워": 음식만 상한 200·20분 이상 35% (짧은 요리 클립 추가분, 길이는 추정값)
-            top, long_pct = (200, 35) if z == "food" else (165, 45)
-            assert 120 <= len(mine) <= top and 100 * sum(
-                r["duration_sec"] >= 1200 for r in mine
-            ) >= long_pct * len(mine)
+            assert 120 <= len(mine) <= 165 and 100 * sum(r["duration_sec"] >= 1200 for r in mine) >= 45 * len(
+                mine
+            )
             assert all(r["facets"] and set(r["facets"]) <= set(FACETS) for r in mine)
     else:
         assert all(15 <= r["duration_sec"] <= 60 and r["zones"] for r in rows)

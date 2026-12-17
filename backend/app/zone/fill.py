@@ -28,6 +28,9 @@ from .themes import FACETS, Theme, facets_of, norm, themes_of, title_of
 from .video_filter import masked
 
 POOL_FILE = Path(__file__).parent / "video_pool.json"
+EXTRA_FILE = (
+    Path(__file__).parent / "video_pool_extra.json"
+)  # 12/17 더한 영상 (팀 목록 video_pool.json 은 안 고침)
 LG_SAMPLE_FILE = Path(__file__).parent / "lgch_samples.json"
 
 
@@ -95,8 +98,10 @@ def eatout(r: dict) -> bool:
 def youtube_pool() -> dict[str, tuple[Video, ...]]:
     """테마 → 영상. video_pool.json 이 먼저, 거기 없는 테마(또는 파일이 없을 때)는 demo_videos.json."""
     out: dict[str, list[Video]] = defaultdict(list)
-    if POOL_FILE.exists():
-        for r in json.loads(POOL_FILE.read_text(encoding="utf-8"))["videos"]:
+    for file in (POOL_FILE, EXTRA_FILE):
+        if not file.exists():
+            continue
+        for r in json.loads(file.read_text(encoding="utf-8"))["videos"]:
             if (
                 r.get("checked")
                 and r.get("duration_sec")
