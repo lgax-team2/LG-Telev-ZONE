@@ -74,5 +74,7 @@ export function sync(v, mount = el) {
     timer = setTimeout(() => { if (yt.cur === id && !yt.playing) try { yt.player.mute(); yt.player.playVideo() } catch { /* 없음 */ } }, 2500)
   }
 }
+// 12/17: 대체 영상이 편성 칸보다 짧아 먼저 끝나면 다음 방송으로 넘기지 않고 처음부터 다시 틂
+export function ytReplay() { try { yt.player.seekTo(0, true); yt.player.playVideo(); return true } catch { return false } }
 export const ytDead = () => !!yt.dead
 export function ytPos() { try { return { t: yt.player.getCurrentTime(), dur: yt.player.getDuration() } } catch { return { t: null, dur: null } } }
