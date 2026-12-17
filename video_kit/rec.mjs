@@ -19,7 +19,7 @@ await p.goto(URL, { waitUntil: 'load' }); await p.waitForFunction(() => window.T
 await R(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;z-index:99999;pointer-events:none'; document.body.appendChild(d); let k = 0; setInterval(() => { d.style.background = (k++ % 2) ? 'rgba(0,0,0,.01)' : 'rgba(0,0,0,.02)' }, 33) })
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080, everyNthFrame: CLOUD ? 2 : 1 })
 // ── 조작 도구
-const T00 = now(); const cap = text => { console.log((now() - T00).toFixed(1), 'CAP', text); cur.caps.push({ t: now(), text }) }
+const panel = name => cur.panels.push({ t: now(), name }); const T00 = now(); const cap = text => { console.log((now() - T00).toFixed(1), 'CAP', text); cur.caps.push({ t: now(), text }) }
 async function press(k, gap = 1500) { if (cur) cur.keys.push({ t: now(), k }); await R(k => window.TVRemote.press(k), k); await W(gap) }
 async function nav(id) { for (let i = 0; i < 16; i++) { const s = await st(); if (s.focus === id) return true
   const pos = x => { for (let r = 0; r < s.grid.length; r++) { const c = (s.grid[r] || []).indexOf(x); if (c >= 0) return [r, c] } return null }
@@ -59,8 +59,9 @@ const SCENES = {
       cap('마음에 드는 곳은 저장해 두었다가'); const g = (await st()).grid.flat(); if (g.includes('save')) { await go('save', 2500) } else await W(1500)
       await home(); cap('여행 일정으로 정리하고'); await go('svgo', 2500); await go('plan', 300)
       await waitFor(async () => { const s = await st(); return s.screen !== 'sv' && (await st()).grid.flat().length > 0 }, 15000); await W(1500)
+      { const s0 = await st(); console.log('  화면', s0.screen, s0.focus, JSON.stringify(s0.grid.flat()).slice(0, 200)); if (!/ad|plan|res/.test(s0.screen)) await press('ok', 1500) }
       if ((await st()).screen === 'ad') { cap('광고 한 편을 보면 한 번은 무료예요'); await waitFor(async () => (await st()).screen !== 'ad', 20000) }
-      cap('방송 속 장소로 짠 여행 일정'); await W(5000)
+      cap('방송 속 장소로 짠 여행 일정'); await W(1200); panel('planner'); await W(6000)
       const g2 = (await st()).grid.flat(); const send = g2.find(x => /send|thinq|phone/.test(x)); if (send) { cap('휴대폰으로 받아 봐요'); await go(send, 4500) } } },
 }
 // ── 녹화·인코딩
@@ -68,8 +69,17 @@ const FONT = process.platform === 'win32' ? 'C\\:/Windows/Fonts/malgunbd.ttf' : 
 const FONT2 = process.platform === 'win32' ? 'C\\:/Windows/Fonts/malgun.ttf' : '/root/.fonts/Pretendard-SemiBold.otf'
 const tx = s => s.replace(/\\/g, '\\\\').replace(/'/g, '\u2019').replace(/:/g, '\\:').replace(/%/g, '\\%').replace(/,/g, '\\,')
 const report = []
+fs.mkdirSync(path.join(OUT, 'remote'), { recursive: true })
+// ── 결과 순간 리모컨 자리에 뜨는 기술 패널 (서비스 UI 판)
+const PANELS = { planner: { k: 'My Point+ 여행 플래너', rows: [['출발점', '저장한 곳', '방송을 보다 저장해 둔 장소'], ['일정', '2일', '장소·이동·먹을 곳을 하루 단위로'], ['이용 방법', '3가지', '광고 보고 무료 · 1회 구매 · ZONE+ 구독']] } }
+{ const pp = await b.newPage({ viewport: { width: 371, height: 803 } })
+  for (const [k, v] of Object.entries(PANELS)) {
+    await pp.setContent(`<body style="margin:0;background:#0b0b0e;font-family:Pretendard,'Malgun Gothic',sans-serif;color:#fff"><div style="height:803px;box-sizing:border-box;border-radius:28px;background:#2c2c2e;padding:40px 32px;display:flex;flex-direction:column;gap:30px">
+     <div style="font-size:30px;font-weight:700;line-height:1.3">${v.k}</div>${v.rows.map(([a, n, d]) => `<div style="border-top:2px solid #4a4a4c;padding-top:22px"><div style="font-size:22px;color:#bdbdbd">${a}</div><div style="font-size:52px;font-weight:800;margin-top:6px">${n}</div><div style="font-size:21px;color:#d6d6d6;margin-top:8px;line-height:1.45">${d}</div></div>`).join('')}</div></body>`)
+    await pp.screenshot({ path: path.join(OUT, 'remote', 'panel_' + k + '.png') }) }
+  await pp.close() }
 // ── 옆에 띄울 리모컨 = 우리 폰 리모컨 화면 그대로 (누른 버튼만 분홍 테두리)
-const RK = ['idle', 'up', 'down', 'left', 'right', 'ok', 'back', 'h', 'chUp', 'chDown', 'mic'], RDIR = path.join(OUT, 'remote'); fs.mkdirSync(RDIR, { recursive: true })
+fs.mkdirSync(path.join(OUT, 'remote'), { recursive: true }); const RK = ['idle', 'up', 'down', 'left', 'right', 'ok', 'back', 'h', 'chUp', 'chDown', 'mic'], RDIR = path.join(OUT, 'remote'); fs.mkdirSync(RDIR, { recursive: true })
 { const rp = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 803 / 844, locale: 'ko-KR' })
   await rp.goto(`https://lg-telev-zone.vercel.app/preview/phone/index.html?room=${ROOM}x`, { waitUntil: 'load' }); await rp.waitForTimeout(2500)
   for (const k of RK) {
@@ -84,7 +94,7 @@ const RK = ['idle', 'up', 'down', 'left', 'right', 'ok', 'back', 'h', 'chUp', 'c
 for (const [n, sc] of Object.entries(SCENES)) {
   if (ONLY.length && !ONLY.includes(n)) continue
   const dir = path.join(OUT, 'scene' + n); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir + '/f', { recursive: true })
-  cur = { dir, frames: [], caps: [], mics: [], cuts: [], keys: [] }; await W(600)
+  cur = { dir, frames: [], caps: [], mics: [], cuts: [], keys: [], panels: [] }; await W(600)
   try { await Promise.race([sc.run(), new Promise((_, j) => setTimeout(() => j(new Error('장면 시간 초과 120초')), 120000))]) } catch (e) { console.log('장면', n, '오류', e.message) }
   await W(800); const c = cur; cur = null; await W(300)
   if (c.frames.length < 30) { report.push({ n, err: '프레임 부족' }); continue }
@@ -98,7 +108,9 @@ for (const [n, sc] of Object.entries(SCENES)) {
   let vf = `[0:v]fps=30,scale=1428:803:flags=lanczos,pad=1920:1080:40:178:color=0x0b0b0e[tv];[tv][1:v]overlay=x=1508:y=178[r0]`
   used.forEach((k, i) => { const en = c.keys.filter(x => x.k === k).map(x => { const a = Math.max(0, O(x.t)); return `between(t,${a.toFixed(2)},${(a + 0.7).toFixed(2)})` }).join('+')
     vf += `;[r${i}][${i + 2}:v]overlay=x=1508:y=178:enable='${en}'[r${i + 1}]` })
-  vf += `;[r${used.length}]format=yuv420p,`
+  const pn = c.panels; pn.forEach((x, i) => { const a = Math.max(0, O(x.t)), j = used.length + i
+    vf += `;[r${j}][${j + 2}:v]overlay=x=1508:y=178:enable='between(t,${a.toFixed(2)},${(a + 6).toFixed(2)})'[r${j + 1}]` })
+  vf += `;[r${used.length + pn.length}]format=yuv420p,`
   vf += `drawtext=fontfile='${FONT}':text='${tx(sc.title)}':fontsize=40:fontcolor=white:x=40:y=104`
   const srt = c.caps.map((cp, i) => { const a = Math.max(0, O(cp.t)), z = i + 1 < c.caps.length ? O(c.caps[i + 1].t) : dur
     const f = t => new Date(t * 1000).toISOString().slice(11, 23).replace('.', ','); return `${i + 1}\n${f(a)} --> ${f(z)}\n${cp.text}\n` }).join('\n')
@@ -106,7 +118,7 @@ for (const [n, sc] of Object.entries(SCENES)) {
   c.mics.forEach(m => { const a = Math.max(0, O(m.a)), z = O(m.z || m.a + 2.5); const e = `enable='between(t,${a.toFixed(2)},${z.toFixed(2)})'`
     vf += `,drawbox=x=434:y=820:w=640:h=104:color=0x0b0e18@0.86:t=fill:${e},drawtext=fontfile='${FONT}':text='${tx('“' + m.text + '”')}':fontsize=54:fontcolor=white:x=754-tw/2:y=842:${e}` })
   vf += '[v]'; fs.writeFileSync(dir + '/filter.txt', vf)
-  const r = spawnSync(FF, ['-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', dir + '/frames.txt', '-i', path.join(RDIR, 'idle.png'), ...used.flatMap(k => ['-i', path.join(RDIR, k + '.png')]), '-filter_complex_script', dir + '/filter.txt', '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, `scene${n}.mp4`)], { encoding: 'utf8' })
+  const r = spawnSync(FF, ['-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', dir + '/frames.txt', '-i', path.join(RDIR, 'idle.png'), ...used.flatMap(k => ['-i', path.join(RDIR, k + '.png')]), ...c.panels.flatMap(x => ['-i', path.join(RDIR, 'panel_' + x.name + '.png')]), '-filter_complex_script', dir + '/filter.txt', '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, `scene${n}.mp4`)], { encoding: 'utf8' })
   report.push({ n, ok: !r.status, err: r.status ? r.stderr.slice(-600) : undefined, dur: dur.toFixed(1), fps: (c.frames.length / (c.frames.at(-1).t - t0)).toFixed(0), cuts: c.cuts.length, say: c.say, caps: c.caps.map(x => x.text) })
   await p.screenshot({ path: path.join(OUT, `scene${n}_last.png`) })
 }
