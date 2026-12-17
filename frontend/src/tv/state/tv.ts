@@ -5,7 +5,8 @@ import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { eunNeun,svView } from './saved.ts'
-import { CAP_MS,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { ytReplay } from '../lib/yt.ts'
+import { CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -151,7 +152,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     requestFeature.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
   }
   const homeFocus = () => { snapshot.s = 's04'; snapshot.f = grid().flat().indexOf('watch'); svLoad() }
-  function play(name, fromZone = false) { snapshot.seen = true; snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; go('s03') }
+  function play(name, fromZone = false) { snapshot.seen = true; snapshot.playAt = Date.now(); snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; go('s03') }
   // 방송 화면에서 뒤로 = 진짜 바로 전 화면 (12/15 사용자: 홈 ZONE 카드에서 왔으면 홈, 전체 편성표면 편성표)
   function backTo() { for (let i = snapshot.hist.length - 1; i >= 0; i--) if (['s04', 's05'].includes(snapshot.hist[i])) return snapshot.hist[i]; return 's04' }
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
@@ -202,6 +203,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 방송 끝 (옛 '방송 끝까지 보기' 단추 · 유튜브 영상 끝): ZONE 방송이면 취향 묻기(07), 아니면 하루표 다음 방송
   function endShow() {
     if (snapshot.s !== 's03') return
+    // 12/17: 영상이 편성 칸보다 짧아 먼저 끝났으면(칸 길이를 아는 방송) 채널을 넘기지 않고 같은 영상을 처음부터 다시 틂
+    const slot = durOf(snapshot.prog)
+    if (slot > 3 && snapshot.playAt && (Date.now() - snapshot.playAt) / 6e4 < slot - 1 && ytReplay()) return
     if (snapshot.fromZone) {
       lastApi = 'GET /api/zones/{senior_id}/{ref}/taste/ask?program_id=…&watched_min=60 → ask'
       const no = snapshot.askOff ? '‘묻지 않기’를 켜 두셔서 묻지 않아요.' : snapshot.askDone ? '오늘은 이미 고르셔서 그대로 이어 볼게요.' : snapshot.skips >= 2 ? '오늘은 두 번 넘기셔서 더 묻지 않아요.' : ''
