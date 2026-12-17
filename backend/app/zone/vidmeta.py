@@ -119,6 +119,27 @@ def by_title(title: str) -> dict | None:
     return None
 
 
+def place_thumb(name: str, hint: str = "", video_id: str | None = None) -> str:
+    """곳 이름 → 그 곳이 나온 영상의 유튜브 썸네일 주소 (12/17 녹화: 사진 없는 곳이 '지금 보는 방송' 그림(체코)으로 나옴).
+    video_id 가 그 곳이 나온 영상이면 그것, 아니면 제목 단서(hint, 줄임표 앞)가 든 영상 → 그 곳이 나온 첫 영상. 없으면 빈 글자."""
+    n = name.strip()
+    if not n:
+        return ""
+    url = "https://i.ytimg.com/vi/{}/hqdefault.jpg"
+    if video_id and n in ((get(video_id) or {}).get("places") or []):
+        return url.format(video_id)
+    h = _norm(hint.split("…")[0])
+    first = ""
+    for d in (_book(), _LIVE_MEMO or _live()):
+        for vid, m in d.items():
+            if n not in (m.get("places") or []):
+                continue
+            if h and h in _norm(m.get("title", "")):
+                return url.format(vid)
+            first = first or vid
+    return url.format(first) if first else ""
+
+
 def _norm(s: str) -> str:
     return re.sub(r"\s+", "", s or "")
 

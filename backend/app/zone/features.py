@@ -398,6 +398,9 @@ def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> Fe
             places=[pointbook._place(pointbook.place_named(n) or {"name": n}, META_SRC) for n in names]
         )
         ep = _point_episode(hit, None, out.title)
+        for pl in ep.places:  # 사진 없는 곳 = 그 영상 썸네일 (지금 방송 그림·엉뚱한 나라 사진 X)
+            if not pl.image:
+                pl.image = vidmeta.place_thumb(pl.name, video_title, video_id)
         lead = ep.places[0].lead
         say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}." + (
             f" {lead}" if lead else " 가고 싶은 곳 지도에 저장할까요?"
@@ -653,6 +656,8 @@ def culture_note(session: Session, sid: str, pid: str) -> FeatureEpisode:
 
 
 def _saved(r: ZonePlace) -> SavedPlace:
+    from . import vidmeta
+
     src = [{"url": r.source_url, "title": r.program_title}] if r.source_url else []
     return SavedPlace(
         id=r.id,
@@ -665,7 +670,7 @@ def _saved(r: ZonePlace) -> SavedPlace:
         program_title=r.program_title,
         air_date=r.air_date,
         sample=r.sample,
-        image=image_for(r.name),
+        image=image_for(r.name) or vidmeta.place_thumb(r.name, r.program_title),
     )
 
 

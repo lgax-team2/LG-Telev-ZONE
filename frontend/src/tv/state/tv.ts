@@ -4,7 +4,7 @@ import { createPointController } from './point.ts'
 import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
-import { svView } from './saved.ts'
+import { eunNeun,svView } from './saved.ts'
 import { CAP_MS,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
@@ -211,7 +211,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 서버가 잦은 채널 전환을 감지하면 취향 카드로 안내한다. 묻지 않는 조건이면 기존 한 줄 제안을 사용한다.
   function browseAsk(byVoice = false) {
-    if (snapshot.s !== 's03' || snapshot.askOff || snapshot.askDone || snapshot.skips >= 2 || !ZONES.length) return false
+    // 12/17 녹화: 취향을 이미 고른 뒤 채널을 휙휙 넘겨도 카드가 안 뜸 → 채널을 여러 번 넘기는 건 '볼 거 찾는 중'이라 고른 뒤에도 다시 물음 ('묻지 않기'만 지킴)
+    if (snapshot.s !== 's03' || snapshot.askOff || !ZONES.length) return false
     snapshot.fromZone = true
     if (snapshot.zone === 'new') snapshot.zone = null
     snapshot.zi = Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
@@ -554,7 +555,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       }
     } else if (s === 's05') {
       if (id === 'undo5') { snapshot.applied = {}; snapshot.askDone = null; snapshot.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 오늘의 편성표 원래대로' }
-      else play(schedRows(snapshot)[id === 'watch' ? 0 : +id.slice(1)][1])
+      else {
+        // 12/17 녹화: 15시에 18:10 '가요무대'를 고르면 바로 틀었음 → 실시간 방송은 지금 하는 것만 틀고, 나중 칸은 시작할 때 자동으로 (지금 방송 그대로)
+        const rows = schedRows(snapshot), r = rows[id === 'watch' ? 0 : +id.slice(1)]
+        if (r === rows[0] || !r[0]) play(r[1])
+        else { say(`‘${r[1]}’${eunNeun(r[1])} ${r[0]}에 시작해요. 시작하면 자동으로 틀어 드릴게요.`); lastApi = `편성표 ${r[0]} ‘${r[1]}’ → 아직 안 한 실시간 방송이라 지금 안 틂 (그 시각 자동 전환)` }
+      }
     }
     else if (s === 's07') {
       const was = snapshot.auto; snapshot.auto = false; clearTimer(cdT)
@@ -791,6 +797,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     snapshot = { ...snapshot }; listeners.forEach(fn => fn(state()))   // 스크롤은 포커스 줄 맞춤(scrollCards)을 건너뜀
   }
 
+  // 12/17 녹화: 홈 '저장한 정보 2개'인데 들어가면 3/3 → 홈이 서버 목록(2~16초)을 받기 전 예시 개수를 보여 줌. 켜자마자 미리 받아 둠
+  svLoad()
   // 서버가 있으면 01-2 후보 = 그날 편성표에 있는 프로그램 (그 프로그램 공식 유튜브 썸네일)
   if (zapi) fetchJson(`/api/zones/${enc(zapi)}/tv/setup?per=16`).then(r => {
     r.genres.forEach(g => {

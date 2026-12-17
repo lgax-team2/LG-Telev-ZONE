@@ -576,6 +576,11 @@ def test_feature_cards_carry_sample_images_and_week(client, session):
     assert client.get(url("places")).json()["places"][0]["image"] == "sample:place_lighthouse"
     # 사진 없는 이름은 빈 글자 (화면이 주제 그림으로 대신)
     assert client.post(url("places"), json={"name": "처음 듣는 곳"}).json()["image"] == ""
+    # 12/17 녹화: 사진 없는 곳이 지금 방송 그림(체코)으로 나옴 → 그 곳이 나온 영상 썸네일
+    assert (
+        client.post(url("places"), json={"name": "동남아시아"}).json()["image"]
+        == "https://i.ytimg.com/vi/tl9PmzNx9Ac/hqdefault.jpg"
+    )
 
     rec = client.post(url("recipe"), json={"dish": "시래기 된장국", "servings": 1}).json()
     assert rec["image"] == "sample:dish_siraegi_doenjangguk" and "일반 요리법" in rec["label"]

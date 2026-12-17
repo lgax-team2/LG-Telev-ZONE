@@ -198,16 +198,26 @@ export function schedRows(st): SchedRow[] {
     })
     // 12/17 회사 PC 실측: 새 칸과 원래 칸이 겹치거나(10:20–10:40 뒤 10:35 시작) 겹친 칸을 통째로 빼서 빈 시간(11:10–12:00)이 생김
     // → 새 칸 시간은 그대로, 원래 칸은 새 칸에 가린 부분만 잘라 냄 (남는 앞·뒤 토막이 5분 이상이면 그 시각부터 이어서 보여 줌)
-    const news = day.filter(y => y.isNew), MIN = 5 * 60000, ms = v => Date.parse(String(v))
+    const news = day.filter(y => y.isNew), MIN = 5 * 60000, ms = v => Date.parse(String(v).replace(' ', 'T'))
+    const iso = (t: number) => { const d = new Date(t), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}` }
     const cut = day.filter(y => !y.isNew).flatMap(y => {
       let segs = [[ms(y.x.start), ms(y.x.end)]]
       news.forEach(({ x }) => { const a = ms(x.start), b = ms(x.end); segs = segs.flatMap(([s0, e0]) => b <= s0 || a >= e0 ? [[s0, e0]] : [[s0, a], [b, e0]].filter(([p, q]) => q - p >= MIN)) })
-      const iso = (t: number) => { const d = new Date(t), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}` }
       return segs.map(([s0, e0]) => s0 === ms(y.x.start) && e0 === ms(y.x.end) ? y : { ...y, x: { ...y.x, start: iso(s0), end: iso(e0) } })
     })
-    day.splice(0, day.length, ...news, ...cut)
-    day.sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)))
-    rows = day.map(({ x, isNew, was }) => Object.assign([hm(x.start), engShort(x.title), isNew, was, `${hm(x.start)} – ${hm(x.end)}`] as SchedRow, { k: String(x.start) }))
+    // 12/17 녹화: 취향 고른 뒤 '15:23–16:23' 다음 칸이 '15:15–15:48' (겹침). 시각 글자 모양이 달라('T'·빈칸) 글자 순 정렬이 틀리고,
+    // 새 칸끼리 겹치는 건 안 자름 → 숫자 시각으로 정렬하고, 지금 칸을 맨 앞에 둔 뒤 앞 칸 끝보다 먼저 시작하는 칸은 그 끝부터(5분 안 남으면 뺌)
+    const head = day[0], all = [...news, ...cut].sort((a, b) => ms(a.x.start) - ms(b.x.start))
+    const hi = all.findIndex(y => y === head || (y.isNew === head.isNew && y.x.title === head.x.title))
+    const ordered = hi > 0 ? [all[hi], ...all.slice(0, hi), ...all.slice(hi + 1)] : all
+    let last = -Infinity
+    const swept = ordered.flatMap((y, i) => {
+      const a = ms(y.x.start), b = ms(y.x.end)
+      if (i > 0 && a < last) { if (b - last < MIN) return []; y = { ...y, x: { ...y.x, start: iso(last) } } }
+      last = Math.max(last, b); return [y]
+    })
+    day.splice(0, day.length, ...swept)
+    rows = day.map(({ x, isNew, was }, i) => Object.assign([hm(x.start), engShort(x.title), isNew, was, `${hm(x.start)} – ${hm(x.end)}`] as SchedRow, { k: String(i).padStart(4, '0') }))
   } else {   // 서버 없을 때 예시: 새 방송을 이어서 칸 앞쪽에 끼움
     rows = LIST.map(([t, n], i) => Object.assign([t, n, false, '', ''] as SchedRow, { k: String(i) }))
     let k = 1

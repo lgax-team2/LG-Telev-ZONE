@@ -30,7 +30,7 @@ const clone = x => JSON.parse(JSON.stringify(x))
 const ZERO = { PG: clone(PG), THEME_OF: clone(THEME_OF), DAY: clone(DAY), LIST: clone(LIST), CHANGE: clone(CHANGE), NEWZONE: clone(NEWZONE),
   ZONES: ZONES.map(z => ({ items: clone(z.items), sample: z.sample })) }
 const freshEng = () => ({ item: {}, plan: null, day: null, now: 0, order: null, hero: null, series: {}, chOf: {}, sk: {}, station: {}, waiting: false, ch: null, chProg: null,
-  raw: null, today: '', seen: [], watching: null, ffBase: null, ffDays: 0, osdProg: null, watchMode: 'plan', sugSeen: new Set() })
+  raw: null, today: '', seen: [], watching: null, ffBase: null, ffDays: 0, osdProg: null, watchMode: 'plan', sugSeen: new Set(), hops: [] as number[], browseAt: 0 })
 export const ENG = freshEng()
 // 지금 화면 상태 (createTv 가 그릴 때마다 넣음) → 그림 조각(spanOf 등)이 ZONE 편성 시각을 앎
 export const engCtx = { st: null }
@@ -363,6 +363,9 @@ export function makeEngine(c) {
     showOsd({ n: ch.number, name: ch.name, title: n, time: `${engHm(ch.now.start)} – ${engHm(ch.now.end)}`, next: ch.next ? engShort(ch.next.title) : '' })
     c.api(`${how} → ${ch.number}번 ${ch.name} ‘${n}’ (DB 채널표 · ${engHm(engAt())} 방송) · 직접 돌린 채널 → 그 시간대 자동 편성 멈춤 (실제 셋톱 전환은 연동 몫)`)
     watchEvent('channel', { channel_number: ch.number, program_id: ch.now.program_id || '' })
+    // 12/17 녹화: 서버 답(2~16초)·5분 쉬기 때문에 6번 넘겨도 카드가 안 뜸 → 화면이 직접 셈 (1분 안에 5번 = 서버 BROWSE_HOPS 와 같은 규칙)
+    const now = Date.now(); ENG.hops = (ENG.hops || []).filter(t => now - t <= 60000).concat(now)
+    if (ENG.hops.length >= 5 && c.browseAsk && c.browseAsk()) { ENG.hops = []; ENG.browseAt = now }
   }
   // 12/15: 직접 시청 보호·제안 (서버 watch API) 을 화면에 연결. 직접 돌리면 알림 → 서버가 '보호 중'·제안(1분에 5번 넘김 = 취향 더하기·넓히기 카드 / 직접 튼 방송 끝 2분 전)을 돌려줌
   const wAt = () => `${(ENG.plan && ENG.plan.date) || ''}T${kst().hm}:00`
@@ -370,6 +373,7 @@ export function makeEngine(c) {
     if (!r) return; ENG.watchMode = r.mode
     const g = r.suggest, s = st(); if (!g || ENG.sugSeen.has(g.id) || s.s !== 's03') return
     ENG.sugSeen.add(g.id)
+    if (g.kind === 'browsing' && Date.now() - (ENG.browseAt || 0) < 120000) return   // 화면이 방금 띄움 → 늦게 온 서버 제안은 버림
     if (g.kind === 'browsing' && c.browseAsk && c.browseAsk()) { watchEvent('suggest_shown', { ref: g.id }, true); return }
     const title = g.slot ? engShort(g.slot.title) : ENG.hero ? ENG.hero.title : ''
     const text = g.slot || !title ? g.text : g.text.replace('오늘 편성표 방송', `‘${title}’`)

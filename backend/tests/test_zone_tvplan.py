@@ -518,3 +518,11 @@ def test_every_slot_has_something_to_play(client, genres):
         if x["source"] != "ad" and not x.get("video") and not x.get("embed_url")
     ]
     assert rows and empty == []
+
+
+def test_setup_cards_put_famous_shows_first():
+    """12/17 사용자: 처음 설정 카드는 잘 아는 프로그램 먼저 (재방송 많은 덜 알려진 것보다)."""
+    from app.zone.tvplan import _famous
+
+    assert _famous("전국노래자랑") > 0 and _famous("TV 동물농장") > 0
+    assert _famous("성인가요 콘서트") == 0

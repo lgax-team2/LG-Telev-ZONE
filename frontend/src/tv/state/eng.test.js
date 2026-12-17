@@ -217,4 +217,18 @@ describe('취향 반영 뒤 편성표 시간 겹침·빈 시간 없음 (12/17 �
     expect(rows.map(r => [r[1], r[4]])).toEqual([
       ['한국인의 밥상', '10:00 – 11:00'], ['최고의 요리비결', '11:00 – 11:30'], ['동네 한 바퀴', '11:30 – 12:00'], ['LG 집밥', '12:00 – 13:00']])
   })
+  it('새 칸끼리 겹쳐도 시간 순·겹침 없이', async () => {
+    const deeper = { why: '더', items: [
+      item('최고의 요리비결', 11, KBS1, { changed: true, start: at(11, 10), end: at(12, 10) }),
+      item('알토란', 11, MBC, { changed: true, start: at(11, 0), end: at(11, 40) })], pick: null }
+    const tv = createTv({ zapi: 'demo1', fetchJson: async (u) => {
+      if (u.includes('/tv/setup')) return { genres: [] }
+      if (u.includes('/tv/plan')) { const p = structuredClone(PLAN); p.zones[0].deeper = deeper; return p }
+      throw new Error('없음') } })
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok'); await flush(); await flush()
+    tv.say('이런 거 더 보여줘')
+    const rows = schedRows(tv.view()).map(r => r[4])
+    const ms = t => +t.slice(0, 2) * 60 + +t.slice(3, 5)
+    rows.forEach((r, i) => { if (i) expect(ms(r.slice(0, 5))).toBeGreaterThanOrEqual(ms(rows[i - 1].slice(8))) })
+  })
 })
