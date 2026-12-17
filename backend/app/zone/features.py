@@ -242,7 +242,14 @@ def _when(t: datetime) -> str:
 
 def who(session: Session, sid: str) -> dict:
     """화면이 쓸 어르신 id: 그 id 가 있으면 그대로, 없으면(시연 화면 demo1 등) DB 첫 어르신."""
-    s = session.get(Senior, sid) or session.scalars(select(Senior).order_by(Senior.id)).first()
+    s = session.get(Senior, sid)
+    if (
+        s is None
+    ):  # 12/17: 시연 화면 demoN = N번째 어르신 (demo1·demo2 가 같은 편성이 되지 않게, '같은 시간 다른 편성표')
+        m = re.fullmatch(r"demo(\d+)", sid)
+        rows = session.scalars(select(Senior).order_by(Senior.id)).all()
+        n = int(m.group(1)) - 1 if m else 0
+        s = rows[n % len(rows)] if rows else None
     if s is None:
         raise SeniorNotFound(sid)
     return {"senior_id": s.id, "name": s.name, "asked": sid, "same": s.id == sid}

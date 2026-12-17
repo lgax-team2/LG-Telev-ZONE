@@ -706,7 +706,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     panel.closePanel(); snapshot.prem = null
     if (snapshot.s === 'ad') return
     const skipped = SETUP(snapshot.s); snapshot.toast = ''
-    if (skipped) { if (!snapshot.genres.length) snapshot.genres = [0]; snapshot.hist = [] }
+    if (skipped) { if (!snapshot.genres.length) snapshot.genres = /^demo[2-9]$/.test(String(zapi || '')) ? [2, 3] : [0];   // 12/17: demo2 = 다른 취향(트로트·추억) → '같은 시간, 다른 편성표'
+      snapshot.hist = [] }
     if (skipped && zapi && !ENG.plan) engine.start(false)   // 12/17 사용자: 설정을 건너뛰어도 예시(12/8) 말고 시연 날짜 편성을 받음
     homeFocus()
     if (skipped) say('처음 설정은 건너뛰었어요. 새로 고치면 다시 정할 수 있어요.')
