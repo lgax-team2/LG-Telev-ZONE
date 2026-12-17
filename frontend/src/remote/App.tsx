@@ -245,7 +245,7 @@ export default function App() {
               {answer && <b className="font-semibold text-white">{answer}</b>}
             </>
           ) : (
-            '“요리 ZONE 열어줘”'
+            '“금강산도 식후경 틀어줘”'
           )}
         </small>
       </button>

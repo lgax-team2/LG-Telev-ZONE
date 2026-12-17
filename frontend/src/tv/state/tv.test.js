@@ -192,7 +192,7 @@ describe('ZONE 방송 · 07 취향 묻기 · 09 추천 ZONE', () => {
     const want = tasteTarget(tv.view(), 'wider')   // 12/17 사용자: 카드의 '다음에 볼 프로그램'을 고르자마자 틂
     later(tv, 'right', 'ok')
     expect(tv.state()).toMatchObject({ screen: 's03', fromZone: false, program: want })
-    expect(tv.state().toast).toContain('‘취향 넓히기’를 반영해')
+    expect(tv.state().toast || '').not.toContain('반영')   // 12/17 사용자: 오른쪽 위 반영 말풍선 없음
     expect(nextItems(tv.view()).some(x => x[2])).toBe(true)
     tv.side('chUp')
     expect(nextItems(tv.view()).some(x => x[2])).toBe(false)
@@ -390,8 +390,8 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '전체', name: '저장한 정보 전체' })   // 12/15 사용자: 기본 = 저장한 것 2개
-    expect(svView(tv.view(), null, () => null)).toMatchObject({ locked: 1 })   // 12/16 사용자: 무료 2칸 + 나머지(요리 예시)는 잠금
-    expect(svView(tv.view(), null, () => null).list).toHaveLength(2)
+    expect(svView(tv.view(), null, () => null)).toMatchObject({ locked: 0, quota: '3/3개 저장했어요' })   // 12/17 사용자: 무료 3칸
+    expect(svView(tv.view(), null, () => null).list).toHaveLength(3)
     tv.click('lock'); expect(tv.state().screen).toBe('sub'); press(tv, 'back')   // 잠금 칸 = ZONE+ 구독 안내
     tv.click('tz'); press(tv, 'down', 'ok')   // 펼침 목록 → 여행
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행' })
@@ -514,14 +514,14 @@ describe('TVRemote.state() 는 옛 화면과 같은 칸을 돌려줌', () => {
 })
 
 describe('화면 보고 답하기: 1.5초 경주 후 한 번만 확정 (12/15)', () => {
-  const run = async (fast, full, fullMs) => {
+  const run = async (fast, full, fullMs, fastMs = 0) => {
     vi.useFakeTimers()
     const look = vi.fn()
     const fetchJson = async (u, opt) => {
       if (u.endsWith('/features/who')) return { senior_id: 's1' }
       if (u.includes('/tv/')) throw new Error('offline')
       if (u.endsWith('/voice')) return { heard: '저기가 어디', status: 'do', actions: [{ intent: 'where', topic: 'ask' }], say: '' }
-      if (u.endsWith('/features/look')) { look(opt.body.fast); return opt.body.fast ? fast : new Promise(r => setTimeout(() => r(full), fullMs)) }
+      if (u.endsWith('/features/look')) { look(opt.body.fast); return opt.body.fast ? (fastMs ? new Promise(r => setTimeout(() => r(fast), fastMs)) : fast) : new Promise(r => setTimeout(() => r(full), fullMs)) }
       if (u.includes('/features/')) return { status: 'none', places: [], dishes: [], say: '' }
       throw new Error(u)
     }
@@ -556,6 +556,13 @@ describe('화면 보고 답하기: 1.5초 경주 후 한 번만 확정 (12/15)',
     const tv = await run({ ...ans('found', '전남 고흥', '영상 정보'), seen_from: 'meta' }, ans('seen', '방어', '화면'), 200)
     await vi.advanceTimersByTimeAsync(300)
     expect(tv.view().mp.ep.places[0].name).toBe('전남 고흥')
+  })
+  it('화면 답이 먼저 와도 영상 정보 답이 1.5초 안에 오면 영상 정보 답 (12/17: 답이 갈리지 않게)', async () => {
+    const tv = await run({ ...ans('found', '지리산', '영상 정보'), seen_from: 'meta' }, ans('seen', '설악산', '화면'), 100, 400)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(tv.view().mp.ep).toBeFalsy()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(tv.view().mp.ep.places[0].name).toBe('지리산')
   })
   it('제목에 낱말이 없으면 화면 답을 기다림 (자막 바 화면 보는 중)', async () => {
     const tv = await run({ status: 'none', kind: 'place', names: [], say: '' }, ans('seen', '나카스', '화면'), 3000)

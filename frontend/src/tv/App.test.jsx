@@ -26,7 +26,7 @@ describe('TV 화면 (React)', () => {
   it('window.TVRemote 로 누르면 화면이 바뀜 (폰 리모컨 약속)', () => {
     const { container } = setup()
     act(() => { expect(window.TVRemote.press('ok')).toBe(true) })
-    expect(screen.getByText('관심 있는 방송 주제를 골라주세요.')).toBeTruthy()
+    expect(screen.getByText('좋아하는 방송을 골라 주세요')).toBeTruthy()
     expect(focused(container)).toEqual(['g0'])
     expect(window.TVRemote.press('nope')).toBe(false)
   })

@@ -85,6 +85,8 @@ SETUP_GENRES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]
     "맛집·기행": (("요리",), ("food", "travel"), ("백반", "맛집", "기행", "밥", "생생", "식객")),
     # 12/11 사용자: 로맨스도 장르 → 연애 리얼리티·인연 예능(드라마 아님). 고르면 숨김 ZONE '내가 중매 서고 싶네'(love)가 앞줄로
     "로맨스·인연": ((), ("love",), ("연애", "솔로", "신랑", "인연", "커플", "중매", "돌싱", "사랑")),
+    # 12/17 사용자(통합기획안 워딩표 A8): 배움 ZONE 을 처음 설정에서 고를 수 있게
+    "교양·취미": (("교양",), ("culture",), ("교양", "취미", "배우", "강좌", "원예", "공예", "서예", "그림")),
 }
 SETUP_PER_GENRE = 16  # 2단계 후보 (장르마다). 12/10 사용자: 여러 개 넣고 스크롤 (전엔 4)
 SETUP_PER_MAX = 40
@@ -912,6 +914,7 @@ class Screen:
         swapped: str = "",
         lg_first: bool = False,
         most: int = SWAP_MAX_ITEMS,
+        reuse: bool = False,
     ) -> list[TvItem]:
         """[start, end) 를 유튜브 영상 칸으로 (들어가는 것 중 긴 것부터, 최대 SWAP_MAX_ITEMS).
 
@@ -925,6 +928,8 @@ class Screen:
             keys = [t.key for t in THEMES if t.featured and t.key in pool]
         out: list[TvItem] = []
         cursor = start
+        # reuse: 주제 영상이 이 목록에서 다 쓰였으면 앞서 쓴 영상을 다시 (그림만 나오는 칸 대신)
+        again = False
         while keys and len(out) < most:
             room = (end - cursor).total_seconds() / 60
             if room < SWAP_MIN_MIN:
@@ -941,8 +946,13 @@ class Screen:
                 (v, i)
                 for i, k in enumerate(order)
                 for v in [*(x for x in lg if k in x.themes), *pool.get(k, ())]
-                if v.source in ("youtube", "lgch") and v.id not in taken and v.minutes <= room
+                if v.source in ("youtube", "lgch")
+                and (v.id not in taken or (again and v.id not in {o.program_id for o in out}))
+                and v.minutes <= room
             ]
+            if not cands and reuse and not again:
+                again = True
+                continue
             if not cands:
                 break
             v, i = min(
@@ -1008,11 +1018,15 @@ class Screen:
                 k for k in x.themes if k in self.themes
             ]  # 하루표: 칸 주제가 그분 취향이면 그것, 아니면 취향 돌아가며
             got = self.fill(x.start, x.end, keys, facets, taken, swapped=x.title, lg_first=True)
+            if not got:  # 12/17 사용자: 영상 대신 그림만 나오는 칸 X → 이 주제 영상을 다시 써서라도 채움
+                got = self.fill(
+                    x.start, x.end, keys, facets, taken, swapped=x.title, lg_first=True, reuse=True
+                )
             if got:
                 listed |= {g.program_id.removeprefix("yt:") for g in got if g.source == "youtube"}
                 listed |= {g.video.id for g in got if g.video}
                 out.extend(got)
-            else:
+            elif x.source != "lgch":  # 틀 영상이 없는 LG 채널 샘플 칸은 뺌 (지어낸 칸이라 그림만 남음)
                 out.append(x)
         while out and out[0].source == "ad":  # 앞 칸이 빠져 맨 앞에 남은 광고
             out.pop(0)
@@ -1466,7 +1480,7 @@ def _response(
 # 고른 취향 편성은 뒤에서 짜 바꿔 끼움. 대신 편성은 파일로 남겨 다음에 켤 때 바로 씀 (5분 열쇠와 상관없이 날짜·데이터가 같으면).
 WARM_ORDER = [  # 많이 고를 순서 (처음 설정 화면 순 = 앞줄 기본 ZONE 먼저, 실제 고른 횟수 자료는 아직 없음)
     "요리·음식", "여행·기행", "트로트·가요", "옛 드라마·추억", "동물·반려", "자연·풍경", "예능",
-    "동네·사람 이야기", "맛집·기행", "전통·민속", "운동·건강", "스포츠", "로맨스·인연",
+    "동네·사람 이야기", "맛집·기행", "전통·민속", "운동·건강", "스포츠", "로맨스·인연", "교양·취미",
 ]  # fmt: skip
 _stand: dict[str, TvPlanResponse] = {}  # "날짜|장르" → 그 장르만 고른 편성 (시각 상관없이 대신 편성으로)
 _busy = [0]  # 지금 처리 중인 편성 요청 수 (미리 계산은 이게 0일 때만 → 사람 요청이 먼저)

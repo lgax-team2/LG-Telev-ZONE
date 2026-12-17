@@ -4,7 +4,7 @@ import { ZONES } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { zoneName as zname } from '../lib/zone-label.ts'
-import { fxLabel,thinkLine,yoStyle,mpBare,mpDish,mpHead,mpPlace,mpProgLine,pgOf,progZone } from '../state/tv.ts'
+import { answerSentences,fxLabel,thinkLine,yoStyle,mpBare,mpDish,mpHead,mpPlace,mpProgLine,pgOf,progZone } from '../state/tv.ts'
 import { PlayBg } from './PlayPage.tsx'
 
 const MicIcon = () => (
@@ -30,13 +30,16 @@ function Answer({ st, zapi }: any) {
   )
   if (!e) return A(st.mp && st.mp.q ? thinkLine(st.mp.q) : '무슨 방송인지 찾는 중이에요…')   // 12/16: 이어 물은 말도 질문에 맞는 생각 중 문구
   const hd = mpHead(e) + (e.about && e.about.genre ? ' · ' + e.about.genre : '')
-  if (!p && !d) { const t = yoStyle(String(e.say || '')), k = t.search(/[.?!요]\s/); return k > 0 ? A(t.slice(0, k + 1), t.slice(k + 2)) : A(t) }
+  // 12/17 사용자: 장소가 아니어도 질문에 대한 직접 답이 굵은 줄, 방송 설명('○○ 프로그램이에요')은 아래 부연
+  if (!p && !d) { const xs = answerSentences(yoStyle(String(e.say || ''))); return xs.length > 1 ? A(xs[0], xs.slice(1).join(' ')) : A(xs[0] || '') }
   if (d) return A(`오늘 방송 음식은 ${(e.dishes || []).slice(0, 2).map(x => x.name).join(' · ')}이에요.`, [hd, '몇 인분으로 정리해 드릴까요?'].filter(Boolean).join(' '))
   const more = e.places.length > 1 ? `이 방송에 나온 곳이 ${e.places.length - 1}곳 더 있어요.` : '', pl = mpProgLine(e)
   // 화면을 보고 찾은 곳(지역·종류 모름)은 서버 답 첫 문장이 곳 설명 → 그대로 머리에, 프로그램은 아래 부연
-  const said = yoStyle(String(e.say || '')), k = said.search(/[.?!요]\s/)
-  if (!p.region && !p.kind && said) return A(k > 0 ? said.slice(0, k + 1) : said, [k > 0 ? said.slice(k + 2) : '', said.includes(pl) ? '' : pl, more].filter(Boolean).join(' '))
-  return A(`${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`.replace(/^ /, ''), [pl, p.note, more].filter(Boolean).join(' '))
+  // 12/17: 서버 답이 방송 설명으로 시작해도 곳을 말한 문장이 굵은 줄 (없으면 '‘곳’이에요'), 프로그램 줄은 맨 뒤
+  const xs = answerSentences(yoStyle(String(e.say || ''))).filter(x => !x.includes(pl)), at = xs.findIndex(x => x.includes(p.name))
+  const head = at >= 0 ? xs[at] : `‘${p.name}’${/[가-힣]$/.test(p.name) && (p.name.charCodeAt(p.name.length - 1) - 0xAC00) % 28 ? '이에요' : '예요'}.`
+  if (!p.region && !p.kind) return A(head, [...xs.filter((_, i) => i !== at), more, pl].filter(Boolean).join(' '))
+  return A(`${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`.replace(/^ /, ''), [p.note, more, pl].filter(Boolean).join(' '))
 }
 
 function AdvLink({ label = 'AI 맞춤 서비스' }: { label?: string }) {
@@ -80,7 +83,7 @@ export function MpListen({ h }: any) {
   return (
     <div className="pointer-events-none absolute inset-0 z-40">
       <MpPanel q={h.text || '말씀해 주세요'} ring shadow>
-        <FT px={32} w={600} color="#F9A8B8">{h.look ? '화면을 살펴보는 중이에요…' : h.done ? thinkLine(h.text) : '듣고 있어요…'}</FT>
+        <FT px={32} w={600} color="#FFFFFF">{h.look ? '화면을 살펴보는 중이에요…' : h.done ? thinkLine(h.text) : '듣고 있어요…'}</FT>
       </MpPanel>
     </div>
   )

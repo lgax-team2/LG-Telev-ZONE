@@ -38,6 +38,8 @@ const KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'Arro
 const LIKE_WORD = { love: '로맨스', drama: '드라마', variety: '예능', news: '뉴스', sports: '스포츠', exercise: '운동', food: '요리', travel: '여행', memory: '옛날 노래', culture: '교양', animal: '동물' }
 const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 
+// 화면 질문 (띄어쓰기 뺀 말): 저게/저건/저거/저기/저기가/저 ○○ + 뭐·어디·누구·무슨, 20자 안
+export const SCREEN_Q = /^(저게|저건|저거|저기|저긴|저기가|저곳|저(사람|동물|새|꽃|음식|요리|마을|동네|곳|건물|절|산|섬|바다|강|나라|도시|노래|가수|배우|강아지|고양이))(은|는|이|가)?(뭐|어디|누구|무슨|무엇|어느)[가-힣?!.]{0,10}$/
 export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zapi = zapiFrom(), fetchJson = jfetch } = {}) {
   dropMade()   // 지난번에 말로 만든 ZONE 은 지움 (옛 ready)
   let snapshot = createInitialState()
@@ -180,9 +182,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (snapshot.s !== 's03') snapshot.s = 's03'
     snapshot.fromZone = false; snapshot.info = true
     const n = tgt ? rows.filter(r => r[2]).length : bandChanged(snapshot)
-    if (bandChanged(snapshot)) snapshot.f = grid().flat().indexOf('undo3')
+    if (bandChanged(snapshot)) snapshot.f = -1   // 12/17 사용자: 띠에 단추가 없음 → 고른 칸도 없음
     const what = d === 'deeper' ? '비슷한 방송' : '새로운 분야 방송'
-    say(n && tgt ? `‘${CHANGE[d].label}’를 반영해 ‘${to}’${eul(to)} 틀었어요. 편성에 ${what} ${n}개를 넣었어요.` : n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`)
+    // 12/17 사용자: 오른쪽 위 '…를 반영해…' 말풍선은 없앰 (바뀐 칸 흰 테두리로 보임). 말로 시켰을 때만 소리로 알려 드림
+    const tasteSay = n && tgt ? `‘${CHANGE[d].label}’를 반영해 ‘${to}’${eul(to)} 틀었어요. 편성에 ${what} ${n}개를 넣었어요.` : n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`
+    if (Date.now() < voiceUntil) speech.out(yoStyle(tasteSay))
     lastApi = `POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 실시간 편성으로 복귀 · 띠에 바뀐 칸 표시`
   }
   function nextInZone(msg) { const z = zoneOf(snapshot), i = z.items.findIndex(x => x[0] === snapshot.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
@@ -283,6 +287,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   const VOICE: [string, () => unknown][] = [
     ['홈 화면 보여줘', () => home()],
     ['전체 편성표 보여줘', () => { if (!SETUP(snapshot.s)) go('s05') }],
+    ['금강산도 식후경 틀어줘', () => openZone('food')],
     ['요리 ZONE 열어줘', () => openZone('food')],
     ['추억 ZONE 열어줘', () => openZone('memory')],
     ['다음 방송 틀어줘', () => { if (engine.nextProgram()) return; if (SETUP(snapshot.s)) return; const i = DAY.findIndex(d => d[1] === snapshot.prog); play(DAY[(i + 1) % DAY.length][1], snapshot.fromZone) }],
@@ -401,7 +406,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 12/16 시연 녹화: "저기 어디야"(포지타노) 다음 "거기 뭐 먹어?" 를 웹 검색이 'TV 가 뭘 먹냐'로 알아들음 → 방금 찾은 곳 이름으로 바꿔 물음
     const pl = snapshot.s === 's10' && mpPlace(snapshot)
     if (pl && pl.name && /거기|저기|그곳|그 동네|그 나라/.test(text)) text = /먹|음식|맛집|요리/.test(text) ? `${pl.name}에서 유명한 음식이 뭐예요?` : text.replace(/(거기|저기|그곳|그 동네|그 나라)(에서는|에선|에서|서|는|엔|에)?/, `${pl.name}에서 `).replace(/\s{2,}/g, ' ')
-    let r = await voiceSession.request(text, alts)
+    // 12/17: "저게 뭐야"·"저기 어디야" 같은 화면 질문은 시연 핵심 장면 → 서버 말 알아듣기(/voice, 바쁠 때 10초 넘음·실패)를 거치지 않고
+    // 바로 화면 보고 답하기로. 방송 화면(03·10)에서 '저게·저기·저 ○○' 로 시작해 뭐·어디·누구를 묻는 짧은 말만
+    const screenQ = (snapshot.s === 's03' || snapshot.s === 's10') && SCREEN_Q.test(squash(text))
+    let r = screenQ ? { heard: text, status: 'do', actions: [{ intent: 'where', topic: 'ask' }], say: '화면에 나온 걸 찾아 드릴게요.', via: 'local' } as any : await voiceSession.request(text, alts)
     if (snapshot.hear && snapshot.hear.done && !snapshot.hear.look) { clearTimer(hearT); snapshot.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
       speech.drop(); lastApi = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`
@@ -519,14 +527,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (/^p\d+$/.test(id)) { const t = onbList(snapshot, programsByGenre)[+id.slice(1)][0]; snapshot.picked = snapshot.picked.includes(t) ? snapshot.picked.filter(x => x !== t) : [...snapshot.picked, t] }
     } else if (s === 's03') {
       if (id === 'mp3') { if (!zoneFx('방송 띠')) go('s10') }   // 12/16 2차 점검: 방송 중 리모컨만으로 ZONE 기능 가는 길
-      else if (id === 'undo3') { snapshot.applied = snapshot.fromZone ? { ...snapshot.applied, [snapshot.zi]: null } : {}; snapshot.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 바뀜 표시 사라짐' }
       else snapshot.info = !snapshot.info
     } else if (s === 's04') {
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); lastApi = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
       else if (id === 'sched') go('s05')   // 12/16 사용자: 편성표 보기 = 오늘 하루표 전체(05). 12/15 'ZONE 줄로 초점만 옮김'은 되돌림
       else if (id === 'resume') play(snapshot.prog)
       else if (id === 'svgo') go('sv')   // 저장한 정보 띠 → 07.1
-      else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “요리 ZONE 열어줘”')
+      else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “금강산도 식후경 틀어줘”, “음식 방송 틀어줘”')
       else if (id === 'all') {
         if (!snapshot.added) { go('s09'); lastApi = 'GET /api/zones/{senior_id} → mix_suggestion (취향 조합 ZONE)' }
         else say(`나의 ZONE: ${NEWZONE.name} · ${homeOrder(snapshot).filter(k => k !== 'new').map(k => ZONES[k].name.replace(/\s*ZONE$/, '')).join(' · ')}`)
@@ -700,7 +707,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (k === 'Escape') back()
     else if (k === 'Home') home()
     else if (snapshot.s === 'fx' && featuresController.fxKey(k, focusedId())) return true
-    else if (infoOn() && snapshot.f < 0) { if (k === 'Enter') snapshot.info = false; else snapshot.f = 0 }
+    else if (infoOn() && (snapshot.f < 0 || focusedId() === 'noop')) { if (k === 'Enter') snapshot.info = false; else snapshot.f = bandChanged(snapshot) ? -1 : 0 }
     else if (k === 'Enter') { if (snapshot.s === 's03' && !snapshot.info) snapshot.info = true; else act(focusedId()) }
     else if (snapshot.s === 's03' && !snapshot.info) snapshot.info = true
     else if (snapshot.s === 'sv') svKey(k)
