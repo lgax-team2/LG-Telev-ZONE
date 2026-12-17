@@ -117,7 +117,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
-    case 's03': return st.info ? (bandChanged(st) ? [['undo3', 'mp3']] : [['mp3']]) : [['noop']]   // 12/16 2차 점검: 띠 위 단추 = 이 방송 ZONE 기능 (리모컨만으로 닿게) + 취향 반영 뒤 되돌리기
+    case 's03': return st.info && !st.hl ? [['mp3']] : [['noop']]   // 12/16 2차 점검: 띠 위 단추 = 이 방송 ZONE 기능 (리모컨만으로 닿게) + 취향 반영 뒤 되돌리기
     case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
     case 's05': { const r = schedRows(st); return [r.some(x => x[2]) ? ['undo5', 'watch'] : ['watch'], ...r.slice(1, 5).map((_, i) => ['l' + (i + 1)])] }
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]

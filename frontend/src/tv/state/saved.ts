@@ -3,9 +3,9 @@
 import { PG,ZONES } from '../data/demo.ts';
 
 export const SV_DEF = [
-  { name: '포지타노', show: '걸어서 세계속으로', q: '포지타노는 어디에 있나요?', prog: '걸어서 세계 속으로', tag: '여행', when: '', ex: true, img: 'cinque',
+  { name: '포지타노', show: '걸어서 세계속으로', q: '저 마을은 어디예요?', prog: '걸어서 세계속으로', tag: '여행', when: '', ex: true, img: 'cinque',
     head: '이탈리아 포지타노 편', ask: '저 마을은 어디예요?', ans: '포지타노는 이탈리아 아말피 해안에 위치한 마을이에요. 절벽을 따라 이어지는 알록달록한 집들과 아름다운 해변 풍경으로 유명해요.',
-    plan: ['이 정보로 여행 계획도 만들 수 있어요', 'AI가 여행 일정과 이동 경로, 방문지 추천, 준비물까지 나에게 맞게 정리해 드려요.'],
+    plan: ['My Point+ 여행 플래너로 계획 세우기', '가 볼 곳, 가는 길, 챙길 것까지 한 번에 정리해 드려요.'],
     place: { name: '포지타노', region: '이탈리아', kind: '마을', note: '', sources: [], sights: [] } },   // 예시 칸도 저장 없이 바로 계획 (12/15 사용자)
   // 12/16 사용자: 요리 예시 = 요리 프로그램에 실제로 나온 요리. 재료·순서는 기사에 나온 것만 (지어내지 않음)
   { name: '밤 티라미수', show: '흑백요리사', q: '방송에 나온 요리는?', prog: '흑백요리사 8화', tag: '요리', when: '', ex: true, img: 'tiramisu',
@@ -112,6 +112,6 @@ export function svSummary(st, mpPlace, mpHead) {
 export function svQuota(st, mpPlace, mpHead) {
   if (st.pass && st.pass.sub) return ['ZONE+ 구독 중이라 다 열려 있어요.', '방송에서 본 것을 마음껏 모아 두세요.']
   const v = svView(st, null, mpPlace, mpHead)
-  if (v.locked) return [`잠긴 정보 ${v.locked}개가 더 있어요.`, 'ZONE+ 구독하면 바로 열려요.']
-  return [`무료로 ${SV_FREE}개까지 볼 수 있어요.`, '그 다음부터는 ZONE+ 구독하면 열려요.']
+  if (v.locked) return [`잠긴 정보 ${v.locked}개가 더 있어요.`, 'ZONE+로 더 많이 볼 수 있어요.']
+  return [`무료로 ${SV_FREE}개까지 볼 수 있어요.`, 'ZONE+로 더 많이 저장할 수 있어요.']
 }

@@ -26,7 +26,8 @@ export default function Saved() {
         <div className="flex w-[725px] shrink-0 flex-col">
           <div className="flex h-[61px] items-center justify-between">
             <FT px={53} w={600}>저장한 정보</FT>
-            <FB id="more" w={311} h={61} kind="pri" px={24}>{st.pass && st.pass.sub ? 'ZONE+ 이용 중' : '저장 한도 늘리기'}</FB>
+            {/* 12/17 사용자(워딩표 B): 결제 유도가 화면에서 제일 크지 않게 = 보조 단추 */}
+            <FB id="more" w={311} h={61} px={24}>{st.pass && st.pass.sub ? 'ZONE+ 이용 중' : '더 저장하기 (ZONE+)'}</FB>
           </div>
           {/* 12/16 사용자: 칩 대신 펼침 목록. 확인 = 아래로 주르륵 (ZONE 이름 · 기능), ↑↓ 고르고 확인, 뒤로 = 닫기 */}
           <div className="relative mt-[47px] flex gap-4">

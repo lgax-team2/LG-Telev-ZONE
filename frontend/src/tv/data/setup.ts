@@ -21,7 +21,7 @@ export const GEN = [
   ['요리·음식', 'bibimbap'], ['여행·기행', 'jeju'], ['트로트·가요', 'singing'], ['옛 드라마·추억', 'vinyl'],
   ['동네·사람 이야기', 'alley'], ['예능', 'studio'], ['자연·풍경', 'mountain'], ['전통·민속', 'folk'],
   ['스포츠', 'sports'], ['운동·건강', 'jog'], ['동물·반려', 'dog'], ['맛집·기행', 'market'],
-  ['로맨스·인연', 'love_walk'],
+  ['로맨스·인연', 'love_walk'], ['교양·취미', 'hobby_craft'],
 ]
 export const GLAB = ['음식·요리']
 

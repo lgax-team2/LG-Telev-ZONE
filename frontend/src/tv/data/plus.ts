@@ -91,7 +91,7 @@ export function activityPlan(watched: string[] = []): PlusView {
   const { acts, why } = activityOrder(watched)
   const pick = (sel: number[]) => ({ x: acts[sel[0] || 0], t: TIMES[sel[1] || 0] })
   return {
-    kind: 'activity', head: 'My Point+ · AI 체험 예약', bg: 'golfsim', title: '이번 주, 가까운 데서 몸 좀 써 볼까요?',
+    kind: 'activity', head: 'My Point+ · AI 활동 플래너', bg: 'golfsim', title: '이번 주, 가까운 데서 몸 좀 써 볼까요?',
     sub: why || '빈자리 있는 체험을 고르고, 편한 시간에 바로 예약해 드려요.', why,
     rows: [
       { label: '체험 고르기', title: '빈자리 있는\n체험', opts: acts.map(({ tag, title, desc }) => ({ tag, title, desc })) },
@@ -107,6 +107,6 @@ export function activityPlan(watched: string[] = []): PlusView {
     share: sel => { const { x, t } = pick(sel); return ['[My Point+ · 체험 예약]', `· ${x.title} (${x.tag}) — ${one(x.desc)}`, `· ${t.tag} ${t.title}`, `· ${one(x.fit)}`, `· 예약: ${x.where}`].join('\n') },
     card: sel => { const { x, t } = pick(sel); return { kind: 'ticket', over: '이번 주 체험 예약', title: x.title, when: `${t.tag} ${t.title}`, where: x.desc.split('\n')[0],
       rows: [['혜택', x.tag], ['이런 분께', one(x.fit)], ['예약', x.where]], open: '하루 전 저녁에 알려 드려요', img: x.pic, map: `${x.title} ${x.desc.split('\n')[0].split(' · ')[0]}` } },
-    note: 'My Point+ AI 체험 예약 · 파크골프 교실·스크린골프 할인·아쿠아로빅 빈자리·시간 = 구청 공지 형식을 참고한 시연 샘플 (실제 예약 연동 X)',
+    note: 'My Point+ AI 활동 플래너 · 파크골프 교실·스크린골프 할인·아쿠아로빅 빈자리·시간 = 구청 공지 형식을 참고한 시연 샘플 (실제 예약 연동 X)',
   }
 }

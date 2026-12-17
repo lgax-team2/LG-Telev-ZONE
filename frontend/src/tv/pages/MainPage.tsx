@@ -65,7 +65,7 @@ function Search() {
   const { on, props } = useFocusable('nmic')
   return (
     <div {...props} className={`flex h-[60px] w-[214px] shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#222D3D] text-[20px] font-semibold text-[#F3F3F3] ${on ? 'tv-focus' : ''}`}>
-      <svg width="20" height="20" viewBox="1306 62 20 20"><path d="M1314.33 63.75C1310.7 63.75 1307.75 66.6975 1307.75 70.3333C1307.75 73.9692 1310.7 76.9167 1314.33 76.9167C1315.88 76.9167 1317.3 76.3826 1318.43 75.4886L1322.55 79.6136C1322.85 79.9065 1323.32 79.9065 1323.61 79.6136C1323.91 79.3207 1323.91 78.8459 1323.61 78.553L1319.49 74.4279C1320.38 73.3039 1320.92 71.881 1320.92 70.3333C1320.92 66.6975 1317.97 63.75 1314.33 63.75ZM1309.25 70.3333C1309.25 67.5259 1311.53 65.25 1314.33 65.25C1317.14 65.25 1319.42 67.5259 1319.42 70.3333C1319.42 73.1408 1317.14 75.4167 1314.33 75.4167C1311.53 75.4167 1309.25 73.1408 1309.25 70.3333Z" fillRule="evenodd" fill="#F3F3F3" /></svg>프로그램 검색하기
+      <svg width="20" height="20" viewBox="1306 62 20 20"><path d="M1314.33 63.75C1310.7 63.75 1307.75 66.6975 1307.75 70.3333C1307.75 73.9692 1310.7 76.9167 1314.33 76.9167C1315.88 76.9167 1317.3 76.3826 1318.43 75.4886L1322.55 79.6136C1322.85 79.9065 1323.32 79.9065 1323.61 79.6136C1323.91 79.3207 1323.91 78.8459 1323.61 78.553L1319.49 74.4279C1320.38 73.3039 1320.92 71.881 1320.92 70.3333C1320.92 66.6975 1317.97 63.75 1314.33 63.75ZM1309.25 70.3333C1309.25 67.5259 1311.53 65.25 1314.33 65.25C1317.14 65.25 1319.42 67.5259 1319.42 70.3333C1319.42 73.1408 1317.14 75.4167 1314.33 75.4167C1311.53 75.4167 1309.25 73.1408 1309.25 70.3333Z" fillRule="evenodd" fill="#F3F3F3" /></svg>말로 방송 찾기
     </div>
   )
 }
@@ -123,23 +123,23 @@ export default function Home() {
         <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#000 0,#000 640px,rgba(0,0,0,.55) 920px,rgba(0,0,0,0) 1260px)' }} />
         {/* 12/15 사용자: 배너 글은 시안 그대로 고정, 오른쪽 사진만 취향(앞줄 첫 ZONE)에 따라 */}
         <div className="relative flex h-full flex-col justify-center pl-20 whitespace-nowrap leading-[1.19]">
-          <div className="flex h-[37px] w-fit items-center rounded-full bg-[#A50034] px-5 text-[18px] font-medium text-white">AI 맞춤 전체 편성표</div>
-          <div className="mt-[23px] text-[28px] font-medium text-white">오늘의 방송을 준비했어요.</div>
+          <div className="flex h-[37px] w-fit items-center rounded-full bg-[#A50034] px-5 text-[18px] font-medium text-white">오늘의 나만의 편성표</div>
+          <div className="mt-[23px] text-[28px] font-medium text-white">오늘 볼 방송을 이어 놓았어요.</div>
           <div className="mt-3 max-w-[900px] truncate text-[53px] font-bold text-white">좋아하는 방송부터 새로운 발견까지</div>
-          <div className="mt-5 max-w-[900px] truncate text-[28px] text-[#BFBFBF]">요리·여행·교양까지, 내 취향을 반영해 오늘의 방송을 편성했어요.</div>
+          <div className="mt-5 max-w-[900px] truncate text-[28px] text-[#BFBFBF]">요리·여행·고향 이야기까지, 좋아하실 방송만 골랐어요.</div>
           <div className="mt-[37px] flex gap-6">
-            <Btn id="watch" w={166} kind="pri"><svg width="11" height="14" viewBox="0 0 11 14"><path d="M0 0V14L11 7L0 0Z" fill="#2F2F2F" /></svg>지금 시청하기</Btn>
+            <Btn id="watch" w={150} kind="pri"><svg width="11" height="14" viewBox="0 0 11 14"><path d="M0 0V14L11 7L0 0Z" fill="#2F2F2F" /></svg>바로 보기</Btn>
             <Btn id="sched" w={131} kind="g">편성표 보기</Btn>
           </div>
         </div>
       </section>
 
       {/* 나의 ZONE: 4칸이 줄 너비를 나눠 가짐 (옆으로 넘기면 다음 칸) */}
-      <div className="mt-[35px]"><SecHead title="나의 ZONE" sub="내 취향대로 편성되는 방송 공간"><AllLink /></SecHead></div>
+      <div className="mt-[35px]"><SecHead title="나의 ZONE" sub="좋아하는 주제별로 이어 보는 방송"><AllLink /></SecHead></div>
       <div className="mt-6 flex shrink-0 gap-6">{HO.slice(off, off + 4).map((k, j) => <ZoneTile key={k} k={k} i={off + j} />)}</div>
 
       {/* 12/15 사용자 시안: '나의 저장 정보' 띠 = 북마크 · 저장한 정보 · 개수 · 실제 저장한 것으로 만든 한 줄 · 저장한 정보 보기 */}
-      <div className="mt-[35px]"><SecHead title="나의 저장 정보" sub="방송을 보며 궁금했던 내용을 모아 두었어요." /></div>
+      <div className="mt-[35px]"><SecHead title="저장한 정보" sub="방송을 보며 궁금했던 내용을 모아 두었어요." /></div>
       <div className="mt-4 flex h-[104px] shrink-0 items-center rounded-[28px] bg-[#253043] pl-10 pr-10">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[18px] bg-[rgba(63,84,120,.8)]">
           <svg width="32" height="32" viewBox="0 0 24 24"><path d="M6 3.5h12a.5.5 0 0 1 .5.5v16.2l-6.5-4.1-6.5 4.1V4a.5.5 0 0 1 .5-.5Z" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" /></svg>

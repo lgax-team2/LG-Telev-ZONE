@@ -180,7 +180,6 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (snapshot.s !== 's03') snapshot.s = 's03'
     snapshot.fromZone = false; snapshot.info = true
     const n = tgt ? rows.filter(r => r[2]).length : bandChanged(snapshot)
-    if (bandChanged(snapshot)) snapshot.f = grid().flat().indexOf('undo3')
     const what = d === 'deeper' ? '비슷한 방송' : '새로운 분야 방송'
     say(n && tgt ? `‘${CHANGE[d].label}’를 반영해 ‘${to}’${eul(to)} 틀었어요. 편성에 ${what} ${n}개를 넣었어요.` : n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`)
     lastApi = `POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 실시간 편성으로 복귀 · 띠에 바뀐 칸 표시`
@@ -283,6 +282,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   const VOICE: [string, () => unknown][] = [
     ['홈 화면 보여줘', () => home()],
     ['전체 편성표 보여줘', () => { if (!SETUP(snapshot.s)) go('s05') }],
+    ['금강산도 식후경 틀어줘', () => openZone('food')],
     ['요리 ZONE 열어줘', () => openZone('food')],
     ['추억 ZONE 열어줘', () => openZone('memory')],
     ['다음 방송 틀어줘', () => { if (engine.nextProgram()) return; if (SETUP(snapshot.s)) return; const i = DAY.findIndex(d => d[1] === snapshot.prog); play(DAY[(i + 1) % DAY.length][1], snapshot.fromZone) }],
@@ -526,7 +526,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (id === 'sched') go('s05')   // 12/16 사용자: 편성표 보기 = 오늘 하루표 전체(05). 12/15 'ZONE 줄로 초점만 옮김'은 되돌림
       else if (id === 'resume') play(snapshot.prog)
       else if (id === 'svgo') go('sv')   // 저장한 정보 띠 → 07.1
-      else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “요리 ZONE 열어줘”')
+      else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “금강산도 식후경 틀어줘”, “음식 방송 틀어줘”')
       else if (id === 'all') {
         if (!snapshot.added) { go('s09'); lastApi = 'GET /api/zones/{senior_id} → mix_suggestion (취향 조합 ZONE)' }
         else say(`나의 ZONE: ${NEWZONE.name} · ${homeOrder(snapshot).filter(k => k !== 'new').map(k => ZONES[k].name.replace(/\s*ZONE$/, '')).join(' · ')}`)

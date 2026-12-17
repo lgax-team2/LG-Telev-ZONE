@@ -1,4 +1,4 @@
-// My Point+ 결과 화면 (AI 최애 모음 = 공연 예매·굿즈 · AI 체험 예약). 틀 = 피그마 07.3 여행 플래너(PremiumPage S13Travel):
+// My Point+ 결과 화면 (AI 최애 모음 = 공연 예매·굿즈 · AI 활동 플래너). 틀 = 피그마 07.3 여행 플래너(PremiumPage S13Travel):
 // 위 제목 + 돌아가기·보내기, 왼쪽 카드 2장(고르는 칸 3개씩: k0~k2 · j0~j2), 오른쪽 사진 + 제휴사 랜딩(p2) + 버튼 2개. 내용 = data/plus.ts (시연 샘플)
 import dots from '../assets/figma/dots.svg'
 import { FB,Page } from '../components/layout.tsx'

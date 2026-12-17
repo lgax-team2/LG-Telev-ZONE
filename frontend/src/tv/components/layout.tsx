@@ -8,8 +8,8 @@ export function FT({ px, color = '#fff', w = 400, children }: { px: number; colo
   return <div className="relative shrink-0 whitespace-nowrap leading-[1.19]" style={{ fontSize: px, color, fontWeight: w }}>{children}</div>
 }
 
-// 머리줄 반응형 판 (flex 줄 안에 놓음, 좌표 없음): 로고 + 테레비:ZONE | 나만의 방송국
-export function HeadRow({ right = '나만의 방송국' }) {
+// 머리줄 반응형 판 (flex 줄 안에 놓음, 좌표 없음): 로고 + 테레비:ZONE | 나만의 테레비존 (12/17 통합기획안 용어)
+export function HeadRow({ right = '나만의 테레비존' }) {
   return (
     <div className="flex items-center whitespace-nowrap text-[23px] font-bold leading-[1.19]">
       <div className="h-[30px] w-[78px] shrink-0 bg-no-repeat" style={{ backgroundImage: `url('${lgLogo}')`, backgroundSize: '78px 30px' }} />

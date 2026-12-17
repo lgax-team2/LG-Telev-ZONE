@@ -53,12 +53,13 @@ export default function SetupCards() {
   return (
     <Page bg="bg-setup" className="!pb-0">
       <Title small className="mt-[44px]"
-        a={one ? '관심 있는 방송 주제를 골라주세요.' : '최근 재미있게 본 프로그램을 골라주세요.'}
-        b={one ? '평소 즐겨 보거나 관심 있는 주제를 하나 이상 골라 주세요. 취향에 맞는 방송을 편성해 드릴게요.' : q ? q.say : '최근 시청한 방송 중 재밌었거나 보고 싶었던 프로그램을 골라 나만의 방송을 편성해 보세요.'}
+        a={one ? '좋아하는 방송을 골라 주세요' : '요즘 즐겨 보시는 방송이 있나요?'}
+        b={one ? '1개만 골라도 돼요. 나중에 언제든 바꿀 수 있어요.' : q ? q.say : '최근 시청한 방송 중 재밌었거나 보고 싶었던 프로그램을 골라 나만의 방송을 편성해 보세요.'}
         right={<>
           {!one && q && <FB id="sall" w={180} h={54}>전체 목록</FB>}
-          {!one && <FB id="skip" w={180} h={54}>건너뛰기</FB>}
-          <FB id="next" w={180} h={53} kind="pri" off={one ? st.genres.length < 1 : st.picked.length < 1}>다음</FB>
+          {!one && <FB id="skip" w={180} h={54}>나중에 할게요</FB>}
+          {/* 12/17 사용자(워딩표 C): '다음' 대신 몇 개 골랐는지 + 다 골랐어요 */}
+          <FB id="next" w={300} h={53} kind="pri" off={one ? st.genres.length < 1 : st.picked.length < 1}>{(one ? st.genres.length : st.picked.length) ? `${one ? st.genres.length : st.picked.length}개 골랐어요 · 다음` : '다 골랐어요'}</FB>
         </>} />
       {one
         ? <CardGrid list={list} pre="g" top={st.gTop || 0} isOn={(_, i) => st.genres.includes(i)} />
