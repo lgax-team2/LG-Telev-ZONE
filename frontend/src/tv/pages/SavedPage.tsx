@@ -16,7 +16,7 @@ const Dot = () => <span className="mx-[14px]">•</span>
 // 12/15 반응형: 왼쪽 목록 칸(725 고정) · 오른쪽 자세히 판(남는 너비·높이). 판 안의 칸은 판 기준으로 붙음
 export default function Saved() {
   const { st, focus } = useTv()
-  const { tags, tag, list, cur } = svView(st, focus, mpPlace, mpHead), quota = svQuota(st, mpPlace, mpHead)
+  const { tags, tag, list, cur, quota: used } = svView(st, focus, mpPlace, mpHead), quota = svQuota(st, mpPlace, mpHead)
   const listRef = useRef<HTMLDivElement>(null), at = /^i\d+$/.test(String(focus || '')) ? +String(focus).slice(1) : st.svi || 0
   const menu = svMenu(tags), cur0 = menu.find(m => m.key === tag) || menu[0]
   useEffect(() => { const box = listRef.current, el = box && box.children[at] as HTMLElement | undefined; if (box && el) box.scrollTop = Math.max(0, el.offsetTop - box.offsetTop - (box.clientHeight - el.offsetHeight) / 2) }, [at, tag])
@@ -25,9 +25,9 @@ export default function Saved() {
       <div className="mt-[42px] flex min-h-0 flex-1 gap-11">
         <div className="flex w-[725px] shrink-0 flex-col">
           <div className="flex h-[61px] items-center justify-between">
-            <FT px={53} w={600}>저장한 정보</FT>
+            <div className="flex items-baseline gap-4 whitespace-nowrap"><FT px={53} w={600}>저장한 정보</FT>{used && <FT px={28} color="#C7CBD3">{used}</FT>}</div>
             {/* 12/17 사용자(워딩표 B): 결제 유도가 화면에서 제일 크지 않게 = 보조 단추 */}
-            <FB id="more" w={311} h={61} px={24}>{st.pass && st.pass.sub ? 'ZONE+ 이용 중' : '더 저장하기 (ZONE+)'}</FB>
+            <FB id="more" w={262} h={61} px={24}>{st.pass && st.pass.sub ? 'ZONE+ 이용 중' : '더 저장하기 (ZONE+)'}</FB>
           </div>
           {/* 12/16 사용자: 칩 대신 펼침 목록. 확인 = 아래로 주르륵 (ZONE 이름 · 기능), ↑↓ 고르고 확인, 뒤로 = 닫기 */}
           <div className="relative mt-[47px] flex gap-4">
@@ -66,7 +66,7 @@ export default function Saved() {
               </FBox>
             ))}
           </div>
-          {/* 12/16 사용자: 무료 2칸 아래 = 잠금 칸 (확인 = ZONE+ 구독 안내) */}
+          {/* 무료 칸(12/17 3칸) 아래 = 잠금 칸 (확인 = ZONE+ 구독 안내) */}
           {!(st.pass && st.pass.sub) && (
             <FBox id="lock" h={170} r={23.5} bg="#2A2A2A" className="flex shrink-0 items-center gap-[22px] border border-dashed border-[#A4A4A4] px-14">
               <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-full bg-[#5F5F5F]"><img src={icLock} alt="" draggable={false} /></div>
