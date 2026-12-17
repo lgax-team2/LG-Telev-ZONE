@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { svSummary, svView } from './saved.ts'
 import { createTv, homeOrder, nextItems, TOAST_MS } from './tv.ts'
+import { tasteTarget } from './selectors.ts'
 import { ZONES } from '../data/demo.ts'
 import { KEYMAP } from '../remote/remote.ts'
 
@@ -188,9 +189,10 @@ describe('ZONE 방송 · 07 취향 묻기 · 09 추천 ZONE', () => {
     const tv = toZone(); later(tv, 'ok'); tv.endShow()
     expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper' })
     expect(tv.view().auto).toBe(true)
+    const want = tasteTarget(tv.view(), 'wider')   // 12/17 사용자: 카드의 '다음에 볼 프로그램'을 고르자마자 틂
     later(tv, 'right', 'ok')
-    expect(tv.state()).toMatchObject({ screen: 's03', fromZone: false })
-    expect(tv.state().toast).toContain('‘취향 넓히기’를 반영했어요')
+    expect(tv.state()).toMatchObject({ screen: 's03', fromZone: false, program: want })
+    expect(tv.state().toast).toContain('‘취향 넓히기’를 반영해')
     expect(nextItems(tv.view()).some(x => x[2])).toBe(true)
     tv.side('chUp')
     expect(nextItems(tv.view()).some(x => x[2])).toBe(false)

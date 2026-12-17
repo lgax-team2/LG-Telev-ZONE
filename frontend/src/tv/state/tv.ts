@@ -174,14 +174,15 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (!chosen && !news(d) && news(d === 'deeper' ? 'wider' : 'deeper')) d = d === 'deeper' ? 'wider' : 'deeper'   // 말로 했을 때만: 더할 방송이 없으면 넓히기로 (반대도)
     snapshot.zone = null; snapshot.zi = i; snapshot.askDone = d; snapshot.change = d; snapshot.s07p = null
     snapshot.applied = { ...was, [i]: d }; snapshot.hl = true; engSync(snapshot)
-    const r0 = schedRows(snapshot)[0]
-    if (r0 && (snapshot.s !== 's03' || snapshot.fromZone || snapshot.prog !== r0[1])) play(r0[1], false)
+    // 12/17 사용자: 편성이 바뀌는 순간 바뀐 방송(카드의 '다음에 볼 프로그램')을 바로 틂. 새 칸이 없으면 실시간 편성 지금 칸
+    const rows = schedRows(snapshot), tgt = chosen && rows.find(r => r[2]), r0 = rows[0], to = tgt ? tgt[1] : r0 && r0[1]   // 말로 하면 보던 방송 그대로
+    if (to && (snapshot.s !== 's03' || snapshot.fromZone || snapshot.prog !== to)) play(to, false)
     else if (snapshot.s !== 's03') snapshot.s = 's03'
     snapshot.fromZone = false; snapshot.info = true
-    const n = bandChanged(snapshot)
-    if (n) snapshot.f = grid().flat().indexOf('undo3')
+    const n = tgt ? rows.filter(r => r[2]).length : bandChanged(snapshot)
+    if (bandChanged(snapshot)) snapshot.f = grid().flat().indexOf('undo3')
     const what = d === 'deeper' ? '비슷한 방송' : '새로운 분야 방송'
-    say(n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`)
+    say(n && tgt ? `‘${CHANGE[d].label}’를 반영해 ‘${to}’${eul(to)} 틀었어요. 편성에 ${what} ${n}개를 넣었어요.` : n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`)
     lastApi = `POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 실시간 편성으로 복귀 · 띠에 바뀐 칸 표시`
   }
   function nextInZone(msg) { const z = zoneOf(snapshot), i = z.items.findIndex(x => x[0] === snapshot.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
@@ -227,7 +228,6 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }
     snapshot.fromZone = true
     startAsk()
-    say('ZONE 방송을 끝까지 보시면 이렇게 여쭤봐요.')
     lastApi = '[진행자 Shift+T] 방송 끝 조건(1시간↑ 90%↑ 시청·10분↑, 서버 should_ask) 대신 바로 07'
     emit()
   }

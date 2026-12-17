@@ -48,11 +48,12 @@ from ..engine_v2.service import load_inputs
 from ..models.db import Channel, LgContent, Program, Senior, WatchLog, make_session_factory
 from ..settings import settings
 from . import config, fill, mix, setup_search, taste, trip, vmatch, ytsearch
+from .contracts import ZoneTasteOption
 from .day import demo_day
 from .planner import Signal, Slot, build
 from .reader import DayView, polite, view_of
 from .service import Ref, block_item, change_of, options_of, recent_videos
-from .themes import BY_KEY, THEMES, facets_of, in_theme, themes_of
+from .themes import BY_KEY, FACETS, GENRE_FACETS, THEMES, facets_of, in_theme, themes_of
 from .why import senior_why
 
 # 처음 설정 1단계 장르 12개 (확인 화면 GEN 과 같은 이름·순서) → (팀 편성표 장르 칸, ZONE 주제)
@@ -723,6 +724,7 @@ def taste_pick(items: list[TvItem], avoid: str = "") -> TvItem | None:
     """취향 더하기·넓히기 카드에 보일 한 칸: 그 선택으로 바뀐 실시간 칸 → LG 채널 → 실시간. 유튜브는 이유를 말할 수 없어 안 고름."""
     for ok in (
         lambda x: x.changed and x.source == "live",
+        lambda x: x.changed and x.source == "lgch",
         lambda x: x.source == "lgch",
         lambda x: x.source == "live",
     ):
@@ -1057,12 +1059,14 @@ def _tastes(session: Session, view: DayView, out: TvZone, lg_rows: list[LgConten
     r = Ref(f"theme:{out.key}", t.name, t.sub, "theme", [t])
     at = out._at
     now = build(view, r.parts, (), at, fit=True)
-    for opt in options_of(view, r, build(view, r.parts, fit=True)):
+    avoid: set[str] = set()
+    for opt in _taste_opts(view, r, build(view, r.parts, fit=True), at):
         sig = [Signal(opt.facet, opt.direction, view.day)]
         after = build(view, r.parts, sig, at, fit=True)
         change, changed = change_of(opt.direction, opt.facet, now, after)
         items = _zone_items(session, view, r, at, lg_rows, sig, changed, screen)
-        items = _ensure_new(view, opt.facet, items, at)
+        items = _ensure_new(view, _near_facets(r, opt), items, at, avoid)
+        avoid |= {x.title for x in items if x.changed}  # 넓히기 카드가 더하기와 같은 방송을 보이지 않게
         taste = TvTaste(
             direction=opt.direction,
             facet=opt.facet,
@@ -1077,33 +1081,115 @@ def _tastes(session: Session, view: DayView, out: TvZone, lg_rows: list[LgConten
         w.pick = taste_pick(w.items, d.pick.title)  # 두 카드가 같은 방송이면 넓히기는 다른 것 (12/11 사용자)
 
 
+def _taste_opts(view: DayView, r: Ref, slots: list, at: datetime | None) -> list[ZoneTasteOption]:
+    """12/17 사용자: 취향 카드 두 칸은 고르면 바로 트는 방송이라 둘 다 비면 안 됨.
+    팀 규칙(options_of)이 그날 방송이 적어 더하기·넓히기를 못 고르면, 앞으로 남은 방송이 있는 세부 주제로 채움
+    (더하기 = 이 ZONE 주제 → 넓히기 = 이웃 주제 → 그 밖에 남은 방송이 가장 많은 주제, 뉴스 같은 장르 이름 주제는 뺌)."""
+    opts = list(options_of(view, r, slots))
+    if at is None:
+        return opts
+    left: dict[str, list[str]] = {}
+    for c in view.cands:
+        p = c.program
+        if p.start > at and c.channel_number is not None:
+            for f in facets_of(p):
+                if p.title not in left.setdefault(f, []):
+                    left[f].append(p.title)
+    have = {o.direction: o.facet for o in opts}
+    own = [f for t in r.parts for f in t.facets]
+    deeper = have.get("deeper") or next((f for f in own if left.get(f)), None)
+    if deeper is None:
+        return opts
+
+    def opt(direction: str, facet: str) -> ZoneTasteOption:
+        return ZoneTasteOption(
+            direction=direction, facet=facet, say=FACETS[facet]["say"], examples=left.get(facet, [])[:3]
+        )
+
+    if "deeper" not in have:
+        opts.insert(0, opt("deeper", deeper))
+    if "wider" not in have:
+        near = [f for f in FACETS.get(deeper, {}).get("wider", ()) if f != deeper and left.get(f)]
+        rest = sorted(
+            (f for f in left if f != deeper and f not in own and f not in GENRE_FACETS and f in FACETS),
+            key=lambda f: (-len(left[f]), f),
+        )
+        w = (near or rest or [None])[0]
+        if w:
+            opts.append(opt("wider", w))
+    return opts
+
+
 TASTE_NEW_MIN = 2  # 취향 더하기·넓히기를 골랐을 때 앞으로 새로 들어오는 최소 칸
 
 
-def _ensure_new(view: DayView, facet: str, items: list[TvItem], at: datetime | None) -> list[TvItem]:
+def _near_facets(r: Ref, opt: ZoneTasteOption) -> tuple[str, ...]:
+    """고른 세부 주제 → 방송이 모자랄 때 차례로 볼 주제. 더하기 = 이 ZONE 의 다른 주제, 넓히기 = 이웃 주제 → ZONE 밖 주제."""
+    own = tuple(f for t in r.parts for f in t.facets)
+    if opt.direction == "deeper":
+        return (opt.facet, *own)
+    near = tuple(FACETS.get(opt.facet, {}).get("wider", ()))
+    rest = tuple(f for f in FACETS if f not in own and f not in GENRE_FACETS)
+    return tuple(f for f in (opt.facet, *near, *rest) if f not in own or f == opt.facet)
+
+
+def _ensure_new(
+    view: DayView,
+    facets: tuple[str, ...],
+    items: list[TvItem],
+    at: datetime | None,
+    avoid: set[str] = frozenset(),
+) -> list[TvItem]:
     """12/17 사용자: 취향 키우기에서 고르면 '고른 쪽과 관련된 방송'이 편성에 실제로 들어와 보여야 함.
     팀 엔진 신호만으로 앞으로의 칸이 안 바뀌면(이미 그 세부 주제가 1위라 더하기가 그대로인 경우 등),
-    그날 남은 방송 중 그 세부 주제(facet) 방송을 겹치는 칸 대신 넣고 바뀜 표시. 지금 방송 칸은 그대로."""
+    그날 남은 방송 중 그 세부 주제(없으면 facets 다음 주제) 방송을 겹치는 칸 대신 넣고 바뀜 표시. 지금 방송 칸은 그대로.
+    avoid = 다른 카드(더하기)가 이미 넣은 방송 → 세지도 넣지도 않음."""
     if at is None:
         return items
-    fresh = [x for x in items if x.changed and x.end > at]
-    if len(fresh) >= TASTE_NEW_MIN:
-        return items
-    have = {x.title for x in items}
+    fresh = [x for x in items if x.changed and x.end > at and x.title not in avoid]
+    have = {x.title for x in items} | set(avoid)
     out = list(items)
-    for c in view.cands:
-        if len(fresh) >= TASTE_NEW_MIN:
-            break
-        p = c.program
-        if p.start <= at or p.title in have or c.channel_number is None or facet not in facets_of(p):
-            continue
-        hit = [y for y in out if y.source != "ad" and y.start < p.end and y.end > p.start]
-        if any(y.start <= at or (y.changed and y.end > at) for y in hit):
-            continue  # 지금 방송·이미 바뀐 칸과 겹치면 건너뜀
-        new = _item(p, c.channel_number, "pick", "", True)
-        out = [y for y in out if y not in hit] + [new]
-        fresh.append(new)
-        have.add(p.title)
+    # 12/17 사용자: 고르면 바뀐 방송이 바로 틀어져야 함 → 지금 다른 채널에서 하는 그 주제 방송이 있으면 지금 칸을 그걸로 (채널 전환)
+    if not any(x.changed and x.start <= at < x.end for x in out):
+        now = next(
+            (
+                c
+                for f in dict.fromkeys(facets)
+                for c in view.cands
+                if c.program.start <= at < c.program.end
+                and c.channel_number is not None
+                and c.program.title not in have
+                and f in facets_of(c.program)
+            ),
+            None,
+        )
+        if now:
+            p = now.program
+            hit = [
+                y for y in out if y.source != "ad" and y.start < p.end and y.end > p.start and not y.changed
+            ]
+            new = _item(p, now.channel_number, "pick", "", True)
+            out = [y for y in out if y not in hit] + [new]
+            fresh.append(new)
+            have.add(p.title)
+    if len(fresh) >= TASTE_NEW_MIN:
+        return sorted(out, key=lambda x: x.start)
+    for f in dict.fromkeys(facets):
+        for c in view.cands:
+            if len(fresh) >= TASTE_NEW_MIN:
+                break
+            p = c.program
+            if p.start <= at or p.title in have or c.channel_number is None or f not in facets_of(p):
+                continue
+            hit = [y for y in out if y.source != "ad" and y.start < p.end and y.end > p.start]
+            if any(y.start <= at or (y.changed and y.end > at) for y in hit):
+                continue  # 지금 방송·이미 바뀐 칸과 겹치면 건너뜀
+            new = _item(p, c.channel_number, "pick", "", True)
+            out = [y for y in out if y not in hit] + [new]
+            fresh.append(new)
+            have.add(p.title)
+        if fresh:
+            break  # 앞 주제에서 하나라도 찾으면 거기까지 (고른 쪽과 가까운 방송만)
     return sorted(out, key=lambda x: x.start)
 
 

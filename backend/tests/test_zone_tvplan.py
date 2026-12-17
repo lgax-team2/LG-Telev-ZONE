@@ -459,3 +459,45 @@ def test_taste_choice_always_brings_new_programs_ahead(client):
         assert fresh, (clock, [(x["start"], x["title"], x["changed"]) for x in d["items"]])
         live = [x for x in d["items"] if x["source"] != "ad"]
         assert all(a["end"] <= b["start"] for a, b in pairwise(live)), clock  # 겹치는 칸 없음
+
+
+def test_taste_card_both_choices_bring_programs(client):
+    """12/17 사용자: 취향 카드 두 칸 = 고르면 바로 트는 방송. 더하기·넓히기 둘 다 앞으로 들어올 방송이 있어야 함
+    (예전엔 그날 세부 주제 방송이 적으면 넓히기·더하기가 비어, 화면이 예시 방송을 보여 주고 골라도 편성이 그대로였음)"""
+    r = client.post(
+        "/api/zones/demo1/tv/plan",
+        json={"genres": ["트로트·가요", "요리·음식", "여행·기행"], "clock": "09:25"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    at = body["at"]
+    for key in ("memory", "food", "travel"):
+        z = next(z for z in body["zones"] if z["key"] == key)
+        for d in ("deeper", "wider"):
+            t = z[d]
+            assert t, (key, d)
+            assert any(x["changed"] and x["end"] > at for x in t["items"]), (key, d)
+            assert t["pick"] and t["pick"]["changed"] and t["pick"]["end"] > at, (key, d, t["pick"])
+
+
+def test_taste_choice_switches_to_related_show_on_now(client):
+    """12/17 사용자: 고르면 편성이 바뀜과 동시에 바뀐 방송(채널)이 바로 틀어져야 함
+    → 지금 다른 채널에서 고른 쪽 주제 방송을 하면, 지금 칸이 그 방송(바뀜)"""
+    r = client.post(
+        "/api/zones/demo1/tv/plan",
+        json={"genres": ["트로트·가요", "요리·음식", "여행·기행"], "clock": "11:10"},
+    )
+    body = r.json()
+    at = body["at"]
+    hits = [
+        (z["key"], d)
+        for z in body["zones"]
+        for d in ("deeper", "wider")
+        if z[d] and any(x["changed"] and x["start"] <= at < x["end"] for x in z[d]["items"])
+    ]
+    assert hits, at
+    for z in body["zones"]:
+        for d in ("deeper", "wider"):
+            if z[d]:
+                live = [x for x in z[d]["items"] if x["source"] != "ad"]
+                assert all(a["end"] <= b["start"] for a, b in pairwise(live)), (z["key"], d)

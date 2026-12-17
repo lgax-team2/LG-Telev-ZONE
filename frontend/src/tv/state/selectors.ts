@@ -1,7 +1,7 @@
 // 화면에 표시할 값과 리모컨 포커스 목록을 계산한다. 상태를 변경하지 않는다.
 import { CHANGE,DAY,LIST,NEWZONE,PG,SIDE_ZONE,THEME_OF,ZONES } from '../data/demo.ts'
 import { BYGEN,EZ_ROW2,EZ_TILES,GEN,HOME_DEF,ONB_MAX } from '../data/setup.ts'
-import { ENG,engBand } from './eng.ts'
+import { ENG,engAt,engBand } from './eng.ts'
 import { svView } from './saved.ts'
 import { engShort } from './server.ts'
 export const ONB_COLS = 4
@@ -40,8 +40,26 @@ export function nextItems(st) {
   while (more.length) { const j = keep.map(x => !!x[2]).lastIndexOf(false); if (j < 0) break; keep.splice(j, 1); keep.push(more.shift()) }
   return keep
 }
+// 12/17 사용자: 취향 카드 '다음에 볼 프로그램' = 고르면 바로 트는 방송 = 편성에 처음 들어오는 새 칸 (카드와 실제가 같게)
+export function tasteTarget(st, d) {
+  const zi = progZone(st), i = zi >= 0 ? zi : st.zi || 0
+  const r = schedRows({ ...st, applied: { ...(st.applied || {}), [i]: d } }).find(x => x[2] && x[1] !== st.prog)
+  if (r) return r[1]
+  if (ENG.plan) return ''   // 서버 편성이 있는데 넣을 방송이 없으면 예시 방송을 보이지 않음
+  const items = ((CHANGE[d] && CHANGE[d].items) || []).filter(v => v[0] !== st.prog)
+  const it = items.find(v => v[1] === '새롭게 추가') || items[0]
+  return it ? it[0] : ''
+}
+// 방송 길이(분): 엔진 칸의 시작·끝으로. 모르면 0
+export function durOf(n) {
+  const x = ENG.item[n]; if (!x || !x.start || !x.end) return 0
+  const m = (a: string) => { const t = /(\d{1,2}):(\d{2})/.exec(String(a).slice(-8)); return t ? +t[1] * 60 + +t[2] : 0 }
+  const v = m(x.end) - m(x.start); return v > 0 ? v : v + 1440
+}
 // 지금 띠에 바뀐 칸이 있으면 (띠 위 알림 줄 + 되돌리기)
-export const bandChanged = st => nextItems(st).filter(x => x[2]).length
+export const bandChanged = st => (st.hl ? Math.max(addedCount(st), nextItems(st).filter(x => x[2]).length) : 0)
+// 이번 취향 반영으로 들어온 방송 수 (지금 트는 칸 포함) — 알림 줄·말 같은 숫자
+export const addedCount = st => schedRows(st).filter(r => r[2]).length
 // 04 홈 '나의 ZONE' 줄: 고정한 ZONE 먼저, 숨은·뺀 ZONE 빼고 6개 (새로 만든 ZONE 이 있으면 맨 앞)
 export function homeOrder(st, order = ENG.order || HOME_DEF) {
   const base = order.filter(i => !ZONES[i].hidden && !st.pinned.includes(i) && !st.dropped.includes(i))
@@ -159,7 +177,11 @@ export function schedRows(st): SchedRow[] {
     adds.forEach(([zi, d]) => {
       const t = ZONES[+zi] && ZONES[+zi].eng && ZONES[+zi].eng[d]
       ;((t && t.items) || []).filter(x => x.changed && x.source !== 'ad').slice(0, 3).forEach(x => {
-        if (!day.length || String(day[0].x.end) > String(x.start) || day.some(y => y.x.title === x.title)) return   // 지금 방송 칸·지난 칸은 그대로
+        if (!day.length || day.some(y => y.x.title === x.title)) return
+        // 12/17 사용자: 지금 다른 채널에서 하는 고른 쪽 방송 = 지금 칸을 바꿈 (고르자마자 그 채널로)
+        const at = engAt()
+        if (at && String(x.start) <= at && at < String(x.end)) { if (!day[0].isNew) day[0] = { x, isNew: true, was: engShort(day[0].x.title) }; return }
+        if (String(day[0].x.end) > String(x.start)) return   // 지난 칸은 그대로
         const hit = day.filter((y, i) => i > 0 && String(y.x.start) < String(x.end) && String(y.x.end) > String(x.start))
         hit.forEach(y => day.splice(day.indexOf(y), 1))
         day.push({ x, isNew: true, was: hit[0] ? engShort(hit[0].x.title) : '' })

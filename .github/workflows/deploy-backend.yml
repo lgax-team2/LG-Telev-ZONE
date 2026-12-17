@@ -103,6 +103,21 @@ jobs:
             set -e
             cd ~/app && git pull --ff-only origin release
             cd backend && ~/.local/bin/uv sync
+            # 12/16 Supabase Egress 초과(무료 5.5GB) 대책: 서버는 팀 DB 를 직접 읽지 않고 로컬 복사본 한 파일만 읽음.
+            # 복사본이 없을 때만 팀 DB(ENGINE_DB_SCHEMA)에서 한 번 내려받음 (약 10MB). 새로 받기 = 파일 지우고 다시 배포.
+            # 팀 DB 를 다시 직접 읽으려면 BACKEND_ENV 에 ZONE_DB_LIVE=1
+            SNAP="$HOME/app/backend/data/team_snapshot.db"
+            if ! grep -qE "^ZONE_DB_LIVE=1" .env; then
+              SCHEMA=$(sed -n "s/^ENGINE_DB_SCHEMA=//p" .env | tail -1)
+              if [ ! -s "$SNAP" ] && [ -n "$SCHEMA" ]; then
+                ~/.local/bin/uv run python -m app.zone.snapshot --schema "$SCHEMA" --to "$SNAP" || echo "복사본 못 만듦 → 팀 DB 그대로"
+              fi
+              if [ -s "$SNAP" ]; then
+                sed -i "/^ENGINE_DB_SCHEMA=/d;/^MYMODE_DB_PATH=/d" .env
+                printf "ENGINE_DB_SCHEMA=\nMYMODE_DB_PATH=%s\n" "$SNAP" >> .env
+                echo "DB = 로컬 복사본 ($(du -h "$SNAP" | cut -f1))"
+              fi
+            fi
             sudo systemctl restart televzone-backend
             # 서버가 뜰 때까지 최대 30초 기다림 (12/10: 3초로는 못 켜져 실패로 보였음)
             for i in $(seq 1 30); do curl -sf http://localhost:8000/docs > /dev/null && break; sleep 1; done
