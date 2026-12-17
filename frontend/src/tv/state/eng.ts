@@ -310,7 +310,14 @@ export function makeEngine(c) {
     ENG.waiting = true
     if (fromSetup) { s0.fresh = true; ENG.seen = []; ENG.watching = null; ENG.ffBase = null; ENG.ffDays = 0; s0.ff = null }
     if (fromSetup) { c.say('고르신 취향으로 오늘 편성을 만들고 있어요…'); c.api(`POST /api/zones/${c.zapi}/tv/plan  ${JSON.stringify(r)} → 팀 엔진 하루표 만드는 중…`) }
-    fetchPlan(r).then(p => {
+    // 12/17 레드팀: 대신 편성(stand_in)을 먼저 보여 주고 몇 초 뒤 고른 대로 짠 편성으로 바꾸면 '지금 방송'이 눈앞에서 바뀜(요청 9번↑)
+    // → 대신 편성은 보여 주지 않고 고른 대로 짠 편성(lite, 보통 2~3초)을 기다림. 12초 넘게 안 오면 그때만 대신 편성
+    const firstReal = (p, t0w = Date.now()) => !p.stand_in ? Promise.resolve(p) : new Promise(res => {
+      const url = `/api/zones/${enc(c.zapi)}/tv/plan`
+      const again = () => c.setTimer(() => { if (my !== tok) return res(p); c.fetchJson(url, { method: 'POST', body: { ...r, lite: true } }).then(g => (g && !g.stand_in ? res(g) : Date.now() - t0w > 12000 ? res(p) : again()), () => (Date.now() - t0w > 12000 ? res(p) : again())) }, 1500)
+      again()
+    })
+    fetchPlan(r).then(p0 => firstReal(p0)).then((p: any) => {
       if (my !== tok) return; ENG.waiting = false; const s = st(); s.fresh = false; apply(p); if (!p.stand_in) keep(r, p)
       if (fromSetup && autoProg && s.s === 's03' && s.prog === autoProg && ENG.hero) { s.prog = ENG.hero.title; s.fromZone = false; s.info = true }
       if (fromSetup) {
@@ -407,9 +414,10 @@ export function makeEngine(c) {
     if (cur === ENG.osdProg) return; ENG.osdProg = cur
     const z = s.fromZone && ZONES[s.zi] && ZONES[s.zi].eng, same = y => engShort(y.title) === cur
     const x = cur && ((z && z.items.find(same)) || (ENG.day || []).find(same) || ENG.item[cur]); if (!x || (s.engOsd && s.engOsd.title === cur && Date.now() < s.engOsd.until)) return
-    const src = engSrc(x), lg = src === 'lg'
-    showOsd({ n: x.channel_number, name: lg ? engLgName(x) : ENG.station[x.channel_id] || x.channel_id, title: cur, lg, head: src === 'live' ? '' : engSrcName(x), time: `${engHm(x.start)} – ${engHm(x.end)}`, next: '' })
-    if (src !== 'live') c.api(`ZONE ${engSrcName(x)} 칸 ‘${x.title}’ (${engHm(x.start)}–${engHm(x.end)}) — 팀 ZONE 자동 편성: ${x.reason || x.label}${lg ? ' · 무료·광고 방송 = 광고 수익 자리' : ''}`)
+    // 12/17 사용자(카드): 실제로는 유튜브 영상이 나오는 LG 채널 칸엔 '무료·광고' 표시를 안 붙임 (다른 플랫폼 영상 안엔 광고 X)
+    const src = engSrc(x), lg = src === 'lg', yt = !!(x.video && x.video.id)
+    showOsd({ n: x.channel_number, name: lg ? engLgName(x) : ENG.station[x.channel_id] || x.channel_id, title: cur, lg: lg && !yt, head: src === 'live' ? '' : engSrcName(x), time: `${engHm(x.start)} – ${engHm(x.end)}`, next: '' })
+    if (src !== 'live') c.api(`ZONE ${engSrcName(x)} 칸 ‘${x.title}’ (${engHm(x.start)}–${engHm(x.end)}) — 팀 ZONE 자동 편성: ${x.reason || x.label}${lg && !yt ? ' · 무료·광고 방송 = 광고 수익 자리' : ''}`)
   }
   // 시연 중 '본 방송' = 8초 넘게 머문 방송 (채널을 휙휙 넘긴 건 안 셈)
   function seen() {

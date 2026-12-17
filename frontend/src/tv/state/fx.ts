@@ -104,9 +104,16 @@ export function makeFx(c) {
   const none = (name, r, v) => ({ kind: 'msg', lines: [`‘${name}’`, r.label], acts: [], note: v.note })
 
   // 요리: 방송 음식을 고르게 하지 않고 첫 음식 레시피를 바로 (식구 수 인분). 다른 음식·인분은 아래 버튼
+  // 12/17 레드팀: 방송 회차 정보를 처음 찾는 방송은 서버가 1분 넘게 붙잡혀 '불러오는 중이에요…'에서 멈춤 →
+  // 6초 안에 안 오면 집밥 기본 레시피(된장찌개)로 바로 (방송에 나온 음식이라고 하지 않음). 서버는 뒤에서 마저 찾아 다음엔 바로 나옴
+  const FOOD_WAIT = 6000, FOOD_DEFAULT = '된장찌개'
+  const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('늦음')), ms))])
   const fxFood = firstHit(async t => {
     t = fullOf(t)
-    const u = `where?title=${enc(t)}&theme=food`, e = await c.zf(u), note = `GET …/features/${decodeURIComponent(u)} → ${e.status}`
+    const u = `where?title=${enc(t)}&theme=food`
+    let e
+    try { e = await within(c.zf(u), FOOD_WAIT) } catch { return fxRecipe(FOOD_DEFAULT, null, 0, null).then((v: any) => v.kind !== 'recipe' ? v : Object.assign(v, { why: `오늘의 제철 요리 ‘${FOOD_DEFAULT}’를 ${v.r.servings}인분으로 정리했어요`, note: `GET …/features/${decodeURIComponent(u)} 6초 넘음 → 기본 레시피 ${FOOD_DEFAULT}` })) }
+    const note = `GET …/features/${decodeURIComponent(u)} → ${e.status}`
     if (!e.dishes.length) return { kind: 'msg', lines: [`‘${e.title}’`, e.say], acts: [], note }
     return fxRecipe(e.dishes[0].name, e.program_id, 0, { e, title: t, note })
   }, v => v && v.kind !== 'msg')

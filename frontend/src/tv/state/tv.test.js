@@ -707,3 +707,20 @@ describe('꺼 줘 = 화면 암전 · 볼 거 없어 = ZONE (12/16)', () => {
     expect(tv.view().panel && tv.view().panel.kind).toBe('drawer')
   })
 })
+
+describe('서버 없이 바로 답하는 말 (12/17 레드팀)', () => {
+  const ask = async text => {
+    const calls = [], replies = []
+    const tv = createTv({ zapi: 'demo1', fetchJson: async u => { calls.push(u); if (u.includes('/tv/')) throw new Error('off'); return { genres: [] } } })
+    press(tv, 'home', 'back'); tv.onReply(d => replies.push(d)); tv.voice(text)
+    await vi.waitFor(() => expect(replies.length).toBe(1))
+    return { say: replies[0].say, calls }
+  }
+  it('위기 말 = 공감 + 109 안내, 서버에 안 물음', async () => {
+    const { say, calls } = await ask('죽고 싶어')
+    expect(say).toContain('109')
+    expect(calls.some(u => u.endsWith('/voice'))).toBe(false)
+  })
+  it('약 시간 = 아직 없어요', async () => { expect((await ask('약 먹을 시간 알려줘')).say).toContain('아직 없어요') })
+  it('다음 방송 뭐야 = 편성표 다음 칸', async () => { expect((await ask('다음 방송 뭐야')).say).toMatch(/^다음은 /) })
+})
