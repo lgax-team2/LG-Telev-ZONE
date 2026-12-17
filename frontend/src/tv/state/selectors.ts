@@ -9,7 +9,7 @@ export const ONB_ROWS = 2
 export const TOAST_MS = 5000
 export const CAP_MS = 8000
 
-export const INFO_IDLE = 5000, INFO_IDLE_FOC = 10000, OK2 = 300
+export const INFO_IDLE = 5000, INFO_IDLE_FOC = 5000, OK2 = 300   // 12/17 사용자: 정보 띠는 단추에 있어도 5초 뒤 내려감
 
 // 지금 ZONE (취향 더하기·넓히기를 반영했으면 바뀐 편성)
 export function zoneOf(st) {
@@ -117,7 +117,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
-    case 's03': return st.info && !st.hl ? [['mp3']] : [['noop']]   // 12/16 2차 점검: 띠 위 단추 = 이 방송 ZONE 기능 (리모컨만으로 닿게) + 취향 반영 뒤 되돌리기
+    case 's03': return st.info && !bandChanged(st) ? [['mp3']] : [['noop']]   // 12/16 2차 점검: 띠 위 단추 = 이 방송 ZONE 기능 (리모컨만으로 닿게). 12/17 사용자: 취향 반영 뒤엔 단추 없음
     case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
     case 's05': { const r = schedRows(st); return [r.some(x => x[2]) ? ['undo5', 'watch'] : ['watch'], ...r.slice(1, 5).map((_, i) => ['l' + (i + 1)])] }
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
@@ -192,11 +192,20 @@ export function schedRows(st): SchedRow[] {
         const at = engAt()
         if (at && String(x.start) <= at && at < String(x.end)) { if (!day[0].isNew) day[0] = { x, isNew: true, was: engShort(day[0].x.title) }; return }
         if (String(day[0].x.end) > String(x.start)) return   // 지난 칸은 그대로
-        const hit = day.filter((y, i) => i > 0 && String(y.x.start) < String(x.end) && String(y.x.end) > String(x.start))
-        hit.forEach(y => day.splice(day.indexOf(y), 1))
-        day.push({ x, isNew: true, was: hit[0] ? engShort(hit[0].x.title) : '' })
+        const hit = day.find((y, i) => i > 0 && !y.isNew && String(y.x.start) < String(x.end) && String(y.x.end) > String(x.start))
+        day.push({ x, isNew: true, was: hit ? engShort(hit.x.title) : '' })
       })
     })
+    // 12/17 회사 PC 실측: 새 칸과 원래 칸이 겹치거나(10:20–10:40 뒤 10:35 시작) 겹친 칸을 통째로 빼서 빈 시간(11:10–12:00)이 생김
+    // → 새 칸 시간은 그대로, 원래 칸은 새 칸에 가린 부분만 잘라 냄 (남는 앞·뒤 토막이 5분 이상이면 그 시각부터 이어서 보여 줌)
+    const news = day.filter(y => y.isNew), MIN = 5 * 60000, ms = v => Date.parse(String(v))
+    const cut = day.filter(y => !y.isNew).flatMap(y => {
+      let segs = [[ms(y.x.start), ms(y.x.end)]]
+      news.forEach(({ x }) => { const a = ms(x.start), b = ms(x.end); segs = segs.flatMap(([s0, e0]) => b <= s0 || a >= e0 ? [[s0, e0]] : [[s0, a], [b, e0]].filter(([p, q]) => q - p >= MIN)) })
+      const iso = (t: number) => { const d = new Date(t), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}` }
+      return segs.map(([s0, e0]) => s0 === ms(y.x.start) && e0 === ms(y.x.end) ? y : { ...y, x: { ...y.x, start: iso(s0), end: iso(e0) } })
+    })
+    day.splice(0, day.length, ...news, ...cut)
     day.sort((a, b) => String(a.x.start).localeCompare(String(b.x.start)))
     rows = day.map(({ x, isNew, was }) => Object.assign([hm(x.start), engShort(x.title), isNew, was, `${hm(x.start)} – ${hm(x.end)}`] as SchedRow, { k: String(x.start) }))
   } else {   // 서버 없을 때 예시: 새 방송을 이어서 칸 앞쪽에 끼움

@@ -182,8 +182,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (snapshot.s !== 's03') snapshot.s = 's03'
     snapshot.fromZone = false; snapshot.info = true
     const n = tgt ? rows.filter(r => r[2]).length : bandChanged(snapshot)
+    if (bandChanged(snapshot)) snapshot.f = -1   // 12/17 사용자: 띠에 단추가 없음 → 고른 칸도 없음
     const what = d === 'deeper' ? '비슷한 방송' : '새로운 분야 방송'
-    say(n && tgt ? `‘${CHANGE[d].label}’를 반영해 ‘${to}’${eul(to)} 틀었어요. 편성에 ${what} ${n}개를 넣었어요.` : n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`)
+    // 12/17 사용자: 오른쪽 위 '…를 반영해…' 말풍선은 없앰 (바뀐 칸 흰 테두리로 보임). 말로 시켰을 때만 소리로 알려 드림
+    const tasteSay = n && tgt ? `‘${CHANGE[d].label}’를 반영해 ‘${to}’${eul(to)} 틀었어요. 편성에 ${what} ${n}개를 넣었어요.` : n ? `‘${CHANGE[d].label}’를 반영했어요. 아래 편성에 ${what} ${n}개를 넣었어요.` : `‘${CHANGE[d].label}’를 반영했어요. 오늘은 더 넣을 ${what}이 없어 편성 그대로예요.`
+    if (Date.now() < voiceUntil) speech.out(yoStyle(tasteSay))
     lastApi = `POST /api/zones/{senior_id}/theme:${ZONES[i].key}/taste {direction: "${d}"} → 실시간 편성으로 복귀 · 띠에 바뀐 칸 표시`
   }
   function nextInZone(msg) { const z = zoneOf(snapshot), i = z.items.findIndex(x => x[0] === snapshot.prog); play(z.items[Math.min(i + 1, z.items.length - 1)][0], true); if (msg) say(msg) }
@@ -524,7 +527,6 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else if (/^p\d+$/.test(id)) { const t = onbList(snapshot, programsByGenre)[+id.slice(1)][0]; snapshot.picked = snapshot.picked.includes(t) ? snapshot.picked.filter(x => x !== t) : [...snapshot.picked, t] }
     } else if (s === 's03') {
       if (id === 'mp3') { if (!zoneFx('방송 띠')) go('s10') }   // 12/16 2차 점검: 방송 중 리모컨만으로 ZONE 기능 가는 길
-      else if (id === 'undo3') { snapshot.applied = snapshot.fromZone ? { ...snapshot.applied, [snapshot.zi]: null } : {}; snapshot.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 바뀜 표시 사라짐' }
       else snapshot.info = !snapshot.info
     } else if (s === 's04') {
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); lastApi = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
@@ -705,7 +707,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (k === 'Escape') back()
     else if (k === 'Home') home()
     else if (snapshot.s === 'fx' && featuresController.fxKey(k, focusedId())) return true
-    else if (infoOn() && snapshot.f < 0) { if (k === 'Enter') snapshot.info = false; else snapshot.f = 0 }
+    else if (infoOn() && (snapshot.f < 0 || focusedId() === 'noop')) { if (k === 'Enter') snapshot.info = false; else snapshot.f = bandChanged(snapshot) ? -1 : 0 }
     else if (k === 'Enter') { if (snapshot.s === 's03' && !snapshot.info) snapshot.info = true; else act(focusedId()) }
     else if (snapshot.s === 's03' && !snapshot.info) snapshot.info = true
     else if (snapshot.s === 'sv') svKey(k)

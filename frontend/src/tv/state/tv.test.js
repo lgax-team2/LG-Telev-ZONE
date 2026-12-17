@@ -192,7 +192,7 @@ describe('ZONE 방송 · 07 취향 묻기 · 09 추천 ZONE', () => {
     const want = tasteTarget(tv.view(), 'wider')   // 12/17 사용자: 카드의 '다음에 볼 프로그램'을 고르자마자 틂
     later(tv, 'right', 'ok')
     expect(tv.state()).toMatchObject({ screen: 's03', fromZone: false, program: want })
-    expect(tv.state().toast).toContain('‘취향 넓히기’를 반영해')
+    expect(tv.state().toast || '').not.toContain('반영')   // 12/17 사용자: 오른쪽 위 반영 말풍선 없음
     expect(nextItems(tv.view()).some(x => x[2])).toBe(true)
     tv.side('chUp')
     expect(nextItems(tv.view()).some(x => x[2])).toBe(false)

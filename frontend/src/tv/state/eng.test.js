@@ -165,14 +165,16 @@ describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
     press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok'); await flush(); await flush()
     expect(schedRows(tv.view()).map(r => r[1])).toEqual(['한국인의 밥상', '동네 한 바퀴', 'LG 집밥'])
     tv.say('이런 거 더 보여줘')
-    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상' })   // 12/17 사용자: 반영 뒤 띠 위 단추 없음
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', grid: [['noop']] })   // 12/17: 띠에 되돌리기·ZONE 기능 단추 없음
     expect(nextItems(tv.view())[0]).toEqual(['최고의 요리비결', '11:00', true, '동네 한 바퀴'])
-    expect(tv.state().toast).toContain('비슷한 방송 1개')
+    expect(tv.state().toast || '').not.toContain('반영')   // 12/17 사용자: 오른쪽 위 반영 말풍선 없음
     expect(schedRows(tv.view())).toEqual([
       ['10:00', '한국인의 밥상', false, '', '10:00 – 11:00'],
       ['11:00', '최고의 요리비결', true, '동네 한 바퀴', '11:00 – 12:00'],
       ['12:00', 'LG 집밥', false, '', '12:00 – 13:00']])
-    tv.click('undo3')
+    press(tv, 'down'); expect(tv.state().focusIndex).toBe(-1)   // 없는 단추를 고르지 않음
+    press(tv, 'ok'); expect(tv.state()).toMatchObject({ screen: 's03', infoShown: false })   // 단추가 없으니 확인 = 띠만 닫힘
+    tv.say('전체 편성표 보여줘'); tv.click('undo5')   // 되돌리기는 편성표에서
     expect(schedRows(tv.view()).map(r => r[2])).toEqual([false, false, false])
   })
 })
@@ -199,5 +201,20 @@ describe('"저게 뭐야" = 재생 타이밍과 상관없이 같은 길 (12/17)'
     expect(looks.length).toBeGreaterThan(0)
     expect(looks[0]).toMatchObject({ q: '저기 어디야', video_id: 'abcdEFGhij1', video_title: expect.stringContaining('남사마을') })
     expect(tv.view().mp.ep.places[0].name).toBe('지리산')
+  })
+})
+
+describe('취향 반영 뒤 편성표 시간 겹침·빈 시간 없음 (12/17 회사 PC 실측)', () => {
+  it('새 칸이 원래 칸 일부만 가리면 원래 칸은 남은 시각부터 이어서 (겹침·빈칸 X)', async () => {
+    const deeper = { why: '더 넣었어요', items: [item('최고의 요리비결', 11, KBS1, { changed: true, end: at(11, 30) })], pick: null }
+    const tv = createTv({ zapi: 'demo1', fetchJson: async (u) => {
+      if (u.includes('/tv/setup')) return { genres: [] }
+      if (u.includes('/tv/plan')) { const p = structuredClone(PLAN); p.zones[0].deeper = deeper; return p }
+      throw new Error('없음') } })
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok'); await flush(); await flush()
+    tv.say('이런 거 더 보여줘')
+    const rows = schedRows(tv.view())
+    expect(rows.map(r => [r[1], r[4]])).toEqual([
+      ['한국인의 밥상', '10:00 – 11:00'], ['최고의 요리비결', '11:00 – 11:30'], ['동네 한 바퀴', '11:30 – 12:00'], ['LG 집밥', '12:00 – 13:00']])
   })
 })
