@@ -1,13 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { FB } from '../components/layout.tsx'
 import { FE,Img,PRow } from '../components/media.tsx'
 import { ZN } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { platOf,spanOf } from '../lib/program.ts'
 import { YT_WAIT,ytStore } from '../lib/yt.ts'
 import { ENG,engProg } from '../state/eng.ts'
-import { bandChanged } from '../state/selectors.ts'
-import { fxLabel,nextItems,pgOf } from '../state/tv.ts'
+import { nextItems,pgOf } from '../state/tv.ts'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
 const progOf = n => engProg(n) || [60, 24]   // [총 분, 남은 분] (엔진 하루표 시각, 없으면 시연 값)
@@ -67,12 +65,7 @@ export default function Play({ video }: any) {
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />
           <div className="pointer-events-none absolute inset-y-0 left-0 w-[800px] opacity-70" style={{ background: 'linear-gradient(90deg,#08090B,rgba(8,9,11,.96) 36%,rgba(8,9,11,.43) 68%,rgba(8,9,11,.04))' }} />
           <PlayPanel st={st} />
-          {/* 12/17 사용자: 취향 반영 뒤엔 띠 위 알림 줄·되돌리기·ZONE 기능 단추를 다 뺌 (바뀐 칸은 흰 테두리로만, 되돌리기는 편성표에서) */}
-          {!bandChanged(st) && !(ENG.chProg === st.prog && !st.fromZone) && (   // 12/17: 채널 ▲▼ 로 닿은 방송엔 ZONE 기능 단추 X (ZONE 에서 튼 방송만)
-            <div className="absolute bottom-[514px] right-20">
-              <FB id="mp3" w={fxLabel(st) ? 380 : 330} h={64} kind="pri" px={28}>{fxLabel(st) || '이 방송 더 알아보기'} ›</FB>
-            </div>
-          )}
+          {/* 12/17 사용자: 방송 화면 띠 위 ZONE 기능 단추(최애 가수 공연·우리 집 레시피 등)는 모두 뺌. 기능은 My Point 에서 들어감 */}
         </>
       )}
     </>

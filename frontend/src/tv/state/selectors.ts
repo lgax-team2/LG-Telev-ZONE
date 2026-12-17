@@ -117,7 +117,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
-    case 's03': return st.info && !bandChanged(st) ? [['mp3']] : [['noop']]   // 12/16 2차 점검: 띠 위 단추 = 이 방송 ZONE 기능 (리모컨만으로 닿게). 12/17 사용자: 취향 반영 뒤엔 단추 없음
+    case 's03': return [['noop']]   // 12/17 사용자: 방송 화면 띠 위 ZONE 단추를 모두 뺌 (기능 들어가는 길 = My Point)
     case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
     case 's05': { const r = schedRows(st); return [r.some(x => x[2]) ? ['undo5', 'watch'] : ['watch'], ...r.slice(1, 5).map((_, i) => ['l' + (i + 1)])] }
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
