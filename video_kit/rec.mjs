@@ -70,7 +70,7 @@ const tx = s => s.replace(/\\/g, '\\\\').replace(/'/g, '\u2019').replace(/:/g, '
 const report = []
 // ── 옆에 띄울 리모컨 = 우리 폰 리모컨 화면 그대로 (누른 버튼만 분홍 테두리)
 const RK = ['idle', 'up', 'down', 'left', 'right', 'ok', 'back', 'h', 'chUp', 'chDown', 'mic'], RDIR = path.join(OUT, 'remote'); fs.mkdirSync(RDIR, { recursive: true })
-{ const rp = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 810 / 844, locale: 'ko-KR' })
+{ const rp = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 803 / 844, locale: 'ko-KR' })
   await rp.goto(`https://lg-telev-zone.vercel.app/preview/phone/index.html?room=${ROOM}x`, { waitUntil: 'load' }); await rp.waitForTimeout(2500)
   for (const k of RK) {
     await rp.evaluate(k => { document.querySelectorAll('[data-hl]').forEach(e => { e.style.outline = ''; e.style.boxShadow = ''; e.removeAttribute('data-hl') })
@@ -95,17 +95,16 @@ for (const [n, sc] of Object.entries(SCENES)) {
   fs.writeFileSync(dir + '/frames.txt', list)
   const dur = kept.at(-1).o + 0.4
   const used = RK.filter(k => k !== 'idle' && c.keys.some(x => x.k === k))
-  let vf = `[0:v]fps=30,scale=1440:810:flags=lanczos,pad=1920:1080:40:40:color=0x0b0b0e[tv];[tv][1:v]overlay=x=1506:y=40[r0]`
+  let vf = `[0:v]fps=30,scale=1428:803:flags=lanczos,pad=1920:1080:40:178:color=0x0b0b0e[tv];[tv][1:v]overlay=x=1508:y=178[r0]`
   used.forEach((k, i) => { const en = c.keys.filter(x => x.k === k).map(x => { const a = Math.max(0, O(x.t)); return `between(t,${a.toFixed(2)},${(a + 0.7).toFixed(2)})` }).join('+')
-    vf += `;[r${i}][${i + 2}:v]overlay=x=1506:y=40:enable='${en}'[r${i + 1}]` })
+    vf += `;[r${i}][${i + 2}:v]overlay=x=1508:y=178:enable='${en}'[r${i + 1}]` })
   vf += `;[r${used.length}]format=yuv420p,`
-  vf += `drawbox=x=40:y=890:w=1840:h=150:color=0x1c1c20@1:t=fill,drawbox=x=40:y=890:w=8:h=150:color=0xff2e93@1:t=fill,`
-  vf += `drawtext=fontfile='${FONT}':text='STEP ${sc.step}':fontsize=28:fontcolor=0xff2e93:x=80:y=926,`
-  vf += `drawtext=fontfile='${FONT2}':text='${tx(sc.title)}':fontsize=24:fontcolor=0x9aa3b8:x=80:y=972`
-  c.caps.forEach((cp, i) => { const a = Math.max(0, O(cp.t)), z = i + 1 < c.caps.length ? O(c.caps[i + 1].t) : dur
-    vf += `,drawtext=fontfile='${FONT}':text='${tx(cp.text)}':fontsize=44:fontcolor=white:x=270:y=940:enable='between(t,${a.toFixed(2)},${z.toFixed(2)})'` })
+  vf += `drawtext=fontfile='${FONT}':text='STEP ${sc.step}':fontsize=30:fontcolor=0xff2e93:x=40:y=110,drawtext=fontfile='${FONT}':text='${tx(sc.title)}':fontsize=40:fontcolor=white:x=210:y=104`
+  const srt = c.caps.map((cp, i) => { const a = Math.max(0, O(cp.t)), z = i + 1 < c.caps.length ? O(c.caps[i + 1].t) : dur
+    const f = t => new Date(t * 1000).toISOString().slice(11, 23).replace('.', ','); return `${i + 1}\n${f(a)} --> ${f(z)}\n${cp.text}\n` }).join('\n')
+  fs.writeFileSync(path.join(OUT, `scene${n}.srt`), srt)
   c.mics.forEach(m => { const a = Math.max(0, O(m.a)), z = O(m.z || m.a + 2.5); const e = `enable='between(t,${a.toFixed(2)},${z.toFixed(2)})'`
-    vf += `,drawbox=x=440:y=700:w=640:h=104:color=0x0b0e18@0.86:t=fill:${e},drawtext=fontfile='${FONT}':text='${tx('“' + m.text + '”')}':fontsize=54:fontcolor=white:x=760-tw/2:y=722:${e}` })
+    vf += `,drawbox=x=434:y=820:w=640:h=104:color=0x0b0e18@0.86:t=fill:${e},drawtext=fontfile='${FONT}':text='${tx('“' + m.text + '”')}':fontsize=54:fontcolor=white:x=754-tw/2:y=842:${e}` })
   vf += '[v]'; fs.writeFileSync(dir + '/filter.txt', vf)
   const r = spawnSync(FF, ['-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', dir + '/frames.txt', '-i', path.join(RDIR, 'idle.png'), ...used.flatMap(k => ['-i', path.join(RDIR, k + '.png')]), '-filter_complex_script', dir + '/filter.txt', '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, `scene${n}.mp4`)], { encoding: 'utf8' })
   report.push({ n, ok: !r.status, err: r.status ? r.stderr.slice(-600) : undefined, dur: dur.toFixed(1), fps: (c.frames.length / (c.frames.at(-1).t - t0)).toFixed(0), cuts: c.cuts.length, say: c.say, caps: c.caps.map(x => x.text) })
