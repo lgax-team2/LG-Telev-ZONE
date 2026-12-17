@@ -624,6 +624,34 @@ def point(session: Session, sid: str, pid: str | None, title: str, video: str, t
     return _point_episode(hit, base, name)
 
 
+# 영상 설명에서 뽑은 '음식'에 섞인 재료·묶음 낱말 (레시피로 못 만듦)
+NOT_DISH = {"생선", "국", "탕", "찌개", "전골", "떡", "해산물", "고랭지 배추", "메밀", "묵", "장물", "치즈"}
+# 만드는 일 이름 → 그 영상에서 만든 음식 (김장 영상 = 배추김치)
+DISH_OF = {"김장": "배추김치"}
+
+
+def video_dishes(video_id: str, title: str) -> FeatureEpisode | None:
+    """그 칸 영상 설명에 나온 음식 (video_meta.json, 지어내지 않음). 음식이라 부를 게 없으면 None."""
+    from . import vidmeta
+
+    meta = vidmeta.get(video_id) or {}
+    names = list(
+        dict.fromkeys(
+            DISH_OF.get(n, n)
+            for n in meta.get("foods") or []
+            if len(n) >= 2 and n not in NOT_DISH and "뷔페" not in n
+        )
+    )[:3]
+    if not names:
+        return None
+    ep = _point_episode(
+        pointbook.Point(dishes=[pointbook._dish(n, "영상 설명에 나온 음식") for n in names]),
+        None,
+        episode.base_title(title) if title else "",
+    )
+    return ep
+
+
 def _point_episode(hit: pointbook.Point, base: FeatureEpisode | None, name: str) -> FeatureEpisode:
     """pointbook 이 찾은 곳·음식을 회차 정보 모양으로. base = 편성표 회차 조회 결과(있으면 방송 사실을 그대로 둠)."""
     places = [FeaturePlace(**x) for x in hit.places]

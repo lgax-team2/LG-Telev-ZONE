@@ -152,7 +152,6 @@ export default function Opening({ kind = 1 }: { kind?: number }) {
   return (
     <div key={kind} className="op-root" onClick={() => tv.opening(false)} role="presentation">
       <View />
-      <div className="op-skip">아무 버튼이나 누르면 바로 시작해요</div>
     </div>
   )
 }

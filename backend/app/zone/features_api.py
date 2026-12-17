@@ -22,7 +22,7 @@ import logging
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from ..api.schedules import get_session
@@ -101,11 +101,19 @@ def _episode(session, senior_id, program_id, title, theme, day, kinds=None):
 def where(
     senior_id: str,
     session: DB,
+    request: Request,
     program_id: str | None = None,
     title: Title = None,
     theme: Theme = "",
     day: Day = None,
 ) -> FeatureEpisode:
+    # video_id = 그 칸 영상 id (선택). 공용 API 약속(contracts/openapi)은 안 바꾸려고 이름 붙은 칸 대신 그대로 읽음
+    video_id = (request.query_params.get("video_id") or "")[:40]
+    # 12/17 레드팀: 회차 정보를 처음 찾는 방송은 1분 넘게 걸려 레시피가 멈춤 → 그 칸 영상 설명에 나온 음식이 있으면 바로
+    if theme == "food" and video_id:
+        hit = f.video_dishes(video_id, title or "")
+        if hit is not None:
+            return hit
     return _episode(session, senior_id, program_id, title, theme, day)
 
 

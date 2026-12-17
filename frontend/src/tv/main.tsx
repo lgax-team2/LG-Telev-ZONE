@@ -27,7 +27,7 @@ if (tv.view().s === 's00' && opQ !== 'off') tv.opening(opKind)
 addEventListener('keydown', e => { if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyO') { opKind = opKind % OPENING_KINDS + 1; tv.opening(opKind) } })
 tv.setVolHook(ytVolume)
 tv.setYtHook(() => ({ ...ytStore.get(), pos: ytPos, shot: eyeShot }))
-installEye({ on: tv.zapiOn, videoOnly: () => { const s = tv.state(); return s.screen === 's03' && !tv.view().panel && ytStore.get().playing }, log: t => console.info('[eye]', t) })
+installEye({ on: tv.zapiOn, videoOnly: () => { const s = tv.state(); return s.screen === 's03' && !tv.view().panel && ytStore.get().playing }, log: t => console.info('[eye]', t), busy: () => !!tv.view().op })
 onPic(() => tv.refresh())
 if (tv.zapiOn) setInterval(() => tv.tick(), 20e3)   // 지금 칸이 끝났거나 30분 지났으면 편성을 다시 받음
 tv.setCaptionHook(setCaption)

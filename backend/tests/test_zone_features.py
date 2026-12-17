@@ -794,3 +794,15 @@ def test_outing_unknown_region_plans_the_place_just_saved(client, session):
         session.commit()
     r = client.get(url("outing")).json()
     assert [s["name"] for s in r["stops"]] == ["전남 고흥"]
+
+
+def test_where_food_uses_video_description_dishes_first(client):
+    """12/17 레드팀: 회차 정보를 찾느라 1분 넘게 멈추지 않게, 그 칸 영상 설명에 나온 음식이 있으면 바로 (재료·묶음 낱말은 뺌)."""
+    r = client.get(
+        url("where"), params={"title": "LG채널 집밥 한 그릇", "theme": "food", "video_id": "a2hwr-5r1cA"}
+    ).json()
+    assert [d["name"] for d in r["dishes"]] == ["무나물", "달걀말이"]
+    r = client.get(
+        url("where"), params={"title": "국물 요리 모음", "theme": "food", "video_id": "m_XEPtlHf1g"}
+    ).json()
+    assert all(d["name"] not in {"탕", "국", "찌개", "전골"} for d in r["dishes"])

@@ -23,11 +23,11 @@ async function eyeOn(why, log) {
 }
 
 // videoOnly() = 지금 메뉴·말하기 창 없이 영상만 보이는지
-export function installEye({ on, videoOnly, log }) {
+export function installEye({ on, videoOnly, log, busy = () => false }) {   // busy() = 오프닝 중 (12/17 사용자: 공유 묻는 창이 오프닝을 가림 → 오프닝 끝난 뒤 물음)
   if (!on || new URLSearchParams(location.search).get('eye') === 'off') return
-  const go = () => { removeEventListener('keydown', go, true); removeEventListener('pointerdown', go, true); eyeOn('키', log) }
+  const go = () => { if (busy()) return; removeEventListener('keydown', go, true); removeEventListener('pointerdown', go, true); eyeOn('키', log) }
   addEventListener('keydown', go, true); addEventListener('pointerdown', go, true)
-  setTimeout(() => eyeOn('시작', log), 0)
+  const start = () => (busy() ? setTimeout(start, 300) : eyeOn('시작', log)); setTimeout(start, 0)
   setInterval(() => { if (videoOnly()) grab() }, 1000)
 }
 function grab() {
