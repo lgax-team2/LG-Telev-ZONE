@@ -627,6 +627,14 @@ def point(session: Session, sid: str, pid: str | None, title: str, video: str, t
 # 영상 설명에서 뽑은 '음식'에 섞인 재료·묶음 낱말 (레시피로 못 만듦)
 NOT_DISH = {"생선", "국", "탕", "찌개", "전골", "떡", "해산물", "고랭지 배추", "메밀", "묵", "장물", "치즈"}
 # 만드는 일 이름 → 그 영상에서 만든 음식 (김장 영상 = 배추김치)
+# 12/17 사용자가 영상을 보고 알려 준 음식 (설명에 음식 이름이 없던 12/11 요리 칸 영상). 반찬가게 = 반찬 요리법 위주
+VIDEO_DISHES: dict[str, tuple[str, ...]] = {
+    "j6wcIaFR8z8": ("감자채볶음", "무나물", "가지볶음"),  # 휴먼다큐 시장 사람들 (반찬가게)
+    "m_XEPtlHf1g": ("낙지 연포탕",),  # 한국인의 밥상 국물 요리
+    "pJIEnNHeOO8": ("조개 칼국수",),  # 울산 택시기사 추천
+    "jbFdNMxSVjM": ("브루스케타",),  # 세계테마기행 나폴리 (화면 자막)
+    "_sAf0fwc7bQ": ("딸기 케이크",),  # 펭수 요리
+}
 DISH_OF = {"김장": "배추김치"}
 
 
@@ -634,22 +642,28 @@ def video_dishes(video_id: str, title: str) -> FeatureEpisode | None:
     """그 칸 영상 설명에 나온 음식 (video_meta.json, 지어내지 않음). 음식이라 부를 게 없으면 None."""
     from . import vidmeta
 
-    meta = vidmeta.get(video_id) or {}
-    names = list(
+    if video_id in VIDEO_DISHES:
+        names = list(VIDEO_DISHES[video_id])
+    else:
+        names = _meta_dishes(vidmeta.get(video_id) or {})
+    if not names:
+        return None
+    ep = _point_episode(
+        pointbook.Point(dishes=[pointbook._dish(n, "방송에 나온 음식") for n in names]),
+        None,
+        episode.base_title(title) if title else "",
+    )
+    return ep
+
+
+def _meta_dishes(meta: dict) -> list[str]:
+    return list(
         dict.fromkeys(
             DISH_OF.get(n, n)
             for n in meta.get("foods") or []
             if len(n) >= 2 and n not in NOT_DISH and "뷔페" not in n
         )
     )[:3]
-    if not names:
-        return None
-    ep = _point_episode(
-        pointbook.Point(dishes=[pointbook._dish(n, "영상 설명에 나온 음식") for n in names]),
-        None,
-        episode.base_title(title) if title else "",
-    )
-    return ep
 
 
 def _point_episode(hit: pointbook.Point, base: FeatureEpisode | None, name: str) -> FeatureEpisode:

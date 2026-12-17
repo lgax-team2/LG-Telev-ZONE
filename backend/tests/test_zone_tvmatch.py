@@ -115,7 +115,7 @@ def test_baduk_slot_has_no_stand_in_and_doctor_slot_has_one():
 def test_every_slot_plays_its_own_video_or_is_swapped(client):
     """12/16 사용자 "영상 연결 다 매칭되게" (12/11 '같은 주제 아무 영상(like)'·'셋톱 칸은 그대로' 대체):
     실시간·LG 채널 칸은 그 칸의 영상(같은 프로그램·짝 지은 것)만 틀고, 없으면 그 자리를 LG 채널·유튜브 칸으로 바꿈.
-    채널 ▲▼ 는 진짜 채널이라 바꾸지 않음 → 맞는 영상이 없으면 영상 없이(그림)."""
+    채널 ▲▼ 는 진짜 채널이라 칸은 바꾸지 않음 → 12/17 사용자: 맞는 영상이 없으면 같은 카테고리·주제 영상(like), 사진 X."""
     p = plan(client, "06:00", genres=("전통·민속", "요리·음식"))
     rows = p["day"] + [x for z in p["zones"] for x in z["items"]]
     slots = [x for x in rows if x["source"] in ("live", "lgch")]
@@ -127,7 +127,7 @@ def test_every_slot_plays_its_own_video_or_is_swapped(client):
     assert not any(x["swapped"] for x in rows if x["source"] == "live")
     for c in p["channels"]:
         for x in (c["now"], c["next"]):
-            assert x is None or not x["video"] or x["video"]["how"] != "like"
+            assert x is None or x["video"], (c["number"], x["title"])
 
 
 def test_day_keeps_live_slots_and_youtube_is_capped(client):
@@ -322,3 +322,30 @@ def test_other_broadcaster_video_is_never_attached():
     assert not tvplan.brand_clash("SBS", "SBS 뉴스", "SBS 8뉴스")
     assert not tvplan.brand_clash("KBS조이", "KBS Joy", "")
     assert not tvplan.brand_clash("실버아이TV", "MBC", "")  # 칸 쪽 방송사를 모르면 막지 않음
+
+
+def test_channel_without_own_video_gets_same_topic_video_not_picked_theme():
+    """12/17 사용자(채널 ▲▼): 맞는 영상이 없으면 같은 카테고리·주제 영상, 사진 X.
+    그분이 고른 주제(요리)로 채우지 않음 — 금융 방송엔 뉴스·경제 영상, 어린이 만화엔 동물 영상, 클래식엔 클래식."""
+    pool = fill.youtube_pool()
+    s = tvplan.Screen(DT.date(), ["food"])
+
+    def item(title, genres, themes=()):
+        return tvplan.TvItem(
+            program_id=title, title=title, series_key=title, channel_id="X", start=DT, end=DT,
+            kind="live", reason="", genres=genres, themes=list(themes),
+        )  # fmt: skip
+
+    def zone_of(v):
+        return next(k for k, vs in pool.items() if any(c.id.removeprefix("yt:") == v.id for c in vs))
+
+    v = s.like(item("마켓인사이트", ["교양"]))
+    assert v and v.how == "like" and zone_of(v) == "news"
+    v = s.like(item("엄마 까투리", ["교양"]))
+    assert v and zone_of(v) == "animal"
+    v = s.like(item("아르떼 마티네", ["클래식"], ["culture"]))
+    assert v and zone_of(v) == "culture"
+    v = s.like(item("블랙 하이웨이", ["영화"]))
+    assert v and zone_of(v) == "drama"
+    v = s.like(item("2026 BWF 배드민턴 월드투어 파이널", ["스포츠"], ["sports"]))
+    assert v and zone_of(v) == "sports"

@@ -806,3 +806,25 @@ def test_where_food_uses_video_description_dishes_first(client):
         url("where"), params={"title": "국물 요리 모음", "theme": "food", "video_id": "m_XEPtlHf1g"}
     ).json()
     assert all(d["name"] not in {"탕", "국", "찌개", "전골"} for d in r["dishes"])
+
+
+def test_user_named_dishes_for_food_videos_without_description_dishes():
+    """12/17 사용자가 영상을 보고 알려 준 음식: 반찬가게 = 우리 요리법 반찬, 나머지는 영상 속 요리. 요리법도 바로 나옴."""
+    from app.zone import adapters
+
+    got = {
+        v: [d.name for d in features.video_dishes(v, "방송").dishes]
+        for v in ("j6wcIaFR8z8", "m_XEPtlHf1g", "pJIEnNHeOO8", "jbFdNMxSVjM", "_sAf0fwc7bQ")
+    }
+    assert got["j6wcIaFR8z8"] == ["감자채볶음", "무나물", "가지볶음"]
+    assert got["m_XEPtlHf1g"] == ["낙지 연포탕"] and got["pJIEnNHeOO8"] == ["조개 칼국수"]
+    assert got["jbFdNMxSVjM"] == ["브루스케타"] and got["_sAf0fwc7bQ"] == ["딸기 케이크"]
+    for names in got.values():
+        assert all(adapters.recipe_named(n) for n in names), names
+
+
+def test_food_pool_skips_restaurant_roundups():
+    """12/17 사용자: "맛집 모음은 최대한 피해" → 요리 칸 영상에 맛집 소개는 안 씀."""
+    from app.zone import fill
+
+    assert not any("맛집" in v.title for v in fill.youtube_pool()["food"])
