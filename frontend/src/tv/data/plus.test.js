@@ -3,7 +3,7 @@ import { activityPlan, musicPlan } from './plus.ts'
 
 // 12/16 사용자: 체험 순서 = 오늘 본 방송 따라 (골프 방송 → 골프 먼저, 건강·체조 → 아쿠아로빅 먼저)
 const first = v => v.rows[0].opts[0].title
-describe('AI 활동 플래너 순서 = 본 방송', () => {
+describe('AI 체험 예약 순서 = 본 방송', () => {
   it('본 방송이 없으면 기본 순서, 이유 줄 없음', () => {
     const v = activityPlan([])
     expect(first(v)).toBe('파크골프 교실')
