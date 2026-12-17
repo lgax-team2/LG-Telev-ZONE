@@ -165,14 +165,16 @@ describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
     press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok'); await flush(); await flush()
     expect(schedRows(tv.view()).map(r => r[1])).toEqual(['한국인의 밥상', '동네 한 바퀴', 'LG 집밥'])
     tv.say('이런 거 더 보여줘')
-    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', focus: 'undo3' })
+    expect(tv.state()).toMatchObject({ screen: 's03', program: '한국인의 밥상', grid: [['noop']] })   // 12/17: 띠에 되돌리기·ZONE 기능 단추 없음
     expect(nextItems(tv.view())[0]).toEqual(['최고의 요리비결', '11:00', true, '동네 한 바퀴'])
     expect(tv.state().toast).toContain('비슷한 방송 1개')
     expect(schedRows(tv.view())).toEqual([
       ['10:00', '한국인의 밥상', false, '', '10:00 – 11:00'],
       ['11:00', '최고의 요리비결', true, '동네 한 바퀴', '11:00 – 12:00'],
       ['12:00', 'LG 집밥', false, '', '12:00 – 13:00']])
-    tv.click('undo3')
+    press(tv, 'down'); expect(tv.state().focusIndex).toBe(-1)   // 없는 단추를 고르지 않음
+    press(tv, 'ok'); expect(tv.state()).toMatchObject({ screen: 's03', infoShown: false })   // 단추가 없으니 확인 = 띠만 닫힘
+    tv.say('전체 편성표 보여줘'); tv.click('undo5')   // 되돌리기는 편성표에서
     expect(schedRows(tv.view()).map(r => r[2])).toEqual([false, false, false])
   })
 })

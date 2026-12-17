@@ -6,8 +6,7 @@ import { useTv } from '../lib/context.ts'
 import { platOf,spanOf } from '../lib/program.ts'
 import { YT_WAIT,ytStore } from '../lib/yt.ts'
 import { engProg } from '../state/eng.ts'
-import { CHANGE } from '../data/demo.ts'
-import { addedCount,bandChanged } from '../state/selectors.ts'
+import { bandChanged } from '../state/selectors.ts'
 import { fxLabel,nextItems,pgOf } from '../state/tv.ts'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
@@ -69,18 +68,12 @@ export default function Play({ video }: any) {
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />
           <div className="pointer-events-none absolute inset-y-0 left-0 w-[800px] opacity-70" style={{ background: 'linear-gradient(90deg,#08090B,rgba(8,9,11,.96) 36%,rgba(8,9,11,.43) 68%,rgba(8,9,11,.04))' }} />
           <PlayPanel st={st} />
-          {/* 12/16 사용자: 취향 반영으로 바뀌면 이 띠에서 확 알게 — 위 알림 줄 + 되돌리기. 12/16 2차 점검: 오른쪽 단추 = 이 방송 ZONE 기능 (리모컨만으로) */}
-          <div className="absolute bottom-[514px] left-16 right-20 flex items-center justify-between gap-4">
-            {bandChanged(st) > 0 ? (
-              <div className="rounded-full bg-white px-8 py-3 text-[30px] font-semibold text-[#111]">
-                ✓ {(CHANGE[st.change] || CHANGE.deeper).label} 반영 · {st.change === 'wider' ? '새로운 분야' : '비슷한'} 방송 {addedCount(st)}개가 편성에 들어왔어요
-              </div>
-            ) : <div />}
-            <div className="flex gap-4">
-              {bandChanged(st) > 0 && <FB id="undo3" w={200} h={64} px={28}>↺ 되돌리기</FB>}
+          {/* 12/17 사용자: 취향 반영 뒤엔 띠 위 알림 줄·되돌리기·ZONE 기능 단추를 다 뺌 (바뀐 칸은 흰 테두리로만, 되돌리기는 편성표에서) */}
+          {!bandChanged(st) && (
+            <div className="absolute bottom-[514px] right-20">
               <FB id="mp3" w={fxLabel(st) ? 380 : 330} h={64} kind="pri" px={28}>{fxLabel(st) || '이 방송 더 알아보기'} ›</FB>
             </div>
-          </div>
+          )}
         </>
       )}
     </>
