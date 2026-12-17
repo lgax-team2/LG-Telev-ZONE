@@ -2,7 +2,7 @@
 const F: Record<string, string> = {
   coast: 'new-coast', coast2: 'new-coast2', coastcard: 'new-coast_card', seaside: 'new-seaside', solo: 'new-solo',
   village: 'fig-village_hd', alley: 'img-alley', cinque: 'img-cinque', homehero: 'fig-hero_hd', sports: 'fig-sports', jog: 'fig-jog', dog: 'fig-dog', table: 'fig-table',
-  amalfi: 'fig-amalfi', hanok: 'fig-hanok', mic74: 'fig-mic74', mic62: 'fig-mic62', easyhome: 'p-easyhome2', opening: 'opening',
+  amalfi: 'fig-amalfi', hanok: 'fig-hanok', mic74: 'fig-mic74', mic62: 'fig-mic62', easyhome: 'p-easyhome3', opening: 'opening',
   concert: 'ph-concert', concert2: 'ph-concert_seat', golfsim: 'ph-screengolf', parkgolf: 'ph-parkgolf', aqua: 'ph-aqua', tiramisu: 'tiramisu',
   // 12/16 레시피 사진 (위키미디어, public/img/SOURCES.md)
   dish_kimchijjigae: 'dish-kimchijjigae', dish_budaejjigae: 'dish-budaejjigae', dish_yukgaejang: 'dish-yukgaejang', dish_gajibokkeum: 'dish-gajibokkeum', dish_gyeranmari: 'dish-gyeranmari', dish_jeyuk: 'dish-jeyuk', dish_gomtang: 'dish-gomtang', dish_galchijorim: 'dish-galchijorim', dish_samgyeopsal: 'dish-samgyeopsal', dish_muneo: 'dish-muneo',   // My Point+ (public/img/SOURCES.md)

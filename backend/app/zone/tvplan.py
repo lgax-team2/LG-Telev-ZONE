@@ -873,6 +873,33 @@ def _hash(t: str) -> int:
     return int(hashlib.sha256(t.encode()).hexdigest()[:8], 16)
 
 
+# 채널 ▲▼ 칸의 주제를 제목으로 (편성표 장르가 '교양'·'영화' 뿐인 채널이 많음, 12/11 배포 10시 채널 158/214 칸이 주제 없음)
+TOPIC_WORDS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("animal", re.compile(r"동물|애니멀|Animal|Cats|야생|DOG|펫|강아지|고양이|까투리|콩순이|톰토미|카비온|만점왕|초등|수능|파닉스")),
+    ("news", re.compile(r"뉴스|NEWS|News|마켓|Market|증시|주식|투자|재테크|경제|청문회|위원회|국회|시사|사건|Insight|Source|Show|Selection")),
+    ("food", re.compile(r"요리|밥|맛|미식|베이크|Bake|식당|레시피|한 끼|먹")),
+    ("travel", re.compile(r"여행|기행|걷다|Exploring|오지|트립|Trip|팔도|마을|On the Way|세계")),
+    ("sports", re.compile(r"낚시|피싱|골프|헌터|부대|Sport")),
+    ("exercise", re.compile(r"체조|운동|요가|헬스")),
+    ("memory", re.compile(r"가요|노래|트롯|트로트|힛|뮤직|음악|콜센터")),
+    ("culture", re.compile(r"클래식|국악|아르떼|마티네|체임버|Hall of Fame|Exhibition|MUSEUM|CULTURE|art|바둑|장기|사이언스|숲|환경|AI|교육|상담|공감|행복|시니어|이야기|House|Body")),
+)  # fmt: skip
+FACET_WORDS = {
+    "클래식": re.compile(r"클래식|아르떼|마티네|체임버|Hall of Fame"),
+    "국악": re.compile(r"국악"),
+    "취미": re.compile(r"바둑|장기|취미"),
+    "건강": re.compile(r"건강|행복|시니어"),
+}
+
+
+def topic_keys(x: TvItem) -> list[str]:
+    """같은 카테고리 영상을 찾을 주제 순서: 제목 낱말 → 칸 주제 → 장르."""
+    keys = [k for k, r in TOPIC_WORDS if r.search(x.title)]
+    keys += list(x.themes or [])
+    keys += [GENRE_THEME[g] for g in (x.genres or []) if g in GENRE_THEME]
+    return list(dict.fromkeys(keys))
+
+
 class Screen:
     """응답 하나 안에서 칸마다 틀 영상을 정함. 같은 제목은 같은 영상, 다른 제목은 다른 영상."""
 
@@ -920,16 +947,16 @@ class Screen:
         return True
 
     def like(self, x: TvItem, listed: set[str] = frozenset()) -> TvVideo | None:
-        """12/11 사용자: "그림만 나오는 칸은 단 하나도 없어야 해" → 같은 프로그램 영상이 없으면 같은 주제의 공식 영상 (how=like).
-        칸(방송 이름·채널)은 그대로 두고 트는 영상만. 주제 = 칸의 ZONE 주제 → 장르 → 그분이 고른 주제. 같은 제목은 같은 영상."""
+        """같은 프로그램 영상이 없는 칸에 같은 카테고리·같은 주제의 공식 영상 (how=like). 칸(방송 이름·채널)은 그대로, 트는 영상만.
+        12/17 사용자(채널 ▲▼): "맞는 영상이 없는 곳은 같은 카테고리·같은 토픽 영상을 찾아 넣어, 사진은 절대 넣지 마".
+        주제 = 제목 낱말(경제·어린이·낚시 등) → 칸의 ZONE 주제 → 장르. 그분이 고른 주제로 채우지 않음
+        (12/16: 어린이 만화에 심장병 강의, 금융 뉴스에 바이올린이 걸렸던 원인). 같은 제목은 같은 영상."""
         if x.title in self.liked:
             v = self.liked[x.title]
         else:
             pool = fill.youtube_pool()
-            keys = [k for k in x.themes if k in pool]
-            keys += [GENRE_THEME[g] for g in (x.genres or []) if GENRE_THEME.get(g) in pool]
-            keys += self.themes + ["culture"]
-            facets = set(x.genres or [])
+            keys = [k for k in topic_keys(x) if k in pool] or ["culture"]
+            facets = set(x.genres or []) | {f for f, r in FACET_WORDS.items() if r.search(x.title)}
             v = None
             for k in dict.fromkeys(keys):
                 cands = [
@@ -1453,9 +1480,13 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> 
         order = shown + [k for k in order if k not in shown]
         zones = [_zone(session, view, k, at, lg_rows, screen, tastes=False) for k in order]
         channels = channels_at(session, x.programs, at)
-        for c in channels:  # 채널 ▲▼ · 번호로 틀기: 같은 프로그램 영상이 있을 때만 (없으면 화면이 그림으로)
-            c.now = c.now and c.now.model_copy(update={"video": screen.video(c.now)})
-            c.next = c.next and c.next.model_copy(update={"video": screen.video(c.next)})
+        for c in (
+            channels
+        ):  # 채널 ▲▼ · 번호로 틀기: 같은 프로그램 영상, 없으면 같은 카테고리·주제 영상 (12/17 사용자: 사진 X)
+            c.now = c.now and c.now.model_copy(update={"video": screen.video(c.now) or screen.like(c.now)})
+            c.next = c.next and c.next.model_copy(
+                update={"video": screen.video(c.next) or screen.like(c.next)}
+            )
         mixes = []
         for parts in combinations(mix.MIX_KEYS, 2):
             slots = build(view, mix.themes(tuple(sorted(parts))), (), at) or build(view, mix.themes(parts))

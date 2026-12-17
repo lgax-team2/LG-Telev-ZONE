@@ -84,6 +84,13 @@ def _video(row: dict, theme: str) -> Video:
     )
 
 
+def eatout(r: dict) -> bool:
+    """맛집 모음·식당 소개 영상 (12/17 사용자: "맛집 모음은 최대한 피해" — 요리 칸은 만들 수 있는 음식 위주)."""
+    return r.get("zone") == "food" and (
+        "맛집" in r.get("title", "") or list(r.get("facets") or []) == ["맛집"]
+    )
+
+
 @lru_cache(maxsize=1)
 def youtube_pool() -> dict[str, tuple[Video, ...]]:
     """테마 → 영상. video_pool.json 이 먼저, 거기 없는 테마(또는 파일이 없을 때)는 demo_videos.json."""
@@ -95,6 +102,7 @@ def youtube_pool() -> dict[str, tuple[Video, ...]]:
                 and r.get("duration_sec")
                 and not topic.is_off(r["zone"], r["id"])
                 and not masked(r.get("title"))
+                and not eatout(r)
             ):
                 out[r["zone"]].append(_video(r, r["zone"]))  # 주제 밖으로 고른 영상(topic_off.json)은 뺌
     for theme, rows in demo_video.by_zone().items():
