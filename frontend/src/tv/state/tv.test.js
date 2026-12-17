@@ -390,8 +390,8 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '전체', name: '저장한 정보 전체' })   // 12/15 사용자: 기본 = 저장한 것 2개
-    expect(svView(tv.view(), null, () => null)).toMatchObject({ locked: 0, quota: '3/3개 저장했어요' })   // 12/17 사용자: 무료 3칸
-    expect(svView(tv.view(), null, () => null).list).toHaveLength(3)
+    expect(svView(tv.view(), null, () => null)).toMatchObject({ locked: 1, quota: '2/2개 저장했어요' })   // 12/17 사용자(최신): 무료 2칸, 3번째 잠금
+    expect(svView(tv.view(), null, () => null).list).toHaveLength(2)
     tv.click('lock'); expect(tv.state().screen).toBe('sub'); press(tv, 'back')   // 잠금 칸 = ZONE+ 구독 안내
     tv.click('tz'); press(tv, 'down', 'ok')   // 펼침 목록 → 여행
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행' })

@@ -28,6 +28,7 @@ FULL_SHARE = 0.3
 _seen: dict[str, tuple[float, date]] = {}
 _lock = threading.Lock()
 _warned: list[bool] = []  # 형식 오류 경고는 한 번만
+SHOW_DAY = date(2026, 12, 11)  # ZONE_DEMO_DATE 가 비었을 때 쓰는 시연 날짜 (12/17 사용자)
 
 
 def pick(counts: dict[date, int], today: date) -> date | None:
@@ -79,7 +80,14 @@ def demo_day(session: Session) -> date:
         hit = _seen.get(url)
     if hit and monotonic() - hit[0] < CHECK_SEC:
         return hit[1]
-    got = pick(_counts(session), today_kst()) or DEMO_DATE
+    counts = _counts(session)
+    # 12/17 사용자: 시연 편성 날짜 = 12월 11일 고정 (팀원이 수집본 중 가장 좋은 날로 결론). 그날 편성이 DB 에 있을 때만
+    top = max(counts.values(), default=0)
+    got = (
+        SHOW_DAY
+        if counts.get(SHOW_DAY, 0) >= top * FULL_SHARE > 0
+        else pick(counts, today_kst()) or DEMO_DATE
+    )
     with _lock:
         _seen[url] = (monotonic(), got)
     return got

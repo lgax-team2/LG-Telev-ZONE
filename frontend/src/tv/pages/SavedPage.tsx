@@ -66,7 +66,7 @@ export default function Saved() {
               </FBox>
             ))}
           </div>
-          {/* 무료 칸(12/17 3칸) 아래 = 잠금 칸 (확인 = ZONE+ 구독 안내) */}
+          {/* 무료 칸(12/17 2칸) 아래 = 잠금 칸 (확인 = ZONE+ 구독 안내) */}
           {!(st.pass && st.pass.sub) && (
             <FBox id="lock" h={170} r={23.5} bg="#2A2A2A" className="flex shrink-0 items-center gap-[22px] border border-dashed border-[#A4A4A4] px-14">
               <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-full bg-[#5F5F5F]"><img src={icLock} alt="" draggable={false} /></div>

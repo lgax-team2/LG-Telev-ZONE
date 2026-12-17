@@ -7,7 +7,6 @@ import s13Trip from '../assets/figma/s13_trip.webp'
 import { B,SHADE,T } from '../components/kit.tsx'
 import { FB,FT,Page } from '../components/layout.tsx'
 import { FE,FW,Img } from '../components/media.tsx'
-import { PG } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { useAccent } from '../lib/accent.ts'
@@ -116,17 +115,18 @@ function S13Travel() {
   const { st } = useTv()
   const m = st.prem, vm = premVm(st, 's13'), r = m && m.result
   const live = !!vm && !(r && r.error)
-  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, title: d.title, stops: (d.stops || (d.items || []).map(t => ({ title: t }))).slice(0, 3) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
+  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, title: String(d.title || '').replace(/\s*\n\s*/g, ' '), stops: (d.stops || (d.items || []).map(t => ({ title: t }))).slice(0, 3) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
   const place = m && m.place ? m.place.name : T13.place
   const bg = !m || /포지타노|아말피/.test(place)
-  const pic = !bg && (photoOf(m.place) || (PG[st.prog] || {}).img || 'cinque')
+  // 12/17 녹화: 사진 없는 곳에 지금 방송 그림(체코)·유튜브 썸네일(글자 박힌 '베트남 나짱')이 깔림 → 그 곳 실제 사진만, 없으면 사진 없이 어두운 바탕
+  const ph = m && photoOf(m.place), pic = !bg && ph && !/ytimg\.com/.test(ph) ? ph : ''
   return (
     <>
       <div className="absolute inset-0 bg-tv" />
       {/* 배경 그림: 오른쪽 위에 붙임 */}
       <div className="absolute right-0 top-0 h-[941px] w-[1672px]">
         {bg ? <img src={s13Bg} alt="" className="h-full w-full select-none" draggable={false} />
-          : <><Img w="100%" h="100%" r={0} k={pic} /><div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.55) 45%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 40%)' }} /></>}
+          : !pic ? null : <><Img w="100%" h="100%" r={0} k={pic} /><div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#08090B 0%,rgba(8,9,11,.55) 45%,rgba(8,9,11,0) 100%),linear-gradient(0deg,#08090B 0%,rgba(8,9,11,0) 40%)' }} /></>}
       </div>
       <Page bg="" sub="My Point+ · AI 여행 플래너">
         <div className="mt-[42px] flex items-start gap-5">
