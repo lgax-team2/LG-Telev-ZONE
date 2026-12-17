@@ -120,6 +120,18 @@ def by_program() -> dict[str, tuple[Known, ...]]:
     return {k: tuple(v.values()) for k, v in sorted(out.items(), key=lambda kv: (-len(kv[0]), kv[0]))}
 
 
+@lru_cache(maxsize=1)
+def _pins() -> dict[str, dict[str, str]]:
+    f = Path(__file__).parent / "demo_pin.json"
+    if not f.exists():
+        return {}
+    return {
+        d: {norm(p): vid for p, vid in m.items()}
+        for d, m in json.loads(f.read_text(encoding="utf-8")).items()
+        if not d.startswith("_")
+    }
+
+
 def for_title(title: str, day: date, used: set[str] | None = None, channel: str = "") -> Pick | None:
     """방송 칸 제목 → 같은 프로그램 영상. used = 이 응답에서 이미 다른 칸에 준 영상 (같은 프로그램이면 다른 회차를 줌).
     channel = 그 칸의 방송사: 갈래로 맞출 때(뉴스) 같은 방송사 영상을 먼저 (SBS 뉴스 칸엔 SBS 뉴스 영상)."""
@@ -128,6 +140,12 @@ def for_title(title: str, day: date, used: set[str] | None = None, channel: str 
     for name, vs in by_program().items():
         if name not in t:
             continue
+        pin = _pins().get(day.isoformat(), {}).get(name)  # 시연 촬영용 고정 (demo_pin.json)
+        if pin and pin in known() and (used is None or pin not in used):
+            v = known()[pin]
+            if used is not None:
+                used.add(pin)
+            return Pick(v.id, v.title, v.channel, v.start, "program")
         free = [v for v in vs if used is None or v.id not in used]
         if name in KINDS:  # 같은 방송사 영상이 먼저 (다 썼으면 다시 씀: 남의 방송사 영상보다 나음)
             same = [v for v in vs if any(len(w) >= 3 and norm(w) in where for w in v.channel.split())]

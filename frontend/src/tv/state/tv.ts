@@ -151,7 +151,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     requestFeature.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
   }
   const homeFocus = () => { snapshot.s = 's04'; snapshot.f = grid().flat().indexOf('watch'); svLoad() }
-  function play(name, fromZone = false) { snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; go('s03') }
+  function play(name, fromZone = false) { snapshot.seen = true; snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; go('s03') }
   // 방송 화면에서 뒤로 = 진짜 바로 전 화면 (12/15 사용자: 홈 ZONE 카드에서 왔으면 홈, 전체 편성표면 편성표)
   function backTo() { for (let i = snapshot.hist.length - 1; i >= 0; i--) if (['s04', 's05'].includes(snapshot.hist[i])) return snapshot.hist[i]; return 's04' }
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
@@ -543,7 +543,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     } else if (s === 's04') {
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); lastApi = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
       else if (id === 'sched') go('s05')   // 12/16 사용자: 편성표 보기 = 오늘 하루표 전체(05). 12/15 'ZONE 줄로 초점만 옮김'은 되돌림
-      else if (id === 'resume') play(snapshot.prog)
+      else if (id === 'resume') play(snapshot.seen || !ENG.hero ? snapshot.prog : ENG.hero.title)   // 12/17: 아직 아무것도 안 봤으면 '이어서' = 하루표 지금 칸 (처음 기본 방송 아님)
       else if (id === 'svgo') go('sv')   // 저장한 정보 띠 → 07.1
       else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “금강산도 식후경 틀어줘”, “음식 방송 틀어줘”')
       else if (id === 'all') {
