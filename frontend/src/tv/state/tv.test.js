@@ -514,14 +514,14 @@ describe('TVRemote.state() 는 옛 화면과 같은 칸을 돌려줌', () => {
 })
 
 describe('화면 보고 답하기: 1.5초 경주 후 한 번만 확정 (12/15)', () => {
-  const run = async (fast, full, fullMs) => {
+  const run = async (fast, full, fullMs, fastMs = 0) => {
     vi.useFakeTimers()
     const look = vi.fn()
     const fetchJson = async (u, opt) => {
       if (u.endsWith('/features/who')) return { senior_id: 's1' }
       if (u.includes('/tv/')) throw new Error('offline')
       if (u.endsWith('/voice')) return { heard: '저기가 어디', status: 'do', actions: [{ intent: 'where', topic: 'ask' }], say: '' }
-      if (u.endsWith('/features/look')) { look(opt.body.fast); return opt.body.fast ? fast : new Promise(r => setTimeout(() => r(full), fullMs)) }
+      if (u.endsWith('/features/look')) { look(opt.body.fast); return opt.body.fast ? (fastMs ? new Promise(r => setTimeout(() => r(fast), fastMs)) : fast) : new Promise(r => setTimeout(() => r(full), fullMs)) }
       if (u.includes('/features/')) return { status: 'none', places: [], dishes: [], say: '' }
       throw new Error(u)
     }
@@ -556,6 +556,13 @@ describe('화면 보고 답하기: 1.5초 경주 후 한 번만 확정 (12/15)',
     const tv = await run({ ...ans('found', '전남 고흥', '영상 정보'), seen_from: 'meta' }, ans('seen', '방어', '화면'), 200)
     await vi.advanceTimersByTimeAsync(300)
     expect(tv.view().mp.ep.places[0].name).toBe('전남 고흥')
+  })
+  it('화면 답이 먼저 와도 영상 정보 답이 1.5초 안에 오면 영상 정보 답 (12/17: 답이 갈리지 않게)', async () => {
+    const tv = await run({ ...ans('found', '지리산', '영상 정보'), seen_from: 'meta' }, ans('seen', '설악산', '화면'), 100, 400)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(tv.view().mp.ep).toBeFalsy()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(tv.view().mp.ep.places[0].name).toBe('지리산')
   })
   it('제목에 낱말이 없으면 화면 답을 기다림 (자막 바 화면 보는 중)', async () => {
     const tv = await run({ status: 'none', kind: 'place', names: [], say: '' }, ans('seen', '나카스', '화면'), 3000)

@@ -176,3 +176,28 @@ describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
     expect(schedRows(tv.view()).map(r => r[2])).toEqual([false, false, false])
   })
 })
+
+describe('"저게 뭐야" = 재생 타이밍과 상관없이 같은 길 (12/17)', () => {
+  it('편성 칸의 영상이 아직 안 나와도 그 영상 제목으로 화면 질문(look)을 함', async () => {
+    const looks = []
+    const yt = item('지리산 남사마을에 정착했다', 10, { id: '유튜브', n: null }, { source: 'youtube', kind: 'youtube', embed_url: 'https://www.youtube.com/embed/abcdEFGhij1?rel=0', themes: ['travel'] })
+    const plan = { ...structuredClone(PLAN), day: [item('아침 체조', 9, KBS1), yt, item('동네 한 바퀴', 11, MBC)] }
+    const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => {
+      if (u.includes('/tv/plan')) return structuredClone(plan)
+      if (u.includes('/tv/setup')) return { genres: [] }
+      if (u.endsWith('/features/who')) return { senior_id: 's1' }
+      if (u.endsWith('/voice')) return { heard: '저기 어디야', status: 'do', actions: [{ intent: 'where', topic: 'ask' }], say: '' }
+      if (u.endsWith('/features/look')) { looks.push(o.body); return { status: 'found', kind: 'place', seen_from: 'meta', names: ['지리산'], say: '지리산이에요.', episode: { status: 'found', places: [{ name: '지리산' }], dishes: [] } } }
+      throw new Error(u)
+    } })
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
+    for (let i = 0; i < 6; i++) await flush()
+    expect(tv.state().program).toContain('지리산')
+    tv.setYtHook(() => ({ playing: false, cur: null }))   // 영상이 아직 뜨는 중
+    await tv.voice('저기 어디야')
+    await vi.waitFor(() => expect(tv.view().mp.ep).toBeTruthy())
+    expect(looks.length).toBeGreaterThan(0)
+    expect(looks[0]).toMatchObject({ q: '저기 어디야', video_id: 'abcdEFGhij1', video_title: expect.stringContaining('남사마을') })
+    expect(tv.view().mp.ep.places[0].name).toBe('지리산')
+  })
+})

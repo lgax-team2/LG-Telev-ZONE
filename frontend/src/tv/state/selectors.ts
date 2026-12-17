@@ -164,6 +164,16 @@ export function yoStyle(text = '') {
   return t.replace(/([가-힣])이에요/g, (m, c) => ((c.charCodeAt(0) - 0xAC00) % 28 ? m : c + '예요'))   // 받침 없으면 '~예요'
 }
 
+// 12/17 사용자: My Point 답은 질문에 대한 직접 답이 무조건 먼저, '○○ 프로그램이에요'·'지금 보시는 건 ○○'·'대신 영상' 같은 방송 설명은 뒤로.
+// 문장 순서만 바꿈 (내용은 그대로): 방송 설명 문장 = 뒤, 나머지 = 원래 순서대로 앞. 방송 설명뿐이면 그대로
+const PROG_SENT = /프로그램이에요|프로그램입니다|지금 보시는 건|(재방송|생방송|본방송|방송)이에요\.?$|방송 대신 비슷한 영상/
+export function answerSentences(text = '') {
+  const xs = (String(text).match(/[^.?!]+[.?!]*/g) || []).map(x => x.trim()).filter(Boolean)
+  const lead = xs.filter(x => !PROG_SENT.test(x)), tail = xs.filter(x => PROG_SENT.test(x))
+  return lead.length ? [...lead, ...tail] : xs
+}
+export const answerFirst = (text = '') => answerSentences(text).join(' ')
+
 // 12/16 사용자: "이런 거 더 보여줘"·취향 더하기·넓히기를 반영하면 오늘의 편성표에서도 바뀐 게 바로 보여야 함
 // → 반영한 ZONE 의 새 방송을 하루표 같은 시각에 끼움(겹치는 칸을 대신함). [시각, 이름, 새로 추가, 원래 방송, 'HH:MM – HH:MM']
 // 지금 방송 + 이어서 4칸. 새 방송이 4칸 밖이면 뒤쪽 보통 칸을 빼고 새 방송을 보여 줌 (시각 순서는 그대로)

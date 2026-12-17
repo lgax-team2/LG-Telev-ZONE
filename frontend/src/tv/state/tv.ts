@@ -38,6 +38,8 @@ const KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'Arro
 const LIKE_WORD = { love: '로맨스', drama: '드라마', variety: '예능', news: '뉴스', sports: '스포츠', exercise: '운동', food: '요리', travel: '여행', memory: '옛날 노래', culture: '교양', animal: '동물' }
 const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 
+// 화면 질문 (띄어쓰기 뺀 말): 저게/저건/저거/저기/저기가/저 ○○ + 뭐·어디·누구·무슨, 20자 안
+export const SCREEN_Q = /^(저게|저건|저거|저기|저긴|저기가|저곳|저(사람|동물|새|꽃|음식|요리|마을|동네|곳|건물|절|산|섬|바다|강|나라|도시|노래|가수|배우|강아지|고양이))(은|는|이|가)?(뭐|어디|누구|무슨|무엇|어느)[가-힣?!.]{0,10}$/
 export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zapi = zapiFrom(), fetchJson = jfetch } = {}) {
   dropMade()   // 지난번에 말로 만든 ZONE 은 지움 (옛 ready)
   let snapshot = createInitialState()
@@ -401,7 +403,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 12/16 시연 녹화: "저기 어디야"(포지타노) 다음 "거기 뭐 먹어?" 를 웹 검색이 'TV 가 뭘 먹냐'로 알아들음 → 방금 찾은 곳 이름으로 바꿔 물음
     const pl = snapshot.s === 's10' && mpPlace(snapshot)
     if (pl && pl.name && /거기|저기|그곳|그 동네|그 나라/.test(text)) text = /먹|음식|맛집|요리/.test(text) ? `${pl.name}에서 유명한 음식이 뭐예요?` : text.replace(/(거기|저기|그곳|그 동네|그 나라)(에서는|에선|에서|서|는|엔|에)?/, `${pl.name}에서 `).replace(/\s{2,}/g, ' ')
-    let r = await voiceSession.request(text, alts)
+    // 12/17: "저게 뭐야"·"저기 어디야" 같은 화면 질문은 시연 핵심 장면 → 서버 말 알아듣기(/voice, 바쁠 때 10초 넘음·실패)를 거치지 않고
+    // 바로 화면 보고 답하기로. 방송 화면(03·10)에서 '저게·저기·저 ○○' 로 시작해 뭐·어디·누구를 묻는 짧은 말만
+    const screenQ = (snapshot.s === 's03' || snapshot.s === 's10') && SCREEN_Q.test(squash(text))
+    let r = screenQ ? { heard: text, status: 'do', actions: [{ intent: 'where', topic: 'ask' }], say: '화면에 나온 걸 찾아 드릴게요.', via: 'local' } as any : await voiceSession.request(text, alts)
     if (snapshot.hear && snapshot.hear.done && !snapshot.hear.look) { clearTimer(hearT); snapshot.hear = null }   // 말 판(My Point 모양)은 서버 답이 오면 닫음 → 묻는 말이면 My Point 가 이어서 열림
     if (r.status === 'ignore') {   // 12/14 Clef: TV 에게 한 말이 아님(혼잣말·계획·남 얘기) → 실행도 대답도 안 함
       speech.drop(); lastApi = `음성 → POST /api/zones/{id}/voice {text:'${text}'} → ignore (${r.via})`

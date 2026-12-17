@@ -501,3 +501,20 @@ def test_taste_choice_switches_to_related_show_on_now(client):
             if z[d]:
                 live = [x for x in z[d]["items"] if x["source"] != "ad"]
                 assert all(a["end"] <= b["start"] for a, b in pairwise(live)), (z["key"], d)
+
+
+@pytest.mark.parametrize("genres", [["옛 드라마·추억"], ["동물·반려"], ["트로트·가요", "옛 드라마·추억"]])
+def test_every_slot_has_something_to_play(client, genres):
+    """12/17 사용자: 영상 대신 그림만 나오는 칸 X. 주제 영상을 다 쓴 ZONE(드라마·동물)도 앞서 쓴 영상을 다시 써서 채우고,
+    틀 영상이 없는 LG 채널 샘플 칸은 뺌."""
+    p = client.post(
+        "/api/zones/demo1/tv/plan",
+        json={"genres": genres, "series": [], "show": [], "clock": "10:00"},
+    ).json()
+    rows = p["day"] + [x for z in p["zones"] for x in z["items"]]
+    empty = [
+        (x["source"], x["title"])
+        for x in rows
+        if x["source"] != "ad" and not x.get("video") and not x.get("embed_url")
+    ]
+    assert rows and empty == []

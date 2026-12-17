@@ -2,7 +2,7 @@
 import { PG,THEME_OF } from '../data/demo.ts'
 import type { ytPos,ytStore } from '../lib/yt.ts'
 import { engEndSay,engLike,engSrc,engSrcName,mpItem } from './eng.ts'
-import { curTheme,eul,ida,mpHead,mpPlace,mpProgLine } from './selectors.ts'
+import { answerFirst,curTheme,eul,ida,mpHead,mpPlace,mpProgLine } from './selectors.ts'
 import type { makeZf } from './server.ts'
 import { enc,tidyTitle } from './server.ts'
 import type { SpeechOutput,TvSnapshot } from './types.ts'
@@ -43,10 +43,20 @@ export function createPointController(context: PointContext) {
     if (!v || !(y.playing && y.cur === v.id)) return ''
     return tidyTitle(String(v.title || '')).replace(/[“”"]/g, '').trim()   // 12/16: 유튜브 제목 정리 한 곳(server.tidyTitle)
   }
+  // 12/17: 화면에 걸린 영상 제목 (재생 상태와 상관없이). 영상이 아직 뜨는 중·멈춤·막힘이어도 이 칸에 걸린 영상은 같음 →
+  // "저게 뭐야"가 재생 타이밍에 따라 화면 보고 답하기 / 제목만으로 답하기로 갈리던 것을 한 길로 (영상 정보 카드 답)
+  function screenVideo() {
+    const s = context.state.s, v = s === 's03' || s === 's10' ? pickVideo(context.state.prog, curTheme(context.state)) : null
+    if (!v || !v.id) return null
+    const now = currentVideoTitle()
+    if (!now && !mpItem(context.state.prog)) return null   // 편성(서버) 칸이 아닌 고정 예시 방송은 전처럼 나오는 중일 때만
+    return { v, title: now || tidyTitle(String(v.title || '')).replace(/[“”"]/g, '').trim() }
+  }
   // 말로 물었을 때만: 서버의 짧은 대답('찾아 드릴게요')이 먼저 나간 뒤에 진짜 답으로 바꿔 읽음 (0초 뒤 = 그 대답 다음 차례)
   // 곳을 찾은 답은 곳 먼저 읽고 프로그램은 뒤에 (12/16 사용자: 장소 먼저, 부연으로 '○○ 프로그램이에요')
-  const mpSpeakText = e => !e ? '' : (e.places || []).length ? (String(e.say || '').includes(mpProgLine(e)) ? e.say : `${e.say || ''} ${mpProgLine(e)}`.trim())
-    : e.status === 'found' ? (e.about ? `${mpHead(e)}${ida(e.about.rerun || e.about.live ? '방송' : e.title)}. ` : '') + e.say : e.say
+  // 12/17 사용자: 장소가 아니어도 질문에 대한 직접 답이 무조건 먼저, 방송 설명은 뒤 (화면 굵은 줄과 같은 순서)
+  const mpSpeakText = e => answerFirst(!e ? '' : (e.places || []).length ? (String(e.say || '').includes(mpProgLine(e)) ? e.say : `${e.say || ''} ${mpProgLine(e)}`.trim())
+    : e.status === 'found' ? (e.about ? `${mpHead(e)}${ida(e.about.rerun || e.about.live ? '방송' : e.title)}. ` : '') + e.say : e.say)
   function speakPoint(mp) {
     if (!mp.voice) return
     setTimer(() => { if (context.state.mp !== mp || !mp.ep) return; context.speech.out(mpSpeakText(mp.ep)); if (context.state.s === 's10') { context.state.toast = ''; emit() } }, 0)
@@ -64,8 +74,9 @@ export function createPointController(context: PointContext) {
   }
   // 영상(유튜브)이 나오는 중에 말로 물은 화면 질문 → 화면 한 장(없으면 유튜브 장면)을 보고 답함 (서버 scene.py, 옛 mpLook)
   function lookAtScreen(mp, t, th, q) {
-    const y = ytNow(), v = pickVideo(context.state.prog, curTheme(context.state)), it = mpItem(t), live = it && engSrc(it) === 'live' && it.program_id, shot = pendingScreenshot; pendingScreenshot = ''
-    const p = y?.pos?.() || { t: null, dur: null }, body = { q, image: shot || null, video_id: v.id, t: p.t ?? null, duration: p.dur || v.duration_sec || null, video_title: currentVideoTitle(), ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }) }
+    const y = ytNow(), sv = screenVideo(), v = sv && sv.v, it = mpItem(t), live = it && engSrc(it) === 'live' && it.program_id, shot = pendingScreenshot; pendingScreenshot = ''
+    const playing = !!(y && v && y.playing && y.cur === v.id), p = (playing && y?.pos?.()) || { t: null, dur: null }
+    const body = { q, image: shot || null, video_id: v ? v.id : null, t: p.t ?? null, duration: p.dur || (v && v.duration_sec) || null, video_title: sv ? sv.title : '', ...(live ? { program_id: it.program_id } : { title: t, theme: th || 'culture' }) }
     const epOf = a => {
       const ep = a.episode && a.episode.status === 'found' ? { ...a.episode, say: a.say } : { status: ['found', 'schedule', 'general', 'seen'].includes(a.status) ? 'answer' : 'none', places: [], dishes: [], about: a.about, title: a.title, say: a.say }
       // 화면 보고 찾은 곳도 저장·여행 계획이 그곳으로 (이미지 AI 가 말한 이름 그대로, 지역은 서버가 좌표로 찾음)
@@ -95,7 +106,8 @@ export function createPointController(context: PointContext) {
       // 12/15 사용자: 영상 정보 카드(제목·설명을 Claude 가 미리 읽어 둔 것) 답이 오면 그게 제일 먼저 (화면 답·제목 낱말보다 정확)
       if (good(fast) && fast.seen_from === 'meta') return lock(fast, '영상 정보 답')
       if (good(full) && full.seen_from === 'meta') return lock(full, '영상 정보 답')
-      if (good(full) && !thumb) return lock(full, '화면 답')
+      // 12/17: 제목·영상 정보 답(0.5초 안팎)이 오기 전에 화면 답이 먼저 와도 바로 확정하지 않음 → 같은 장면이면 늘 같은 답
+      if (good(full) && !thumb && (fastDone || late)) return lock(full, '화면 답')
       if (good(fast) && (late || (thumb && fullDone))) return lock(fast, thumb ? '제목 답 (화면 답이 썸네일이라 뒤로)' : '제목 답 (1.5초 안에 화면 답 없음)')
       if (good(full) && thumb && fastDone) return lock(full, '썸네일 답 (제목 답 없음)')
       if (fullDone && fastDone) return lock(good(fast) ? fast : full && full.status !== 'none' ? full : null, '둘 다 받음')
@@ -124,11 +136,11 @@ export function createPointController(context: PointContext) {
     // 어느 길이든 6초 안에 답이 없으면 편성표로 아는 것으로 확정 ('찾는 중이에요…'에 멈추지 않게)
     setTimer(() => { if (context.state.mp === mp && !mp.ep) { mp.ep = { status: 'error', places: [], dishes: [], about: null, say: fallbackAnswer(t) }; context.lastApi = 'My Point: 6초 안에 답 없음 → 편성표 정보로 답'; emit() } }, 6000)
     const lq = pendingScreenQuestion || mp.ask; pendingScreenQuestion = ''
-    if (lq && currentVideoTitle()) return lookAtScreen(mp, t, th, lq)
+    if (lq && screenVideo()) return lookAtScreen(mp, t, th, lq)
     if (mp.ask) return askPoint(mp, t, th)
     // LG 채널·유튜브 칸은 방송 회차가 아니라 서버에 묻지 않음 (회차 정보로 곳·음식을 찾는 건 편성표 방송만)
     // 영상이 나오는 중이면 그 영상 제목도 같이 (…/point: 회차 정보 → 제목에 쓰인 지명·음식, 사전에 없는 지명도 뽑음)
-    const vt = currentVideoTitle(), q0 = it && engSrc(it) === 'live' && it.program_id ? `program_id=${enc(it.program_id)}` : !it || vt ? `title=${enc(t)}&theme=${k || th || 'travel'}` : ''
+    const vt = screenVideo()?.title || '', q0 = it && engSrc(it) === 'live' && it.program_id ? `program_id=${enc(it.program_id)}` : !it || vt ? `title=${enc(t)}&theme=${k || th || 'travel'}` : ''
     const u = !q0 ? '' : vt ? `point?${q0}&video=${enc(vt.slice(0, 300))}${q0.includes('theme=') ? '' : '&theme=' + (k || th || 'travel')}` : `where?${q0}`
     // 시연용 대체 영상이 나오는 중이면 화면에 보이는 건 그 영상 → 곳·음식을 못 찾았을 때 영상 제목(사실)으로 덧붙임
     // 12/16: 곳·음식을 못 찾았으면 영상 정보 카드의 한 줄 소개(vidmeta, 제목·설명에 쓰인 것만)를 덧붙여 '모른다'로 끝나지 않게

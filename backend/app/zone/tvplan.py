@@ -914,6 +914,7 @@ class Screen:
         swapped: str = "",
         lg_first: bool = False,
         most: int = SWAP_MAX_ITEMS,
+        reuse: bool = False,
     ) -> list[TvItem]:
         """[start, end) 를 유튜브 영상 칸으로 (들어가는 것 중 긴 것부터, 최대 SWAP_MAX_ITEMS).
 
@@ -927,6 +928,8 @@ class Screen:
             keys = [t.key for t in THEMES if t.featured and t.key in pool]
         out: list[TvItem] = []
         cursor = start
+        # reuse: 주제 영상이 이 목록에서 다 쓰였으면 앞서 쓴 영상을 다시 (그림만 나오는 칸 대신)
+        again = False
         while keys and len(out) < most:
             room = (end - cursor).total_seconds() / 60
             if room < SWAP_MIN_MIN:
@@ -943,8 +946,13 @@ class Screen:
                 (v, i)
                 for i, k in enumerate(order)
                 for v in [*(x for x in lg if k in x.themes), *pool.get(k, ())]
-                if v.source in ("youtube", "lgch") and v.id not in taken and v.minutes <= room
+                if v.source in ("youtube", "lgch")
+                and (v.id not in taken or (again and v.id not in {o.program_id for o in out}))
+                and v.minutes <= room
             ]
+            if not cands and reuse and not again:
+                again = True
+                continue
             if not cands:
                 break
             v, i = min(
@@ -1010,11 +1018,15 @@ class Screen:
                 k for k in x.themes if k in self.themes
             ]  # 하루표: 칸 주제가 그분 취향이면 그것, 아니면 취향 돌아가며
             got = self.fill(x.start, x.end, keys, facets, taken, swapped=x.title, lg_first=True)
+            if not got:  # 12/17 사용자: 영상 대신 그림만 나오는 칸 X → 이 주제 영상을 다시 써서라도 채움
+                got = self.fill(
+                    x.start, x.end, keys, facets, taken, swapped=x.title, lg_first=True, reuse=True
+                )
             if got:
                 listed |= {g.program_id.removeprefix("yt:") for g in got if g.source == "youtube"}
                 listed |= {g.video.id for g in got if g.video}
                 out.extend(got)
-            else:
+            elif x.source != "lgch":  # 틀 영상이 없는 LG 채널 샘플 칸은 뺌 (지어낸 칸이라 그림만 남음)
                 out.append(x)
         while out and out[0].source == "ad":  # 앞 칸이 빠져 맨 앞에 남은 광고
             out.pop(0)
