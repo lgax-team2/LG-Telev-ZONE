@@ -68,23 +68,18 @@ const FONT = process.platform === 'win32' ? 'C\\:/Windows/Fonts/malgunbd.ttf' : 
 const FONT2 = process.platform === 'win32' ? 'C\\:/Windows/Fonts/malgun.ttf' : '/root/.fonts/Pretendard-SemiBold.otf'
 const tx = s => s.replace(/\\/g, '\\\\').replace(/'/g, '\u2019').replace(/:/g, '\\:').replace(/%/g, '\\%').replace(/,/g, '\\,')
 const report = []
-// ── 옆에 띄울 리모컨 그림 (누른 버튼만 분홍)
+// ── 옆에 띄울 리모컨 = 우리 폰 리모컨 화면 그대로 (누른 버튼만 분홍 테두리)
 const RK = ['idle', 'up', 'down', 'left', 'right', 'ok', 'back', 'h', 'chUp', 'chDown', 'mic'], RDIR = path.join(OUT, 'remote'); fs.mkdirSync(RDIR, { recursive: true })
-{ const rp = await b.newPage({ viewport: { width: 260, height: 640 } })
-  for (const k of RK) { const on = x => x === k ? '#ff2e93' : '#3a3a40'
-    await rp.setContent(`<body style="margin:0;background:transparent"><div style="position:absolute;left:20px;top:10px;width:220px;height:620px;border-radius:110px 110px 60px 60px;background:#1c1c20;border:2px solid #4a4a52">
-    <div style="position:absolute;left:80px;top:40px;width:60px;height:60px;border-radius:30px;background:${on('mic')};display:flex;align-items:center;justify-content:center"><div style="position:relative;width:30px;height:40px"><div style="position:absolute;left:8px;top:0;width:14px;height:24px;border-radius:7px;background:#fff"></div><div style="position:absolute;left:2px;top:12px;width:26px;height:18px;border:3px solid #fff;border-top:none;border-radius:0 0 13px 13px;box-sizing:border-box"></div><div style="position:absolute;left:13px;top:30px;width:4px;height:8px;background:#fff"></div></div></div>
-    <div style="position:absolute;left:20px;top:140px;width:180px;height:180px;border-radius:90px;background:#2a2a30"></div>
-    <div style="position:absolute;left:90px;top:148px;width:40px;height:40px;clip-path:polygon(50% 20%,85% 80%,15% 80%);background:${k==='up'?'#ff2e93':'#bbb'}"></div>
-    <div style="position:absolute;left:90px;top:272px;width:40px;height:40px;clip-path:polygon(15% 20%,85% 20%,50% 80%);background:${k==='down'?'#ff2e93':'#bbb'}"></div>
-    <div style="position:absolute;left:28px;top:210px;width:40px;height:40px;clip-path:polygon(20% 50%,80% 15%,80% 85%);background:${k==='left'?'#ff2e93':'#bbb'}"></div>
-    <div style="position:absolute;left:152px;top:210px;width:40px;height:40px;clip-path:polygon(80% 50%,20% 15%,20% 85%);background:${k==='right'?'#ff2e93':'#bbb'}"></div>
-    <div style="position:absolute;left:70px;top:190px;width:80px;height:80px;border-radius:40px;background:${on('ok')};color:#fff;font:700 24px sans-serif;display:flex;align-items:center;justify-content:center">OK</div>
-    <div style="position:absolute;left:28px;top:350px;width:72px;height:56px;border-radius:28px;background:${on('back')};color:#fff;font:700 30px sans-serif;display:flex;align-items:center;justify-content:center">↩</div>
-    <div style="position:absolute;left:120px;top:350px;width:72px;height:56px;border-radius:28px;background:${on('h')};color:#fff;font:700 28px sans-serif;display:flex;align-items:center;justify-content:center">⌂</div>
-    <div style="position:absolute;left:70px;top:430px;width:80px;height:150px;border-radius:40px;background:#3a3a40;overflow:hidden;color:#fff;font:700 22px sans-serif">
-     <div style="height:75px;display:flex;align-items:center;justify-content:center;background:${on('chUp')}">CH ▲</div><div style="height:75px;display:flex;align-items:center;justify-content:center;background:${on('chDown')}">CH ▼</div></div></div></body>`)
-    await rp.screenshot({ path: path.join(RDIR, k + '.png'), omitBackground: true }) }
+{ const rp = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 810 / 844, locale: 'ko-KR' })
+  await rp.goto(`https://lg-telev-zone.vercel.app/preview/phone/index.html?room=${ROOM}x`, { waitUntil: 'load' }); await rp.waitForTimeout(2500)
+  for (const k of RK) {
+    await rp.evaluate(k => { document.querySelectorAll('[data-hl]').forEach(e => { e.style.outline = ''; e.style.boxShadow = ''; e.removeAttribute('data-hl') })
+      const B = [...document.querySelectorAll('button')], talk = B.find(b => /말하기/.test(b.textContent)), ti = B.indexOf(talk)
+      const q = s => document.querySelector(s)
+      const m = { up: q('button[aria-label="위"]'), down: q('button[aria-label="아래"]'), left: q('button[aria-label="왼쪽"]'), right: q('button[aria-label="오른쪽"]'),
+        ok: q('section[aria-label="방향키"] > button'), back: B[ti + 1], h: B[ti + 2], chUp: q('button[aria-label="채널 올리기"]'), chDown: q('button[aria-label="채널 내리기"]'), mic: talk }
+      const e = m[k]; if (e) { e.setAttribute('data-hl', 1); e.style.outline = '6px solid #ff2e93'; e.style.outlineOffset = '-3px'; e.style.boxShadow = '0 0 28px 6px rgba(255,46,147,.65)' } }, k)
+    await rp.screenshot({ path: path.join(RDIR, k + '.png') }) }
   await rp.close() }
 for (const [n, sc] of Object.entries(SCENES)) {
   if (ONLY.length && !ONLY.includes(n)) continue
@@ -100,17 +95,17 @@ for (const [n, sc] of Object.entries(SCENES)) {
   fs.writeFileSync(dir + '/frames.txt', list)
   const dur = kept.at(-1).o + 0.4
   const used = RK.filter(k => k !== 'idle' && c.keys.some(x => x.k === k))
-  let vf = `[0:v]fps=30,scale=1600:900:flags=lanczos,pad=1920:1080:0:0:color=0x0b0b0e[tv];[tv][1:v]overlay=x=1630:y=130[r0]`
+  let vf = `[0:v]fps=30,scale=1440:810:flags=lanczos,pad=1920:1080:40:40:color=0x0b0b0e[tv];[tv][1:v]overlay=x=1506:y=40[r0]`
   used.forEach((k, i) => { const en = c.keys.filter(x => x.k === k).map(x => { const a = Math.max(0, O(x.t)); return `between(t,${a.toFixed(2)},${(a + 0.7).toFixed(2)})` }).join('+')
-    vf += `;[r${i}][${i + 2}:v]overlay=x=1630:y=130:enable='${en}'[r${i + 1}]` })
+    vf += `;[r${i}][${i + 2}:v]overlay=x=1506:y=40:enable='${en}'[r${i + 1}]` })
   vf += `;[r${used.length}]format=yuv420p,`
-  vf += `drawbox=x=48:y=940:w=1824:h=100:color=0x1c1c20@1:t=fill,drawbox=x=48:y=940:w=8:h=100:color=0xff2e93@1:t=fill,`
-  vf += `drawtext=fontfile='${FONT}':text='STEP ${sc.step}':fontsize=28:fontcolor=0xff2e93:x=84:y=960,`
-  vf += `drawtext=fontfile='${FONT2}':text='${tx(sc.title)}':fontsize=24:fontcolor=0x9aa3b8:x=84:y=998`
+  vf += `drawbox=x=40:y=890:w=1840:h=150:color=0x1c1c20@1:t=fill,drawbox=x=40:y=890:w=8:h=150:color=0xff2e93@1:t=fill,`
+  vf += `drawtext=fontfile='${FONT}':text='STEP ${sc.step}':fontsize=28:fontcolor=0xff2e93:x=80:y=926,`
+  vf += `drawtext=fontfile='${FONT2}':text='${tx(sc.title)}':fontsize=24:fontcolor=0x9aa3b8:x=80:y=972`
   c.caps.forEach((cp, i) => { const a = Math.max(0, O(cp.t)), z = i + 1 < c.caps.length ? O(c.caps[i + 1].t) : dur
-    vf += `,drawtext=fontfile='${FONT}':text='${tx(cp.text)}':fontsize=44:fontcolor=white:x=270:y=966:enable='between(t,${a.toFixed(2)},${z.toFixed(2)})'` })
+    vf += `,drawtext=fontfile='${FONT}':text='${tx(cp.text)}':fontsize=44:fontcolor=white:x=270:y=940:enable='between(t,${a.toFixed(2)},${z.toFixed(2)})'` })
   c.mics.forEach(m => { const a = Math.max(0, O(m.a)), z = O(m.z || m.a + 2.5); const e = `enable='between(t,${a.toFixed(2)},${z.toFixed(2)})'`
-    vf += `,drawbox=x=480:y=740:w=640:h=104:color=0x0b0e18@0.86:t=fill:${e},drawtext=fontfile='${FONT}':text='${tx('“' + m.text + '”')}':fontsize=54:fontcolor=white:x=800-tw/2:y=762:${e}` })
+    vf += `,drawbox=x=440:y=700:w=640:h=104:color=0x0b0e18@0.86:t=fill:${e},drawtext=fontfile='${FONT}':text='${tx('“' + m.text + '”')}':fontsize=54:fontcolor=white:x=760-tw/2:y=722:${e}` })
   vf += '[v]'; fs.writeFileSync(dir + '/filter.txt', vf)
   const r = spawnSync(FF, ['-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', dir + '/frames.txt', '-i', path.join(RDIR, 'idle.png'), ...used.flatMap(k => ['-i', path.join(RDIR, k + '.png')]), '-filter_complex_script', dir + '/filter.txt', '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, `scene${n}.mp4`)], { encoding: 'utf8' })
   report.push({ n, ok: !r.status, err: r.status ? r.stderr.slice(-600) : undefined, dur: dur.toFixed(1), fps: (c.frames.length / (c.frames.at(-1).t - t0)).toFixed(0), cuts: c.cuts.length, say: c.say, caps: c.caps.map(x => x.text) })
