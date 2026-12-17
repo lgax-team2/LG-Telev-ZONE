@@ -101,7 +101,7 @@ export function svBand(st, mpPlace, mpHead) {
 // 홈 '나의 저장 정보' 띠 (12/15 사용자 시안): 개수 + 실제 저장한 것으로 만든 한 줄 ('포지타노 위치와 방송 속 요리 정보를 다시 확인해보세요.')
 export function svSummary(st, mpPlace, mpHead) {
   const all = svAll(st, mpPlace, mpHead), place = all.find(x => x.tag === '여행'), dish = all.find(x => x.tag === '요리')
-  const count = all.length   // 12/16 사용자: 홈 개수 = 저장한 정보 목록 개수 그대로 (처음 예시 2개 포함)
+  const count = st.pass && st.pass.sub ? all.length : Math.min(all.length, SV_FREE)   // 12/17: 홈 개수 = 안에서 보이는 무료 칸 수 (잠긴 칸은 안 셈)
   const line = place && dish ? `${place.name} 위치와 방송 속 요리 정보를 다시 확인해보세요.`
     : place ? `${place.name} 위치와 방송 속 여행 정보를 다시 확인해보세요.`
     : dish ? `방송 속 ${dish.name} 요리 정보를 다시 확인해보세요.`

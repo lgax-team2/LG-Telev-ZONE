@@ -111,11 +111,20 @@ const Lines = ({ px, lh, color = '#fff', w = 400, text, className = '' }: any) =
   </div>
 )
 
+// 일정 제목 두 줄: 서버가 글자 수로 자른 줄('왕궁 관람 강 / 위의 저녁')을 낱말 경계에서 고르게 다시 나눔 (한 줄로 펴면 옆 칸과 겹침, 12/17)
+const twoLines = (t: unknown) => {
+  const w = String(t || '').split(/\s+/).filter(Boolean)
+  if (w.length < 2) return w.join(' ')
+  let best = 1, gap = Infinity
+  for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < gap) { gap = d; best = i } }
+  return `${w.slice(0, best).join(' ')}\n${w.slice(best).join(' ')}`
+}
+
 function S13Travel() {
   const { st } = useTv()
   const m = st.prem, vm = premVm(st, 's13'), r = m && m.result
   const live = !!vm && !(r && r.error)
-  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, title: String(d.title || '').replace(/\s*\n\s*/g, ' '), stops: (d.stops || (d.items || []).map(t => ({ title: t }))).slice(0, 3) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
+  const days = live ? (vm.days || []).slice(0, 2).map(d => ({ label: d.label, title: twoLines(d.title), stops: (d.stops || (d.items || []).map(t => ({ title: t }))).slice(0, 3) })) : m ? [] : T13.days   // 12/14 사용자: 서버 길이면 아말피 예시를 절대 안 띄움 (예시 = 서버 없이 연 화면만)
   const place = m && m.place ? m.place.name : T13.place
   const bg = !m || /포지타노|아말피/.test(place)
   // 12/17 녹화: 사진 없는 곳에 지금 방송 그림(체코)·유튜브 썸네일(글자 박힌 '베트남 나짱')이 깔림 → 그 곳 실제 사진만, 없으면 사진 없이 어두운 바탕
