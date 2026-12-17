@@ -16,7 +16,7 @@ function load(el) {
   if (yt.api) return; yt.api = true
   window.onYouTubeIframeAPIReady = () => {
     yt.player = new window.YT.Player(el, {
-      width: 1920, height: 1080,
+      width: 1920, height: 1080, ...(want && want.id ? { videoId: want.id } : {}),   // 12/17 레드팀: 처음부터 영상 ID 를 넣어 빈 주소(embed/?…)로 시작하지 않게
       playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0 },
       events: {
         onReady: () => { yt.ready = true; sync(want) },

@@ -310,7 +310,14 @@ export function makeEngine(c) {
     ENG.waiting = true
     if (fromSetup) { s0.fresh = true; ENG.seen = []; ENG.watching = null; ENG.ffBase = null; ENG.ffDays = 0; s0.ff = null }
     if (fromSetup) { c.say('고르신 취향으로 오늘 편성을 만들고 있어요…'); c.api(`POST /api/zones/${c.zapi}/tv/plan  ${JSON.stringify(r)} → 팀 엔진 하루표 만드는 중…`) }
-    fetchPlan(r).then(p => {
+    // 12/17 레드팀: 대신 편성(stand_in)을 먼저 보여 주고 몇 초 뒤 고른 대로 짠 편성으로 바꾸면 '지금 방송'이 눈앞에서 바뀜(요청 9번↑)
+    // → 대신 편성은 보여 주지 않고 고른 대로 짠 편성(lite, 보통 2~3초)을 기다림. 12초 넘게 안 오면 그때만 대신 편성
+    const firstReal = (p, t0w = Date.now()) => !p.stand_in ? Promise.resolve(p) : new Promise(res => {
+      const url = `/api/zones/${enc(c.zapi)}/tv/plan`
+      const again = () => c.setTimer(() => { if (my !== tok) return res(p); c.fetchJson(url, { method: 'POST', body: { ...r, lite: true } }).then(g => (g && !g.stand_in ? res(g) : Date.now() - t0w > 12000 ? res(p) : again()), () => (Date.now() - t0w > 12000 ? res(p) : again())) }, 1500)
+      again()
+    })
+    fetchPlan(r).then(p0 => firstReal(p0)).then((p: any) => {
       if (my !== tok) return; ENG.waiting = false; const s = st(); s.fresh = false; apply(p); if (!p.stand_in) keep(r, p)
       if (fromSetup && autoProg && s.s === 's03' && s.prog === autoProg && ENG.hero) { s.prog = ENG.hero.title; s.fromZone = false; s.info = true }
       if (fromSetup) {
