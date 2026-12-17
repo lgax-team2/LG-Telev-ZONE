@@ -43,7 +43,7 @@ async function ask(text, finalCap) {         // 말하기: 가운데 아래 말�
 const playing = async () => { const v = (await st()).video; return !!(v && v.playing) }
 // ── 장면 (섹션 5·6·7)
 const SCENES = {
-  5: { step: '05', title: '취향 키우기', run: async () => {
+  5: { step: '', title: '볼 게 없을 때', run: async () => {
       await home(); cap('켜면 나만의 편성표가 바로 이어져요'); await go('watch', 300); await waitFor(playing, 15000); await W(3000)
       cap('볼 게 없으면 채널을 넘기게 되죠'); for (let i = 0; i < 6; i++) await press('chUp', 1300)
       await waitFor(async () => (await st()).screen === 's07', 8000)
@@ -51,11 +51,11 @@ const SCENES = {
       cap('그때 취향 더하기·넓히기를 물어봐요'); await W(3500)
       const g = (await st()).grid.flat(); const pick = g.includes('wider') ? 'wider' : g[0]
       await go(pick, 300); cap('고른 방향으로 바로 틀고, 편성표에도 넣어요'); await W(6000) } },
-  6: { step: '06', title: '말로 묻기', run: async () => {
+  6: { step: '', title: '보다가 궁금할 때', run: async () => {
       await home(); cap('리모컨 들고 세계 일주를 틀어요'); await go('z1', 300); await waitFor(playing, 20000)
       cap('방송을 보다가'); await W(5000)
       await ask('저기 어디야?', 'AI가 지금 화면을 보고 어디인지 알려 줘요'); await W(6000) } },
-  7: { step: '07', title: '생활로 잇기', run: async () => {
+  7: { step: '', title: '마음에 든 곳이 생기면', run: async () => {
       cap('마음에 든 곳은 담아 두고'); const g = (await st()).grid.flat(); if (g.includes('save')) { await go('save', 2500) } else await W(1500)
       await home(); cap('저장한 곳으로 AI 여행 플래너를 써요'); await go('svgo', 2500); await go('plan', 300)
       await waitFor(async () => { const s = await st(); return s.screen !== 'sv' && (await st()).grid.flat().length > 0 }, 15000); await W(1500)
@@ -99,7 +99,7 @@ for (const [n, sc] of Object.entries(SCENES)) {
   used.forEach((k, i) => { const en = c.keys.filter(x => x.k === k).map(x => { const a = Math.max(0, O(x.t)); return `between(t,${a.toFixed(2)},${(a + 0.7).toFixed(2)})` }).join('+')
     vf += `;[r${i}][${i + 2}:v]overlay=x=1508:y=178:enable='${en}'[r${i + 1}]` })
   vf += `;[r${used.length}]format=yuv420p,`
-  vf += `drawtext=fontfile='${FONT}':text='STEP ${sc.step}':fontsize=30:fontcolor=0xff2e93:x=40:y=110,drawtext=fontfile='${FONT}':text='${tx(sc.title)}':fontsize=40:fontcolor=white:x=210:y=104`
+  vf += `drawtext=fontfile='${FONT}':text='${tx(sc.title)}':fontsize=40:fontcolor=white:x=40:y=104`
   const srt = c.caps.map((cp, i) => { const a = Math.max(0, O(cp.t)), z = i + 1 < c.caps.length ? O(c.caps[i + 1].t) : dur
     const f = t => new Date(t * 1000).toISOString().slice(11, 23).replace('.', ','); return `${i + 1}\n${f(a)} --> ${f(z)}\n${cp.text}\n` }).join('\n')
   fs.writeFileSync(path.join(OUT, `scene${n}.srt`), srt)
