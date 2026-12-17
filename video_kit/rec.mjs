@@ -44,20 +44,20 @@ const playing = async () => { const v = (await st()).video; return !!(v && v.pla
 // ── 장면 (섹션 5·6·7)
 const SCENES = {
   5: { step: '05', title: '취향 키우기', run: async () => {
-      await home(); cap('켜면 내 편성표가 바로 재생돼요'); await go('watch', 300); await waitFor(playing, 15000); await W(3000)
-      cap('볼 게 없으면 채널만 넘기시죠'); for (let i = 0; i < 6; i++) await press('chUp', 1300)
+      await home(); cap('켜면 나만의 편성표가 바로 이어져요'); await go('watch', 300); await waitFor(playing, 15000); await W(3000)
+      cap('볼 게 없으면 채널을 넘기게 되죠'); for (let i = 0; i < 6; i++) await press('chUp', 1300)
       await waitFor(async () => (await st()).screen === 's07', 8000)
       if ((await st()).screen !== 's07') { await p.keyboard.press('Shift+T'); await W(1500) }
-      cap('그 순간을 알아채고, 취향을 넓힐지 물어봐요'); await W(3500)
+      cap('그때 취향 더하기·넓히기를 물어봐요'); await W(3500)
       const g = (await st()).grid.flat(); const pick = g.includes('wider') ? 'wider' : g[0]
-      await go(pick, 300); cap('고른 방향대로 편성표가 바로 바뀌어요'); await W(6000) } },
+      await go(pick, 300); cap('고른 방향으로 바로 틀고, 편성표에도 넣어요'); await W(6000) } },
   6: { step: '06', title: '말로 묻기', run: async () => {
-      await home(); cap('여행 ZONE을 골라요'); await go('z1', 300); await waitFor(playing, 20000)
+      await home(); cap('리모컨 들고 세계 일주를 틀어요'); await go('z1', 300); await waitFor(playing, 20000)
       cap('방송을 보다가'); await W(5000)
       await ask('저기 어디야?', 'AI가 지금 화면을 보고 어디인지 알려 줘요'); await W(6000) } },
   7: { step: '07', title: '생활로 잇기', run: async () => {
       cap('마음에 든 곳은 담아 두고'); const g = (await st()).grid.flat(); if (g.includes('save')) { await go('save', 2500) } else await W(1500)
-      await home(); cap('저장한 곳으로 여행 계획을 짜요'); await go('svgo', 2500); await go('plan', 300)
+      await home(); cap('저장한 곳으로 AI 여행 플래너를 써요'); await go('svgo', 2500); await go('plan', 300)
       await waitFor(async () => { const s = await st(); return s.screen !== 'sv' && (await st()).grid.flat().length > 0 }, 15000); await W(1500)
       if ((await st()).screen === 'ad') { cap('광고 한 편이면 무료로 써 볼 수 있어요'); await waitFor(async () => (await st()).screen !== 'ad', 20000) }
       cap('방송 속 장소로 짠 여행 일정'); await W(5000)
