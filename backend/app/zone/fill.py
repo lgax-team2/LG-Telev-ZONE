@@ -95,6 +95,14 @@ def eatout(r: dict) -> bool:
 
 
 @lru_cache(maxsize=1)
+def extra_ids() -> frozenset[str]:
+    """12/17 더한 요리 영상 ID (칸을 채울 때 먼저 씀)."""
+    if not EXTRA_FILE.exists():
+        return frozenset()
+    return frozenset(f"yt:{r['id']}" for r in json.loads(EXTRA_FILE.read_text(encoding="utf-8"))["videos"])
+
+
+@lru_cache(maxsize=1)
 def youtube_pool() -> dict[str, tuple[Video, ...]]:
     """테마 → 영상. video_pool.json 이 먼저, 거기 없는 테마(또는 파일이 없을 때)는 demo_videos.json."""
     out: dict[str, list[Video]] = defaultdict(list)

@@ -634,6 +634,9 @@ VIDEO_DISHES: dict[str, tuple[str, ...]] = {
     "pJIEnNHeOO8": ("조개 칼국수",),  # 울산 택시기사 추천
     "jbFdNMxSVjM": ("브루스케타",),  # 세계테마기행 나폴리 (화면 자막)
     "_sAf0fwc7bQ": ("딸기 케이크",),  # 펭수 요리
+    "YUftPtnSxb0": ("우엉장아찌",),  # 알토란 (제목에 나온 요리)
+    "wqvWntYtQAk": ("시금치달걀찜",),
+    "RGQXOQvDhhg": ("새송이버섯장조림",),
 }
 DISH_OF = {"김장": "배추김치"}
 

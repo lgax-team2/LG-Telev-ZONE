@@ -828,3 +828,17 @@ def test_food_pool_skips_restaurant_roundups():
     from app.zone import fill
 
     assert not any("맛집" in v.title for v in fill.youtube_pool()["food"])
+
+
+def test_extra_food_videos_always_name_a_dish():
+    """12/17 사용자: My Point 가 음식을 못 찾는 영상은 요리 ZONE 에 안 넣음 (제목·설명·손 목록 중 하나로 음식이 나와야 함)."""
+    from app.zone import fill, pointbook, vidmeta
+
+    rows = json.loads(fill.EXTRA_FILE.read_text(encoding="utf-8"))["videos"]
+    for r in rows:
+        found = (
+            r["id"] in features.VIDEO_DISHES
+            or features._meta_dishes(vidmeta.get(r["id"]) or {})
+            or (pointbook.find(r["title"], "", "food", ai=False) or pointbook.Point()).dishes
+        )
+        assert found, (r["id"], r["title"])
