@@ -4,7 +4,7 @@ import { createPointController } from './point.ts'
 import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
-import { svView } from './saved.ts'
+import { eunNeun,svView } from './saved.ts'
 import { CAP_MS,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
@@ -555,7 +555,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       }
     } else if (s === 's05') {
       if (id === 'undo5') { snapshot.applied = {}; snapshot.askDone = null; snapshot.f = 0; say('바꾸기 전 편성으로 되돌렸어요.'); lastApi = 'POST /api/zones/{senior_id}/{ref}/taste/undo → 오늘의 편성표 원래대로' }
-      else play(schedRows(snapshot)[id === 'watch' ? 0 : +id.slice(1)][1])
+      else {
+        // 12/17 녹화: 15시에 18:10 '가요무대'를 고르면 바로 틀었음 → 실시간 방송은 지금 하는 것만 틀고, 나중 칸은 시작할 때 자동으로 (지금 방송 그대로)
+        const rows = schedRows(snapshot), r = rows[id === 'watch' ? 0 : +id.slice(1)]
+        if (r === rows[0] || !r[0]) play(r[1])
+        else { say(`‘${r[1]}’${eunNeun(r[1])} ${r[0]}에 시작해요. 시작하면 자동으로 틀어 드릴게요.`); lastApi = `편성표 ${r[0]} ‘${r[1]}’ → 아직 안 한 실시간 방송이라 지금 안 틂 (그 시각 자동 전환)` }
+      }
     }
     else if (s === 's07') {
       const was = snapshot.auto; snapshot.auto = false; clearTimer(cdT)

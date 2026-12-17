@@ -328,6 +328,54 @@ def _warm(titles: list[str]) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+# 12/17 사용자: 처음 설정 카드는 5~60대가 잘 아는 프로그램·심사위원이 눌러 볼 만한 것 먼저 (편성 횟수 많은 재방송 '성인가요 콘서트' 등이 앞서던 것).
+# 순서는 같은 맞은 정도 안에서만 바꿈 (장르 안 맞는 걸 끌어오지 않음). 이름은 제목 안 띄어 쓴 글자에 들어 있으면 됨
+FAMOUS = (
+    "전국노래자랑",
+    "가요무대",
+    "불후의명곡",
+    "미스터트롯",
+    "미스트롯",
+    "사랑의콜센타",
+    "한국인의밥상",
+    "백반기행",
+    "냉장고를부탁해",
+    "생생정보",
+    "최고의요리비결",
+    "걸어서세계속으로",
+    "세계테마기행",
+    "한국기행",
+    "동네한바퀴",
+    "나는자연인이다",
+    "인간극장",
+    "6시내고향",
+    "TV동물농장",
+    "동물의왕국",
+    "전원일기",
+    "대장금",
+    "허준",
+    "야인시대",
+    "나혼자산다",
+    "놀면뭐하니",
+    "유퀴즈온더블럭",
+    "세상에이런일이",
+    "동치미",
+    "이제만나러갑니다",
+    "나는SOLO",
+    "신랑수업",
+    "생로병사의비밀",
+    "명의",
+    "극한직업",
+    "영상앨범산",
+    "국악한마당",
+)
+
+
+def _famous(title: str) -> int:
+    t = title.replace(" ", "")
+    return next((len(FAMOUS) - i for i, w in enumerate(FAMOUS) if w in t), 0)
+
+
 def _candidates(
     programs: list[Program],
     label: str,
@@ -355,7 +403,9 @@ def _candidates(
         row = found.setdefault(p.series_key, [0, 0, p])
         row[0] = max(row[0], hit)
         row[1] += 1
-    ranked = sorted(found.values(), key=lambda r: (-r[0], -r[1], r[2].start, r[2].title))
+    ranked = sorted(
+        found.values(), key=lambda r: (-r[0], -bool(_famous(r[2].title)), -r[1], r[2].start, r[2].title)
+    )
     found_yt = ytsearch.table()
     out: list[TvSetupProgram] = []
     seen: set[str] = set()  # 같은 프로그램의 시즌·스페셜은 하나만
