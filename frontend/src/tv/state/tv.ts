@@ -211,7 +211,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 서버가 잦은 채널 전환을 감지하면 취향 카드로 안내한다. 묻지 않는 조건이면 기존 한 줄 제안을 사용한다.
   function browseAsk(byVoice = false) {
-    if (snapshot.s !== 's03' || snapshot.askOff || snapshot.askDone || snapshot.skips >= 2 || !ZONES.length) return false
+    // 12/17 녹화: 취향을 이미 고른 뒤 채널을 휙휙 넘겨도 카드가 안 뜸 → 채널을 여러 번 넘기는 건 '볼 거 찾는 중'이라 고른 뒤에도 다시 물음 ('묻지 않기'만 지킴)
+    if (snapshot.s !== 's03' || snapshot.askOff || !ZONES.length) return false
     snapshot.fromZone = true
     if (snapshot.zone === 'new') snapshot.zone = null
     snapshot.zi = Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
@@ -791,6 +792,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     snapshot = { ...snapshot }; listeners.forEach(fn => fn(state()))   // 스크롤은 포커스 줄 맞춤(scrollCards)을 건너뜀
   }
 
+  // 12/17 녹화: 홈 '저장한 정보 2개'인데 들어가면 3/3 → 홈이 서버 목록(2~16초)을 받기 전 예시 개수를 보여 줌. 켜자마자 미리 받아 둠
+  svLoad()
   // 서버가 있으면 01-2 후보 = 그날 편성표에 있는 프로그램 (그 프로그램 공식 유튜브 썸네일)
   if (zapi) fetchJson(`/api/zones/${enc(zapi)}/tv/setup?per=16`).then(r => {
     r.genres.forEach(g => {
