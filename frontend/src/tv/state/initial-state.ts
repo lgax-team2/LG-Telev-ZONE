@@ -5,7 +5,7 @@ export const createInitialState = () => ({
   hear: null as { text: string; done: boolean; look?: boolean } | null,
   svPlaces: undefined, svOld: false, svTag: undefined, svMenu: false, svMenuI: 0, trip: false, svi: 0, wsug: undefined,
   s: 's00', f: 0, genres: [], picked: [], hist: [], toast: '', gTop: 0, q: null, pTop: 0,
-  prog: '걸어서 세계속으로', seen: false, playAt: 0, zone: null, fromZone: false, info: true, zi: 0, applied: {}, hl: false, demo: null, vol: 30, cap: null,
+  prog: '걸어서 세계속으로', waitPlay: false, seen: false, playAt: 0, zone: null, fromZone: false, info: true, zi: 0, applied: {}, hl: false, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,
   auto: false, cd: 30, s07p: null, skips: 0, askDone: null, askOff: false, change: null, fx: null, mp: null, saved: false, other: null,
   pass: { free: 0, sub: false }, called: [], fresh: false, ff: null, engOsd: null, gate: null, panel: null, osd: null, tuned: null, prem: null, plus: null, ad: 0, saved13: false, buddy: null,

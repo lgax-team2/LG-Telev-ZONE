@@ -158,7 +158,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
   function setupDone() {
     if (REMEMBER) try { localStorage.setItem(USER_KEY, JSON.stringify({ genres: snapshot.genres, picked: snapshot.picked, at: Date.now() })) } catch { /* 기억 못 해도 그대로 */ }
-    snapshot.hist = []; play('걸어서 세계속으로'); lastApi = `POST /api/schedules/{id}/interests  {genres:[${snapshot.genres.map(i => GEN[i][0]).join(', ')}], series:[${snapshot.picked.length ? snapshot.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
+    snapshot.hist = []
+    if (zapi && !ENG.hero) { snapshot.waitPlay = true; go('s04'); say('고르신 취향으로 오늘 편성을 만들고 있어요…'); setTimer(() => { if (snapshot.waitPlay) { snapshot.waitPlay = false; if (snapshot.s === 's04') play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로'); emit() } }, 8000) }
+    else play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로')
+    lastApi = `POST /api/schedules/{id}/interests  {genres:[${snapshot.genres.map(i => GEN[i][0]).join(', ')}], series:[${snapshot.picked.length ? snapshot.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
   // 기억한 취향으로 설정 없이 바로 자동 편성 재생. 기억이 없으면 false (처음 설정으로)
   function resume() {
     const u = rememberedUser(); if (!u) return false
@@ -704,6 +707,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (snapshot.s === 'ad') return
     const skipped = SETUP(snapshot.s); snapshot.toast = ''
     if (skipped) { if (!snapshot.genres.length) snapshot.genres = [0]; snapshot.hist = [] }
+    if (skipped && zapi && !ENG.plan) engine.start(false)   // 12/17 사용자: 설정을 건너뛰어도 예시(12/8) 말고 시연 날짜 편성을 받음
     homeFocus()
     if (skipped) say('처음 설정은 건너뛰었어요. 새로 고치면 다시 정할 수 있어요.')
     lastApi = '홈 버튼 = 서비스 홈 (webOS 홈 버튼과 다른 버튼)'
