@@ -1,20 +1,22 @@
 import { Dotted,FB,FT,Page,Title } from '../components/layout.tsx'
-import { FE,Img } from '../components/media.tsx'
+import { FE,FW,Img } from '../components/media.tsx'
 import { CHANGE,PG } from '../data/demo.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { PLATC,genreOf,platOf } from '../lib/program.ts'
 import { pgOf } from '../state/tv.ts'
+import { durOf,tasteTarget } from '../state/selectors.ts'
 import { PlayPanel } from './PlayPage.tsx'
 
 export function PTag({ name, px = 12, h = 28 }: any) {
   return <div className={`relative shrink-0 flex w-fit items-center whitespace-nowrap text-white`} style={{ height: h, padding: `0 ${Math.round(h * 0.43)}px`, borderRadius: h / 2, background: PLATC[name] || 'rgba(255,255,255,.2)', fontSize: px, fontWeight: px >= 14 ? 500 : 400 }}>{name}</div>
 }
 
-const blurb = pg => (pg.about && pg.about.length <= 11 ? pg.about : (pg.kw || []).slice(0, 3).join(' · ')) || pg.sub || ''
+// 12/17 사용자 피그마(05): 오른쪽 = 플랫폼 → 제목 → 장르 · 약 N분 → 줄 → 소개 2~3줄
+const about = pg => pg.about || (pg.kw || []).slice(0, 3).join(' · ') || pg.sub || ''
 
 function Choice({ id, a, b, st }: any) {
-  const it = CHANGE[id].items.find(v => v[1] === '새롭게 추가') || CHANGE[id].items[0], n = it[0], pg = pgOf(n)
+  const n = tasteTarget(st, id), pg = pgOf(n), min = durOf(n)
   const { on: foc, props } = useFocusable(id), on = foc || st.s07p === id
   return (
     <div {...props} className="flex min-w-0 flex-1 cursor-pointer flex-col rounded-[23.5px] px-16 pt-[59px]" style={{ background: on ? '#282828' : '#313131', boxShadow: `inset 0 0 0 ${on ? '2px #fff' : '1.5px #505258'}` }}>
@@ -22,16 +24,17 @@ function Choice({ id, a, b, st }: any) {
       <div className="mt-[11px]"><FT px={28} color="#C7CBD3">{b}</FT></div>
       <div className="mt-[20px] h-px bg-[#B0B0B0]" />
       <div className="mt-[41px]"><FT px={24} color="#C7CBD3" w={500}>다음에 볼 프로그램</FT></div>
+      {!n ? <div className="mt-[20px]"><FT px={30} color="#C7CBD3">오늘 남은 방송에는 더 넣을 게 없어요. 고르시면 지금 편성 그대로 봐요.</FT></div> : (
       <div className="mt-[20px] flex gap-10">
         <Img w={443} h={237} r={16} k={pg.img} />
-        <div className="flex min-w-0 flex-1 flex-col pt-[34px]">
+        <div className="flex min-w-0 flex-1 flex-col pt-[2px]">
           <PTag name={platOf(n)} px={14} h={32} />
-          {/* 12/15 팀원: 고르는 화면이라 시간 대신 한 줄 소개 (영상 정보 카드). 칸을 넘으면 낱말 2~3개 */}
-          <div className="mt-[15px]"><FE wd="100%" px={23} w={500}>{blurb(pg)}</FE></div>
-          <div className="mt-[22px]"><FE wd="100%" px={34.5} w={700}>{n}</FE></div>
-          <div className="mt-[9px] whitespace-nowrap text-[23px] font-medium leading-[1.19] text-[#C6C6C6]"><Dotted text={[genreOf(n, PG), '약 60분'].filter(Boolean).join(' · ')} /></div>
+          <div className="mt-[18px]"><FE wd="100%" px={34.5} w={700}>{n}</FE></div>
+          <div className="mt-[9px] whitespace-nowrap text-[23px] font-medium leading-[1.19] text-[#C6C6C6]"><Dotted text={[genreOf(n, PG), min ? `약 ${min}분` : ''].filter(Boolean).join(' · ')} /></div>
+          <div className="mt-[16px] h-px bg-[#5A5A5A]" />
+          <div className="mt-[14px]"><FW wd="100%" px={22} color="#C6C6C6" lines={3}>{about(pg)}</FW></div>
         </div>
-      </div>
+      </div>)}
     </div>
   )
 }

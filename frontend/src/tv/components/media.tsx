@@ -9,11 +9,11 @@ export function FE({ wd, px, color = '#fff', w = 400, children }: { wd?: CSSProp
 export function Img({ w, h, r = 18, k, className = 'relative shrink-0', style }: { w?: CSSProperties["width"]; h?: CSSProperties["height"]; r?: number; k: string; className?: string; style?: CSSProperties }) {
   return <div className={`${className} overflow-hidden bg-[#2a2d34] bg-cover bg-center bg-no-repeat`} style={{ width: w, height: h, borderRadius: r, backgroundImage: `url('${String(pic(k)).replace(/'/g, '%27')}')`, ...style }} />
 }
-export function PRow({ name, time, px = 12, h = 28, tpx = 20, tc = '#fff' }: any) {
+export function PRow({ name, time, px = 12, h = 28, tpx = 20 }) {
   return (
     <div className="relative flex shrink-0 items-center gap-4 whitespace-nowrap" style={{ height: h }}>
       <span className="flex items-center text-white" style={{ height: h, padding: `0 ${Math.round(h * 0.43)}px`, borderRadius: h / 2, background: PLATC[name] || 'rgba(255,255,255,.2)', fontSize: px, fontWeight: px >= 14 ? 500 : 400 }}>{name}</span>
-      <span style={{ fontSize: tpx, color: tc }}>{time}</span>
+      <span className="text-white" style={{ fontSize: tpx }}>{time}</span>
     </div>
   )
 }

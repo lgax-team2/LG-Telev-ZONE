@@ -7,7 +7,7 @@ import { platOf,spanOf } from '../lib/program.ts'
 import { YT_WAIT,ytStore } from '../lib/yt.ts'
 import { engProg } from '../state/eng.ts'
 import { CHANGE } from '../data/demo.ts'
-import { bandChanged } from '../state/selectors.ts'
+import { addedCount,bandChanged } from '../state/selectors.ts'
 import { fxLabel,nextItems,pgOf } from '../state/tv.ts'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
@@ -34,12 +34,12 @@ export function PlayPanel({ st }: any) {
       {nextItems(st).map(([n, t, ch, was]) => {
         const p = pgOf(n)
         return (
-          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ background: ch ? 'rgba(255,255,255,.96)' : undefined }}>
-            <PRow name={platOf(n)} time={spanOf(n, t)} tc={ch ? '#111' : '#fff'} />
+          // 12/17 사용자(피그마 05.1): 바뀐 칸은 색 그대로 두고 흰 테두리로만 표시
+          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: ch ? 'inset 0 0 0 3px #fff' : undefined }}>
+            <PRow name={platOf(n)} time={spanOf(n, t)} />
             <Img w="100%" h={125} r={16} k={p.img} style={{ marginTop: 16 }} />
-            <div className="mt-[13px]"><FE wd="100%" px={30} w={700} color={ch ? '#111' : '#fff'}>{n}</FE></div>
-            <div className="mt-[7px]"><FE wd="100%" px={20} color={ch ? '#444' : '#C6C6C6'}>{ch && was ? `원래: ${was}` : p.sub}</FE></div>
-            {ch && <div className="absolute right-7 top-[22px] flex h-10 items-center rounded-full bg-[#A50034] px-4 text-[22px] font-bold text-white">새로 추가</div>}
+            <div className="mt-[13px]"><FE wd="100%" px={30} w={700}>{n}</FE></div>
+            <div className="mt-[7px]"><FE wd="100%" px={20} color="#C6C6C6">{ch && was ? `원래: ${was}` : p.sub}</FE></div>
           </div>
         )
       })}
@@ -73,7 +73,7 @@ export default function Play({ video }: any) {
           <div className="absolute bottom-[514px] left-16 right-20 flex items-center justify-between gap-4">
             {bandChanged(st) > 0 ? (
               <div className="rounded-full bg-white px-8 py-3 text-[30px] font-semibold text-[#111]">
-                ✓ {(CHANGE[st.change] || CHANGE.deeper).label} 반영 · {st.change === 'wider' ? '새로운 분야' : '비슷한'} 방송 {bandChanged(st)}개가 편성에 들어왔어요
+                ✓ {(CHANGE[st.change] || CHANGE.deeper).label} 반영 · {st.change === 'wider' ? '새로운 분야' : '비슷한'} 방송 {addedCount(st)}개가 편성에 들어왔어요
               </div>
             ) : <div />}
             <div className="flex gap-4">
