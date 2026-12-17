@@ -304,6 +304,8 @@ export function makeEngine(c) {
   const LAST = 'tz_plan_last'
   const keep = (r, p) => { try { localStorage.setItem(LAST, JSON.stringify({ k: JSON.stringify([r.genres, r.series]), p })) } catch { /* 너무 크거나 못 쓰면 안 남김 */ } }
   const kept = r => { try { const v = JSON.parse(localStorage.getItem(LAST) || 'null'); return v && v.k === JSON.stringify([r.genres, r.series]) && v.p && v.p.date ? v.p : null } catch { return null } }
+  // 12/17 사용자: 처음 설정 직후 예시 방송을 먼저 틀었다가 5초쯤 뒤 진짜 편성의 지금 칸으로 저절로 바뀌던 것 → 편성이 올 때까지 홈에서 기다렸다가 그때 지금 칸을 틂
+  function flushWait() { const s = st(); if (!s.waitPlay) return; s.waitPlay = false; if (s.s === 's04') c.play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로') }
   function start(fromSetup, tries = 0) {
     if (!c.zapi) return
     const r = req(), my = ++tok, s0 = st(), autoProg = s0.s === 's03' ? s0.prog : null, t0 = Date.now()
@@ -320,6 +322,7 @@ export function makeEngine(c) {
     fetchPlan(r).then(p0 => firstReal(p0)).then((p: any) => {
       if (my !== tok) return; ENG.waiting = false; const s = st(); s.fresh = false; apply(p); if (!p.stand_in) keep(r, p)
       if (fromSetup && autoProg && s.s === 's03' && s.prog === autoProg && ENG.hero) { s.prog = ENG.hero.title; s.fromZone = false; s.info = true }
+      flushWait()
       if (fromSetup) {
         if (/편성을 만들고/.test(s.toast)) s.toast = ''
         c.api(`POST /api/zones/${c.zapi}/tv/plan  {genres:[${r.genres.join(', ')}], series:[${r.series.join(', ') || '건너뜀'}], clock:${r.clock}} → 팀 엔진 하루표 ${p.day.length}칸 · ZONE ${p.zones.length}개 · 채널 ${p.channels.length}개 (${((Date.now() - t0) / 1000).toFixed(1)}초, 저장 없음)`)
@@ -347,9 +350,9 @@ export function makeEngine(c) {
       if (my !== tok) return
       // 12/16: 한 번 실패로 바로 예시로 가지 않음 — 남겨 둔 편성이 있으면 그걸 먼저 보여 주고, 뒤에서 두 번까지 다시 받음
       const old = !ENG.plan && kept(r)
-      if (old) { ENG.waiting = false; st().fresh = false; apply(old); if (/편성을 만들고/.test(st().toast)) st().toast = ''; c.api(`POST …/tv/plan 실패: ${e.message} → 이 TV 에 남겨 둔 편성(${old.date})을 지금 시각으로`); c.emit() }
+      if (old) { ENG.waiting = false; st().fresh = false; apply(old); flushWait(); if (/편성을 만들고/.test(st().toast)) st().toast = ''; c.api(`POST …/tv/plan 실패: ${e.message} → 이 TV 에 남겨 둔 편성(${old.date})을 지금 시각으로`); c.emit() }
       if (tries < 2) { c.setTimer(() => { if (my === tok) start(fromSetup && !old && !ENG.plan, tries + 1) }, 1500 * (tries + 1)); return }
-      ENG.waiting = false; st().fresh = false
+      ENG.waiting = false; st().fresh = false; flushWait()
       if (fromSetup && !ENG.plan) { c.say('편성 서버에 연결하지 못해 예시 편성으로 보여 드려요.'); c.api(`POST …/tv/plan 실패: ${e.message} → 고정 예시`) }
       c.emit()
     })
