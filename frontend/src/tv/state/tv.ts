@@ -864,7 +864,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) snapshot.f = i; act(id); emit() },
     reset() { dropMade(); resetEng(); engine.reset(); snapshot = createInitialState(); lastApi = ''; emit() },
-    fastForward: () => engine.fastForward(), fastForwardUndo: () => engine.ffUndo(), tasteDemo, tick: () => engine.tick(),
+    judgeBase: () => engine.baseline(), fastForward: () => engine.fastForward(), fastForwardUndo: () => engine.ffUndo(), tasteDemo, tick: () => engine.tick(),
     onReply(fn) { sendVoiceReply = fn },
     state,
     view: () => snapshot,

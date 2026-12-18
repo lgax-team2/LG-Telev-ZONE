@@ -283,6 +283,19 @@ export function makeEngine(c) {
     }
     return cache[k]
   }
+  // 12/18 사용자: 진행자 Shift+J 비교 = '취향 없이(장르·프로그램 안 고름)' 같은 엔진·같은 날짜·같은 시각 편성. 정한 값 X, 매번 서버 엔진 답
+  // 느리거나 실패하면 12초에 끊고 한 번 더, 그래도 안 되면 null (화면이 '못 받았어요' 안내). 대신 편성(stand_in)이면 0.7초 뒤 다시 (8초까지)
+  const baseCache = {}
+  function baseline() {
+    if (!c.zapi || !ENG.plan) return Promise.resolve(null)
+    const date = String(ENG.plan.date || '').slice(0, 10), clock = String(ENG.plan.at || '').slice(11, 16) || req().clock
+    const k = `${date} ${clock}`, url = `/api/zones/${enc(c.zapi)}/tv/plan`
+    const body = { genres: [], series: [], show: [], clock, ...(date ? { date } : {}), lite: true }
+    const once = () => Promise.race([c.fetchJson(url, { method: 'POST', body }), new Promise((_, no) => c.setTimer(() => no(new Error('timeout')), 12000))])
+    const real = (t0 = Date.now()) => once().then(p => (p && p.stand_in && Date.now() - t0 < 8000 ? new Promise(r => c.setTimer(r, 700)).then(() => real(t0)) : p))
+    if (!baseCache[k]) baseCache[k] = real().catch(() => real()).then(p => (p && Array.isArray(p.day) ? p : null)).catch(() => null).then(p => { if (!p) delete baseCache[k]; return p })
+    return baseCache[k]
+  }
   const whole = r => fullOf[JSON.stringify([r.genres, r.series, r.show])] || Promise.resolve(null)
   function suggest(p) {   // 09 추천 조합
     if (st().added || !p.suggest) return
@@ -537,7 +550,7 @@ export function makeEngine(c) {
   const fromSetup = () => { last = 's02'; wasSetup = true }   // 처음 설정을 막 마친 것과 같은 길 (기억한 취향으로 이어 볼 때)
   // ③ 관심 활용 KPI (12/16): save = My Point 저장 · send = 폰으로 보내기 · plus_pick = My Point+ 이용 방식(value ad·once·sub)
   const track = (kind, value = '') => watchEvent(kind, value ? { value } : {}, true)
-  return { off, sugAnswer, req, track, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
+  return { off, sugAnswer, req, track, fetchPlan, baseline, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
 }
 // '써 볼수록 바뀌는 하루표' 판 내용 (그림은 overlays/EngLayer.tsx)
 const FF_ROWS = 6

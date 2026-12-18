@@ -1,49 +1,99 @@
 // 진행자 Shift+J: 심사위원이 고른 취향이 편성표에 어떻게 반영됐는지 보여 주는 비교 판 (어르신 화면에는 안 나감, 12/18 사용자)
-// 왼쪽 = 칸별 전→후 + 들어온 이유 · 오른쪽 = 주제별 비중 · 뺀 방송
+// 12/18 사용자: 비교형 = 같은 엔진·같은 날짜·같은 시각에 '취향 없이' 짠 편성 vs 내 편성표 (둘 다 서버 엔진 답, 정한 값 X)
+// + 오늘 LG Channels 칸·분(FAST 광고 자리) + 지금 칸 표시(시간이 되면 이 순서대로 넘어감). 서버 느림·실패·칸 0 도 안내가 나옴
+import { useEffect,useState } from 'react'
 import { useTv } from '../lib/context.ts'
-import { themeOf } from '../lib/judge.ts'
-import { ENG,OFF } from '../state/eng.ts'
-import { schedRows } from '../state/selectors.ts'
+import { lgStat,pairRows,pickedThemes,tasteShare,themeOfItem } from '../lib/judge.ts'
+import { GEN } from '../data/setup.ts'
+import { CLOCK_FIXED,ENG,engAt,kst } from '../state/eng.ts'
+
+type Base = { day: never[] } | null
+const Chip = ({ t }: { t: string }) => (t ? <span className="shrink-0 rounded-full border-2 border-white px-3 py-[1px] text-[24px] font-semibold">{t}</span> : null)
 
 export default function JudgeLayer() {
-  const { st } = useTv()
-  const rows = schedRows(st).slice(0, 7), news = rows.filter(r => r[2]).length
-  const count: Record<string, number> = {}
-  rows.forEach(r => { const t = themeOf(r[1]) || '그 밖'; count[t] = (count[t] || 0) + 1 })
-  const top = Object.entries(count).sort((a, b) => b[1] - a[1])
-  const max = Math.max(1, ...top.map(t => t[1]))
+  const { tv, st } = useTv()
+  const [got, setGot] = useState<{ k: string, v: Base | 'fail' } | null>(null)
+  const [, setTick] = useState(0)
+  const plan = ENG.plan, key = plan ? `${plan.date} ${String(plan.at).slice(11, 16)}` : ''
+  useEffect(() => {
+    if (!key) return
+    let on = true
+    Promise.resolve(tv.judgeBase()).then(p => { if (on) setGot({ k: key, v: p || 'fail' }) }, () => { if (on) setGot({ k: key, v: 'fail' }) })
+    return () => { on = false }
+  }, [key, tv])
+  const base = got && got.k === key ? got.v : 'wait'
+  useEffect(() => { const t = setInterval(() => setTick(n => n + 1), 10000); return () => clearInterval(t) }, [])
+
+  const labels = (st.genres.length ? st.genres : [0]).map(i => GEN[i][0])
+  const want = pickedThemes(labels)
+  const live = plan && !CLOCK_FIXED ? `${plan.date}T${kst().hm}:00` : ''
+  const now = live > engAt() ? live : engAt()
+  const mine = (ENG.day || []) as never[], b = typeof base === 'object' && base ? base.day : null
+  const rows = plan ? pairRows(mine, b, now, 5) : []
+  const diff = rows.filter(r => r.base && !r.same).length
+  const lg = lgStat(mine)
+  const head = !plan ? (!tv.zapiOn ? '서버 연결 없이 연 화면이라 엔진 편성 비교를 할 수 없어요.' : ENG.waiting ? '고르신 취향으로 편성을 만드는 중이에요. 잠시 뒤 다시 열어 주세요.' : '아직 받은 편성이 없어요. 처음 설정을 마치면 열어 주세요.')
+    : !rows.length ? '오늘 남은 편성 칸이 없어요.'
+      : base === 'wait' ? `고른 취향 ‘${labels.join(', ')}’ · 취향 없이 짠 편성을 엔진에서 받는 중이에요…`
+        : base === 'fail' ? `고른 취향 ‘${labels.join(', ')}’ · 취향 없이 짠 편성을 못 받았어요. Shift+J 를 다시 누르면 다시 받아요.`
+          : diff ? `고른 취향 ‘${labels.join(', ')}’ 로 지금부터 ${rows.length}칸 중 ${diff}칸이 바뀌었어요.`
+            : `고른 취향 ‘${labels.join(', ')}’ · 이 시간대는 취향 없이 짠 편성과 같아요. 취향 방송은 뒤 시간대에 있어요.`
+  const share = (d: never[] | null) => (d ? `${tasteShare(d, now, want)}%` : '–')
+
   return (
-    <div className="absolute inset-0 z-[9500] flex flex-col bg-[#0b0d12f2] px-[96px] pb-[48px] pt-[56px] text-white">
+    <div className="absolute inset-0 z-[9500] flex flex-col bg-[#0b0d12f2] px-[96px] pb-[40px] pt-[48px] text-white">
       <div className="flex items-baseline justify-between">
         <h1 className="text-[44px] font-bold">입력이 편성표에 이렇게 반영됐어요</h1>
         <span className="text-[28px] text-[#C7CBD3]">진행자 화면 · Shift+J 로 닫기</span>
       </div>
-      <p className="mt-3 text-[32px] text-[#F5F5F5]">{news ? `고른 취향으로 새 방송 ${news}칸이 들어왔어요.` : '지금은 고른 취향으로 바뀐 칸이 없어요. 취향을 고른 뒤 다시 열어 주세요.'}</p>
-      <div className="mt-8 flex min-h-0 flex-1 gap-14">
-        <div className="flex min-w-0 flex-[3] flex-col gap-3">
-          {rows.map(([t, n, isNew, was]) => (
-            <div key={t + n} className={`flex items-center gap-5 rounded-2xl px-6 py-3 ${isNew ? 'bg-[#454545] shadow-[inset_0_0_0_3px_#fff]' : 'bg-[#2a2d33]'}`}>
-              <span className="w-[96px] shrink-0 text-[28px] text-[#C7CBD3]">{t}</span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[30px] font-semibold">{isNew && was ? `${was} → ${n}` : n}</div>
-                <div className="truncate text-[26px] text-[#C7CBD3]">{isNew ? (ENG.item[n] && ENG.item[n].reason) || '고른 취향에 맞춰 넣었어요' : '그대로 유지'}</div>
+      <p className="mt-2 text-[32px] text-[#F5F5F5]">{head}</p>
+      {plan && (
+        <div className="mt-6 flex gap-6">
+          <div className="flex-1 rounded-2xl bg-[#2a2d33] px-7 py-4">
+            <div className="text-[26px] text-[#C7CBD3]">고른 주제 비중 (지금부터 오늘 끝까지)</div>
+            <div className="mt-1 text-[36px] font-bold">취향 없이 {share(b)} → 내 편성 {share(mine)}</div>
+          </div>
+          <div className="flex-1 rounded-2xl bg-[#2a2d33] px-7 py-4">
+            <div className="text-[26px] text-[#C7CBD3]">오늘 LG Channels · 광고 수익 자리</div>
+            <div className="mt-1 text-[36px] font-bold">{lg.n ? `${lg.n}칸 · ${lg.min}분` : '없음'}</div>
+          </div>
+          <div className="flex-1 rounded-2xl bg-[#2a2d33] px-7 py-4">
+            <div className="text-[26px] text-[#C7CBD3]">지금 {String(now).slice(11, 16)}</div>
+            <div className="mt-1 text-[32px] font-bold">시간이 되면 이 순서대로 넘어가요</div>
+          </div>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div className="mt-6 flex min-h-0 flex-1 flex-col gap-3">
+          <div className="flex gap-5 px-6 text-[26px] text-[#C7CBD3]">
+            <span className="w-[120px] shrink-0">시각</span>
+            <span className="flex-1">취향 없이 짠 편성 (같은 엔진 · 입력 없음)</span>
+            <span className="flex-1">내 편성표 (고른 취향 반영)</span>
+          </div>
+          {rows.map(r => (
+            <div key={r.at + r.mine.title} className={`flex items-center gap-5 rounded-2xl px-6 py-3 ${r.now ? 'bg-[#454545]' : 'bg-[#2a2d33]'}`}>
+              <div className="w-[120px] shrink-0">
+                <div className="text-[28px]">{r.at}</div>
+                {r.now && <div className="text-[26px] font-bold">▶ 지금</div>}
               </div>
-              {themeOf(n) && <span className="shrink-0 rounded-full border-2 border-white px-4 py-[2px] text-[26px] font-semibold">{themeOf(n)}</span>}
-              {isNew && <span className="shrink-0 text-[26px] font-bold">새로 추가</span>}
+              <div className="flex min-w-0 flex-1 items-center gap-3 text-[#C7CBD3]">
+                <span className="truncate text-[28px]">{b ? (r.base ? r.base.title : '같은 시각 방송 없음') : base === 'wait' ? '받는 중…' : '못 받음'}</span>
+                {r.base && <Chip t={themeOfItem(r.base)} />}
+              </div>
+              <div className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-1 ${r.base && !r.same ? 'shadow-[inset_0_0_0_3px_#fff]' : ''}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[30px] font-semibold">{r.mine.title}</div>
+                  <div className="truncate text-[24px] text-[#C7CBD3]">
+                    {r.mine.changed ? '취향 키우기로 새로 들어왔어요' : r.base && !r.same ? '바뀜 · 고른 취향 반영' : r.base ? '같음' : ''}
+                  </div>
+                  {r.now && <div className="mt-1 h-[8px] rounded-full bg-[#4a4d55]"><div className="h-full rounded-full bg-white" style={{ width: `${r.pct}%` }} /></div>}
+                </div>
+                <Chip t={themeOfItem(r.mine)} />
+              </div>
             </div>
           ))}
         </div>
-        <div className="flex min-w-0 flex-[2] flex-col rounded-2xl bg-[#2a2d33] p-8">
-          <div className="text-[32px] font-bold">주제별 칸 수</div>
-          {top.map(([k, v]) => (
-            <div key={k} className="mt-5">
-              <div className="flex justify-between text-[28px]"><span>{k}</span><span>{v}칸</span></div>
-              <div className="mt-1 h-[16px] rounded-full bg-[#4a4d55]"><div className="h-full rounded-full bg-white" style={{ width: `${(v / max) * 100}%` }} /></div>
-            </div>
-          ))}
-          {OFF.length > 0 && <div className="mt-8 text-[28px] text-[#C7CBD3]">뺀 방송: {OFF.slice(-3).join(', ')}</div>}
-        </div>
-      </div>
+      )}
     </div>
   )
 }
