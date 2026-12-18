@@ -22,7 +22,7 @@ from math import ceil
 from pathlib import Path
 
 from . import ads, config, demo_video, limits, seed_taste, taste, topic
-from .planner import Signal, Slot, keys_of_slot, signal_weight
+from .planner import Signal, Slot, keys_of_slot, signal_boost, signal_weight
 from .reader import DayView
 from .themes import FACETS, Theme, facets_of, norm, themes_of, title_of
 from .video_filter import masked
@@ -224,8 +224,9 @@ def scorer(view: DayView, parts: list[Theme], signals: list[Signal], recent: set
         for sig in signals:
             weight = signal_weight(sig, view.day)
             if sig.facet in v.facets and weight > 0:
-                s += config.VIDEO_SIGNAL_W * config.SIGNAL_BOOST[sig.direction] * weight
-                chosen = FACETS[sig.facet]["say"] if sig.facet in FACETS else ""
+                s += config.VIDEO_SIGNAL_W * signal_boost(sig) * weight
+                if sig.direction != "saved":
+                    chosen = FACETS[sig.facet]["say"] if sig.facet in FACETS else ""
         if memory and limits.is_old(
             v.title, v.program, v.channel, " ".join(f for f in v.facets if f == "옛드라마")
         ):
