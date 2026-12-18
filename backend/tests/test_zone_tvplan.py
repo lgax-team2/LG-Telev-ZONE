@@ -543,4 +543,9 @@ def test_taste_card_never_empty_late_night(client):
             t = z[d]
             if not t:
                 continue
-            assert any(x["changed"] and x["end"] > at for x in t["items"]), (z["key"], d, at, [(x["start"][11:16], x["end"][11:16], x["source"], x["title"][:10]) for x in t["items"]][-6:])
+            assert any(x["changed"] and x["end"] > at for x in t["items"]), (
+                z["key"],
+                d,
+                at,
+                [(x["start"][11:16], x["end"][11:16], x["source"], x["title"][:10]) for x in t["items"]][-6:],
+            )
