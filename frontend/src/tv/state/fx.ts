@@ -6,6 +6,7 @@ import { picOf } from '../data/art.ts'
 import { THEME_OF } from '../data/demo.ts'
 import { ENG,engLearn } from './eng.ts'
 import { enc } from './server.ts'
+import { SV_FULL_SAY,svFull } from './saved.ts'
 
 export const CULTURE = ['유적', '전시', '공연장', '박물관', '미술관']
 export const WD = '일월화수목금토'
@@ -154,6 +155,7 @@ export function makeFx(c) {
       why: cards.length ? `${watching(t) ? '지금 보신' : ''} ‘${e.title}’ ${md(e.air_date)} 방송에 나온 곳이에요. 확인을 누르면 ${theme === 'culture' ? '탐방 수첩에' : '가고 싶은 곳에'} 담겨요`.trim() : e.say,
       note: `GET …/features/${decodeURIComponent(u)} → ${e.status} · GET …/features/places (${mine.places.length}곳)` })
     v.pick = cards.map(x => () => fxRun(async () => {
+      if (!x.saved && svFull(st(), mine.places, x.p.name)) { c.say(SV_FULL_SAY); return fxPlaces(t, theme) }
       if (!x.saved) await c.zf('places', { method: 'POST', body: { name: x.p.name, program_id: e.program_id } })
       c.say(x.saved ? `‘${x.p.name}’${eul(x.p.name) === '을' ? '은' : '는'} 이미 담아 두셨어요.` : `‘${x.p.name}’${eul(x.p.name)} ${theme === 'culture' ? '탐방 수첩에' : '가고 싶은 곳에'} 담았어요.`)
       return fxPlaces(t, theme)

@@ -5,6 +5,7 @@ import { COPY,NEWZONE,PART_IMG,PART_ITEMS,PG,ZONES } from '../data/demo.ts'
 import { HOME_DEF } from '../data/setup.ts'
 import { ENG,engItems,engLearn } from './eng.ts'
 import { enc,engShort } from './server.ts'
+import { zoneShown } from './selectors.ts'
 
 const eul = w => { const context = String(w).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (context - 0xAC00) % 28 ? '을' : '를' }
 const eun = w => (eul(w) === '을' ? '은' : '는')
@@ -64,7 +65,7 @@ export function makePanel(c) {
 
   // ── 나의 ZONE 목록: 추천으로 더한 ZONE · 말로 올리거나 만든 ZONE · 기본 ZONE (홈 앞줄과 같은 순서) ──
   const zoneAt = k => (k === 'new' ? NEWZONE : ZONES[k])
-  const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => !ZONES[i].hidden && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone).filter((x, i, a) => a.findIndex(y => zname(y.z) === zname(x.z)) === i) }   // 같은 이름은 한 번만
+  const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => zoneShown(i) && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone).filter((x, i, a) => a.findIndex(y => zname(y.z) === zname(x.z)) === i) }   // 같은 이름은 한 번만
   // 12/15 팀원: 드로어 = ZONE 3칸 + 오른쪽 아래 '새 ZONE 만들기' 고정 (내리지 않아도 보임). 3칸 = 방금 만든 것 → 자주 본 것(시청 기록 분) → 요리·여행 먼저
   const FAV = ['food', 'travel']
   const seen = z => ((ENG.plan && ENG.plan.history) || []).reduce((n, h) => n + ((h.themes || []).some(t => String(z.key || '').split('+').includes(t)) ? h.minutes || 0 : 0), 0)
