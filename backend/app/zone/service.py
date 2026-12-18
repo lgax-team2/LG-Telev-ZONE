@@ -25,6 +25,7 @@ from .flowtalk import _josa
 from .models import Zone, ZoneRejection, ZoneSetting, ZoneSignal
 from .planner import Signal, Slot, build, rank
 from .reader import DayView, read_day
+from .saved_taste import saved_signals
 from .themes import BY_KEY, FACETS, GENRE_FACETS, THEMES, Theme, facets_of, in_theme
 
 
@@ -130,7 +131,7 @@ def signals(session: Session, senior_id: str, ref: str, day: date) -> list[Signa
         d = date.fromisoformat(r.date)
         if r.direction in config.SIGNAL_BOOST and 0 <= (day - d).days < config.SIGNAL_DAYS:
             out.append(Signal(r.facet, r.direction, d))
-    return out
+    return out + saved_signals(session, senior_id, day)
 
 
 # ── 모양 바꾸기 ──
