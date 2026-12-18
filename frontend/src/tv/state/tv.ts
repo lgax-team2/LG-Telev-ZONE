@@ -156,6 +156,15 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 방송 화면에서 뒤로 = 진짜 바로 전 화면 (12/15 사용자: 홈 ZONE 카드에서 왔으면 홈, 전체 편성표면 편성표)
   function backTo() { for (let i = snapshot.hist.length - 1; i >= 0; i--) if (['s04', 's05'].includes(snapshot.hist[i])) return snapshot.hist[i]; return 's04' }
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
+  // 12/18 사용자: 처음 설정 뒤 편성 기다림 줄이기 → 장르를 고르고 '다음'을 누른 순간·프로그램을 고를 때(1초 쉬면) 미리 편성을 부탁해 둠.
+  //   같은 취향이면 끝낼 때 받아 둔 답을 그대로 씀(eng.fetchPlan 기억). 서버 없으면 안 함
+  let warmT = null
+  function prewarm(now = false) {
+    if (!zapi || !snapshot.genres.length) return
+    if (warmT) clearTimeout(warmT)
+    const go = () => { warmT = null; if (SETUP(snapshot.s)) engine.fetchPlan(engine.req()).catch(() => {}) }
+    if (now) go(); else warmT = setTimeout(go, 1000)
+  }
   function setupDone() {
     if (REMEMBER) try { localStorage.setItem(USER_KEY, JSON.stringify({ genres: snapshot.genres, picked: snapshot.picked, at: Date.now() })) } catch { /* 기억 못 해도 그대로 */ }
     snapshot.hist = []
@@ -533,7 +542,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'next') {
         if (snapshot.genres.length >= 1) {
           const shown = onbAll(snapshot, programsByGenre).map(x => x[0]); snapshot.picked = snapshot.picked.filter(t => shown.includes(t) || searchResults.has(t))
-          snapshot.q = null; snapshot.pTop = 0; go('s01b', 2)
+          snapshot.q = null; snapshot.pTop = 0; go('s01b', 2); prewarm(true)
         } else say('좋아하는 장르를 하나 이상 골라 주세요.')
       } else if (/^g\d+$/.test(id)) {
         const i = +id.slice(1)
@@ -543,7 +552,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'skip') { snapshot.picked = []; setupDone(); say('건너뛰었어요. 고른 장르로 편성할게요.') }
       else if (id === 'next') { if (snapshot.picked.length >= 1) setupDone(); else say('하나 이상 고르거나 건너뛰기를 눌러 주세요.') }
       else if (id === 'sall') onbClear()
-      else if (/^p\d+$/.test(id)) { const t = onbList(snapshot, programsByGenre)[+id.slice(1)][0]; snapshot.picked = snapshot.picked.includes(t) ? snapshot.picked.filter(x => x !== t) : [...snapshot.picked, t] }
+      else if (/^p\d+$/.test(id)) { const t = onbList(snapshot, programsByGenre)[+id.slice(1)][0]; snapshot.picked = snapshot.picked.includes(t) ? snapshot.picked.filter(x => x !== t) : [...snapshot.picked, t]; prewarm() }
     } else if (s === 's03') {
       if (id === 'mp3') { if (!zoneFx('방송 띠')) go('s10') }   // 12/16 2차 점검: 방송 중 리모컨만으로 ZONE 기능 가는 길
       else snapshot.info = !snapshot.info
