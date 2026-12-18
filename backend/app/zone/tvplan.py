@@ -1157,6 +1157,10 @@ def _tastes(session: Session, view: DayView, out: TvZone, lg_rows: list[LgConten
         change, changed = change_of(opt.direction, opt.facet, now, after)
         items = _zone_items(session, view, r, at, lg_rows, sig, changed, screen)
         items = _ensure_new(view, _near_facets(r, opt), items, at, avoid)
+        if at is not None and not any(x.changed and x.end > at for x in items):
+            items = _encore(
+                items, _zone_items(session, view, r, None, lg_rows, sig, changed, screen), at, avoid
+            )
         avoid |= {x.title for x in items if x.changed}  # 넓히기 카드가 더하기와 같은 방송을 보이지 않게
         taste = TvTaste(
             direction=opt.direction,
@@ -1209,6 +1213,18 @@ def _taste_opts(view: DayView, r: Ref, slots: list, at: datetime | None) -> list
         if w:
             opts.append(opt("wider", w))
     return opts
+
+
+def _encore(items: list[TvItem], whole: list[TvItem], at: datetime, avoid: set[str]) -> list[TvItem]:
+    """12/18 사용자: ZONE 편성이 지금 칸에서 끝나 더 넣을 칸이 없으면(밤늦게) 취향 카드가 비어 빈 기능처럼 보임
+    → 오늘 앞서 나간 같은 주제 LG 채널·유튜브 영상(다시 틀 수 있는 것)을 마지막 칸 뒤에 새 칸으로 붙임. 실시간 방송은 다시 안 씀."""
+    have = {x.title for x in items} | set(avoid)
+    old = next((y for y in whole if y.source in ("lgch", "youtube") and y.title not in have), None)
+    if old is None:
+        return items
+    start = max([at, *(x.end for x in items)])
+    new = old.model_copy(update={"start": start, "end": start + (old.end - old.start), "changed": True})
+    return [*items, new]
 
 
 TASTE_NEW_MIN = 2  # 취향 더하기·넓히기를 골랐을 때 앞으로 새로 들어오는 최소 칸
@@ -1281,6 +1297,19 @@ def _ensure_new(
             have.add(p.title)
         if fresh:
             break  # 앞 주제에서 하나라도 찾으면 거기까지 (고른 쪽과 가까운 방송만)
+    if not fresh:
+        # 12/18 사용자: 밤늦게 남은 실시간 방송이 없으면 카드가 '더 넣을 게 없어요'로 비어 빈 기능처럼 보임
+        # → 이 ZONE 편성의 다음 칸(같은 주제 LG 채널·유튜브)을 새 칸으로 올려 카드·편성에 보임 (지금 칸·광고·다른 카드 것 빼고)
+        nxt = next(
+            (
+                y
+                for y in sorted(out, key=lambda x: x.start)
+                if y.start >= at and y.source != "ad" and y.title not in avoid
+            ),
+            None,
+        )
+        if nxt is not None:
+            out = [y.model_copy(update={"changed": True}) if y is nxt else y for y in out]
     return sorted(out, key=lambda x: x.start)
 
 
