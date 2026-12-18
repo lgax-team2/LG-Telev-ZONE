@@ -3,8 +3,10 @@
 // + 오늘 LG Channels 칸·분(FAST 광고 자리) + 지금 칸 표시(시간이 되면 이 순서대로 넘어감). 서버 느림·실패·칸 0 도 안내가 나옴
 import { useEffect,useState } from 'react'
 import { useTv } from '../lib/context.ts'
-import { hm,lane,lgStat,pairRows,pickedThemes } from '../lib/judge.ts'
-import { tidyTitle } from '../state/server.ts'
+import { chipOf,hm,lane,lgStat,pairRows,pickedThemes } from '../lib/judge.ts'
+import { Img } from '../components/media.tsx'
+import { pgOf } from '../state/tv.ts'
+import { engShort,tidyTitle } from '../state/server.ts'
 import { GEN } from '../data/setup.ts'
 import { CLOCK_FIXED,ENG,engAt,kst } from '../state/eng.ts'
 
@@ -40,67 +42,49 @@ export default function JudgeLayer() {
           : diff ? `고른 취향 ‘${labels.join(', ')}’ 로 지금부터 ${Math.min(5, rows.length)}칸 중 ${diff}칸이 바뀌었어요.`
             : `고른 취향 ‘${labels.join(', ')}’ · 이 시간대는 취향 없이 짠 편성과 같아요. 취향 방송은 뒤 시간대에 있어요.`
 
-  // 지금부터 6시간 (하루 끝을 넘지 않게). 1시간마다 눈금
-  const t0 = rows.length ? (now < String(rows[0].mine.start) ? String(rows[0].mine.start) : now) : now
-  const endDay = mine.length ? String((mine[mine.length - 1] as { end: string }).end) : t0
-  const plus = (iso: string, h: number) => { const d = new Date(Date.parse(iso.slice(0, 19)) + h * 3600000); const p2 = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00` }
-  const t1 = plus(t0, 6) < endDay ? plus(t0, 6) : endDay
-  const span = Math.max(1, Date.parse(t1.slice(0, 19)) - Date.parse(t0.slice(0, 19)))
-  const ticks: { x: number, t: string }[] = []
-  for (let h = 1; h <= 6; h++) { const d = new Date(Date.parse(t0.slice(0, 19))); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + h); const x = (d.getTime() - Date.parse(t0.slice(0, 19))) / span; if (x > 0 && x < 1) ticks.push({ x, t: `${d.getHours()}시` }) }
-  const nowX = Math.max(0, Math.min(1, (Date.parse(now.slice(0, 19)) - Date.parse(t0.slice(0, 19))) / span))
-  const lanes = [
-    { name: '아무것도 안 골랐을 때', sub: '같은 엔진 · 입력 없음', segs: b ? lane(b, t0, t1, want, labels) : null },
-    { name: '고르신 취향으로', sub: '지금 이 TV 편성표', segs: plan ? lane(mine, t0, t1, want, labels) : null },
-  ]
+  // 12/18 사용자: 가시성 — 홈·ZONE 화면처럼 사진 카드. 같은 시각 4칸을 위(아무것도 안 골랐을 때)·아래(고르신 취향) 나란히
+  const cols = rows.slice(0, 4)
+  const t0 = now, t1 = cols.length ? String(cols[cols.length - 1].mine.end) : now
+  const mins = (d: never[] | null) => (d ? hm(Math.round(lane(d, t0, t1, want, labels).filter(x => x.hit).reduce((a, x) => a + x.w, 0) * Math.max(0, Date.parse(t1.slice(0, 19)) - Date.parse(t0.slice(0, 19))) / 60000)) : '…')
+  const Card = ({ x, hit, chip, dim }: { x: { title: string } | null, hit: boolean, chip: string, dim?: boolean }) => (
+    <div className="relative h-[250px] min-w-0 flex-1 overflow-hidden rounded-[28px]">
+      {x ? <Img w="100%" h="100%" r={28} k={pgOf(engShort(x.title)).img} className={`absolute inset-0 ${dim ? 'grayscale' : ''}`} /> : <div className="absolute inset-0 bg-[#2a2d34]" />}
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(0,0,0,.1) 15%,rgba(0,0,0,.92) 100%)' }} />
+      {hit && <div className="absolute left-6 top-6 flex h-[44px] items-center rounded-full bg-white px-5 text-[26px] font-bold text-[#111]">✓ {chip}</div>}
+      <div className="absolute inset-x-6 bottom-6 line-clamp-2 text-[34px] font-bold leading-[1.2] text-white">{x ? clean(x.title) : '같은 시각 방송 없음'}</div>
+      {hit && <div className="pointer-events-none absolute inset-0 rounded-[28px] shadow-[inset_0_0_0_5px_#fff]" />}
+    </div>
+  )
   return (
-    <div className="absolute inset-0 z-[9500] flex flex-col bg-[#0b0d12] px-[96px] pb-[48px] pt-[48px] text-white">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-[48px] font-bold">고르신 취향이 오늘 편성을 이렇게 바꿨어요</h1>
-        <span className="text-[26px] text-[#C7CBD3]">진행자 화면 · Shift+J 로 닫기</span>
+    <div className="absolute inset-0 z-[9500] flex flex-col bg-[#0f1115] px-[80px] pb-[40px] pt-[44px] text-white">
+      <div className="flex items-center justify-between">
+        <div className="flex h-[44px] items-center rounded-full bg-[#A50034] px-6 text-[24px] font-semibold">진행자 화면 · 입력 반영 비교</div>
+        <span className="text-[24px] text-[#C7CBD3]">Shift+J 로 닫기</span>
       </div>
-      {plan && rows.length > 0 ? <>
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-[28px]">
-          <span className="text-[#C7CBD3]">고른 취향</span>
-          {labels.map(l => <span key={l} className="rounded-full bg-white px-4 py-[2px] font-semibold text-[#111]">{l}</span>)}
-        </div>
-        <div className="mt-8 flex items-end gap-6">
-          <span className="text-[30px] text-[#C7CBD3]">지금부터 6시간, 고른 취향 방송</span>
-          <span className="text-[64px] font-bold leading-none">{b ? hm(Math.round(lane(b, t0, t1, want, labels).filter(x => x.hit).reduce((a, x) => a + x.w, 0) * span / 60000)) : '…'}</span>
-          <span className="text-[48px] font-bold leading-none">→</span>
-          <span className="text-[64px] font-bold leading-none">{hm(Math.round(lane(mine, t0, t1, want, labels).filter(x => x.hit).reduce((a, x) => a + x.w, 0) * span / 60000))}</span>
-        </div>
-        <div className="relative mt-12">
-          <div className="relative ml-[360px] h-[40px]">
-            {ticks.map(k => <span key={k.t} className="absolute -translate-x-1/2 text-[26px] text-[#C7CBD3]" style={{ left: `${k.x * 100}%` }}>{k.t}</span>)}
+      {plan && cols.length > 0 ? <>
+        <div className="mt-6 flex items-center gap-10 rounded-[36px] bg-[#253043] px-12 py-8">
+          <div className="min-w-0 flex-1">
+            <div className="text-[30px] text-[#D6DBE8]">고르신 취향 · {labels.join(', ')}</div>
+            <div className="mt-2 text-[56px] font-bold leading-tight">취향 방송이 {mins(b)} → {mins(mine)}로 늘었어요</div>
           </div>
-          {lanes.map((L, i) => (
-            <div key={L.name} className="mt-5 flex items-center">
-              <div className="w-[360px] shrink-0 pr-6">
-                <div className={`text-[32px] font-bold ${i ? '' : 'text-[#C7CBD3]'}`}>{L.name}</div>
-                <div className="text-[24px] text-[#C7CBD3]">{L.sub}</div>
-              </div>
-              <div className="relative h-[170px] flex-1 overflow-hidden rounded-xl bg-[#1d2026]">
-                {L.segs ? L.segs.map((g, k) => (
-                  <div key={k} className={`absolute inset-y-0 flex flex-col justify-center overflow-hidden border-r-4 border-[#0b0d12] px-3 ${g.hit ? 'bg-white text-[#111]' : 'bg-[#3a3d44] text-[#C7CBD3]'}`}
-                    style={{ left: `${g.x * 100}%`, width: `${g.w * 100}%` }}>
-                    {g.w > 0.07 && <div className="truncate text-[26px] font-semibold">{clean(g.title)}</div>}
-                    {g.w > 0.07 && g.hit && <div className="truncate text-[24px]">✓ {g.chip}</div>}
-                  </div>
-                )) : <div className="flex h-full items-center px-6 text-[28px] text-[#C7CBD3]">{i ? '' : base === 'wait' ? '엔진에서 받는 중…' : '받지 못했어요. Shift+J 를 다시 누르면 다시 받아요.'}</div>}
-              </div>
-            </div>
-          ))}
-          <div className="pointer-events-none absolute bottom-0 top-[30px] ml-[360px]" style={{ left: 0, right: 0 }}>
-            <div className="absolute inset-y-0 w-[4px] bg-[#FF4D6D]" style={{ left: `${nowX * 100}%` }} />
-            <span className="absolute -top-[2px] ml-2 rounded bg-[#FF4D6D] px-2 text-[24px] font-bold" style={{ left: `${nowX * 100}%` }}>지금 {String(now).slice(11, 16)}</span>
+          <div className="shrink-0 rounded-[24px] bg-[rgba(63,84,120,.8)] px-8 py-5 text-right">
+            <div className="text-[24px] text-[#D6DBE8]">오늘 LG Channels</div>
+            <div className="text-[36px] font-bold">{lg.n ? `${lg.n}칸 · ${hm(lg.min)}` : '없음'}</div>
           </div>
         </div>
-        <div className="mt-10 flex gap-6 text-[28px]">
-          <div className="flex-1 rounded-2xl bg-[#1d2026] px-7 py-5"><b>흰 칸 ✓</b> = 고른 취향 방송 · <span className="text-[#C7CBD3]">회색 칸 = 그 밖의 방송</span><br />시간이 되면 아래 줄 순서대로 저절로 넘어가요</div>
-          <div className="w-[560px] rounded-2xl bg-[#1d2026] px-7 py-5"><span className="text-[#C7CBD3]">오늘 LG Channels · 광고 수익 자리</span><br /><b>{lg.n ? `${lg.n}칸 · ${hm(lg.min)}` : '없음'}</b></div>
+        <div className="mt-8 flex gap-6 pl-[220px] text-[30px] font-semibold">
+          {cols.map(r => <div key={r.at} className="flex-1">{r.now ? <span className="rounded-full bg-[#A50034] px-4 py-1">▶ 지금 {r.at}</span> : r.at}</div>)}
         </div>
-      </> : <p className="mt-6 text-[32px]">{head}</p>}
+        {[{ name: '아무것도\n안 골랐을 때', base: true }, { name: '고르신\n취향으로', base: false }].map(L => (
+          <div key={L.name} className="mt-5 flex items-center gap-6">
+            <div className={`w-[196px] shrink-0 whitespace-pre-line text-[32px] font-bold leading-tight ${L.base ? 'text-[#9AA0AA]' : ''}`}>{L.name}</div>
+            {cols.map(r => L.base
+              ? (b ? <Card key={r.at} x={r.base} hit={false} chip="" dim /> : <div key={r.at} className="flex h-[250px] flex-1 items-center justify-center rounded-[28px] bg-[#2a2d34] text-[28px] text-[#C7CBD3]">{base === 'wait' ? '받는 중…' : '못 받음'}</div>)
+              : <Card key={r.at} x={r.mine} hit={!r.same} chip={chipOf(r.mine, labels)} />)}
+          </div>
+        ))}
+        <div className="mt-auto text-[26px] text-[#C7CBD3]">흰 테두리 ✓ = 고르신 취향으로 바뀐 방송 · 시간이 되면 아래 줄 순서대로 저절로 넘어가요</div>
+      </> : <p className="mt-10 text-[36px]">{head}</p>}
     </div>
   )
 }
