@@ -273,7 +273,7 @@ export function makeFx(c) {
     const lgPaid = v.kind === 'recipe', lg = v.lg ? [{ id: 'lg', label: v.lg[0] + (lgPaid ? ' ✦' : ''), icon: 'home', ...(lgPaid ? { sub: paySub, paid: 1 } : v.kind === 'hobby' ? { sub: '무료 · 추후 LG 제휴' } : {}) }] : []
     const share = v.share ? [{ id: 'share', label: v.shareLabel || '내 폰으로 보내기', icon: 'phone', sub: '무료' }] : []
     if (v.kind === 'recipe') { const r = v.r; return { pic: v.pic, name: r.dish, sub: `${r.servings}인분 · 일반 요리법`, side: ['레시피 스마트 기능', '요리 시작하기'], btns: [...lg, ...share.map(b => ({ ...b, sub: `무료 · 장보기 목록·레시피 · ${r.servings}인분` })), ...paid, ...free], other } }
-    if (v.kind === 'hobby') { const r = v.r; return { pic: v.pic, name: r.topic, sub: (r.prep || []).length ? '준비물 · ' + r.prep.slice(0, 3).join(', ') : '오늘 10분이면 돼요', side: ['취미 가이드', '오늘 따라 해 보기'], btns: [{ id: 'steps', label: '따라 하는 순서 보기', sub: `${r.steps.length}단계 · 10분` }, ...paid, ...lg, ...share, ...free], other } }
+    if (v.kind === 'hobby') { const r = v.r; return { pic: v.pic, name: r.topic, sub: (r.prep || []).length ? '준비물 · ' + r.prep.slice(0, 3).join(', ') : '오늘 10분이면 돼요', side: ['취미 가이드', '오늘 따라 해 보기'], btns: [{ id: 'steps', label: 'AI 취미 가이드 ✦', sub: `${r.steps.length}단계 따라 하기 · ${paySub}`, paid: 1 }, ...paid, ...lg, ...share, ...free], other } }
     if (v.kind === 'places' && v.cards.length) {
       const cul = v.theme === 'culture', x = v.cards[0]
       return { pic: x.pic, name: x.p.name, sub: [x.p.region, x.p.kind].filter(Boolean).join(' · ') || x.p.note || '', side: [cul ? '문화 탐방 수첩' : '가고 싶은 곳 지도', cul ? '방송 속 유적·전시' : '방송 속 그곳'],
@@ -299,7 +299,8 @@ export function makeFx(c) {
     if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
     else if (id === 'pprev' || id === 'pnext') { const n = Math.max(1, (v.photos || []).length); f.pi = ((f.pi || 0) + (id === 'pnext' ? 1 : -1) + n) % n }
     else if (id === 'close') { s.s = s.hist.pop() || 's03'; s.f = 0 }
-    else if (id === 'steps') { f.preview = 'steps'; s.f = idx('pclose') }
+    // 12/18 사용자 표: 취미 = 무료(활동 방법·준비물 = 이 화면) / My Point+ 'AI 취미 가이드'(단계별 따라 하기) = 유료
+    else if (id === 'steps') { const open = () => { f.preview = 'steps'; st().f = idx('pclose') }; if (v.kind === 'hobby') c.gate('AI 취미 가이드', open); else open() }
     else if (id === 'psend') { const x = fxSend(v); if (x && c.buddySend(x.title, x.text)) f.sent = true }
     else if (/^so\d$/.test(id)) { f.sent = false; pickSend(v, +id.slice(2)) }
     else if (id === 'sserv') c.say('인분은 리모컨 ◀ ▶ 로 줄이고 늘려요.')

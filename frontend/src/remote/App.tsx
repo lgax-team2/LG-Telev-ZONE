@@ -22,14 +22,18 @@ const ROCKER = 'flex flex-col items-center gap-1 rounded-2xl bg-chip px-3.5 pt-5
 const PAIR_BTN = 'grid h-13 w-16 place-items-center rounded-xl active:bg-chip-press'
 const CONN_COLOR: Record<Status, string> = { connecting: 'bg-conn-wait', open: 'bg-conn-open', closed: 'bg-conn-closed' }
 
-// 12/16 사용자: 새로고침하면 받은 글은 비움 (시연마다 깨끗하게). 예전에 남겨 둔 글·체크 표시도 지움
+// 12/18 사용자: 폰 '저장소' = TV에서 받은 정보를 새로고침해도 남김 (12/16 '새로고침하면 비움' 대체). 방(?room=)마다 따로, 지우기는 저장소 안 '모두 지우기'
+const STORE_KEY = `tz_store_${new URLSearchParams(location.search).get('room') || 'demo'}`
 const loadNotes = (): BuddyNote[] => {
   try {
-    for (const k of Object.keys(localStorage)) if (k === 'tz_notes' || k.startsWith('tz_chk_')) localStorage.removeItem(k)
+    const v = JSON.parse(localStorage.getItem(STORE_KEY) || '[]')
+    return Array.isArray(v) ? v : []
   } catch {
-    // 저장 자리를 못 쓰면 그냥 빈 목록
+    return [] // 저장 자리를 못 쓰면 그냥 빈 목록
   }
-  return []
+}
+const saveNotes = (n: BuddyNote[]) => {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(n)) } catch { /* 못 남겨도 화면은 그대로 */ }
 }
 
 // 사진을 긴 변 720px JPEG 로 줄임 (중계에 실어 보낼 크기, 100KB 안팎)
@@ -88,7 +92,9 @@ export default function App() {
       (n: BuddyNote) => {
         navigator.vibrate?.([30, 60, 30])
         setNotes((old) => {
-          return [n, ...old.filter((x) => x.id !== n.id)].slice(0, 10)
+          const next = [n, ...old.filter((x) => x.id !== n.id)].slice(0, 30)
+          saveNotes(next)
+          return next
         })
         setOpenId(n.id)   // 새 글은 바로 그 글을 펼침, ← 로 목록
         setShowNotes(true)
@@ -204,9 +210,9 @@ export default function App() {
         <span className="text-[17px]">나만의 TV 리모컨</span>
         <button
           className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press"
-          onClick={() => file.current?.click()}
+          onClick={() => { setOpenId(null); setShowNotes(true) }}
         >
-          사진 보내기
+          저장소{notes.length > 0 ? ` ${notes.length}` : ''}
         </button>
         <input
           ref={file}
@@ -218,14 +224,6 @@ export default function App() {
             e.target.value = ''
           }}
         />
-        {notes.length > 0 && (
-          <button
-            className="rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press"
-            onClick={() => { setOpenId(null); setShowNotes(true) }}
-          >
-            받은 글 {notes.length}
-          </button>
-        )}
       </section>
 
       {/* 눌러서 말하기 */}
@@ -320,7 +318,7 @@ export default function App() {
             if (cur) return (
               <>
                 <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
-                  <button className="-ml-1 rounded-full px-2 py-1 text-[16px] font-semibold text-sub active:bg-chip" onClick={() => setOpenId(null)}>← 받은 글 {notes.length}</button>
+                  <button className="-ml-1 rounded-full px-2 py-1 text-[16px] font-semibold text-sub active:bg-chip" onClick={() => setOpenId(null)}>← 저장소 {notes.length}</button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">
                   <article className="overflow-hidden rounded-2xl bg-panel p-4">
@@ -336,10 +334,14 @@ export default function App() {
             )
             return (
               <>
-                <div className="flex items-center border-b-[1.5px] border-line pb-3.5">
-                  <strong className="text-[18px] font-bold">TV에서 보낸 글 {notes.length}</strong>
+                <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
+                  <strong className="text-[18px] font-bold">저장소</strong>
+                  <button className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => file.current?.click()}>사진 보내기</button>
+                  {notes.length > 0 && <button className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-sub active:bg-chip" onClick={() => { setNotes([]); saveNotes([]) }}>모두 지우기</button>}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">
+                  <div className="mb-2 text-[14px] text-sub">TV에서 보낸 정보 {notes.length}개</div>
+                  {notes.length === 0 && <p className="py-6 text-center text-[15px] text-sub">TV에서 ‘내 폰으로 보내기’를 누르면 여기에 모여요.</p>}
                   {notes.map((n, i) => {
                     const c = n.card, img = c && 'img' in c ? c.img : undefined
                     const kind = !c ? '글' : c.kind === 'recipe' ? '레시피' : c.kind === 'trip' ? '여행 계획' : '예매·예약'
