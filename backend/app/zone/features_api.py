@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
 from . import features as f
+from . import reply_book as book
 from . import trip
 from .contracts import (
     AnimalsResponse,
@@ -109,12 +110,18 @@ def where(
 ) -> FeatureEpisode:
     # video_id = 그 칸 영상 id (선택). 공용 API 약속(contracts/openapi)은 안 바꾸려고 이름 붙은 칸 대신 그대로 읽음
     video_id = (request.query_params.get("video_id") or "")[:40]
+    _run(f._senior, session, senior_id)  # 없는 어르신이면 장부보다 먼저 404
+    bk = book.key_where(title, video_id, theme, program_id)
+    if (hit := book.get(bk)) is not None:  # 12/18 장부: 이미 찾은 답은 바로
+        return FeatureEpisode(**hit)
     # 12/17 레드팀: 회차 정보를 처음 찾는 방송은 1분 넘게 걸려 레시피가 멈춤 → 그 칸 영상 설명에 나온 음식이 있으면 바로
     if theme == "food" and video_id:
         hit = f.video_dishes(video_id, title or "")
         if hit is not None:
             return hit
-    return _episode(session, senior_id, program_id, title, theme, day)
+    out = _episode(session, senior_id, program_id, title, theme, day)
+    book.put(bk, out.model_dump(mode="json"))
+    return out
 
 
 @router.get("/point", response_model=FeatureEpisode)
@@ -129,7 +136,13 @@ def point(
     """My Point 한 장: 회차 정보 → 제목에 나온 곳·음식 → 표시 붙은 시연 샘플 순. 저장 안 함."""
     if not (program_id or title or video):
         raise HTTPException(422, "program_id·title·video 중 하나는 있어야 해요")
-    return _run(f.point, session, senior_id, program_id, title, video, theme)
+    _run(f._senior, session, senior_id)
+    bk = book.key_point(title, video, theme, program_id)
+    if (hit := book.get(bk)) is not None:  # 12/18 장부
+        return FeatureEpisode(**hit)
+    out = _run(f.point, session, senior_id, program_id, title, video, theme)
+    book.put(bk, out.model_dump(mode="json"))
+    return out
 
 
 @router.get("/ask", response_model=FeatureAnswer)
@@ -145,11 +158,20 @@ def ask(
     day: Day = None,
 ) -> FeatureAnswer:
     """화면 속 질문 하나 (누구·노래·동물·줄거리·언제·채널·음식·장소). 편성표 사실 → 회차 정보 → 회차 웹 검색 순, 못 찾으면 그렇다고 답함."""
+    from . import ask as ask_mod
+
+    _run(f._senior, session, senior_id)
+    bk = book.key_ask(title, ask_mod.kind_of(q), theme, program_id)
+    if (hit := book.get(bk)) is not None:  # 12/18 장부: 같은 방송·같은 종류 질문은 바로 (들은 말만 바꿔 돌려줌)
+        return FeatureAnswer(**{**hit, "question": q})
     if program_id:
-        return _run(f.ask_of, session, senior_id, program_id, q)
-    if not title:
-        raise HTTPException(422, "program_id 나 title 중 하나는 있어야 해요")
-    return _run(f.ask_by_title, session, senior_id, title, theme, day or demo_day(session), q)
+        out = _run(f.ask_of, session, senior_id, program_id, q)
+    else:
+        if not title:
+            raise HTTPException(422, "program_id 나 title 중 하나는 있어야 해요")
+        out = _run(f.ask_by_title, session, senior_id, title, theme, day or demo_day(session), q)
+    book.put(bk, out.model_dump(mode="json"))
+    return out
 
 
 @router.post("/look", response_model=FeatureAnswer)
