@@ -1,5 +1,6 @@
 // 사진 열쇠 → 파일 (옛 index.html 의 P: 피그마 그림 + 실제 사진 PHOTO + 바꿔 끼우기 + 예시 그림 GEN_PICS 를 다 적용한 결과)
 const F: Record<string, string> = {
+  subsave: 'sub-save', subplus: 'sub-plus', subnoad: 'sub-noad',   // 12/18 사용자: 구독 화면 사진 (제미나이 생성, 별 표시 지움)
   coast: 'new-coast', coast2: 'new-coast2', coastcard: 'new-coast_card', seaside: 'new-seaside', solo: 'new-solo',
   village: 'fig-village_hd', alley: 'img-alley', cinque: 'img-cinque', homehero: 'fig-hero_hd', sports: 'fig-sports', jog: 'fig-jog', dog: 'fig-dog', table: 'fig-table',
   amalfi: 'fig-amalfi', hanok: 'fig-hanok', mic74: 'fig-mic74', mic62: 'fig-mic62', easyhome: 'p-easyhome3', opening: 'opening',
