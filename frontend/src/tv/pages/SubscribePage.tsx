@@ -6,9 +6,9 @@ import { useTv } from '../lib/context.ts'
 
 // 혜택은 지금 서비스에 실제로 있는 것만 (보내기는 원래 무료라 넣지 않음)
 const PERKS = [
-  { img: 'cinque', head: '보고 싶은 건 다 모아 두기', lines: ['방송에서 본 곳·음식·노래를', '개수 걱정 없이 저장해요.'] },
-  { img: 'food2', head: 'My Point+ 마음껏', lines: ['여행 플래너·레시피 정리·공연 예매·', '체험 예약을 횟수 제한 없이 써요.'] },
-  { img: 'coast2', head: '광고 기다림 없이 바로', lines: ['AI 맞춤 기능을 광고 없이', '누르는 즉시 열어 드려요.'] },
+  { img: 'subsave', head: '보고 싶은 건 다 모아 두기', lines: ['방송에서 본 곳·음식·노래를', '개수 걱정 없이 저장해요.'] },
+  { img: 'subplus', head: 'My Point+ 마음껏', lines: ['여행 플래너·레시피 정리·공연 예매·', '체험 예약을 횟수 제한 없이 써요.'] },
+  { img: 'subnoad', head: '광고 기다림 없이 바로', lines: ['AI 맞춤 기능을 광고 없이', '누르는 즉시 열어 드려요.'] },
 ]
 
 export function Sub() {
