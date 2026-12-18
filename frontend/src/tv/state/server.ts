@@ -48,6 +48,10 @@ export function engShort(title: string) {
 export const OFFLINE = '서버 없이 연 화면이라 기능 결과를 못 불러와요. 백엔드를 켜고 http://localhost:8000/api/zones/demo1/voice/tv 로 열어 주세요.'
 const GET_TTL = 60000
 
+// 12/18: 저장한 곳은 부스(방)마다 따로 (?room=). 시연 가구 하나를 모든 방이 같이 쓰면 남이 저장한 곳이 내 목록에 끼어들었음. 기본 방(demo)은 그대로
+const ROOM = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('room') || '' : '').replace(/[^\w-]/g, '').slice(0, 32)
+export const roomScoped = (id: string, path: string) => (ROOM && ROOM !== 'demo' && /^(places|outing)\b/.test(path) ? `${id}@${ROOM}` : id)
+
 export function makeZf(seniorId: string | null, fetchJson = jfetch) {
   let resolvedSenior: Promise<string> | null = null
   const cache = new Map<string, { at: number; response: ReturnType<typeof fetchJson> }>()
@@ -64,7 +68,7 @@ export function makeZf(seniorId: string | null, fetchJson = jfetch) {
   async function requestFeature(path: string, options?: JsonRequest) {
     if (!seniorId) throw new Error(OFFLINE)
     const resolvedId = await resolveSenior()
-    const url = `/api/zones/${enc(resolvedId)}/features/${path}`
+    const url = `/api/zones/${enc(roomScoped(resolvedId, path))}/features/${path}`
     if (options?.method && options.method.toUpperCase() !== 'GET') {
       // 저장(prefs·places)만 기억을 비움. hobby·recipe·trip·look 같은 계산 요청은 미리 받아 둔 답을 지우지 않음 (12/16 '기능 3초 안')
       const saves = /^(prefs|places)\b/.test(path)
