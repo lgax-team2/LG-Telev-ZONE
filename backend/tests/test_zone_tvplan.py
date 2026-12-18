@@ -526,3 +526,26 @@ def test_setup_cards_put_famous_shows_first():
 
     assert _famous("전국노래자랑") > 0 and _famous("TV 동물농장") > 0
     assert _famous("성인가요 콘서트") == 0
+
+
+def test_taste_card_never_empty_late_night(client):
+    """12/18 사용자: 밤늦게 남은 실시간 방송이 없어도 취향 카드 두 칸이 '더 넣을 게 없어요'로 비면 안 됨
+    → 같은 주제 LG 채널·유튜브 다음 칸이라도 새 칸으로 보임"""
+    r = client.post(
+        "/api/zones/demo1/tv/plan",
+        json={"genres": ["요리·음식", "트로트·가요", "예능", "자연·풍경", "전통·민속"], "clock": "22:30"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    at = body["at"]
+    for z in body["zones"]:
+        for d in ("deeper", "wider"):
+            t = z[d]
+            if not t:
+                continue
+            assert any(x["changed"] and x["end"] > at for x in t["items"]), (
+                z["key"],
+                d,
+                at,
+                [(x["start"][11:16], x["end"][11:16], x["source"], x["title"][:10]) for x in t["items"]][-6:],
+            )

@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest'
-import { lgStat,pairRows,pickedThemes,tasteShare } from './judge.ts'
+import { chipOf,hm,lgStat,pairRows,pickedThemes,tasteMin,tasteShare } from './judge.ts'
 
 const it_ = (s, e, title, themes = [], extra = {}) => ({ start: `2026-12-11T${s}:00`, end: `2026-12-11T${e}:00`, title, series_key: title, themes, ...extra })
 const mine = [it_('15:00', '16:00', '뉴스', ['news']), it_('16:00', '17:00', '한국인의 밥상', ['food']), it_('17:00', '17:30', '유럽 작은 마을', ['travel'], { source: 'lgch' }), it_('17:30', '18:00', 'KFN 국방뉴스', ['news'])]
@@ -27,5 +27,14 @@ describe('Shift+J 비교', () => {
   it('LG Channels 칸·분', () => {
     expect(lgStat(mine)).toEqual({ n: 1, min: 30 })
     expect(lgStat([])).toEqual({ n: 0, min: 0 })
+  })
+  it('칩은 고른 장르 이름, 아니면 주제', () => {
+    expect(chipOf({ title: '가요무대', start: '', end: '', themes: ['memory'] }, ['트로트·가요'])).toBe('트로트·가요')
+    expect(chipOf({ title: '뉴스', start: '', end: '', themes: ['news'] }, ['트로트·가요'])).toBe('뉴스')
+    expect(chipOf(null, [])).toBe('')
+  })
+  it('고른 취향 방송 시간은 분으로', () => {
+    expect(tasteMin(mine, '2026-12-11T16:00:00', pickedThemes(['요리·음식', '여행·기행']))).toEqual({ min: 90, all: 120 })
+    expect(hm(90)).toBe('1시간 30분'); expect(hm(45)).toBe('45분'); expect(hm(120)).toBe('2시간')
   })
 })
