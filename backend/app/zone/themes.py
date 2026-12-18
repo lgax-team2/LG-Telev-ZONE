@@ -7,7 +7,7 @@
 12/9 사용자: 시니어가 보는 장르는 전부 ZONE 으로 만들어 두고(뉴스·드라마·예능·스포츠·운동, 12/9 오후 동물), 앞에는 기본 4개 + 그분이 고르거나
 즐겨 보는 것만 띄움. 나머지는 숨겨 두었다가 말하거나(“뉴스 틀어줘”) 'ZONE 더 보기'에서 고르면 바로 나옴 (featured=False).
 어린이 방송은 만들지 않음 (시니어 서비스).
-방송이 어느 테마에 드나 = 장르 OR 제목 낱말 OR 프로그램 이름 목록(tags.json) 중 하나라도.
+방송이 어느 테마에 드나 = 장르 OR 제목 낱말 OR 프로그램 이름 목록(tags.json) OR AI 주제 표시(ai_tags.json, 12/18) 중 하나라도.
 - 제목 낱말 규칙은 팀 ZONE 설계안(backend/docs/zone_engine_design.md §2) 초안과 같은 낱말에서 시작
 - 추억은 장르·낱말로 못 가려서(개그콘서트·금융시장 같은 오탐) 프로그램 이름 목록이 주력
 - 프로그램 이름 목록(tags.json)은 12/1~5 U+ 수집본의 실제 프로그램 82개, AI 초안(사람 확인 전)
@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from ..engine.genres import CLASSIC_CHANNELS, genres_of  # 팀 엔진 (읽기만)
+from . import ai_tags
 
 # 영화 채널: 편성표 장르가 '교양'으로 잘못 붙은 영화가 많아(씨네프 '위대한 유산'이 제목 '유산'으로 여행 ZONE 첫 칸, 12/16)
 # 영화는 어느 ZONE 주제에도 안 넣음. 이름 그대로 비교 ('스크린골프존'은 스포츠라 남김)
@@ -377,9 +378,10 @@ def _table() -> tuple[tuple[str, tuple[str, ...]], ...]:
 
 @lru_cache(maxsize=20000)
 def tags_by_title(title: str) -> tuple[str, ...]:
-    """제목이 목록의 프로그램 이름으로 시작하면 그 세부 주제."""
+    """제목이 목록의 프로그램 이름으로 시작하면 그 세부 주제. 목록에 없으면 AI 표시(ai_tags.json)."""
     t = norm(title)
-    return next((tags for key, tags in _table() if t.startswith(key)), ())
+    hand = next((tags for key, tags in _table() if t.startswith(key)), ())
+    return hand or ai_tags.facets_for(title)  # 12/18: 사람 목록에 없으면 AI 가 미리 붙인 주제 (ai_tags.py)
 
 
 def title_of(item: Any) -> str:
