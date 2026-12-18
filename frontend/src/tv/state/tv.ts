@@ -807,11 +807,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 마우스 휠로 01-2 카드 줄 넘기기 (포커스 카드가 안 보이면 보이는 칸으로)
   function wheel(down) {
-    if (snapshot.s !== 's01b') return
-    const n = onbList(snapshot, programsByGenre).length, rows = Math.ceil(n / ONB_COLS); if (rows <= ONB_ROWS) return
-    snapshot.pTop = Math.max(0, Math.min(rows - ONB_ROWS, snapshot.pTop + (down ? 1 : -1)))
-    const id = focusedId(), r = id && id[0] === 'p' ? Math.floor(+id.slice(1) / ONB_COLS) : -1
-    if (r >= 0 && (r < snapshot.pTop || r >= snapshot.pTop + ONB_ROWS)) snapshot.f = grid()[0].length + Math.min(n - 1, snapshot.pTop * ONB_COLS + (+id.slice(1) % ONB_COLS))
+    // 12/18 사용자: 처음 설정 1단계(장르)도 마우스 휠로 내려가게 (전엔 2단계만)
+    const one = snapshot.s === 's01'; if (!one && snapshot.s !== 's01b') return
+    const pre = one ? 'g' : 'p', key = one ? 'gTop' : 'pTop'
+    const n = one ? GEN.length : onbList(snapshot, programsByGenre).length, rows = Math.ceil(n / ONB_COLS); if (rows <= ONB_ROWS) return
+    snapshot[key] = Math.max(0, Math.min(rows - ONB_ROWS, (snapshot[key] || 0) + (down ? 1 : -1)))
+    const id = focusedId(), r = id && id[0] === pre ? Math.floor(+id.slice(1) / ONB_COLS) : -1
+    if (r >= 0 && (r < snapshot[key] || r >= snapshot[key] + ONB_ROWS)) snapshot.f = grid()[0].length + Math.min(n - 1, snapshot[key] * ONB_COLS + (+id.slice(1) % ONB_COLS))
     snapshot = { ...snapshot }; listeners.forEach(fn => fn(state()))   // 스크롤은 포커스 줄 맞춤(scrollCards)을 건너뜀
   }
 

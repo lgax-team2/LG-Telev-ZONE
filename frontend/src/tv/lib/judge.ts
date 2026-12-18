@@ -17,6 +17,24 @@ const ms = (t: string) => { const v = Date.parse(String(t).slice(0, 19)); return
 const mins = (a: string, b: string) => Math.max(0, (ms(b) - ms(a)) / 60000)
 const hit = (x: Item, want: Set<string>) => (x.themes || []).some(t => want.has(t)) || want.has(engKey(x))
 
+// 칩 이름: 고른 장르에 맞는 칸이면 그 장르 이름(트로트·가요 골랐으면 '추억' 대신 '트로트·가요'), 아니면 주제 이름
+export function chipOf(x: Item | null, labels: string[]) {
+  if (!x) return ''
+  const ts = [engKey(x), ...(x.themes || [])], l = labels.find(g => (GENRE_THEMES[g] || []).some(t => ts.includes(t)))
+  return l || THEME_KO[engKey(x)] || ''
+}
+
+// 지금부터 끝까지 고른 주제 방송 분 수·전체 분 수
+export function tasteMin(day: Item[], now: string, want: Set<string>) {
+  let all = 0, mine = 0
+  for (const x of day || []) {
+    if (ms(x.end) <= ms(now)) continue
+    const m = mins(ms(x.start) < ms(now) ? now : x.start, x.end); all += m; if (hit(x, want)) mine += m
+  }
+  return { min: Math.round(mine), all: Math.round(all) }
+}
+export const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`)
+
 // 지금부터 끝까지 그 칸 분 수 중 고른 주제 비중(%). 칸이 없으면 0
 export function tasteShare(day: Item[], now: string, want: Set<string>) {
   let all = 0, mine = 0
