@@ -63,3 +63,13 @@ export function pairRows(mine: Item[], base: Item[] | null, now: string, n = 6):
       now: on, pct: on ? Math.round(((ms(now) - ms(x.start)) / Math.max(1, ms(x.end) - ms(x.start))) * 100) : 0 }
   })
 }
+
+// 타임라인 한 줄: [from, to) 안에 든 칸을 잘라 위치(0~1)·너비(0~1)로. 고른 취향 칸이면 hit=true
+export type Seg = { x: number, w: number, title: string, hit: boolean, chip: string }
+export function lane(day: Item[], from: string, to: string, want: Set<string>, labels: string[]): Seg[] {
+  const a = ms(from), b = ms(to), span = Math.max(1, b - a)
+  return (day || []).filter(x => ms(x.end) > a && ms(x.start) < b).map(x => {
+    const s = Math.max(a, ms(x.start)), e = Math.min(b, ms(x.end))
+    return { x: (s - a) / span, w: (e - s) / span, title: x.title, hit: hit(x, want), chip: chipOf(x, labels) }
+  })
+}
