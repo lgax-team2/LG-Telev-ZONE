@@ -122,6 +122,9 @@ class ProgramNotFound(LookupError):
 
 def _senior(session: Session, sid: str) -> None:
     if session.get(Senior, sid) is None:
+        # 12/18: 시연 화면 id(demo1·demo2…) 는 who() 처럼 N번째 어르신으로 (API 를 직접 칠 때 404 나던 것)
+        if re.fullmatch(r"demo\d+", sid) and session.scalar(select(Senior.id).limit(1)) is not None:
+            return
         raise SeniorNotFound(sid)
 
 
