@@ -8,6 +8,10 @@ import { GEN,HOME_DEF } from '../data/setup.ts'
 import { enc,engShort,tidyTitle } from './server.ts'
 import { delVideo,setVeto,setVideo } from './video.ts'
 
+// 12/18: Tracker(KPI) 숫자가 부스(방)마다 따로 쌓이게 시청 기록의 가구 id 에만 방 이름을 붙임 (demo1@부스). 기본 방(demo)은 그대로
+const ROOM = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('room') || '' : '').replace(/[^\w-]/g, '').slice(0, 32)
+const wid = (z: string) => (z && ROOM && ROOM !== 'demo' ? `${z}@${ROOM}` : z)
+
 // 엔진 결과엔 사진이 없어서 주제·장르별 그림을 붙임
 export const ENG_IMG = { food: ['gimjang', 'doenjang', 'baekban', 'bibimbap'], travel: ['coast', 'seaside', 'seorak', 'seorak2', 'yeosu', 'hanok_st', 'amalfi'], memory: ['concert', 'vinyl_r', 'orchestra', 'radio'],
   culture: ['palace', 'oldseoul', 'hanok_st', 'hwaseong', 'radio', 'seoul'], drama: ['palace', 'hwaseong', 'hanok_st'], variety: ['concert', 'market', 'alley'],
@@ -388,7 +392,7 @@ export function makeEngine(c) {
   }
   function watchEvent(kind, extra = {}, quiet = false) {
     if (!c.zapi || !ENG.plan) return
-    c.fetchJson(`/api/zones/${enc(c.zapi)}/watch/event`, { method: 'POST', body: { kind, at: wAt(), ...extra } }).then(r => { if (!quiet) wState(r) }).catch(() => {})
+    c.fetchJson(`/api/zones/${enc(wid(c.zapi))}/watch/event`, { method: 'POST', body: { kind, at: wAt(), ...extra } }).then(r => { if (!quiet) wState(r) }).catch(() => {})
   }
   // 제안에 답: 확인 = 그 칸 틀기, 뒤로 = 그대로 (보던 방송 계속)
   function sugAnswer(yes) {
@@ -471,7 +475,7 @@ export function makeEngine(c) {
   // 지금 칸이 끝났거나 30분 지났으면 다시 받음 (20초마다 봄)
   function tick() {
     const s = st()
-    if (ENG.plan && ENG.watchMode === 'manual' && c.zapi && s.s === 's03') c.fetchJson(`/api/zones/${enc(c.zapi)}/watch/state?at=${enc(wAt())}`).then(wState).catch(() => {})   // 직접 튼 방송 끝 2분 전 '이어서' 제안
+    if (ENG.plan && ENG.watchMode === 'manual' && c.zapi && s.s === 's03') c.fetchJson(`/api/zones/${enc(wid(c.zapi))}/watch/state?at=${enc(wAt())}`).then(wState).catch(() => {})   // 직접 튼 방송 끝 2분 전 '이어서' 제안
     if (!ENG.plan || ENG.waiting || CLOCK_FIXED || c.setup() || s.ff) return
     const cur = (ENG.day || [])[ENG.now], now = `${ENG.plan.date}T${kst().hm}:00`
     if ((cur && String(cur.end).slice(0, 19) <= now) || Date.now() - VID.at > 30 * 60e3) { Object.keys(cache).forEach(k => { delete cache[k] }); VID.at = Date.now(); start(false) }

@@ -1473,6 +1473,9 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> 
         order = themes + [t.key for t in THEMES if t.featured and t.key not in themes]
         screen = Screen(day, themes)
         day_items = screen.playable(day_items, [])  # 맞는 영상이 없는 칸은 그분이 고른 주제의 영상 칸으로
+        day_items = cap_youtube(
+            _fill_gaps(day_items, themes, at, screen, set())
+        )  # 12/18: 하루표 중간 15분↑ 빈 시간도 LG 채널·유튜브로 (21분 비던 것)
         shown = list(dict.fromkeys(k for k in req.show if k in BY_KEY))  # 꺼낸 것 맨 앞 (모르는 이름은 버림)
         if history:  # 써 본 뒤엔 ZONE 순서 = 요즘 본 무게 (service.ordered 와 같은 taste.by_theme)
             w = taste.by_theme(view.logs, day)

@@ -10,12 +10,13 @@ import concurrent.futures as cf
 import itertools
 import json
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.zone import reply_book as book  # noqa: E402
+from app.zone import reply_book as book
 
 DAY, CLOCK = "2026-12-11", "13:05"
 QUESTIONS = {
@@ -23,8 +24,6 @@ QUESTIONS = {
     "food": "저게 무슨 음식이야",
     "who": "저 사람 누구야",
     "song": "이 노래 뭐야",
-    "animal": "저 동물 뭐야",
-    "story": "이거 무슨 내용이야",
 }
 enc = urllib.parse.quote
 
@@ -35,7 +34,13 @@ def call(base, path, body=None):
         data=json.dumps(body).encode() if body is not None else None,
         headers={"content-type": "application/json"},
     )
-    return json.load(urllib.request.urlopen(r, timeout=120))
+    for i in range(3):  # 504·끊김은 두 번 더
+        try:
+            return json.load(urllib.request.urlopen(r, timeout=120))
+        except Exception:
+            if i == 2:
+                raise
+            time.sleep(3 * (i + 1))
 
 
 def items_of(base, genres):
@@ -52,14 +57,17 @@ def items_of(base, genres):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("server", nargs="?", default="https://d3gg6c84ek76tu.cloudfront.net")
-    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--workers", type=int, default=3, help="서버가 504 를 내면 줄일 것")
+    ap.add_argument("--pairs", action="store_true", help="장르 두 개 조합까지 (칸이 많이 늘어남)")
     a = ap.parse_args()
     z = a.server.rstrip("/") + "/api/zones"
     names = [g for g in call(z, "/demo1/tv/setup").get("genres", [])] if False else None
     from app.zone.tvplan import SETUP_GENRES
 
     names = list(SETUP_GENRES)
-    combos = [[n] for n in names] + [list(c) for c in itertools.combinations(names[:5], 2)] + [names[:3]]
+    combos = [[n] for n in names] + (
+        [list(c) for c in itertools.combinations(names[:5], 2)] if a.pairs else []
+    )
     seen, jobs = set(), []
     for g in combos:
         try:
@@ -74,7 +82,20 @@ def main():
                 seen.add(k)
                 jobs.append(it)
     print("칸", len(jobs))
-    answers = {}
+    answers = {
+        k: v
+        for k, v in (
+            json.loads(book.SEED.read_text("utf-8")).get("answers", {}) if book.SEED.exists() else {}
+        ).items()
+    }
+    print("이미 있는 답", len(answers))
+
+    def save():
+        out = {
+            "_설명": "시연 날짜(12/11) 칸의 My Point 답 장부. scripts/build_reply_book.py 로 만듦. reply_book.py 가 먼저 씀",
+            "answers": answers,
+        }
+        book.SEED.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     def one(it):
         v = it.get("video") or {}
@@ -84,6 +105,8 @@ def main():
         t = None if live else it["title"]
         q0 = f"program_id={enc(pid)}" if live else f"title={enc(t)}&theme={th}"
         got = {}
+        if book.key_where(t, "", th, pid) in answers and book.key_ask(t, "who", th, pid) in answers:
+            return got
         try:
             if v.get("title"):
                 d = call(z, f"/s1/features/point?{q0}&video={enc(v['title'][:300])}")
@@ -98,14 +121,15 @@ def main():
             print("실패", it["title"][:30], e)
         return got
 
+    n = 0
     with cf.ThreadPoolExecutor(a.workers) as ex:
         for got in ex.map(one, jobs):
             answers.update({k: d for k, d in got.items() if d.get("status") not in (None, "error")})
-    out = {
-        "_설명": "시연 날짜(12/11) 칸의 My Point 답 장부. scripts/build_reply_book.py 로 만듦. reply_book.py 가 먼저 씀",
-        "answers": answers,
-    }
-    book.SEED.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            n += 1
+            if n % 10 == 0:
+                save()
+                print("진행", n, "/", len(jobs), "장부", len(answers), flush=True)
+    save()
     print("장부", len(answers), "개 →", book.SEED)
 
 
