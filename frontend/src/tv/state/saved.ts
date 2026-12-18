@@ -19,6 +19,9 @@ export const SV_DEF = [
 ]
 // 12/16: 예시 칸은 '예시'로 표시(저장한 척 X). 12/16 사용자: 무료 = 2칸, 그 아래는 잠금 (ZONE+ 구독하면 열림)
 export const SV_FREE = 2   // 12/17 사용자(최신): 무료 2개, 3번째 칸부터 잠금 (앞서 고른 3개를 되돌림)
+// 12/18 사용자: 저장 자체를 ZONE 상관없이 전체 2개까지 (ZONE마다 2개면 사실상 무제한). 구독하면 제한 없음
+export const SV_FULL_SAY = '무료로는 2개까지 담을 수 있어요. 담은 것을 빼거나 ZONE+로 더 담아 보세요.'
+export const svFull = (st, places: { name: string }[], name = '') => !(st.pass && st.pass.sub) && places.length >= SV_FREE && !places.some(p => p.name === name)
 
 const batchim = w => { const c = String(w || '').charCodeAt(String(w || '').length - 1) - 0xac00; return c >= 0 && c < 11172 ? c % 28 : 0 }
 export const eunNeun = w => (batchim(w) ? '은' : '는')

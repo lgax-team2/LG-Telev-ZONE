@@ -1,5 +1,6 @@
 // 이용권 선택과 맞춤 서비스 결과를 관리한다. 결제·가전 제어는 기존 시연 동작 그대로다.
 import { mpDish,mpPlace } from './selectors.ts'
+import { SV_FREE } from './saved.ts'
 import type { makeZf } from './server.ts'
 import { enc } from './server.ts'
 import { absPic } from '../data/pics.ts'
@@ -7,6 +8,12 @@ import { photoOf } from '../lib/premium-view.ts'
 import type { TvSnapshot } from './types.ts'
 
 export const AD_SEC = 3
+// 12/18 사용자: 쌓인 수고 보여 주기 = 이번 달 본 광고 횟수(이 TV에 기억). 이용 방법 고르기(12) '무료로 체험하기' 밑에만 보임
+const adKey = () => { const d = new Date(); return `tz_ad_${d.getFullYear()}-${d.getMonth() + 1}` }
+export const adCount = () => { try { return +(localStorage.getItem(adKey()) || 0) } catch { return 0 } }
+const adAdd = () => { const n = adCount() + 1; try { localStorage.setItem(adKey(), String(n)) } catch { /* 기억 못 해도 그대로 */ } return n }
+// 구독 권하기는 결과가 나온 직후에만, 이번 달 5번째 광고 때 딱 한 번 (자주 띄우면 짜증 — 사용자)
+export const AD_PITCH_AT = 5
 
 interface PremiumContext {
   readonly state: TvSnapshot
@@ -40,7 +47,7 @@ export function createPremiumController(context: PremiumContext) {
   function handleGateAction(id) {
     if (id === 'o0') {
       context.state.s = 'ad'; context.state.ad = AD_SEC
-      const t = () => { if (context.state.s !== 'ad' || !context.state.gate) return; if (context.state.ad <= 0) { finishGate('광고를 다 보셨어요. 한 번 쓸 수 있어요.'); emit(); return } emit(); setTimer(() => { context.state.ad--; t() }, 1000) }
+      const t = () => { if (context.state.s !== 'ad' || !context.state.gate) return; if (context.state.ad <= 0) { const n = adAdd(); finishGate('광고를 다 보셨어요. 한 번 쓸 수 있어요.'); emit(); if (n === AD_PITCH_AT) setTimer(() => { if (!context.state.pass.sub) { say(`이번 달 광고를 ${n}번 보셨어요. ZONE+를 구독하시면 광고 없이 바로 쓰고, 담은 것도 계속 쌓여요.`); emit() } }, 6000); return } emit(); setTimer(() => { context.state.ad--; t() }, 1000) }
       return t()
     }
     if (id === 'o2') context.state.pass.sub = true
@@ -67,7 +74,9 @@ export function createPremiumController(context: PremiumContext) {
       const places = (m.ep.places || []).slice(0, 3)
       // 12/15 사용자: 피그마 07.3 처럼 DAY 1·2 시간별 일정이 늘 채워져야 함 → …/trip (AI 일정, 꺼져 있으면 기본 일정). 담기·가까운 순서(…/outing)는 보내는 글에
       const tripP = loadTrip(m.place)
-      Promise.all(places.map(pl => zf('places', { method: 'POST', body: { name: pl.name, program_id: m.ep.program_id } }).catch(() => null)))
+      // 12/18: 저장은 무료 전체 2개까지 → 남은 칸만큼만 담음 (구독이면 다)
+      zf('places').then(cur => { const have = new Set(cur.places.map(p => p.name)), room = context.state.pass.sub ? 99 : Math.max(0, SV_FREE - cur.places.length); return places.filter(pl => !have.has(pl.name)).slice(0, room) }).catch(() => [])
+        .then(add => Promise.all(add.map(pl => zf('places', { method: 'POST', body: { name: pl.name, program_id: m.ep.program_id } }).catch(() => null))))
         .then(() => Promise.all([zf(`outing${m.place.region ? '?region=' + enc(m.place.region) : ''}`).catch(() => null), tripP])).then(([r, t]) => {
           if (context.state.prem !== m) return
           m.loading = false

@@ -7,6 +7,7 @@ import type { makeZf } from './server.ts'
 import { enc,tidyTitle } from './server.ts'
 import type { SpeechOutput,TvSnapshot } from './types.ts'
 import { curVideo as pickVideo } from './video.ts'
+import { SV_FULL_SAY,svFull } from './saved.ts'
 
 interface PointContext {
   readonly state: TvSnapshot
@@ -168,7 +169,10 @@ export function createPointController(context: PointContext) {
     }
     if (!p) { if (e && !share) { context.state.saved = true; say('저장한 정보에 담았어요.') } else say(e ? e.say : '방송 정보를 찾는 중이에요.'); return }
     try {
-      if (!context.state.saved) { await zf('places', { method: 'POST', body: { name: p.name, program_id: e.program_id } }); context.state.saved = true }
+      if (!context.state.saved) {
+        const cur = await zf('places'); if (svFull(context.state, cur.places, p.name)) { say(SV_FULL_SAY); return }
+        await zf('places', { method: 'POST', body: { name: p.name, program_id: e.program_id } }); context.state.saved = true
+      }
       const list = await zf('places')
       if (share) { Object.assign(context.state.mp, { share: list.share_text, preview: true }); context.state.f = 0; buddySend('가고 싶은 곳', context.state.mp.share) } else say(`‘${p.name}’${eul(p.name)} 가고 싶은 곳 지도에 저장했어요.`)
       context.lastApi = `POST …/features/places {name: ${p.name}} → GET …/features/places (저장 ${list.places.length}곳)${share ? ' · share_text 미리 보기' : ''}`
