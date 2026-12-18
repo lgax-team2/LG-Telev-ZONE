@@ -7,6 +7,7 @@ import { genreOf,platOf,spanOf } from '../lib/program.ts'
 import { ENG,OFF } from '../state/eng.ts'
 import { schedRows } from '../state/selectors.ts'
 import { pgOf } from '../state/tv.ts'
+import { themeOf } from '../lib/judge.ts'
 
 const SmallDot = () => <i className="mx-3 inline-block h-[5px] w-[5px] rounded-full bg-[#D9D9D9] align-middle" />
 
@@ -41,6 +42,7 @@ export default function Schedule() {
                     <div className="flex min-w-0 items-center gap-4">
                       {isNew && <span className="shrink-0 rounded-full bg-[#A50034] px-4 py-[2px] text-[24px] font-semibold text-white">새로 추가</span>}
                       <FE wd="100%" px={32} w={600}>{n}</FE>
+                      {isNew && themeOf(n) && <span className="shrink-0 rounded-full border-2 border-white px-4 py-[2px] text-[24px] font-semibold text-white">{themeOf(n)}</span>}
                     </div>
                     <div className="whitespace-nowrap text-[24px] leading-[1.19] text-[#C7CBD3]">{bits.map((b, i) => <span key={i}>{i > 0 && <SmallDot />}{b}</span>)}</div>
                   </div>

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect,useState,useSyncExternalStore } from 'react'
 import TvFrame from './components/TvFrame.tsx'
 import { TvContext } from './lib/context.ts'
 import { ytDead,ytStore } from './lib/yt.ts'
@@ -7,6 +7,7 @@ import { EngBand,EngWait } from './overlays/EngLayer.tsx'
 import Opening from './overlays/Opening.tsx'
 import Osd from './overlays/Osd.tsx'
 import Panel from './overlays/Panel.tsx'
+import JudgeLayer from './overlays/JudgeLayer.tsx'
 import Toast from './overlays/Toast.tsx'
 import YtLayer from './overlays/YtLayer.tsx'
 import Changed from './pages/ChangedPage.tsx'
@@ -31,6 +32,8 @@ export default function App({ tv }: { tv: TvController }) {
   const st = useSyncExternalStore(tv.subscribe, tv.view)
   useSyncExternalStore(ytStore.subscribe, ytStore.get)
   const focus = tv.state().focus
+  const [judge, setJudge] = useState(false)   // 진행자 Shift+J = 입력 반영 비교 판
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyJ') setJudge(j => !j) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
   const Screen = SCREENS[st.s] || Home
   const video = st.off || ytDead() ? null : tv.video()   // 꺼 둔 동안은 영상·소리도 멈춤
   return (
@@ -50,6 +53,7 @@ export default function App({ tv }: { tv: TvController }) {
         {st.panel && <Panel />}
         {!!st.op && <Opening kind={Number(st.op)} />}   {/* 12/16 처음 열 때 레트로 TV 오프닝 (아무 버튼 = 건너뜀) */}
         {st.panel && st.toast && !(st.panel.kind === 'drawer' && st.panel.badge && !st.panel.touched) && <Toast text={st.toast} left />}
+        {judge && <JudgeLayer />}
       </TvFrame>
     </TvContext.Provider>
   )
