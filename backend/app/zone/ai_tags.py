@@ -8,7 +8,8 @@
 - 사람 목록(tags.json)이 있으면 그것이 먼저. AI 표시는 사람 목록에 없는 방송에만
 - 테마의 빼기 규칙(영화 채널·not_keywords·not_genres·스포츠 대회 이름)은 AI 표시보다 먼저 적용 → AI 가 틀려도 이 규칙은 못 넘음
 - 뉴스·드라마·예능·스포츠처럼 편성표 장르가 이미 정확한 주제는 AI 가 못 붙임 (AI_FACETS 밖)
-- 파일이 없거나 깨졌거나 ZONE_AI_TAGS=off 면 빈 표 → 예전 규칙 그대로
+- **기본 꺼짐** (12/18 사용자: 편성은 규칙·점수 엔진, AI 는 꽂을 수 있는 자리로만). backend/.env 에 ZONE_AI_TAGS=on 일 때만 씀
+- 파일이 없거나 깨졌거나 꺼져 있으면 빈 표 → 예전 규칙 그대로
 
 만들기 (유료, 사람 PC 에서): cd backend && uv run python -m app.zone.ai_tags --db data/team_snapshot.db [--limit 80] [--cap 5]
   backend/.env 에 ANTHROPIC_API_KEY · ALLOW_PAID_LLM=true 가 있어야 함. 이미 붙인 제목은 건너뜀 (--force 면 다시).
@@ -85,6 +86,31 @@ PROMPT = """TV 편성표의 방송마다, 아래 '주제 목록' 중 그 방송�
 """
 
 BATCH = 40
+SKIP_CHANNELS = frozenset({"DOG TV"})  # 사람이 아니라 개가 보는 채널 (12/18 표본 점검에서 '동물'로 붙음)
+
+# 편성표 장르와 안 맞는 AI 주제는 버림 (12/18 점검: 스키 중계 → '운동', 경제 뉴스 → '맛집' 같은 오답)
+_EDU = ("교양", "다큐")
+FACET_GENRES: dict[str, tuple[str, ...]] = {
+    **dict.fromkeys(("집밥", "맛집", "향토음식", "시장"), (*_EDU, "예능", "요리", "취미")),
+    **dict.fromkeys(("국내여행", "해외여행", "문화유산"), (*_EDU, "예능")),
+    "옛드라마": ("드라마", "사극"),
+    "옛가요": ("트로트", "예능", *_EDU),
+    "트로트": ("트로트", "예능"),
+    "옛이야기": _EDU,
+    **dict.fromkeys(("취미", "건강"), (*_EDU, "취미", "건강")),
+    **dict.fromkeys(("클래식", "국악"), (*_EDU, "트로트", "취미")),
+    "운동": (*_EDU, "건강", "취미"),
+    "동물": (*_EDU, "예능"),
+    "연애": ("예능",),
+}
+ADULT_WORDS = ("19금", "49금", "성인", "에로")
+
+
+def guard(title: str, genre: str, facets: list[str]) -> list[str]:
+    """AI 답에 거는 규칙: 한글 제목만(외국어 방송은 오답이 많고 시니어 편성에서도 뒤로 밀림)·성인물 X·장르와 맞는 주제만."""
+    if not any("가" <= ch <= "힣" for ch in title or "") or any(w in (title or "") for w in ADULT_WORDS):
+        return []
+    return [f for f in facets if genre in FACET_GENRES.get(f, ())]
 
 
 def norm(text: str | None) -> str:
@@ -92,7 +118,7 @@ def norm(text: str | None) -> str:
 
 
 def _enabled() -> bool:
-    return os.environ.get("ZONE_AI_TAGS", "on").strip().lower() not in ("off", "0", "false", "no")
+    return os.environ.get("ZONE_AI_TAGS", "off").strip().lower() in ("on", "1", "true", "yes")
 
 
 @lru_cache(maxsize=1)
@@ -105,7 +131,9 @@ def table() -> dict[str, tuple[str, ...]]:
     except (OSError, ValueError, AttributeError):
         return {}
     out: dict[str, tuple[str, ...]] = {}
-    for key, facets in rows.items() if isinstance(rows, dict) else ():
+    for key, facets in (
+        rows.items() if isinstance(rows, dict) else ()
+    ):  # (검수 통과한 것만 programs 에 남아 있음)
         good = tuple(dict.fromkeys(f for f in facets or () if f in AI_FACETS))[:2]
         if good:
             out[norm(key)] = good
@@ -137,6 +165,8 @@ def _rows(db: str) -> list[dict]:
     c.close()
     out = []
     for key, r in sorted(by.items()):
+        if max(r["ch"], key=r["ch"].get) in SKIP_CHANNELS:
+            continue
         out.append(
             {
                 "key": key,
@@ -179,6 +209,59 @@ def parse(raw: str, batch: list[dict]) -> dict[str, list[str]]:
     return out
 
 
+VERIFY_PROMPT = """시니어(60~70대)용 TV 의 주제별 채널에 방송을 넣으려 합니다. 방송마다 붙은 주제가 그 방송의 '주된 내용'이 맞는지 검수하세요.
+- 맞으면 ok=true. 주제와 일부만 겹치거나(예: 부동산 예능에 '국내여행', 사건 다시보기에 '옛이야기', 일상 관찰 예능에 '연애'), 
+  어린이용이거나, 확신이 없으면 ok=false.
+- 주제 뜻:
+{facets}
+
+방송 (i 번호 그대로):
+{items}
+"""
+
+VERIFY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"i": {"type": "integer"}, "ok": {"type": "boolean"}},
+                "required": ["i", "ok"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["items"],
+    "additionalProperties": False,
+}
+
+
+def verify_items(rows: list[dict], book: dict) -> list[dict]:
+    """검수할 (제목, 주제) 한 쌍씩. 이미 검수한 쌍은 빼고."""
+    done = set(book.get("verified", [])) | set(book.get("rejected", []))
+    out = []
+    for r in rows:
+        for f in book.get("programs", {}).get(r["key"], []):
+            pair = f"{r['key']}|{f}"
+            if pair not in done:
+                out.append({**r, "facet": f, "pair": pair})
+    return out
+
+
+def parse_verify(raw: str, batch: list[dict]) -> dict[str, bool]:
+    try:
+        items = json.loads(raw)["items"]
+    except (ValueError, KeyError, TypeError):
+        return {}
+    out = {}
+    for it in items if isinstance(items, list) else ():
+        i = it.get("i") if isinstance(it, dict) else None
+        if isinstance(i, int) and 0 <= i < len(batch) and isinstance(it.get("ok"), bool):
+            out[batch[i]["pair"]] = it["ok"]
+    return out
+
+
 def _load_book() -> dict:
     try:
         d = json.loads(FILE.read_text(encoding="utf-8"))
@@ -200,6 +283,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--cap", type=float, default=5.0, help="쓸 돈 상한 (달러)")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--force", action="store_true", help="이미 붙인 것도 다시")
+    ap.add_argument(
+        "--verify", action="store_true", help="붙인 뒤 상위 모델(Sonnet)로 한 번 더 검수해 틀린 것 빼기"
+    )
+    ap.add_argument("--clean", action="store_true", help="LLM 안 부르고 규칙(guard)만 다시 걸기")
     a = ap.parse_args(argv)
 
     from ..data.enrich.llm import ClaudeAdapter
@@ -207,14 +294,29 @@ def main(argv: list[str] | None = None) -> None:
     from .adapters import ZoneGate
     from .env import env
 
-    if not (settings.anthropic_api_key and settings.allow_paid_llm):
+    if not a.clean and not (settings.anthropic_api_key and settings.allow_paid_llm):
         raise SystemExit("backend/.env 에 ANTHROPIC_API_KEY · ALLOW_PAID_LLM=true 가 있어야 해요.")
     book = {} if a.force else _load_book()
     done: dict[str, list[str]] = dict(book.get("programs", {})) if not a.force else {}
     checked: set[str] = set(book.get("checked", [])) if not a.force else set()
-    rows = [r for r in _rows(a.db) if r["key"] not in checked]
+    all_rows = _rows(a.db)
+    by_key = {r["key"]: r for r in all_rows}
+    rows = [r for r in all_rows if r["key"] not in checked]
     if a.limit:
         rows = rows[: a.limit]
+    if a.clean:
+        n0 = sum(len(v) for v in done.values())
+        for key in list(done):
+            r = by_key.get(key)
+            kept = guard(r["title"], r["genre"], done[key]) if r else []
+            if kept:
+                done[key] = kept
+            else:
+                done.pop(key)
+        book["programs"] = done
+        _save(book)
+        print(f"규칙 다시 걸기: 주제 {n0} → {sum(len(v) for v in done.values())}개", file=sys.stderr)
+        return
     gate = ZoneGate(a.cap)
     llm = ClaudeAdapter(gate, judge_model=env.ai_model)
     batches = [rows[i : i + BATCH] for i in range(0, len(rows), BATCH)]
@@ -235,6 +337,8 @@ def main(argv: list[str] | None = None) -> None:
                 return
             for key, facets in got.items():
                 checked.add(key)
+                r = by_key[key]
+                facets = guard(r["title"], r["genre"], facets)
                 if facets:
                     done[key] = facets
                 else:
@@ -253,6 +357,61 @@ def main(argv: list[str] | None = None) -> None:
 
     with ThreadPoolExecutor(a.workers) as ex:
         list(ex.map(one, batches))
+    if a.verify:
+        strong = ClaudeAdapter(gate, judge_model=settings.claude_search_model)
+        todo = verify_items(all_rows, book)
+        vb = [todo[i : i + BATCH] for i in range(0, len(todo), BATCH)]
+        print(f"검수 {len(todo)}쌍 · 묶음 {len(vb)}개 · 모델 {strong.judge_model}", file=sys.stderr)
+        facets = "\n".join(f"- {k}: {v}" for k, v in AI_FACETS.items())
+
+        def check(batch: list[dict]) -> None:
+            nonlocal fails
+            items = "\n".join(
+                json.dumps(
+                    {
+                        "i": i,
+                        "제목": b["title"],
+                        "장르": b["genre"],
+                        "채널": b["channel"],
+                        "소개": b["desc"],
+                        "주제": b["facet"],
+                    },
+                    ensure_ascii=False,
+                )
+                for i, b in enumerate(batch)
+            )
+            try:
+                got = parse_verify(
+                    strong.ask_json(VERIFY_PROMPT.format(facets=facets, items=items), VERIFY_SCHEMA), batch
+                )
+            except Exception as e:  # noqa: BLE001
+                print(f"  검수 실패: {type(e).__name__} {str(e)[:120]}", file=sys.stderr)
+                got = {}
+            with lock:
+                if not got:
+                    fails += 1
+                    return
+                ok_list = set(book.get("verified", []))
+                bad_list = set(book.get("rejected", []))
+                for pair, ok in got.items():
+                    (ok_list if ok else bad_list).add(pair)
+                    if not ok:
+                        key, f = pair.split("|", 1)
+                        left = [x for x in done.get(key, []) if x != f]
+                        if left:
+                            done[key] = left
+                        else:
+                            done.pop(key, None)
+                book.update({"programs": done, "verified": sorted(ok_list), "rejected": sorted(bad_list),
+                             "verify_model": strong.judge_model})  # fmt: skip
+                _save(book)
+
+        with ThreadPoolExecutor(a.workers) as ex:
+            list(ex.map(check, vb))
+        print(
+            f"검수 끝: 통과 {len(book.get('verified', []))}쌍 · 뺌 {len(book.get('rejected', []))}쌍",
+            file=sys.stderr,
+        )
     print(
         f"끝: 물어본 제목 {len(checked)}개 · 주제 붙은 것 {len(done)}개 · 실패 묶음 {fails}개 · "
         f"호출 {gate.calls}번 · ${gate.spent:.3f}",

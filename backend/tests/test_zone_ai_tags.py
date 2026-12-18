@@ -33,7 +33,7 @@ def book(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     monkeypatch.setattr(ai_tags, "FILE", f)
-    monkeypatch.delenv("ZONE_AI_TAGS", raising=False)
+    monkeypatch.setenv("ZONE_AI_TAGS", "on")
     _clear()
     yield f
     _clear()
@@ -71,7 +71,7 @@ def test_switch_off_and_missing_file(book, monkeypatch):
     monkeypatch.setenv("ZONE_AI_TAGS", "off")
     _clear()
     assert themes.tags_by_title("골목골목 장터기행") == ()
-    monkeypatch.delenv("ZONE_AI_TAGS")
+    monkeypatch.setenv("ZONE_AI_TAGS", "on")
     monkeypatch.setattr(ai_tags, "FILE", book.parent / "없음.json")
     _clear()
     assert themes.tags_by_title("골목골목 장터기행") == ()
@@ -94,3 +94,11 @@ def test_parse_keeps_only_known():
     )
     assert ai_tags.parse(raw, batch) == {"a": ["집밥"], "b": []}
     assert ai_tags.parse("깨진 답", batch) == {}
+
+
+def test_default_off(book, monkeypatch):
+    """12/18 사용자: 기본은 꺼짐 → 환경 변수 없으면 예전 규칙 그대로."""
+    monkeypatch.delenv("ZONE_AI_TAGS", raising=False)
+    _clear()
+    assert themes.tags_by_title("세개 붙은 쇼") == ()
+    assert "food" not in themes.themes_of(_prog("세개 붙은 쇼"))
