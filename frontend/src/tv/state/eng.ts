@@ -289,7 +289,7 @@ export function makeEngine(c) {
   function baseline() {
     if (!c.zapi || !ENG.plan) return Promise.resolve(null)
     const date = String(ENG.plan.date || '').slice(0, 10), clock = String(ENG.plan.at || '').slice(11, 16) || req().clock
-    const k = `${date} ${clock}`, url = `/api/zones/${enc(c.zapi)}/tv/plan`
+    const k = date || clock, url = `/api/zones/${enc(c.zapi)}/tv/plan`
     const body = { genres: [], series: [], show: [], clock, ...(date ? { date } : {}), lite: true }
     const once = () => Promise.race([c.fetchJson(url, { method: 'POST', body }), new Promise((_, no) => c.setTimer(() => no(new Error('timeout')), 12000))])
     const real = (t0 = Date.now()) => once().then(p => (p && p.stand_in && Date.now() - t0 < 8000 ? new Promise(r => c.setTimer(r, 700)).then(() => real(t0)) : p))
@@ -303,7 +303,8 @@ export function makeEngine(c) {
     copy = C
     C.then(J => { if (!st().added && J.mixes[p.suggest]) { setNew(p.suggest, J); c.emit() } }).catch(() => {})
   }
-  function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p); ffWarm(p) }
+  // 12/18: Shift+J 비교판이 바로 뜨게 진짜 편성이 오면 '취향 없이' 편성도 뒤에서 미리 받아 둠 (첫 호출 15초 걸리던 것)
+  function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p); ffWarm(p); if (!p.stand_in && !c.setup()) c.setTimer(() => baseline(), 1500) }
   // 진행자 Shift+F 를 눌렀을 때 바로 뜨게: 처음 설정 편성이 오면 4일째·8일째 편성을 뒤에서 미리 짜 둠 (서버가 기억, 저장 없음)
   const FF_STEPS = [0, 3, 7], FF_MS = 3200   // 1일째·4일째·8일째, 날짜 하나에 3.2초
   let ffWarmed = ''
