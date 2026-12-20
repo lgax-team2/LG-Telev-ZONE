@@ -58,6 +58,7 @@ Intent = Literal[
     "power",
     "browse",
     "schedule",
+    "trip",
 ]
 # 뜻 → 폰 리모컨 버튼 (확인 화면 TVRemote.press 값). 버튼과 같은 길로 실행
 PRESS = {
