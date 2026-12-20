@@ -30,6 +30,7 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
   }
   if (synth) { pickVoice(); synth.addEventListener('voiceschanged', pickVoice) }
 
+  let fillerAt = 0
   const FILLER = '말씀하신 내용을 화면에 띄워 드렸어요. 천천히 읽어 보세요.'
   function browserSpeak(plain) {
     if (!synth || !koVoice) { restore(); return false }
@@ -51,10 +52,13 @@ export function makeSpeech({ zapi, duck, restore, win = window }) {
       .then(r => { if (r.headers.get('x-tts') === 'off') studioOn = false; return r.status === 200 ? r.blob() : null }).catch(() => null)
     const mine = local ? ask(local).then(r => (r.status === 200 ? r.blob() : null)).catch(() => null) : Promise.resolve(null)   // 내 목소리 WAV 먼저 (없으면 원래 길)
     // 12/16 사용자: 기계음 X → 녹음 안 된 답은 글은 화면에 두고 소리는 내 목소리 한마디(FILLER). 그것도 없을 때만 브라우저 목소리
-    mine.then(b => b || studio()).then(b => b || (studioOn && plain !== FILLER ? studio(FILLER) : null))
+    // 12/20 사용자: "말씀하신 내용을 화면에 띄워 드렸어요" 가 두 번 나옴 (찾아볼게요 → 최종 답이 둘 다 녹음 없음) → 한마디는 30초에 한 번만
+    let filler = false
+    mine.then(b => b || studio()).then(b => b || (studioOn && plain !== FILLER && Date.now() - fillerAt > 30000 ? (filler = true, studio(FILLER)) : null))
       .then(b => {
         clearTimeout(cut)
         if (my !== seq || !on) return   // 그사이 새 대답·버튼·소리 끔 → 이 소리는 안 틂
+        if (filler && b) fillerAt = Date.now()
         // 12/16 사용자 "다 내 목소리": 서버 목소리가 켜져 있으면 기계음으로 바꾸지 않음 (못 받으면 글만 화면에)
         if (!b) { console.info('[tts] 내 목소리 못 받음 → 글만'); restore(); return }
         const a = new win.Audio(URL.createObjectURL(b)); audio = a
