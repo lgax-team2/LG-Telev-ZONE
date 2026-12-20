@@ -455,6 +455,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(snapshot.s)) { point.prepareAsk(r.heard || text); asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     // 12/16 "꺼 줘" = 화면 암전(진짜 전원 아님) / "볼 거 없어" = 우리 ZONE 으로 (방송 중이면 취향 카드, 아니면 ZONE 목록)
+    else if (a0 && a0.intent === 'schedule' && !SETUP(snapshot.s)) asVoice(() => go('s05'), speak)   // 12/20: "편성표 보여줘"·"다음 방송 뭐야" = 오늘 하루표(05)
     else if (a0 && a0.intent === 'power') asVoice(() => { snapshot.off = a0.value !== 'on' }, speak)
     else if (a0 && a0.intent === 'browse') asVoice(() => { if (!browseAsk(true) && !SETUP(snapshot.s)) panel.openDrawer() }, speak)
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
