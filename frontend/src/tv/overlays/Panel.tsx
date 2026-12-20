@@ -28,7 +28,7 @@ function Frame({ title, sub, back = false, children }: { title: string; sub?: st
     </div>
   )
 }
-const Spinner = () => <div role="status" aria-label="불러오는 중" className="h-[140px] w-[140px] shrink-0 rounded-full border-8 border-[#5A5A5A] border-t-white motion-safe:animate-spin" />
+const Spinner = () => <div role="status" aria-label="불러오는 중" className="h-[140px] w-[140px] shrink-0 rounded-full border-8 border-[#5A5A5A] border-t-white animate-spin" />
 
 function Drawer({ vm }) {
   const { focus } = useTv()

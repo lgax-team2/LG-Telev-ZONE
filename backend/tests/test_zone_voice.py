@@ -670,3 +670,20 @@ def test_schedule_care_dislike_1220(client):
     r = client.post("/api/zones/demo1/voice", json={"text": "이거 재미없어"}).json()
     assert [a["intent"] for a in r["actions"]] == ["other_now"]
     assert client.post("/api/zones/demo1/tv/plan", json={"genres": [], "clock": "25:00"}).status_code == 422
+
+
+def test_recent_plan_kept_for_rewarm_1220():
+    """12/20: 최근 고른 취향은 다시 짜 둘 목록에 남음 (빈 취향·빨리 감기는 제외, 최대 12개)."""
+    from app.zone import tvplan
+
+    tvplan._recent.clear()
+    mk = tvplan.TvPlanRequest
+    tvplan._seen_plan("demo1", mk(genres=["요리·음식"], clock="13:00"))
+    tvplan._seen_plan("demo1", mk(genres=["요리·음식"], clock="13:07"))  # 같은 취향 = 한 칸
+    tvplan._seen_plan("demo1", mk(genres=[], clock="13:00"))
+    tvplan._seen_plan("demo1", mk(genres=["요리·음식"], days_after=3))
+    assert len(tvplan._recent) == 1
+    for g in tvplan.SETUP_GENRES:
+        tvplan._seen_plan("demo1", mk(genres=[g, "예능"]))
+    assert len(tvplan._recent) <= tvplan.RECENT_MAX
+    tvplan._recent.clear()
