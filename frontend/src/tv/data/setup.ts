@@ -26,7 +26,7 @@ export const GEN = [
 export const GLAB = ['음식·요리']
 
 // 04 홈 앞줄 ZONE 순서 (서버 없이 열 때 기본, 옛 HOME_DEF). 홈은 아직 안 옮겨서 포커스 줄만 맞춤
-export const HOME_DEF = [2, 1, 0, 3, 4]
+export const HOME_DEF = [2, 1, 0, 3, 4, 5]   // 12/20 사용자: 5번째(사랑)는 오른쪽으로 넘기면 나옴
 
 // 01-2 프로그램 후보: 장르마다 [제목, 사진 열쇠]. 서버 없이 열 때만 쓰는 예시 (팀 U+ 편성표 12/1~5 에 실제로 있는 이름).
 // 서버가 있으면 GET …/tv/setup?per=16 이 그날 편성표 후보로 바꿈 (state/engine.js)
