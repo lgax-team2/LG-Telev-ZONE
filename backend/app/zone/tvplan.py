@@ -1755,7 +1755,16 @@ async def _lifespan(_app: object) -> AsyncIterator[None]:
                     print(f"미리 계산 실패 ({type(e).__name__}: {e})", flush=True)
                 threading.Event().wait(zday.CHECK_SEC)
 
+        def keep_warm() -> None:
+            while True:
+                threading.Event().wait(REWARM_SEC)
+                try:
+                    rewarm_recent()
+                except Exception as e:  # noqa: BLE001
+                    print(f"최근 취향 다시 짜기 실패 ({type(e).__name__}: {e})", flush=True)
+
         threading.Thread(target=run, daemon=True).start()  # 서버 켜기는 안 기다림
+        threading.Thread(target=keep_warm, daemon=True).start()
     yield
 
 
@@ -1764,7 +1773,7 @@ DB = Annotated[Session, Depends(get_session)]
 
 # 12/14 사용자: 서버를 쓰는 화면은 상용 서비스처럼 기다림이 없어야 함 → 같은 요청은 잠깐 기억해 둔 답을 바로 줌.
 # 처음 설정 후보(하루 고정)·하루표(같은 취향·같은 5분)는 저장 없이 계산만 하는 답이라 다시 계산할 필요가 없다. DB 주소도 열쇠에 넣음(시험 DB 끼리 안 섞임)
-CACHE_SEC = 600
+CACHE_SEC = 1800
 _memo: dict[str, tuple[float, Any]] = {}
 _memo_lock = threading.Lock()
 
@@ -1930,6 +1939,48 @@ def _with_summary(r: TvPlanResponse) -> TvPlanResponse:
     return r
 
 
+# 12/20 사용자: 한 번 20~30초 걸려 짠 취향 조합은 새로고침하고 다시 골라도 바로 나오게.
+# 서버가 기억하는 편성은 5분 단위 시각이 열쇠라 5분이 지나면 같은 취향도 처음부터 다시 짰음 → 최근 고른 취향은 뒤에서 새 시각으로 미리 다시 짜 둠
+RECENT_MAX, RECENT_KEEP_SEC, REWARM_SEC = 12, 3 * 3600, 240
+_recent: dict[str, tuple[str, TvPlanRequest, float]] = {}
+
+
+def _seen_plan(viewer: str, req: TvPlanRequest) -> None:
+    if not req.genres or req.days_after or req.watched:  # 빈 취향·시연용 빨리 감기는 다시 짜 두지 않음
+        return
+    base = req.model_copy(update={"clock": None, "lite": False})
+    k = f"{viewer}|{base.model_dump_json(exclude={'clock', 'lite'})}"
+    with _memo_lock:
+        _recent[k] = (viewer, base, monotonic())
+        for old in sorted(_recent, key=lambda x: _recent[x][2])[: max(0, len(_recent) - RECENT_MAX)]:
+            del _recent[old]
+
+
+def rewarm_recent(open_db=get_session) -> int:
+    """최근 고른 취향 조합을 지금 시각 열쇠로 미리 짜 둠 (사람 요청이 처리 중이면 기다림). 짠 개수를 돌려줌."""
+    with _memo_lock:
+        todo = [(v, r) for v, r, t in _recent.values() if monotonic() - t < RECENT_KEEP_SEC]
+    n = 0
+    gen = open_db()
+    try:
+        session = next(gen)
+        for viewer, base in todo:
+            while _busy[0]:
+                threading.Event().wait(0.2)
+            now = datetime.now()
+            req = base.model_copy(update={"clock": f"{now.hour:02d}:{now.minute:02d}"})
+            key = f"plan|{viewer}|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(req.clock)}"
+            if _peek(session, key) is not None:
+                continue
+            lite = req.model_copy(update={"lite": True})
+            _memoized(session, "lite" + key, lambda r=lite, v=viewer: tv_plan(session, v, r))
+            _memoized(session, key, lambda r=req, v=viewer: tv_plan(session, v, r))
+            n += 1
+    finally:
+        gen.close()
+    return n
+
+
 @router.post("/{viewer}/tv/plan", response_model=TvPlanResponse, include_in_schema=False)
 def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     bad = [g for g in req.genres if g not in SETUP_GENRES]
@@ -1940,6 +1991,7 @@ def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     ):  # 날짜를 안 주면 편성표에 들어온 최근 날 (오늘, 없으면 그 전날). 날짜가 열쇠에 들어가 날이 바뀌면 새로 짬
         req = req.model_copy(update={"date": demo_day(session)})
     key = f"plan|{viewer}|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(req.clock)}"
+    _seen_plan(viewer, req)
     with _memo_lock:
         _busy[0] += 1
     try:

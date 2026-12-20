@@ -17,6 +17,8 @@ const OPENING_KIND = 1   // 기본 오프닝 시안
 const tv = createTv()
 installRemote(tv)
 installRelay(tv, window.TVRemote)
+// 12/20 사용자: 새로고침하면 오프닝 없이 마지막 화면(#/schedule 등)으로 돌아가 고른 취향·미리 받아 둔 편성이 없어짐 → 새로고침은 처음부터(주소를 지워 오프닝 → 처음 설정). 주소를 붙여 넣어 열 때는 그대로
+try { const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined; if (nav?.type === 'reload' && !/^#op[1-9]$/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search) } catch { /* 못 읽으면 그대로 */ }
 const opBoot = location.hash   // 오프닝 시안 주소(#op2)는 화면 주소로 바뀌기 전에 읽어 둠
 installRoute(tv)   // 화면마다 주소 (#/main · #/zone/food …). 크롬 ← 는 remote.js 가 리모컨 뒤로로
 // 12/16 오프닝: 첫 화면(이지 TV 홈)으로 열 때만. ?op=off = 건너뜀, #/main 같은 바로가기 주소로 열면 안 띄움

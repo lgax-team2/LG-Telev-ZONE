@@ -23,7 +23,7 @@ const S13_DEF = { head: 'My Point+ · AI 여행 플래너', title: '여행 일�
     status: '', note: '※ ThinQ 직접 저장은 연동 권한 검증 후 제공' }, foot: 'MVP 시연에서는 자체 모바일 저장함으로 대신할 수 있어요.' }
 
 // 만드는 중 동그라미
-const Spin = () => <div className="h-[120px] w-[120px] motion-safe:animate-spin rounded-full border-8 border-[#3A3D44] border-t-white [animation-duration:1.2s]" />
+const Spin = () => <div className="h-[120px] w-[120px] animate-spin rounded-full border-8 border-[#3A3D44] border-t-white [animation-duration:1.2s]" />
 
 export function S11() {
   const { st } = useTv(), v = { ...S11_DEF, ...(premVm(st, 's11') || {}) }
