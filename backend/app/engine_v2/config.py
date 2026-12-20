@@ -290,6 +290,13 @@ REGULAR_SEED_MAX_SLOTS = (
 )
 REGULAR_MAX_PER_DAY = 4
 
+# 12/18 학습 순위 모델 (ml.py): 기록이 적을 땐 엔진, 쌓이면 모델이 상위 후보 순서를 다시 매김. 모델은 가상 시청자로 학습 (ml_train.py)
+ML_MODE = "off"  # 기본 꺼짐 (12/18 사용자: 편성은 규칙·점수 엔진, 학습 모델은 꽂을 자리로만). "on" 이면 기록 ML_MIN_LOGS 건↑인 분만 섞음
+ML_MIN_LOGS = 20  # ⚠ 그분 기록(5분 이상)이 이만큼은 돼야 모델을 씀
+ML_TOP_K = 200  # 엔진 점수 상위 몇 개를 모델이 다시 줄 세우나 (속도 상한)
+ML_BLEND = 0.5  # ⚠ 모델 순서로 다시 나눈 점수의 비중 (나머지는 엔진 점수)
+ML_BUDGET_MS = 150  # 모델 계산이 이 시간을 넘으면 그 회는 엔진 점수 그대로
+
 SWITCHES = (
     "FILTER_UNFIT", "ONE_AIRING_PER_SERIES", "PERSONAL_FIRST", "GUARANTEE_BY_BUDGET", "BINGE",
     "BINGE_UNKNOWN_EPISODES", "FILL_WITH_CANDIDATES", "FOREIGN_3H", "PRIOR_3H", "SATURATE_TASTE",

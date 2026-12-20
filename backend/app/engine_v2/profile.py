@@ -60,6 +60,12 @@ class Profile:
     seen_episodes: set[tuple[str, str]] = field(
         default_factory=set
     )  # 기록으로 본 (시리즈, 회차). 기록에는 회차가 없어 load_inputs 가 편성표로 찾아 채움 (못 찾으면 빈 집합)
+    channel_share: dict[str, float] = field(
+        default_factory=dict
+    )  # 12/18 학습 모델 특징: 채널 → 직접 골라 본 시간 비율
+    channel_band_share: dict[tuple[str, str], float] = field(
+        default_factory=dict
+    )  # (시간대, 채널) → 그 시간대에 직접 골라 본 시간 중 비율
 
     @property
     def seed_items(self) -> int:
@@ -137,6 +143,16 @@ def build_profile(
     if config.STRONG_INCLUDE_SEED:
         strong += [k for k in (seed.get("series") or []) if k not in strong]
     strong = [k for k in strong if dislike_series.get(k, 0.0) < config.DISLIKE_STRONG_BLOCK]
+    ch_min: dict[str, float] = defaultdict(float)
+    chb_min: dict[tuple[str, str], float] = defaultdict(float)
+    band_min: dict[str, float] = defaultdict(float)
+    for lg in kept:  # 12/18: 학습 모델(ml.py) 특징만 씀. 엔진 점수에는 안 들어감
+        if lg.how_started == "chosen":
+            b = band_of(lg.started_at)
+            ch_min[lg.channel_id] += lg.watched_min
+            chb_min[(b, lg.channel_id)] += lg.watched_min
+            band_min[b] += lg.watched_min
+    total_ch = sum(ch_min.values())
     return Profile(
         base=base,
         n_logs=base.n_logs,
@@ -161,6 +177,8 @@ def build_profile(
         series_minutes={k: sorted(v) for k, v in seen_at.items()},
         regular_slots=from_logs(kept) if config.REGULAR_SLOTS else [],
         habit_minutes=sorted({m for v in seen_at.values() for m in v}),
+        channel_share={k: v / total_ch for k, v in ch_min.items()} if total_ch > 0 else {},
+        channel_band_share={k: v / band_min[k[0]] for k, v in chb_min.items() if band_min[k[0]] > 0},
     )
 
 
