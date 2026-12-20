@@ -276,7 +276,8 @@ def test_flow_through_voice_api(client):
         ("동물 영상", "animal", ""),
         ("옛날 노래", "memory", ""),
         ("여행 영상", "travel", ""),
-        ("골프", "sports", ""),  # 골프 영상은 없음 → 같은 스포츠 영상을 골라 주고, 그렇다고 말함
+        ("골프", "sports", "골프"),  # 12/20 골프 공식 영상(대학동문골프최강전)을 넣어 이제 찾음
+        ("씨름", "sports", ""),  # 씨름 영상은 없음 → 같은 스포츠 영상을 골라 주고, 그렇다고 말함
     ],
 )
 def test_search_by_topic_never_ends_at_no_title(db, q, zone, word):
@@ -292,7 +293,7 @@ def test_search_by_topic_never_ends_at_no_title(db, q, zone, word):
         assert i.source != "lgch" or i.video
     if word:
         assert all(re.search(word, i.title) for i in r.items) and "볼거리" in r.say
-    if q == "골프":
+    if q == "씨름":
         assert "오늘 없어서" in r.say  # 못 찾은 낱말을 찾은 척하지 않음
 
 
