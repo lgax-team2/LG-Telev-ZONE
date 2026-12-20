@@ -456,6 +456,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(snapshot.s)) { point.prepareAsk(r.heard || text); asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     // 12/16 "꺼 줘" = 화면 암전(진짜 전원 아님) / "볼 거 없어" = 우리 ZONE 으로 (방송 중이면 취향 카드, 아니면 ZONE 목록)
     else if (a0 && a0.intent === 'schedule' && !SETUP(snapshot.s)) asVoice(() => go('s05'), speak)   // 12/20: "편성표 보여줘"·"다음 방송 뭐야" = 오늘 하루표(05)
+    else if (a0 && a0.intent === 'trip' && !SETUP(snapshot.s)) asVoice(() => tripVoice(), speak)   // 12/20: "여행 일정 짜 줘" = 저장한 곳으로 '일정 만들기' 버튼과 같은 길(이용 방법 12)
     else if (a0 && a0.intent === 'power') asVoice(() => { snapshot.off = a0.value !== 'on' }, speak)
     else if (a0 && a0.intent === 'browse') asVoice(() => { if (!browseAsk(true) && !SETUP(snapshot.s)) panel.openDrawer() }, speak)
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
@@ -643,6 +644,16 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const none = () => say('계획에 넣을 곳이 아직 없어요. 방송 보다가 “저기 어디야?” 하고 정보 저장해 주세요.')
     requestFeature('places').then(l => {
       const pl = ((l && l.places) || []).slice(-1)[0]; if (snapshot.s !== 'sv') return
+      if (!pl) { none(); emit(); return }
+      snapshot.prem = { kind: 'travel', place: pl, dish: null, ep: { places: [pl] }, result: null, loading: false, sent: null }; go('s12'); emit()
+    }).catch(() => { none(); emit() })
+  }
+  // 12/20 말로 "여행 일정 짜 줘": 07.1 에서 '이 정보로 여행 계획' 누른 것과 같은 길 (svPlan 과 달리 어느 화면에서든). 저장한 곳이 없으면 안내만
+  function tripVoice() {
+    const none = () => say('저장해 둔 곳이 아직 없어요. 방송 보다가 “저기 어디야?” 하고 정보를 저장해 주세요.')
+    if (!zapi) { none(); return }
+    requestFeature('places').then(l => {
+      const pl = ((l && l.places) || []).slice(-1)[0]
       if (!pl) { none(); emit(); return }
       snapshot.prem = { kind: 'travel', place: pl, dish: null, ep: { places: [pl] }, result: null, loading: false, sent: null }; go('s12'); emit()
     }).catch(() => { none(); emit() })

@@ -39,6 +39,8 @@ INTENTS = (
     "browse",
     # 12/20 심사 대비: "편성표 보여줘"·"다음 방송 뭐야"·"오늘 뭐 나와" → 오늘 하루표 화면(05). 웹 검색으로 새지 않게
     "schedule",
+    # 12/20 심사 대비: "여행 일정 짜 줘" → 저장해 둔 곳으로 My Point+ 여행 일정 (저장한 곳 화면의 '일정 만들기' 버튼과 같은 길)
+    "trip",
 )
 # 온보딩·안내용 목적 5묶음 (뜻 → 묶음). 화면·문서가 같은 이름을 쓴다
 GROUP = {
@@ -48,6 +50,7 @@ GROUP = {
     **dict.fromkeys(("volume", "caption", "home", "screen_back", "power"), "TV 조작"),
     "browse": "틀기·바꾸기",
     "schedule": "틀기·바꾸기",
+    "trip": "이 방송 더 알기",
     "help": "도움",
 }
 
@@ -330,6 +333,10 @@ R_SCHEDULE = (
     r"편성표|하루표|오늘(은|에)?(뭐|머|무슨|뭔)(나와|나오|해|하|방송|프로)|"
     r"(다음|이따가?|저녁에|밤에)(방송|프로그램|프로|순서|차례|에|엔)?(이|은|는|엔)?(뭐|뭔|머|무엇|무슨|언제|몇시)"
 )
+# 12/20: "여행 일정 짜 줘"·"나한테 맞는 여행 일정 만들어 줘" (여행 ZONE 을 틀어 달라는 말이 아님)
+R_TRIP = r"(여행|나들이|관광|여행지)(일정|계획|코스|스케줄)|(일정|계획|코스)(을|좀|도)?(짜|만들|세워)"
+R_TRIP_VERB = r"짜|만들|세워|잡아|추천|정리|보여|알려|해줘|해주|줘|주세요|부탁|하자|할래|해볼|해봐"
+R_TRIP_NOT = r"빼|지워|취소|삭제|없|말고|뭐야|뭔데|어디서|어떻게|얼마|언제|누가|왜"
 R_SCHEDULE_NOT = r"빼|뺘|지워|넣|바꿔|틀|켜|돌려"  # "편성표에서 빼 줘"·"다음 방송 틀어 줘"는 다른 뜻
 # 12/20 심사 대비: 위험 신호 말은 Clef(혼잣말)로 무시하지 않고 늘 대답
 R_CRISIS = r"죽고싶|죽어버리|죽을래|살기싫|자살|목숨|사라지고싶"
@@ -649,6 +656,8 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
         if _has(R_RECIPE_VERB, c):
             return Action("recipe")
         return Action("recipe", sure=False) if len(c) <= SHORT else None
+    if _has(R_TRIP, c) and _has(R_TRIP_VERB, c) and not _has(R_TRIP_NOT, c) and _has(r"여행|나들이|관광", c):
+        return Action("trip")
     if _has(R_EXCLUDE, c):
         # 12/15: "트로트 그만 나오게 해" = 지금 방송 하나가 아니라 그 갈래 전체 (topic = 그 낱말)
         kind = next((w for w in OFF_KINDS if compact(w) in c), None)
@@ -894,6 +903,7 @@ channel:<번호>  말한 번호(1~999)나 방송국 채널로 바꿔 달라. 방
 home  홈·처음 화면으로 가 달라
 power  TV(화면)를 꺼 달라
 browse  볼 게 없다·뭐 볼까·재밌는 거 없나처럼 볼 방송을 골라 달라 (특정 종류를 말하면 zone_on)
+trip  저장해 둔 곳으로 여행 일정·계획을 짜 달라 (여행 방송을 틀어 달라면 zone_on)
 schedule  편성표·하루표를 보여 달라, 오늘 뭐 나오는지·다음 방송이 뭔지 묻는다 (틀어 달라면 next_program)
 screen_back  리모컨 뒤로 버튼처럼 바로 앞 화면으로 (아까 보던 '방송'으로 돌아가는 건 go_back)
 none  그 밖 전부
@@ -957,6 +967,7 @@ none  그 밖 전부
 테레비 좀 꺼 봐라 → power
 요새는 볼 게 하나도 없네 → browse
 오늘 저녁엔 뭐 나오는지 알려 줘 → schedule
+나한테 맞는 여행 일정 하나 짜 줘 → trip
 엄마한테 이거 좀 보내 줘 → share"""
 ZONE_HINT = {
     "food": "요리·맛집·먹는 방송",
@@ -1065,6 +1076,7 @@ def question(a: Action) -> str:
         "screen_back": "앞 화면으로 돌아갈까요?",
         "next_program": "다음 방송으로 넘어갈까요?",
         "schedule": "오늘 편성표를 보여 드릴까요?",
+        "trip": "저장해 둔 곳으로 여행 일정을 만들어 드릴까요?",
         "other_now": "지금 하는 다른 방송으로 바꿔 드릴까요?",
         "zone_side": "이 방송의 ZONE을 옆에 띄워 드릴까요?",
         "save": "지금 화면에 있는 걸 담아 둘까요?",
@@ -1121,6 +1133,7 @@ def done(a: Action, screen: str | None, program: str | None) -> str:
         "screen_back": "앞 화면으로 돌아갈게요.",
         "next_program": "다음 방송으로 넘어갈게요.",
         "schedule": "오늘 편성표를 보여 드릴게요.",
+        "trip": "저장해 둔 곳으로 여행 일정 화면을 열게요.",
         "other_now": "지금 하는 다른 방송으로 바꿔 드릴게요. 하루 편성은 그대로예요.",
         "zone_side": "이 방송의 ZONE을 옆에 띄웠어요.",
         "save": "담아 둘게요.",
@@ -1217,7 +1230,7 @@ async def understand(
         and (
             len(compact(text)) <= PLAIN
             or _canon(compact(text))
-            or [a.intent for a in actions] == ["schedule"]
+            or [a.intent for a in actions] in (["schedule"], ["trip"])
             # 12/16 시연 녹화: "트로트 그만 나오게 해" 가 길어서 Claude 에 넘어가고, Claude 가 빈 답 → '도와드리기 어려워요'.
             # 규칙이 갈래 이름(OFF_KINDS)까지 또렷이 본 빼기는 그대로 실행 (12/15 release 1356ad9 동작)
             or (

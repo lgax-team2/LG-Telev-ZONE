@@ -702,3 +702,19 @@ def test_love_theme_takes_romance_drama_and_movie_1220():
     assert ok("금요 영화 로맨스 코미디", ["영화"])
     assert not ok("사랑의 콜센타", ["예능"])
     assert not ok("로맨스 공주 이야기", ["애니"])
+
+
+def test_trip_voice_1220(client):
+    """12/20: "여행 일정 짜 줘" → trip (저장한 곳 일정 화면). 여행 방송 틀기·지우기와 안 섞임."""
+    for t in (
+        "여행 일정 짜 줘",
+        "나한테 맞는 여행 일정 만들어 줘",
+        "여행 계획 좀 세워줘",
+        "나들이 계획 짜줘",
+    ):
+        r = client.post("/api/zones/demo1/voice", json={"text": t}).json()
+        assert (r["status"], [a["intent"] for a in r["actions"]]) == ("do", ["trip"]), t
+        assert "여행 일정" in r["say"]
+    for t in ("여행 일정 지워줘", "여행 틀어줘"):
+        r = client.post("/api/zones/demo1/voice", json={"text": t}).json()
+        assert "trip" not in [a["intent"] for a in r["actions"]], t

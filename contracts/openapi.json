@@ -5293,7 +5293,8 @@
               "singer_like",
               "power",
               "browse",
-              "schedule"
+              "schedule",
+              "trip"
             ],
             "title": "Intent"
           },
