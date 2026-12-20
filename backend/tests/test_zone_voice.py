@@ -79,7 +79,7 @@ def test_what_is_that_goes_to_my_point():
     ):
         p = run(said)
         assert (p.status, p.actions[0].intent) == ("do", "where"), said
-    for said in ("가수 이름이 뭐야", "다음 방송은 몇 시야", "저 사람 누군지 모르겠네"):
+    for said in ("가수 이름이 뭐야", "저 사람 누군지 모르겠네"):
         assert not [a for a in voice.classify(said, ZONES)[0] if a.intent == "where"], said
 
 
@@ -125,7 +125,7 @@ def test_five_groups_new_intents():
         p = run(said)
         assert (p.status, p.actions[0].intent) == ("confirm", intent), said
     assert run("말소리가 잘 안 들려 뭐라는지 모르겠네").actions[0].intent == "caption"  # 뭐라는지 = 자막 쪽
-    for said in ("다음에 또 보자", "다음 방송은 몇 시야", "딸한테 전화 좀 해 줘", "저장된 거 있어?"):
+    for said in ("다음에 또 보자", "딸한테 전화 좀 해 줘", "저장된 거 있어?"):
         assert run(said).status == "guide", said
     # 도움: 뭐라고 말하면 되는지 = 온보딩 3문장, 지금 뭐 해 = 방송 이름
     assert run("뭐라고 말하면 돼?").say == voice.SAY_HELP and "요리 틀어줘" in voice.SAY_HELP
@@ -646,3 +646,27 @@ def test_fix_word_keeps_only_last_zone():
         assert [(a.intent, a.zone and a.zone.ref) for a in acts] == [("zone_on", "theme:food")], said
     got = voice.from_llm("zone_on:travel+zone_on:food", zones)
     assert [a.zone.ref for a in got] == ["theme:food"]
+
+
+def test_schedule_care_dislike_1220(client):
+    """12/20 심사 대비: 편성표 말로 열기 · 위험 신호 대답 · 잘못된 시각 422."""
+    for t in (
+        "편성표 보여줘",
+        "다음 방송 뭐야",
+        "다음 방송은 몇 시야",
+        "오늘 뭐 나와",
+        "오늘 저녁 편성표 좀 보여줘",
+    ):
+        r = client.post("/api/zones/demo1/voice", json={"text": t}).json()
+        assert (r["status"], [a["intent"] for a in r["actions"]]) == ("do", ["schedule"]), t
+        assert r["actions"][0]["screen"] == "s05"
+    for t in ("이 방송 편성표에서 빼줘", "다음 방송 틀어줘"):
+        r = client.post("/api/zones/demo1/voice", json={"text": t}).json()
+        assert "schedule" not in [a["intent"] for a in r["actions"]], t
+    r = client.post("/api/zones/demo1/voice", json={"text": "죽고 싶어"}).json()
+    assert r["status"] == "answer" and "109" in r["say"]
+    r = client.post("/api/zones/demo1/voice", json={"text": "요즘 너무 외로워"}).json()
+    assert r["status"] == "answer" and r["say"]
+    r = client.post("/api/zones/demo1/voice", json={"text": "이거 재미없어"}).json()
+    assert [a["intent"] for a in r["actions"]] == ["other_now"]
+    assert client.post("/api/zones/demo1/tv/plan", json={"genres": [], "clock": "25:00"}).status_code == 422

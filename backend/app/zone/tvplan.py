@@ -197,7 +197,7 @@ class TvPlanRequest(BaseModel):
     series: list[str] = Field(default=[], description="처음 설정 2단계에서 고른 프로그램 series_key")
     date: dt.date | None = None
     clock: str | None = Field(
-        default=None, pattern=r"^\d{2}:\d{2}$", description="지금 시각 (시연일에 맞춰 씀)"
+        default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="지금 시각 (시연일에 맞춰 씀)"
     )
     days_after: int = Field(
         default=0, ge=0, le=7, description="시연용 빨리 감기: 이만큼 써 본 뒤의 오늘 (가상 시청 기록)"
