@@ -927,6 +927,8 @@ class Screen:
                     x.title, self.day, self.used, x.channel_id
                 ) or ytsearch.cached(x.title, self.found)  # 손 목록에 없으면 전에 유튜브에서 찾아 둔 것
             pick = self.by_title[x.title]
+            if pick and pick.id in listed:  # 같은 프로그램이 한 목록에 두 번: 다른 회차 (12/20)
+                pick = vmatch.for_title(x.title, self.day, self.used, x.channel_id) or pick
         if pick and pick.id not in listed and self.fits(x, pick):
             return TvVideo(id=pick.id, title=pick.title, channel=pick.channel, start=pick.start, how=pick.how)
         # 12/16 사용자 "영상 연결 다 매칭되게": '같은 주제' 아무 영상(how=like)은 안 붙임 — 어린이 만화에 심장병 강의,
@@ -1076,16 +1078,24 @@ class Screen:
         themes = 바꿀 때 쓸 주제 (ZONE 은 그 ZONE 주제만, 하루표는 비워서 그분이 고른 주제)."""
         taken = {x.program_id for x in items if x.source == "youtube"}
         listed = {x.program_id.removeprefix("yt:") for x in items if x.source == "youtube"}
-        out: list[TvItem] = []
-        for x in items:
+        # 12/20: 짝 영상부터 전부 붙이고 나서 바꿈. 한 번에 하면 앞에서 바꾼 칸이 뒤 진짜 방송 칸의 짝 영상을 먼저 가져가
+        # ('TV 동물농장' 칸이 자기 영상을 뺏겨 LG·유튜브 칸으로 바뀜)
+        paired: dict[int, TvVideo] = {}
+        for i, x in enumerate(items):
             if x.source in ("youtube", "ad"):
-                out.append(x)
                 continue
             v = self.video(x, listed)
             if v:
                 listed.add(v.id)
                 taken.add(f"yt:{v.id}")
-                out.append(x.model_copy(update={"video": v}))
+                paired[i] = v
+        out: list[TvItem] = []
+        for i, x in enumerate(items):
+            if x.source in ("youtube", "ad"):
+                out.append(x)
+                continue
+            if i in paired:
+                out.append(x.model_copy(update={"video": paired[i]}))
                 continue
             # 12/16 사용자: "하루표에 (맞는 영상이) 없으면 채널플러스(LG 채널)나 유튜브로 채우는 식으로" →
             # 그 자리를 LG 채널(먼저)·유튜브 칸으로 (제목 = 나오는 영상이라 어긋날 일 없음). 채울 게 없으면 칸 그대로(그림)

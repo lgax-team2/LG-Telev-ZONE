@@ -235,13 +235,13 @@ export function makePanel(c) {
   }
   // 이렇게 말해 보세요: 지금 하는 방송 이름 하나 + 가요무대 · 동물
   const searchHints = () => { const now = ENG.plan ? ENG.plan.channels.filter(x => x.now).map(x => clean(x.now.title)) : []; return [...new Set([...now.filter(t => t.length <= 12).slice(0, 1), '가요무대', '동물'])].slice(0, 3) }
-  const isNow = x => !x.start || !ENG.plan || !ENG.plan.at || x.start <= ENG.plan.at
+  const isNow = x => x.source === 'youtube' || x.source === 'lgch' || !x.start || !ENG.plan || !ENG.plan.at || x.start <= ENG.plan.at
   function searchRows(p) {   // 방송 → 그 주제 ZONE → (아무것도 없으면) 이렇게 말해 보세요. 한 판에 네 줄
     if (p.loading) return []
     const rows = p.items.slice(0, p.zones.length ? 3 : 4).map((x, i) => {
       const n = x.local ? x.title : engShort(x.title), now = isNow(x), stn = ENG.station[x.channel_id] || ''
       return { id: 'zf:s' + i, title: clean(x.title), img: (PG[n] || {}).img || 'village',
-        sub: x.local ? (PG[n] || {}).sub || '' : [now ? '지금 방송' : `오늘 ${hm(x.start)}`, [x.channel_number ? x.channel_number + '번' : '', stn].filter(Boolean).join(' '), (x.genres || [])[0]].filter(Boolean).join(' · ') }
+        sub: x.local ? (PG[n] || {}).sub || '' : [x.source === 'youtube' ? '유튜브 영상' : x.source === 'lgch' ? 'LG 채널' : now ? '지금 방송' : `오늘 ${hm(x.start)}`, [x.channel_number ? x.channel_number + '번' : '', stn].filter(Boolean).join(' '), (x.genres || [])[0]].filter(Boolean).join(' · ') }
     })
     p.zones.slice(0, 4 - rows.length).forEach((k, i) => { const z = ZONES.find(y => y.key === k && !y.made); rows.push({ id: 'zf:t' + i, title: `${zname(z)} ZONE`, sub: `${KO[k] || ''} 방송을 모아 둔 ZONE 열기`, img: z.img }) })
     if (!rows.length) searchHints().forEach((t, i) => rows.push({ id: 'zf:q' + i, title: `“${t} 찾아 줘”`, sub: '이렇게 말씀해 보세요 · 확인을 누르면 이 말로 찾아요', img: (PG[t] || {}).img || 'vinyl' }))

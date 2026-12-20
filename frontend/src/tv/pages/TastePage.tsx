@@ -40,12 +40,12 @@ function Choice({ id, a, b, st }: any) {
 }
 
 function SkipBtn({ cd }: any) {
-  const { on, props } = useFocusable('skip7'), p = Math.round(((30 - cd) / 30) * 260)
+  const { on, props } = useFocusable('skip7'), p = Math.min(260, ((31 - cd) / 30) * 260)  // 12/20 다음 1초 몫까지 미리 목표로 두고 1초 동안 선형으로 차오름 (초침처럼 툭툭 끊기지 않게)
   return (
     <div {...props} className={`relative flex h-[55px] w-[260px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl bg-white text-[18px] font-semibold text-[#2F2F2F] ${on ? 'tv-focus' : ''}`}>
       {cd}초 후 자동으로 다음 방송
       <i className="absolute inset-x-0 bottom-0 h-2 bg-[#CECECE]" />
-      <i className="absolute bottom-0 left-0 h-2 bg-[#7A7A7A]" style={{ width: p }} />
+      <i className="absolute bottom-0 left-0 h-2 bg-[#7A7A7A]" style={{ width: p, transition: 'width 1s linear' }} />
     </div>
   )
 }
