@@ -1040,6 +1040,8 @@ class Screen:
                     c[0].source
                     != "lgch",  # lg_first: LG 채널 먼저 (12/11 오후 사용자: 대표 추천은 실시간·LG 채널)
                     c[0].id in aired,
+                    c[0].id
+                    not in fill.extra_ids(),  # 12/17 사용자: 새로 더한 요리 예능·반찬 영상을 먼저 (긴 영상 우선이면 영영 안 뽑힘)
                     not (set(c[0].facets) & facets),
                     c[1],
                     -c[0].minutes,

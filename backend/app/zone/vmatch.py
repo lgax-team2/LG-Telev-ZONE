@@ -74,9 +74,12 @@ class Pick:
 @lru_cache(maxsize=1)
 def _pool_rows() -> tuple[tuple[str, str, str, str], ...]:
     """video_pool.json 의 확인된 영상 (ID · 제목 · 채널 · program 칸). ZONE 주제 밖으로 뺀 영상도 영상 자체는 멀쩡하므로 넣음."""
-    if not fill.POOL_FILE.exists():
-        return ()
-    rows = json.loads(fill.POOL_FILE.read_text(encoding="utf-8"))["videos"]
+    rows = [
+        r
+        for f in (fill.POOL_FILE, fill.EXTRA_FILE)
+        if f.exists()
+        for r in json.loads(f.read_text(encoding="utf-8"))["videos"]
+    ]
     return tuple(
         (r["id"], r["title"], r.get("channel", ""), r.get("program", ""))
         for r in rows
