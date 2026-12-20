@@ -687,3 +687,18 @@ def test_recent_plan_kept_for_rewarm_1220():
         tvplan._seen_plan("demo1", mk(genres=[g, "예능"]))
     assert len(tvplan._recent) <= tvplan.RECENT_MAX
     tvplan._recent.clear()
+
+
+def test_love_theme_takes_romance_drama_and_movie_1220():
+    """12/20 사용자: 사랑 ZONE = 연애 예능 + 로맨스 드라마·영화. 어린이·애니·트로트(사랑의 콜센타)는 안 섞음."""
+    from types import SimpleNamespace as N
+
+    from app.zone import themes
+
+    love = themes.BY_KEY["love"]
+    ok = lambda title, genres: themes.in_theme(love, N(title=title, genres=genres, channel_id=None))
+    assert ok("나는 SOLO 그 후", ["예능"])
+    assert ok("로맨스는 별책부록", ["드라마"])
+    assert ok("금요 영화 로맨스 코미디", ["영화"])
+    assert not ok("사랑의 콜센타", ["예능"])
+    assert not ok("로맨스 공주 이야기", ["애니"])

@@ -62,7 +62,7 @@ export const bandChanged = st => (st.hl ? Math.max(addedCount(st), nextItems(st)
 export const addedCount = st => schedRows(st).filter(r => r[2]).length
 // 04 홈 '나의 ZONE' 줄: 고정한 ZONE 먼저, 숨은·뺀 ZONE 빼고 6개 (새로 만든 ZONE 이 있으면 맨 앞)
 // 12/18 사용자: 처음 설정에서 '로맨스·인연'처럼 숨김 주제 장르를 고르면 그 ZONE(내가 중매 서고 싶네)도 홈 앞줄에 나옴 (서버 편성 themes 에 들어온 것)
-export const zoneShown = i => !ZONES[i].hidden || !!(ENG.plan && (ENG.plan.themes || []).includes(ZONES[i].key))
+export const zoneShown = i => !ZONES[i].hidden || ZONES[i].key === 'love' || !!(ENG.plan && (ENG.plan.themes || []).includes(ZONES[i].key))
 export function homeOrder(st, order = ENG.order || HOME_DEF) {
   const base = order.filter(i => zoneShown(i) && !st.pinned.includes(i) && !st.dropped.includes(i))
   // 12/14 사용자: 홈 앞줄에 같은 이름 ZONE 이 두 번 나오면 안 됨 → 이름(ZONE 뗀 것)이 같으면 앞의 것만
