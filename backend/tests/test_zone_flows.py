@@ -7,6 +7,7 @@
 
 import asyncio
 import json
+import re
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -165,13 +166,15 @@ def test_search_finds_only_what_is_on_today(client):
     r = find("가요무대")
     assert [i["title"] for i in r["items"]] == ["가요무대"] and "1개" in r["say"]
     assert r["items"][0]["channel_number"] is not None  # 번호 있는 채널만 (바로 틀 수 있게)
-    assert find("가요무대", "23:30")["items"] == []  # 끝난 방송은 안 나옴
+    assert all(
+        i["source"] != "live" for i in find("가요무대", "23:30")["items"]
+    )  # 끝난 방송은 안 나옴 (대신 영상)
     assert [i["title"] for i in find("김영철")["items"]] == ["걸어서 세계속으로"]  # 출연자 이름으로도
     r = find("세계", "17:10")  # 지금 하는 방송이 먼저 (세계테마기행은 끝남)
     titles = [i["title"] for i in r["items"]]
     assert titles[0] == "걸어서 세계속으로" and "세계테마기행" not in titles
     none = find("없는방송이름")
-    assert none["items"] == [] and "찾지 못했어요" in none["say"]
+    assert none["items"] == [] and "못 찾았어요" in none["say"]
     assert find("요")["items"] == [] and "말씀해 주세요" in find("요")["say"]  # 한 글자는 안 찾음
     assert len(find("뉴스")["items"]) <= tvflow.SEARCH_MAX
 
@@ -262,3 +265,46 @@ def test_flow_through_voice_api(client):
     assert other["actions"][0]["intent"] == "caption"
     # 기존 뜻은 그대로
     assert ask("추억여행 ZONE 틀어줘")["actions"][0]["intent"] == "zone_on"
+
+
+@pytest.mark.parametrize(
+    ("q", "zone", "word"),
+    [
+        ("축구 관련 영상", "sports", "K리그|축구"),
+        ("야구 보고싶어", "sports", "야구|KBO"),
+        ("요리 영상", "food", ""),
+        ("동물 영상", "animal", ""),
+        ("옛날 노래", "memory", ""),
+        ("여행 영상", "travel", ""),
+        ("골프", "sports", ""),  # 골프 영상은 없음 → 같은 스포츠 영상을 골라 주고, 그렇다고 말함
+    ],
+)
+def test_search_by_topic_never_ends_at_no_title(db, q, zone, word):
+    """12/20: '축구 관련 영상' → '제목은 없어요'로 끝나던 것. 편성표 → LG 채널·유튜브 영상 순으로 실제 볼거리 1~3개."""
+    s = next(open_session(db))
+    r = tvflow.tv_search(s, "demo1", tvflow.TvSearchRequest(clock="09:00", q=q))
+    s.close()
+    assert zone in r.zones and 1 <= len(r.items) <= 3
+    assert "제목은 없어요" not in r.say and "ZONE을 열어" not in r.say
+    for i in r.items:  # 틀 수 있는 것만: 편성 방송 · 영상이 있는 LG 채널 · 영상 주소가 있는 유튜브
+        assert i.source in ("live", "lgch", "youtube")
+        assert i.source != "youtube" or i.embed_url
+        assert i.source != "lgch" or i.video
+    if word:
+        assert all(re.search(word, i.title) for i in r.items) and "볼거리" in r.say
+    if q == "골프":
+        assert "오늘 없어서" in r.say  # 못 찾은 낱말을 찾은 척하지 않음
+
+
+def test_search_unknown_topic_says_so_and_guides(db):
+    s = next(open_session(db))
+    r = tvflow.tv_search(s, "demo1", tvflow.TvSearchRequest(clock="09:00", q="한강 영상"))
+    s.close()
+    assert r.items == [] and "못 찾았어요" in r.say and "주제로 말씀해" in r.say
+
+
+def test_core_of_strips_only_ending_words():
+    from app.zone.topicfind import core_of
+
+    assert core_of("축구 관련 영상") == "축구" and core_of("축구 경기 틀어줘") == "축구"
+    assert core_of("프로야구") == "프로야구" and core_of("은행") == "은행"  # 낱말 가운데는 안 건드림
