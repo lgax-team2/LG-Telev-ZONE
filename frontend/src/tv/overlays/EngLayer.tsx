@@ -62,6 +62,7 @@ export function EngBand({ st }) {
   return <>{st.engOsd && st.s === 's03' && <ChannelBand o={st.engOsd} />}{st.ff && <FastForward ff={st.ff} />}</>
 }
 export function EngWait({ st }) {
-  if (!(st.fresh && ENG.waiting && st.s === 's03')) return null
+  // 12/18 사용자: 고른 직후 홈이 먼저 보였다가 이 화면이 끼어들던 것 → 고르자마자(홈에서 기다리는 동안도) 이 화면, 편성이 오면 바로 방송
+  if (!(st.fresh && ENG.waiting && (st.s === 's03' || st.waitPlay))) return null
   return <div className="absolute inset-0 flex items-center justify-center bg-[#0B1120] text-[44px] font-semibold text-white">고르신 취향으로 오늘 편성을 만들고 있어요…</div>
 }

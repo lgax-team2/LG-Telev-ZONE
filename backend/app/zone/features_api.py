@@ -19,6 +19,10 @@ GET      …/features/animals?date=&at=          동물: 오늘 남은 동물 �
 """
 
 import logging
+import os
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import date, datetime
 from typing import Annotated
 
@@ -28,6 +32,7 @@ from sqlalchemy.orm import Session
 from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
 from . import features as f
+from . import reply_book as book
 from . import trip
 from .contracts import (
     AnimalsResponse,
@@ -55,6 +60,41 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/{senior_id}/features", tags=["zone-features"])
 DB = Annotated[Session, Depends(get_session)]
 Day = Annotated[date | None, Query(alias="date")]
+
+
+# 12/18 사용자: My Point 는 매우 빨라야 함. 장부에 없는 칸은 AI 가 5~45초 걸리므로, 이 시간 안에 못 끝나면
+# "찾는 중" 으로 먼저 답하고 찾기는 뒤에서 끝내 장부에 적음 (다음 질문부터 즉시). 지어낸 답은 하지 않음.
+BUDGET_S = float(os.environ.get("ZONE_REPLY_BUDGET_S", "2.0"))
+_POOL = ThreadPoolExecutor(8, thread_name_prefix="zone-reply")
+_inflight: dict[str, Future] = {}
+_inflight_lock = threading.Lock()
+
+
+def _guarded(request: Request, bk: str | None, make, fallback):
+    """make(session) 를 새 세션으로 뒤에서 돌리고 BUDGET_S 안에 끝나면 그 답, 아니면 fallback() 답."""
+    app = request.app
+
+    def job():
+        gen = app.dependency_overrides.get(get_session, get_session)()
+        s = next(gen)
+        try:
+            out = make(s)
+            book.put(bk, out.model_dump(mode="json"))
+            return out
+        finally:
+            gen.close()
+
+    with _inflight_lock:
+        fut = _inflight.get(bk) if bk else None
+        if fut is None or fut.done():
+            fut = _POOL.submit(job)
+            if bk:
+                _inflight[bk] = fut
+                fut.add_done_callback(lambda _f, k=bk: _inflight.pop(k, None))
+    try:
+        return fut.result(timeout=BUDGET_S)
+    except FutureTimeout:
+        return fallback()
 
 
 def _run(fn, *args):
@@ -109,18 +149,34 @@ def where(
 ) -> FeatureEpisode:
     # video_id = 그 칸 영상 id (선택). 공용 API 약속(contracts/openapi)은 안 바꾸려고 이름 붙은 칸 대신 그대로 읽음
     video_id = (request.query_params.get("video_id") or "")[:40]
+    _run(f._senior, session, senior_id)  # 없는 어르신이면 장부보다 먼저 404
+    bk = book.key_where(title, video_id, theme, program_id)
+    if (hit := book.get(bk)) is not None:  # 12/18 장부: 이미 찾은 답은 바로
+        return FeatureEpisode(**hit)
     # 12/17 레드팀: 회차 정보를 처음 찾는 방송은 1분 넘게 걸려 레시피가 멈춤 → 그 칸 영상 설명에 나온 음식이 있으면 바로
     if theme == "food" and video_id:
         hit = f.video_dishes(video_id, title or "")
         if hit is not None:
             return hit
-    return _episode(session, senior_id, program_id, title, theme, day)
+    return _guarded(
+        request,
+        bk,
+        lambda s: _episode(s, senior_id, program_id, title, theme, day),
+        lambda: FeatureEpisode(
+            program_id=program_id or "",
+            title=title or "",
+            air_date="",
+            status="none",
+            say="방송 정보를 찾는 중이에요. 잠시 뒤에 다시 눌러 주세요.",
+        ),
+    )
 
 
 @router.get("/point", response_model=FeatureEpisode)
 def point(
     senior_id: str,
     session: DB,
+    request: Request,
     program_id: str | None = None,
     title: Annotated[str, Query(max_length=300, description="칸 제목 (편성표 밖 칸이면 이것만)")] = "",
     video: Annotated[str, Query(max_length=300, description="지금 나오는 영상 제목 (있으면 먼저 봄)")] = "",
@@ -129,13 +185,29 @@ def point(
     """My Point 한 장: 회차 정보 → 제목에 나온 곳·음식 → 표시 붙은 시연 샘플 순. 저장 안 함."""
     if not (program_id or title or video):
         raise HTTPException(422, "program_id·title·video 중 하나는 있어야 해요")
-    return _run(f.point, session, senior_id, program_id, title, video, theme)
+    _run(f._senior, session, senior_id)
+    bk = book.key_point(title, video, theme, program_id)
+    if (hit := book.get(bk)) is not None:  # 12/18 장부
+        return FeatureEpisode(**hit)
+    return _guarded(
+        request,
+        bk,
+        lambda s: _run(f.point, s, senior_id, program_id, title, video, theme),
+        lambda: FeatureEpisode(
+            program_id=program_id or "",
+            title=title or video[:40],
+            air_date="",
+            status="none",
+            say="방송 정보를 찾는 중이에요. 잠시 뒤에 다시 눌러 주세요.",
+        ),
+    )
 
 
 @router.get("/ask", response_model=FeatureAnswer)
 def ask(
     senior_id: str,
     session: DB,
+    request: Request,
     q: Annotated[
         str, Query(min_length=1, max_length=200, description="어르신이 한 질문 (받아쓴 글자 그대로)")
     ],
@@ -145,11 +217,37 @@ def ask(
     day: Day = None,
 ) -> FeatureAnswer:
     """화면 속 질문 하나 (누구·노래·동물·줄거리·언제·채널·음식·장소). 편성표 사실 → 회차 정보 → 회차 웹 검색 순, 못 찾으면 그렇다고 답함."""
-    if program_id:
-        return _run(f.ask_of, session, senior_id, program_id, q)
-    if not title:
+    from . import ask as ask_mod
+
+    _run(f._senior, session, senior_id)
+    bk = book.key_ask(title, ask_mod.kind_of(q), theme, program_id)
+    if (
+        hit := book.get(bk)
+    ) is not None:  # 12/18 장부: 같은 방송·같은 종류 질문은 바로 (들은 말만 바꿔 돌려줌)
+        return FeatureAnswer(**{**hit, "question": q})
+    if not program_id and not title:
         raise HTTPException(422, "program_id 나 title 중 하나는 있어야 해요")
-    return _run(f.ask_by_title, session, senior_id, title, theme, day or demo_day(session), q)
+    kind = ask_mod.kind_of(q)
+
+    def make(s):
+        if program_id:
+            return _run(f.ask_of, s, senior_id, program_id, q)
+        return _run(f.ask_by_title, s, senior_id, title, theme, day or demo_day(s), q)
+
+    return _guarded(
+        request,
+        bk or f"ask-live|{program_id or title}|{ask_mod.compact(q)}",
+        make,
+        lambda: FeatureAnswer(
+            program_id=program_id or "",
+            title=title or "",
+            air_date="",
+            question=q,
+            kind=kind,
+            status="none",
+            say="방송 정보를 찾고 있어요. 잠시 뒤에 다시 물어봐 주세요.",
+        ),
+    )
 
 
 @router.post("/look", response_model=FeatureAnswer)

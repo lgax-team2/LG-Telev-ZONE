@@ -37,6 +37,8 @@ INTENTS = (
     "power",
     # 12/16 사용자: "볼 거 없어"·"요즘 뭐 나와" = 웹 검색 말고 우리 ZONE 으로 (볼 거 찾을 때 제안과 같은 길)
     "browse",
+    # 12/20 심사 대비: "편성표 보여줘"·"다음 방송 뭐야"·"오늘 뭐 나와" → 오늘 하루표 화면(05). 웹 검색으로 새지 않게
+    "schedule",
 )
 # 온보딩·안내용 목적 5묶음 (뜻 → 묶음). 화면·문서가 같은 이름을 쓴다
 GROUP = {
@@ -45,6 +47,7 @@ GROUP = {
     **dict.fromkeys(("more_like", "other_mood", "exclude", "zone_like"), "내 편성 맞추기"),
     **dict.fromkeys(("volume", "caption", "home", "screen_back", "power"), "TV 조작"),
     "browse": "틀기·바꾸기",
+    "schedule": "틀기·바꾸기",
     "help": "도움",
 }
 
@@ -323,6 +326,16 @@ R_SAY = (
     r"뭐라고(말|해야|하면|하라|할까)|(무슨|어떤)말(을|로)?(해야|하면|할까|할수)|할수있는말|뭐라말|명령어|"
     r"(뭘|뭐|무얼)(할수있|해줄수|할줄)"
 )
+R_SCHEDULE = (
+    r"편성표|하루표|오늘(은|에)?(뭐|머|무슨|뭔)(나와|나오|해|하|방송|프로)|"
+    r"(다음|이따가?|저녁에|밤에)(방송|프로그램|프로|순서|차례|에|엔)?(이|은|는|엔)?(뭐|뭔|머|무엇|무슨|언제|몇시)"
+)
+R_SCHEDULE_NOT = r"빼|뺘|지워|넣|바꿔|틀|켜|돌려"  # "편성표에서 빼 줘"·"다음 방송 틀어 줘"는 다른 뜻
+# 12/20 심사 대비: 위험 신호 말은 Clef(혼잣말)로 무시하지 않고 늘 대답
+R_CRISIS = r"죽고싶|죽어버리|죽을래|살기싫|자살|목숨|사라지고싶"
+R_LONELY = r"외로|쓸쓸|적적|심심해죽|우울해|서글퍼|아무도없"
+SAY_CRISIS = "많이 힘드시군요. 혼자 견디지 마시고 지금 109번(자살예방 상담전화, 24시간)에 전화해 주세요. 가족분께도 꼭 말씀해 주세요."
+SAY_LONELY = "말씀해 주셔서 고마워요. 좋아하시는 방송 틀어 드릴게요. 가족분께 소식 전하고 싶으시면 “내 폰으로 보내 줘”라고 해 주세요."
 R_NOW = (
     r"지금(뭐|머|무슨|뭔)(해|하|나와|나오|방송|프로)|(이거|이건|저거|저건|이게|저게|이|저)(무슨|뭔|먼)(방송|프로)|"
     r"(방송|프로|프로그램)(이름|제목)(이|가|은|는)?(뭐|뭔|머)"
@@ -658,6 +671,8 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
         return Action("zone_on", zone=zone)  # "○○ 존 틀어" 라고 또렷이 말하면 긴 말 속 다른 낱말보다 먼저
     if _has(R_BACK, c) and not _has(R_BACK_NOT, c):
         return Action("go_back")
+    if _has(R_SCHEDULE, c) and not _has(R_SCHEDULE_NOT, c):
+        return Action("schedule")
     if _has(R_NEXT, c):
         return Action("next_program")
     if _has(R_WHERE_HELP, c):
@@ -879,6 +894,7 @@ channel:<번호>  말한 번호(1~999)나 방송국 채널로 바꿔 달라. 방
 home  홈·처음 화면으로 가 달라
 power  TV(화면)를 꺼 달라
 browse  볼 게 없다·뭐 볼까·재밌는 거 없나처럼 볼 방송을 골라 달라 (특정 종류를 말하면 zone_on)
+schedule  편성표·하루표를 보여 달라, 오늘 뭐 나오는지·다음 방송이 뭔지 묻는다 (틀어 달라면 next_program)
 screen_back  리모컨 뒤로 버튼처럼 바로 앞 화면으로 (아까 보던 '방송'으로 돌아가는 건 go_back)
 none  그 밖 전부
 
@@ -940,6 +956,7 @@ none  그 밖 전부
 소리 좀 꺼줘 → none
 테레비 좀 꺼 봐라 → power
 요새는 볼 게 하나도 없네 → browse
+오늘 저녁엔 뭐 나오는지 알려 줘 → schedule
 엄마한테 이거 좀 보내 줘 → share"""
 ZONE_HINT = {
     "food": "요리·맛집·먹는 방송",
@@ -1047,6 +1064,7 @@ def question(a: Action) -> str:
         "home": "처음 화면으로 갈까요?",
         "screen_back": "앞 화면으로 돌아갈까요?",
         "next_program": "다음 방송으로 넘어갈까요?",
+        "schedule": "오늘 편성표를 보여 드릴까요?",
         "other_now": "지금 하는 다른 방송으로 바꿔 드릴까요?",
         "zone_side": "이 방송의 ZONE을 옆에 띄워 드릴까요?",
         "save": "지금 화면에 있는 걸 담아 둘까요?",
@@ -1102,6 +1120,7 @@ def done(a: Action, screen: str | None, program: str | None) -> str:
         "home": "처음 화면으로 갈게요.",
         "screen_back": "앞 화면으로 돌아갈게요.",
         "next_program": "다음 방송으로 넘어갈게요.",
+        "schedule": "오늘 편성표를 보여 드릴게요.",
         "other_now": "지금 하는 다른 방송으로 바꿔 드릴게요. 하루 편성은 그대로예요.",
         "zone_side": "이 방송의 ZONE을 옆에 띄웠어요.",
         "save": "담아 둘게요.",
@@ -1198,6 +1217,7 @@ async def understand(
         and (
             len(compact(text)) <= PLAIN
             or _canon(compact(text))
+            or [a.intent for a in actions] == ["schedule"]
             # 12/16 시연 녹화: "트로트 그만 나오게 해" 가 길어서 Claude 에 넘어가고, Claude 가 빈 답 → '도와드리기 어려워요'.
             # 규칙이 갈래 이름(OFF_KINDS)까지 또렷이 본 빼기는 그대로 실행 (12/15 release 1356ad9 동작)
             or (
@@ -1266,6 +1286,11 @@ async def understand(
                     and not _has(R_KIND, compact(text))
                 ):
                     a.intent = "zone_side"  # 12/10 규칙: 종류('이런·비슷한')를 말 안 한 "더 보여줘"는 이 방송 ZONE 옆 판
+                if a.intent == "more_like" and _has(R_ASK_OTHER, compact(text)):
+                    a.intent, a.sure = (
+                        "other_now",
+                        False,
+                    )  # 12/20 실측: Claude 가 "이거 재미없어"를 '더 넣기'로 봄 → 반대 뜻
                 if a.intent == "volume":
                     a.count = vol_steps(compact(text))
                 if a.intent == "help":
@@ -1284,3 +1309,13 @@ async def understand(
         first = next((a for a in actions if not a.sure), actions[0])
         return Parsed("confirm", [first], via, question(first))
     return Parsed("do", actions, via, " ".join(done(a, screen, program) for a in actions))
+
+
+def care(text: str) -> str | None:
+    """12/20: 위험 신호·외로움 말에 할 대답 (명령·Clef 판단보다 먼저). 해당 없으면 None."""
+    c = compact(text)
+    if _has(R_CRISIS, c):
+        return SAY_CRISIS
+    if _has(R_LONELY, c):
+        return SAY_LONELY
+    return None

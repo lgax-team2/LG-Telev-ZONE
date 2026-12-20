@@ -44,10 +44,17 @@ def signal_weight(s: Signal, day: date) -> float:
     return max(0.0, 1.0 - age / config.SIGNAL_DAYS) if age >= 0 else 0.0
 
 
+def signal_boost(s: Signal) -> float:
+    """고른 방향(deeper·wider)이거나 저장한 관심(saved, 아주 약하게)."""
+    return config.SAVED_BOOST if s.direction == "saved" else config.SIGNAL_BOOST[s.direction]
+
+
 def _why(slot: Slot, parts: list[Theme], signals: list[Signal]) -> str:
     facets = facets_of(slot.program)
     picked = next((s for s in signals if s.facet in facets), None)
     if picked is not None and slot.boosts.get("signal"):
+        if picked.direction == "saved":
+            return f"저장해 두신 곳과 어울리는 '{FACETS[picked.facet]['say']}' 방송이에요"
         return f"고르신 '{FACETS[picked.facet]['say']}' 방송이에요"
     if slot.boosts.get("liked", 0) >= config.SERIES_BOOST / 2:
         return "즐겨 보시는 프로그램이에요"
@@ -85,7 +92,10 @@ def rank(
         hit = [t for t in parts if in_theme(t, p)]
         facets = facets_of(p)
         # '새롭게'로 고른 이웃 주제는 테마 밖이어도 그 ZONE 에 들어옴 (여행 → 시장·고장의 맛)
-        picked = any(s.facet in facets and signal_weight(s, view.day) > 0 for s in signals)
+        # (저장한 관심은 이미 그 ZONE 에 들어올 방송의 순서만 아주 약하게 — 다른 ZONE 으로 끌어오지 않음)
+        picked = any(
+            s.facet in facets and s.direction != "saved" and signal_weight(s, view.day) > 0 for s in signals
+        )
         if not hit and not picked:
             continue
         boosts = {}
@@ -94,11 +104,7 @@ def rank(
         r = max((recent.boost(shares[t.key], p) for t in hit), default=0.0)
         if r:
             boosts["recent"] = r
-        sig = sum(
-            config.SIGNAL_BOOST[s.direction] * signal_weight(s, view.day)
-            for s in signals
-            if s.facet in facets
-        )
+        sig = sum(signal_boost(s) * signal_weight(s, view.day) for s in signals if s.facet in facets)
         if sig:
             boosts["signal"] = sig
         m = major(p.channel_id or "")

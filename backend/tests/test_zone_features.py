@@ -830,6 +830,16 @@ def test_food_pool_skips_restaurant_roundups():
     assert not any("맛집" in v.title for v in fill.youtube_pool()["food"])
 
 
+def test_places_are_separate_per_room(client):
+    """12/18: 'id@방' 으로 부르면 그 방만의 저장 목록 (부스끼리 안 섞임). 기본 id 는 그대로."""
+    r = client.post(url("places", "s1@boothA"), json={"name": "포지타노", "region": "이탈리아"})
+    assert r.status_code == 201
+    assert [p["name"] for p in client.get(url("places", "s1@boothA")).json()["places"]] == ["포지타노"]
+    assert client.get(url("places", "s1@boothB")).json()["places"] == []
+    assert client.get(url("places")).json()["places"] == []
+    assert client.get(url("places", "nobody@boothA")).status_code == 404
+
+
 def test_extra_food_videos_always_name_a_dish():
     """12/17 사용자: My Point 가 음식을 못 찾는 영상은 요리 ZONE 에 안 넣음 (제목·설명·손 목록 중 하나로 음식이 나와야 함)."""
     from app.zone import fill, pointbook, vidmeta

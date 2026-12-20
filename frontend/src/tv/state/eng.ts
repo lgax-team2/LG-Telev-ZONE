@@ -8,6 +8,10 @@ import { GEN,HOME_DEF } from '../data/setup.ts'
 import { enc,engShort,tidyTitle } from './server.ts'
 import { delVideo,setVeto,setVideo } from './video.ts'
 
+// 12/18: Tracker(KPI) 숫자가 부스(방)마다 따로 쌓이게 시청 기록의 가구 id 에만 방 이름을 붙임 (demo1@부스). 기본 방(demo)은 그대로
+const ROOM = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('room') || '' : '').replace(/[^\w-]/g, '').slice(0, 32)
+const wid = (z: string) => (z && ROOM && ROOM !== 'demo' ? `${z}@${ROOM}` : z)
+
 // 엔진 결과엔 사진이 없어서 주제·장르별 그림을 붙임
 export const ENG_IMG = { food: ['gimjang', 'doenjang', 'baekban', 'bibimbap'], travel: ['coast', 'seaside', 'seorak', 'seorak2', 'yeosu', 'hanok_st', 'amalfi'], memory: ['concert', 'vinyl_r', 'orchestra', 'radio'],
   culture: ['palace', 'oldseoul', 'hanok_st', 'hwaseong', 'radio', 'seoul'], drama: ['palace', 'hwaseong', 'hanok_st'], variety: ['concert', 'market', 'alley'],
@@ -239,7 +243,9 @@ export function engApply(p, st) {
   try { planVideos(p) } catch (e) { console.error('plan videos', e) }
   try { spreadPics(p) } catch (e) { console.error('pics', e) }
   ZONES.forEach(z => { if (z.made && z.madeEng) { z.madeEng.items.forEach(engLearn); z.eng = z.madeEng; z.items = engItems(z.madeEng.items) } })
-  const d = kst(); ENG.today = `오늘 · ${d.month}월 ${d.day}일 · 지금 ${d.hm}`
+  // 12/17 사용자: 편성표 위 날짜 = 실제 오늘 말고 편성 날짜(시연 12/11). Shift+F 적용 뒤엔 그 날짜에 지난 날 수를 더함
+  const d = kst(), pd = new Date(`${String(p.date).slice(0, 10)}T12:00:00`); if (ENG.ffBase) pd.setDate(pd.getDate() + ENG.ffDays)
+  ENG.today = isNaN(+pd) ? `오늘 · ${d.month}월 ${d.day}일 · 지금 ${d.hm}` : `오늘 · ${pd.getMonth() + 1}월 ${pd.getDate()}일 · 지금 ${d.hm}`
   const swapped = p.day.filter(x => x.swapped).length
   if (swapped) console.info(`[tv/plan] 하루표 ${p.day.length}칸 중 ${swapped}칸은 맞는 영상이 없어 같은 주제 유튜브 영상 칸으로 바꿈 (편성표 원본 ${p.date})`)
 }
@@ -277,6 +283,19 @@ export function makeEngine(c) {
     }
     return cache[k]
   }
+  // 12/18 사용자: 진행자 Shift+J 비교 = '취향 없이(장르·프로그램 안 고름)' 같은 엔진·같은 날짜·같은 시각 편성. 정한 값 X, 매번 서버 엔진 답
+  // 느리거나 실패하면 12초에 끊고 한 번 더, 그래도 안 되면 null (화면이 '못 받았어요' 안내). 대신 편성(stand_in)이면 0.7초 뒤 다시 (8초까지)
+  const baseCache = {}
+  function baseline() {
+    if (!c.zapi || !ENG.plan) return Promise.resolve(null)
+    const date = String(ENG.plan.date || '').slice(0, 10), clock = String(ENG.plan.at || '').slice(11, 16) || req().clock
+    const k = date || clock, url = `/api/zones/${enc(c.zapi)}/tv/plan`
+    const body = { genres: [], series: [], show: [], clock, ...(date ? { date } : {}), lite: true }
+    const once = () => Promise.race([c.fetchJson(url, { method: 'POST', body }), new Promise((_, no) => c.setTimer(() => no(new Error('timeout')), 12000))])
+    const real = (t0 = Date.now()) => once().then(p => (p && p.stand_in && Date.now() - t0 < 8000 ? new Promise(r => c.setTimer(r, 700)).then(() => real(t0)) : p))
+    if (!baseCache[k]) baseCache[k] = real().catch(() => real()).then(p => (p && Array.isArray(p.day) ? p : null)).catch(() => null).then(p => { if (!p) delete baseCache[k]; return p })
+    return baseCache[k]
+  }
   const whole = r => fullOf[JSON.stringify([r.genres, r.series, r.show])] || Promise.resolve(null)
   function suggest(p) {   // 09 추천 조합
     if (st().added || !p.suggest) return
@@ -284,7 +303,8 @@ export function makeEngine(c) {
     copy = C
     C.then(J => { if (!st().added && J.mixes[p.suggest]) { setNew(p.suggest, J); c.emit() } }).catch(() => {})
   }
-  function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p); ffWarm(p) }
+  // 12/18: Shift+J 비교판이 바로 뜨게 진짜 편성이 오면 '취향 없이' 편성도 뒤에서 미리 받아 둠 (첫 호출 15초 걸리던 것)
+  function apply(p) { ENG.raw = p; engApply(offPlan(p), st()); suggest(p); ffWarm(p); if (!p.stand_in && !c.setup()) c.setTimer(() => baseline(), 1500) }
   // 진행자 Shift+F 를 눌렀을 때 바로 뜨게: 처음 설정 편성이 오면 4일째·8일째 편성을 뒤에서 미리 짜 둠 (서버가 기억, 저장 없음)
   const FF_STEPS = [0, 3, 7], FF_MS = 3200   // 1일째·4일째·8일째, 날짜 하나에 3.2초
   let ffWarmed = ''
@@ -304,6 +324,8 @@ export function makeEngine(c) {
   const LAST = 'tz_plan_last'
   const keep = (r, p) => { try { localStorage.setItem(LAST, JSON.stringify({ k: JSON.stringify([r.genres, r.series]), p })) } catch { /* 너무 크거나 못 쓰면 안 남김 */ } }
   const kept = r => { try { const v = JSON.parse(localStorage.getItem(LAST) || 'null'); return v && v.k === JSON.stringify([r.genres, r.series]) && v.p && v.p.date ? v.p : null } catch { return null } }
+  // 12/17 사용자: 처음 설정 직후 예시 방송을 먼저 틀었다가 5초쯤 뒤 진짜 편성의 지금 칸으로 저절로 바뀌던 것 → 편성이 올 때까지 홈에서 기다렸다가 그때 지금 칸을 틂
+  function flushWait() { const s = st(); if (!s.waitPlay) return; s.waitPlay = false; if (s.s === 's04') c.play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로') }
   function start(fromSetup, tries = 0) {
     if (!c.zapi) return
     const r = req(), my = ++tok, s0 = st(), autoProg = s0.s === 's03' ? s0.prog : null, t0 = Date.now()
@@ -314,12 +336,13 @@ export function makeEngine(c) {
     // → 대신 편성은 보여 주지 않고 고른 대로 짠 편성(lite, 보통 2~3초)을 기다림. 12초 넘게 안 오면 그때만 대신 편성
     const firstReal = (p, t0w = Date.now()) => !p.stand_in ? Promise.resolve(p) : new Promise(res => {
       const url = `/api/zones/${enc(c.zapi)}/tv/plan`
-      const again = () => c.setTimer(() => { if (my !== tok) return res(p); c.fetchJson(url, { method: 'POST', body: { ...r, lite: true } }).then(g => (g && !g.stand_in ? res(g) : Date.now() - t0w > 12000 ? res(p) : again()), () => (Date.now() - t0w > 12000 ? res(p) : again())) }, 1500)
+      const again = () => c.setTimer(() => { if (my !== tok) return res(p); c.fetchJson(url, { method: 'POST', body: { ...r, lite: true } }).then(g => (g && !g.stand_in ? res(g) : Date.now() - t0w > 8000 ? res(p) : again()), () => (Date.now() - t0w > 8000 ? res(p) : again())) }, 700)   // 12/18: 1.5초 → 0.7초마다 (고른 대로 짠 답이 오자마자)
       again()
     })
     fetchPlan(r).then(p0 => firstReal(p0)).then((p: any) => {
       if (my !== tok) return; ENG.waiting = false; const s = st(); s.fresh = false; apply(p); if (!p.stand_in) keep(r, p)
       if (fromSetup && autoProg && s.s === 's03' && s.prog === autoProg && ENG.hero) { s.prog = ENG.hero.title; s.fromZone = false; s.info = true }
+      flushWait()
       if (fromSetup) {
         if (/편성을 만들고/.test(s.toast)) s.toast = ''
         c.api(`POST /api/zones/${c.zapi}/tv/plan  {genres:[${r.genres.join(', ')}], series:[${r.series.join(', ') || '건너뜀'}], clock:${r.clock}} → 팀 엔진 하루표 ${p.day.length}칸 · ZONE ${p.zones.length}개 · 채널 ${p.channels.length}개 (${((Date.now() - t0) / 1000).toFixed(1)}초, 저장 없음)`)
@@ -347,9 +370,9 @@ export function makeEngine(c) {
       if (my !== tok) return
       // 12/16: 한 번 실패로 바로 예시로 가지 않음 — 남겨 둔 편성이 있으면 그걸 먼저 보여 주고, 뒤에서 두 번까지 다시 받음
       const old = !ENG.plan && kept(r)
-      if (old) { ENG.waiting = false; st().fresh = false; apply(old); if (/편성을 만들고/.test(st().toast)) st().toast = ''; c.api(`POST …/tv/plan 실패: ${e.message} → 이 TV 에 남겨 둔 편성(${old.date})을 지금 시각으로`); c.emit() }
+      if (old) { ENG.waiting = false; st().fresh = false; apply(old); flushWait(); if (/편성을 만들고/.test(st().toast)) st().toast = ''; c.api(`POST …/tv/plan 실패: ${e.message} → 이 TV 에 남겨 둔 편성(${old.date})을 지금 시각으로`); c.emit() }
       if (tries < 2) { c.setTimer(() => { if (my === tok) start(fromSetup && !old && !ENG.plan, tries + 1) }, 1500 * (tries + 1)); return }
-      ENG.waiting = false; st().fresh = false
+      ENG.waiting = false; st().fresh = false; flushWait()
       if (fromSetup && !ENG.plan) { c.say('편성 서버에 연결하지 못해 예시 편성으로 보여 드려요.'); c.api(`POST …/tv/plan 실패: ${e.message} → 고정 예시`) }
       c.emit()
     })
@@ -383,7 +406,7 @@ export function makeEngine(c) {
   }
   function watchEvent(kind, extra = {}, quiet = false) {
     if (!c.zapi || !ENG.plan) return
-    c.fetchJson(`/api/zones/${enc(c.zapi)}/watch/event`, { method: 'POST', body: { kind, at: wAt(), ...extra } }).then(r => { if (!quiet) wState(r) }).catch(() => {})
+    c.fetchJson(`/api/zones/${enc(wid(c.zapi))}/watch/event`, { method: 'POST', body: { kind, at: wAt(), ...extra } }).then(r => { if (!quiet) wState(r) }).catch(() => {})
   }
   // 제안에 답: 확인 = 그 칸 틀기, 뒤로 = 그대로 (보던 방송 계속)
   function sugAnswer(yes) {
@@ -466,7 +489,7 @@ export function makeEngine(c) {
   // 지금 칸이 끝났거나 30분 지났으면 다시 받음 (20초마다 봄)
   function tick() {
     const s = st()
-    if (ENG.plan && ENG.watchMode === 'manual' && c.zapi && s.s === 's03') c.fetchJson(`/api/zones/${enc(c.zapi)}/watch/state?at=${enc(wAt())}`).then(wState).catch(() => {})   // 직접 튼 방송 끝 2분 전 '이어서' 제안
+    if (ENG.plan && ENG.watchMode === 'manual' && c.zapi && s.s === 's03') c.fetchJson(`/api/zones/${enc(wid(c.zapi))}/watch/state?at=${enc(wAt())}`).then(wState).catch(() => {})   // 직접 튼 방송 끝 2분 전 '이어서' 제안
     if (!ENG.plan || ENG.waiting || CLOCK_FIXED || c.setup() || s.ff) return
     const cur = (ENG.day || [])[ENG.now], now = `${ENG.plan.date}T${kst().hm}:00`
     if ((cur && String(cur.end).slice(0, 19) <= now) || Date.now() - VID.at > 30 * 60e3) { Object.keys(cache).forEach(k => { delete cache[k] }); VID.at = Date.now(); start(false) }
@@ -528,7 +551,7 @@ export function makeEngine(c) {
   const fromSetup = () => { last = 's02'; wasSetup = true }   // 처음 설정을 막 마친 것과 같은 길 (기억한 취향으로 이어 볼 때)
   // ③ 관심 활용 KPI (12/16): save = My Point 저장 · send = 폰으로 보내기 · plus_pick = My Point+ 이용 방식(value ad·once·sub)
   const track = (kind, value = '') => watchEvent(kind, value ? { value } : {}, true)
-  return { off, sugAnswer, req, track, fetchPlan, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
+  return { off, sugAnswer, req, track, fetchPlan, baseline, start, fromSetup, surf, tune, beforeDraw, tick, nextProgram, fastForward, ffClose, ffUndo, ffKey, reset, learn: engLearn }
 }
 // '써 볼수록 바뀌는 하루표' 판 내용 (그림은 overlays/EngLayer.tsx)
 const FF_ROWS = 6

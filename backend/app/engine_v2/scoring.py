@@ -133,6 +133,12 @@ def score_all(
             s.score -= pen
             s.personal -= pen
         out[pid] = s
+    if (
+        config.ML_MODE != "off"
+    ):  # 12/18: 기록이 쌓인 분은 학습 순위 모델이 상위 후보 순서를 다시 매김 (실패·지연 시 그대로)
+        from . import ml
+
+        out = ml.apply(programs, profile, out)
     return out
 
 

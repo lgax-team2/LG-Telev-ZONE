@@ -12,6 +12,10 @@ on:
 # 연달아 올려도 배포가 겹치지 않게 하나씩 차례로
 concurrency: deploy-backend
 
+# 12/18: 편성 복사본 보관(비공개 초안 릴리스)에 씀
+permissions:
+  contents: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -95,6 +99,42 @@ jobs:
             echo "서비스 작업 폴더: $(systemctl show televzone-backend -p WorkingDirectory --value)"
           '
 
+      # 12/18 사용자: Supabase 연결 종료(더 올릴 것 없음). 서버는 편성 복사본(team_snapshot.db) 한 파일만 읽음.
+      # 복사본은 U+ 편성이라 공개 저장소에 안 올림(명세 7절 '재배포 안 함') → 이 저장소의 '초안(draft) 릴리스'에 보관.
+      # 초안은 저장소 쓰기 권한이 있는 팀원만 보임. EC2 에 있으면 백업만, EC2 에서 사라졌으면 보관본으로 되살림.
+      - name: 편성 복사본 지키기 (Supabase 없이)
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          SNAP=app/backend/data/team_snapshot.db
+          SSH="ssh -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@$HOST"
+          REL=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[] | select(.draft and .name=="data-snapshot")][0].id // empty')
+          ASSET=""
+          [ -n "$REL" ] && ASSET=$(gh api "repos/$REPO/releases/$REL/assets" --jq '[.[] | select(.name=="team_snapshot.db.gz")][0].id // empty')
+          if $SSH "test -s ~/$SNAP"; then
+            if [ -n "$ASSET" ]; then echo "복사본 EC2 에 있음 · 보관본 있음"; exit 0; fi
+            scp -i key.pem -o StrictHostKeyChecking=accept-new ubuntu@"$HOST":"$SNAP" team_snapshot.db
+            gzip -9 team_snapshot.db
+            [ -z "$REL" ] && REL=$(gh api "repos/$REPO/releases" -f tag_name=data-snapshot -f name=data-snapshot -F draft=true \
+              -f body="서버 편성 복사본 보관(비공개 초안, 공개 금지 · U+ 편성 재배포 안 함). 되살리기는 배포 워크플로가 함" --jq .id)
+            curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/gzip" \
+              --data-binary @team_snapshot.db.gz \
+              "https://uploads.github.com/repos/$REPO/releases/$REL/assets?name=team_snapshot.db.gz" > /dev/null
+            echo "보관본 올림 ($(du -h team_snapshot.db.gz | cut -f1))"
+            rm -f team_snapshot.db.gz
+          elif [ -n "$ASSET" ]; then
+            gh api -H "Accept: application/octet-stream" "repos/$REPO/releases/assets/$ASSET" > team_snapshot.db.gz
+            gunzip -f team_snapshot.db.gz
+            $SSH "mkdir -p ~/app/backend/data"
+            scp -i key.pem -o StrictHostKeyChecking=accept-new team_snapshot.db ubuntu@"$HOST":"$SNAP"
+            rm -f team_snapshot.db
+            echo "EC2 복사본 없음 → 보관본으로 되살림"
+          else
+            echo "::warning::복사본도 보관본도 없음 → 서버는 샘플 편성으로 돎"
+          fi
+
       - name: EC2 에 배포
         env:
           HOST: ${{ secrets.EC2_HOST }}
@@ -103,19 +143,16 @@ jobs:
             set -e
             cd ~/app && git pull --ff-only origin release
             cd backend && ~/.local/bin/uv sync
-            # 12/16 Supabase Egress 초과(무료 5.5GB) 대책: 서버는 팀 DB 를 직접 읽지 않고 로컬 복사본 한 파일만 읽음.
-            # 복사본이 없을 때만 팀 DB(ENGINE_DB_SCHEMA)에서 한 번 내려받음 (약 10MB). 새로 받기 = 파일 지우고 다시 배포.
-            # 팀 DB 를 다시 직접 읽으려면 BACKEND_ENV 에 ZONE_DB_LIVE=1
+            # 12/18: Supabase 안 씀. BACKEND_ENV 에 팀 DB 줄(TEAM_DB_URL·ENGINE_DB_SCHEMA)이 남아 있어도 여기서 지움.
+            # 다시 팀 DB 를 직접 읽으려면 BACKEND_ENV 에 ZONE_DB_LIVE=1 (그때만 두 줄을 그대로 둠)
             SNAP="$HOME/app/backend/data/team_snapshot.db"
             if ! grep -qE "^ZONE_DB_LIVE=1" .env; then
-              SCHEMA=$(sed -n "s/^ENGINE_DB_SCHEMA=//p" .env | tail -1)
-              if [ ! -s "$SNAP" ] && [ -n "$SCHEMA" ]; then
-                ~/.local/bin/uv run python -m app.zone.snapshot --schema "$SCHEMA" --to "$SNAP" || echo "복사본 못 만듦 → 팀 DB 그대로"
-              fi
+              sed -i "/^TEAM_DB_URL=/d;/^ENGINE_DB_SCHEMA=/d;/^MYMODE_DB_PATH=/d" .env
               if [ -s "$SNAP" ]; then
-                sed -i "/^ENGINE_DB_SCHEMA=/d;/^MYMODE_DB_PATH=/d" .env
-                printf "ENGINE_DB_SCHEMA=\nMYMODE_DB_PATH=%s\n" "$SNAP" >> .env
-                echo "DB = 로컬 복사본 ($(du -h "$SNAP" | cut -f1))"
+                printf "MYMODE_DB_PATH=%s\n" "$SNAP" >> .env
+                echo "DB = 로컬 복사본 ($(du -h "$SNAP" | cut -f1)) · Supabase 연결 없음"
+              else
+                echo "DB = 샘플 (복사본 없음) · Supabase 연결 없음"
               fi
             fi
             sudo systemctl restart televzone-backend

@@ -5,6 +5,7 @@ import { COPY,NEWZONE,PART_IMG,PART_ITEMS,PG,ZONES } from '../data/demo.ts'
 import { HOME_DEF } from '../data/setup.ts'
 import { ENG,engItems,engLearn } from './eng.ts'
 import { enc,engShort } from './server.ts'
+import { zoneShown } from './selectors.ts'
 
 const eul = w => { const context = String(w).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return (context - 0xAC00) % 28 ? '을' : '를' }
 const eun = w => (eul(w) === '을' ? '은' : '는')
@@ -64,7 +65,7 @@ export function makePanel(c) {
 
   // ── 나의 ZONE 목록: 추천으로 더한 ZONE · 말로 올리거나 만든 ZONE · 기본 ZONE (홈 앞줄과 같은 순서) ──
   const zoneAt = k => (k === 'new' ? NEWZONE : ZONES[k])
-  const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => !ZONES[i].hidden && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone).filter((x, i, a) => a.findIndex(y => zname(y.z) === zname(x.z)) === i) }   // 같은 이름은 한 번만
+  const mine = () => { const s = st(), base = (ENG.order || HOME_DEF).filter(i => zoneShown(i) && !s.pinned.includes(i) && !s.dropped.includes(i)); return [...(s.added ? ['new'] : []), ...s.pinned, ...base].map(k => ({ k, z: zoneAt(k) })).filter(x => x.z && !x.z.gone).filter((x, i, a) => a.findIndex(y => zname(y.z) === zname(x.z)) === i) }   // 같은 이름은 한 번만
   // 12/15 팀원: 드로어 = ZONE 3칸 + 오른쪽 아래 '새 ZONE 만들기' 고정 (내리지 않아도 보임). 3칸 = 방금 만든 것 → 자주 본 것(시청 기록 분) → 요리·여행 먼저
   const FAV = ['food', 'travel']
   const seen = z => ((ENG.plan && ENG.plan.history) || []).reduce((n, h) => n + ((h.themes || []).some(t => String(z.key || '').split('+').includes(t)) ? h.minutes || 0 : 0), 0)
@@ -234,13 +235,13 @@ export function makePanel(c) {
   }
   // 이렇게 말해 보세요: 지금 하는 방송 이름 하나 + 가요무대 · 동물
   const searchHints = () => { const now = ENG.plan ? ENG.plan.channels.filter(x => x.now).map(x => clean(x.now.title)) : []; return [...new Set([...now.filter(t => t.length <= 12).slice(0, 1), '가요무대', '동물'])].slice(0, 3) }
-  const isNow = x => !x.start || !ENG.plan || !ENG.plan.at || x.start <= ENG.plan.at
+  const isNow = x => x.source === 'youtube' || x.source === 'lgch' || !x.start || !ENG.plan || !ENG.plan.at || x.start <= ENG.plan.at
   function searchRows(p) {   // 방송 → 그 주제 ZONE → (아무것도 없으면) 이렇게 말해 보세요. 한 판에 네 줄
     if (p.loading) return []
     const rows = p.items.slice(0, p.zones.length ? 3 : 4).map((x, i) => {
       const n = x.local ? x.title : engShort(x.title), now = isNow(x), stn = ENG.station[x.channel_id] || ''
       return { id: 'zf:s' + i, title: clean(x.title), img: (PG[n] || {}).img || 'village',
-        sub: x.local ? (PG[n] || {}).sub || '' : [now ? '지금 방송' : `오늘 ${hm(x.start)}`, [x.channel_number ? x.channel_number + '번' : '', stn].filter(Boolean).join(' '), (x.genres || [])[0]].filter(Boolean).join(' · ') }
+        sub: x.local ? (PG[n] || {}).sub || '' : [x.source === 'youtube' ? '유튜브 영상' : x.source === 'lgch' ? 'LG 채널' : now ? '지금 방송' : `오늘 ${hm(x.start)}`, [x.channel_number ? x.channel_number + '번' : '', stn].filter(Boolean).join(' '), (x.genres || [])[0]].filter(Boolean).join(' · ') }
     })
     p.zones.slice(0, 4 - rows.length).forEach((k, i) => { const z = ZONES.find(y => y.key === k && !y.made); rows.push({ id: 'zf:t' + i, title: `${zname(z)} ZONE`, sub: `${KO[k] || ''} 방송을 모아 둔 ZONE 열기`, img: z.img }) })
     if (!rows.length) searchHints().forEach((t, i) => rows.push({ id: 'zf:q' + i, title: `“${t} 찾아 줘”`, sub: '이렇게 말씀해 보세요 · 확인을 누르면 이 말로 찾아요', img: (PG[t] || {}).img || 'vinyl' }))

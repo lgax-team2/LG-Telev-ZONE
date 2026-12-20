@@ -57,6 +57,7 @@ Intent = Literal[
     # 12/16 사용자: 화면 암전 · 볼 거 없을 때 ZONE 제안
     "power",
     "browse",
+    "schedule",
 ]
 # 뜻 → 폰 리모컨 버튼 (확인 화면 TVRemote.press 값). 버튼과 같은 길로 실행
 PRESS = {
@@ -79,6 +80,7 @@ SCREEN = {
     "next_program": "s03",
     "other_now": "s03",
     "zone_side": "s03",
+    "schedule": "s05",
 }
 
 
@@ -138,7 +140,7 @@ class VoiceRequest(BaseModel):
     date: str | None = None
     clock: str | None = Field(
         default=None,
-        pattern=r"^\d{2}:\d{2}$",
+        pattern=r"^([01]\d|2[0-3]):[0-5]\d$",
         description='화면의 가상 시각 HH:MM (시연용 ?clock=). "지금 몇 시야" 답에 씀. 없으면 실제 한국 시각',
     )
     at: datetime | None = Field(
@@ -347,6 +349,9 @@ async def _answer(
     되물음에 대한 답("응")은 늘 받음. Clef 는 원래 판단과 함께 돌려서 기다리는 시간을 늘리지 않음."""
     if req.pending is not None:
         return await _decide(session, senior_id, req, stt_ms)
+    kind = voice.care(req.text)
+    if kind:  # 12/20: "죽고 싶어"·"외로워"는 혼잣말처럼 들려도 늘 대답
+        return VoiceResponse(heard=req.text, status="answer", actions=[], say=kind, via="rule", stt_ms=stt_ms)
     said = followup.resolve(req.text, req.recent)
     followed = said != req.text
     if followed:  # 12/15 이어 묻기: '거기' → 앞에서 찾은 곳

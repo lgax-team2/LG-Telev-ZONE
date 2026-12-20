@@ -32,7 +32,7 @@ describe('하루표 엔진 (POST …/tv/plan)', () => {
   it('처음 설정을 마치면 고른 취향으로 편성을 받아 하루표·홈·ZONE 을 바꿈', async () => {
     const { tv, calls } = setup()
     press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')   // 요리 고르고 01-2 → 건너뛰기
-    expect(tv.state()).toMatchObject({ screen: 's03', toast: '고르신 취향으로 오늘 편성을 만들고 있어요…' })
+    expect(tv.state()).toMatchObject({ screen: 's04', toast: '고르신 취향으로 오늘 편성을 만들고 있어요…' })   // 12/17: 편성이 올 때까지 홈에서 기다림 (예시 방송을 틀었다가 바꾸지 않음)
     expect(tv.view().fresh).toBe(true)
     await flush(); await flush()
     const plan = calls.find(([u]) => u.includes('/tv/plan'))

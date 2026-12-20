@@ -2291,6 +2291,1266 @@ window.DEMO_VIDEOS = {
    "start": 0,
    "duration_sec": null,
    "checked": "2026-12-11"
+  },
+  {
+   "zone": "animal",
+   "id": "b8R21G4JWZ4",
+   "title": "온 가족을 위협하던 폭군견 라오의 훈련 중.. 병원에 간 강형욱?ㅣKBS 개는 훌륭하다 220523 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 4346,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "4kfuU40vjnc",
+   "title": "[개훌륭 풀버전] 산책 나갈 때마다 합의금 들고 다니는 주인..? 무슨 문제길래..ㅣKBS 개는 훌륭하다 230522 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 3902,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "qWOmnOUPGWw",
+   "title": "보호자만 싫어하는 이중견격 강아지 등장! 솔루션 가능할까?ㅣKBS 개는 훌륭하다 200817 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 3251,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "QPH02Qr-zN4",
+   "title": "[레전드 풀버전] 사람 물어 뜯는 미친 웰시코기 단숨에 제압하는 강형욱 ㄷㄷ I KBS 개는 훌륭하다 240226 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 2897,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "Cq-qmwI61Qw",
+   "title": "[레전드 풀버전] '개훌륭 역사상 최악' 강형욱도 놀란 역대급 미친 개 등장.. I KBS 개는 훌륭하다 230619 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 2918,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "6y5gqvCPV4c",
+   "title": "[모았동물농장] 하늘을 봐 하얗게 눈이 내려와~☃️ #동물농장모음집 #동물농장 #animalfarm",
+   "channel": "SBS STORY",
+   "program": "동물농장",
+   "start": 0,
+   "duration_sec": 1338,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "5rfU93w2b9U",
+   "title": "[새롭동물농장] 초등학교 6학년이 13남매 육아 담당?! 🍼 봄이의 첫걸음을 응원해💪🏻 / EP.1295 #동물농장 #animalfarm",
+   "channel": "SBS STORY",
+   "program": "동물농장",
+   "start": 0,
+   "duration_sec": 895,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "-cjyI6xJ-Mo",
+   "title": "[사파RE] 솔찌키 말해바. #동물농장 #animalfarm",
+   "channel": "SBS TV동물농장x애니멀봐",
+   "program": "동물농장",
+   "start": 0,
+   "duration_sec": 483,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "Pk8_-3VPa0o",
+   "title": "베어그릴스의 JMT 야생 먹방 TOP 5 ! 토끼부터 보아뱀까지 다 잡아먹음 [Man vs Wild ]",
+   "channel": "Discovery Korea 디스커버리 코리아",
+   "program": "베어 그릴스",
+   "start": 0,
+   "duration_sec": 252,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "GPxwjUQQ9kQ",
+   "title": "살상력 최강 뱀을 씹고뜯고맛보고즐기는 베어그릴스 [Man vs Wild]",
+   "channel": "Discovery Korea 디스커버리 코리아",
+   "program": "베어 그릴스",
+   "start": 0,
+   "duration_sec": 305,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "memory",
+   "id": "uSTbCsE-ezs",
+   "title": "[풀버전] 왔어요 슈퍼주니어 20주년🎉 [이십세기 힛-트쏭] | KBS Joy 250711 방송",
+   "channel": "크크조이 : KBS Joy 종합 예능 채널",
+   "program": "이십세기 힛-트쏭",
+   "start": 0,
+   "duration_sec": 3194,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "memory",
+   "id": "8JPoM_Uy3ds",
+   "title": "🎉역대급 라인업! 역대급 노래들!🎉 1996년 12월 추억 속으로..☆ [이십세기 힛-트쏭] | KBS Joy 221230 방송",
+   "channel": "크크조이 : KBS Joy 종합 예능 채널",
+   "program": "이십세기 힛-트쏭",
+   "start": 0,
+   "duration_sec": 1448,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "memory",
+   "id": "x7DhOcmG_kY",
+   "title": "힛트쏭 200회 기념🎉 희,근,홍이 직접 뽑은 노래방 애창곡 가져와봄ㅋ [이십세기 힛-트쏭] | KBS Joy 240126 방송",
+   "channel": "크크조이 : KBS Joy 종합 예능 채널",
+   "program": "이십세기 힛-트쏭",
+   "start": 0,
+   "duration_sec": 2115,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "memory",
+   "id": "sB0GFVaKP5w",
+   "title": "[뮤직뱅크 월간 차트 TOP10] 2026년 11월 인기 무대 모음🪽 All Stages at Music Bank of KBS Kpop",
+   "channel": "KBS Kpop",
+   "program": "뮤직뱅크",
+   "start": 0,
+   "duration_sec": 2075,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "memory",
+   "id": "BGxP9t5-awc",
+   "title": "전 세계인과 함께하는 K-POP 축제🎊 뮤직뱅크 월드투어 스페셜 스테이지 모음 | MUSIC BANK World Tour Special Stage",
+   "channel": "KBS Kpop",
+   "program": "뮤직뱅크",
+   "start": 0,
+   "duration_sec": 6507,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "2rMzN2a96q0",
+   "title": "[#미안하다 사랑한다 part.2] 죽음도 두렵지 않은 지독한 사랑을 하는 이야기❤️‍🔥 #소지섭 #임수정 #숏드모아잼  | KBS 방송",
+   "channel": "KBS Drama",
+   "program": "미안하다, 사랑한다",
+   "start": 0,
+   "duration_sec": 10399,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "ImTfjUJClvU",
+   "title": "[#미안하다사랑한다 part.1] 죽음도 두렵지 않은 지독한 사랑을 하는 이야기❤️‍🔥 #소지섭 #임수정 #숏드모아잼  | KBS 방송",
+   "channel": "KBS Drama",
+   "program": "미안하다, 사랑한다",
+   "start": 0,
+   "duration_sec": 10219,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "5GpdlaHEghA",
+   "title": "04회 하이라이트ㅣ아내 버리고 결국 떠난 남의 편... [장밋빛 인생] | KBS 방송",
+   "channel": "KBS Drama",
+   "program": "장밋빛 인생",
+   "start": 0,
+   "duration_sec": 1409,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "_68FOGUu0Fs",
+   "title": "최진실의 열연, 안방을 눈물바다로 만들다. '장밋빛 인생' (2005)  [세대공감토요일: 별들의고향]",
+   "channel": "옛날티비 : KBS Archive",
+   "program": "장밋빛 인생",
+   "start": 0,
+   "duration_sec": 778,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "wBmiSPpuUnw",
+   "title": "[#허준] 1-3회 | 대한민국 불후의 명작 의원 허준 다시 몰아보기🔥 #The Legendary Doctor Hur Jun🔥 MBC991122방송",
+   "channel": "옛드",
+   "program": "허준",
+   "start": 0,
+   "duration_sec": 4385,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "I8Soy65E4aM",
+   "title": "[#허준]43-45회 | 환자가 치료되지 않았다? 허준의 잘못된 처방?   #TheLegendary Doctor Hur Jun🔥MBC000417방송",
+   "channel": "옛드",
+   "program": "허준",
+   "start": 0,
+   "duration_sec": 3401,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "Eb4FP_8zynY",
+   "title": "[#허준]31-33회 | 궁으로 다시 모인 3인방? 근데 그곳이 힘든 혜민서?! #TheLegendary Doctor Hur Jun🔥MBC000306 방송",
+   "channel": "옛드",
+   "program": "허준",
+   "start": 0,
+   "duration_sec": 3354,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "vDCIpH0NAT0",
+   "title": "[#상도] 1-5회 | 노비 출신이 조선 최고의 부자 상인이 되는 드라마..? 사극 원톱 이병훈 감독의 숨겨진 수작 «상도» 1~5회 몰아보기 MBC011015방송",
+   "channel": "옛드",
+   "program": "상도",
+   "start": 0,
+   "duration_sec": 11742,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "B42dtU5duDU",
+   "title": "[#상도] 9-15회 | ‘장사란 사람을 버는 것이라고 배웠습니다“ 상도를 지키는 상옥! 사극 원톱 이병훈 감독의 숨겨진 수작 «상도» 9~15회 몰아보기 MBC011112방송",
+   "channel": "옛드",
+   "program": "상도",
+   "start": 0,
+   "duration_sec": 15003,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "vRvNPyQnA0g",
+   "title": "[#이산] 4~6회 몰아보기 | 하루도 잊은 적이 없는데...눈앞에 두고도 알아보지 못하는 이서진 MBC070925방송",
+   "channel": "옛드",
+   "program": "이산",
+   "start": 0,
+   "duration_sec": 6059,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "oOXmvh2K_fM",
+   "title": "[#이산/Leesan] 77회(하) | 숨이 다하는 순간까지 정사를 돌보던 이산. MBC080616방송",
+   "channel": "옛드",
+   "program": "이산",
+   "start": 0,
+   "duration_sec": 1198,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "hd9EnPGw9rE",
+   "title": "[My love healing]  EP 41, Healing is back!, 내 사랑 치유기 20181223",
+   "channel": "MBCdrama",
+   "program": "내 사랑 치유기",
+   "start": 0,
+   "duration_sec": 186,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "vj97_QHRrYc",
+   "title": "【1~10화 몰아보기🎬】 🔥문종vs수양대군🔥 12살 어린 세자를 둘러싼 형제들의 살벌한 왕권 쟁탈전ㄷㄷ｜인수대비 | JTBC 120101 방송 외",
+   "channel": "DRAMA Voyage",
+   "program": "인수대비",
+   "start": 0,
+   "duration_sec": 12263,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "5_xJVPrVVTY",
+   "title": "아랍 여행 [걸어서 세계속으로 861회] KBS 241012 방송",
+   "channel": "KBS 트래블-걸어서 세계속으로",
+   "program": "걸어서 세계속으로",
+   "start": 0,
+   "duration_sec": 898,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "Ly1Sgw7rCJU",
+   "title": "스리랑카 여행 [걸어서 세계속으로 31회 풀버전] KBS 060708 방송",
+   "channel": "KBS 트래블-걸어서 세계속으로",
+   "program": "걸어서 세계속으로",
+   "start": 0,
+   "duration_sec": 3116,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "k8BpMsHaZSs",
+   "title": "튀르키예 여행 [걸어서 세계속으로 865회] KBS 241109 방송",
+   "channel": "KBS 트래블-걸어서 세계속으로",
+   "program": "걸어서 세계속으로",
+   "start": 0,
+   "duration_sec": 898,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "cWJOUrskDHA",
+   "title": "일본의 대표 온천 여행지♨️ 수증기로 자욱한 벳푸 온천 투어｜톡파원 25시｜JTBC 261209 방송",
+   "channel": "JTBC Life",
+   "program": "톡파원 25시",
+   "start": 0,
+   "duration_sec": 1422,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "1bfA7xiq7cc",
+   "title": "최근 뜨거운 감자가 된 추운 나라🧊 세계에서 가장 큰 섬 그린란드 랜선 투어｜톡파원 25시｜JTBC 261111 방송",
+   "channel": "JTBC Life",
+   "program": "톡파원 25시",
+   "start": 0,
+   "duration_sec": 1592,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "d76gAnXB3IU",
+   "title": "[하이라이트] 낭만 기차 여행인 줄 알았는데…!🚂 시칠리아행 슬리핑 기차에서 무슨 일이?! #지구마불세계여행4 9회",
+   "channel": "ENA 이엔에이",
+   "program": "지구마불",
+   "start": 0,
+   "duration_sec": 670,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "jQOV9bTvWFY",
+   "title": "[테마기행 길] 시간을 걷다, 김제 ㅣMBC충북ㅣ261211",
+   "channel": "안녕!MBC충북",
+   "program": "테마기행 길",
+   "start": 0,
+   "duration_sec": 2774,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "TtpLLiYIxy0",
+   "title": "오래된 마을, 새로운 길 | 테마기행길 260807 방송",
+   "channel": "광주MBC",
+   "program": "테마기행 길",
+   "start": 0,
+   "duration_sec": 2790,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "gWy2Kctd9Ss",
+   "title": "[테마기행 길] 나를 위한 여행 경북 예천",
+   "channel": "춘천MBC 프로그램",
+   "program": "테마기행 길",
+   "start": 0,
+   "duration_sec": 2776,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "7ZKca7C7r_g",
+   "title": "폭설에 차도 꼼짝 못 하는데 삼시세끼 밥 잘 먹는다. 설산 속 고립된 사람들의 겨울나기｜설산 먹방｜한국기행｜#골라듄다큐",
+   "channel": "EBSDocumentary (EBS 다큐)",
+   "program": "한국기행",
+   "start": 0,
+   "duration_sec": 4553,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "wa_FS7JC1qY",
+   "title": "매운데 너무 맛있다. 50년 연탄불 닭발부터 찜갈비까지 한국인이 사랑하는 전국팔도 진짜 매운맛 총집합｜한국기행｜#골라듄다큐",
+   "channel": "EBSDocumentary (EBS 다큐)",
+   "program": "한국기행",
+   "start": 0,
+   "duration_sec": 4108,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "t-NpPJUNv-w",
+   "title": "【리빙tv】 우리 나들이 가요 (이천) - 경기도자미술관(이천세라피아)",
+   "channel": "리빙TV",
+   "program": "우리 나들이 가요",
+   "start": 0,
+   "duration_sec": 1080,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "qCLeEXxsIOY",
+   "title": "【리빙tv】 우리 나들이 가요 (이천) - 로켓단 카페",
+   "channel": "리빙TV",
+   "program": "우리 나들이 가요",
+   "start": 0,
+   "duration_sec": 706,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "w403gNYMhpU",
+   "title": "[#고독한미식가] 배가 고파졌다… 이번엔 대만이다!",
+   "channel": "도라마코리아",
+   "program": "고독한 미식가",
+   "start": 0,
+   "duration_sec": 1861,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "Gh3ZgO1mdmU",
+   "title": "[#고독한미식가] 🌺 고로상의 오키나와 특집 | 남쪽 섬의 특별한 맛 🏝️🍜",
+   "channel": "도라마코리아",
+   "program": "고독한 미식가",
+   "start": 0,
+   "duration_sec": 1814,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "9U4xpmaQlbU",
+   "title": "[3화 미방분] 삽겹살&쌈장부터 김치찌개까지✨ 맛잘알 나폴리 식구들의 K-바비큐 소원 성취 데이🤤 #언더커버셰프멀리서찾아온벗 EP.3",
+   "channel": "tvN Joy",
+   "program": "언더커버 셰프",
+   "start": 0,
+   "duration_sec": 1085,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "s4uxHYSycEQ",
+   "title": "[4화 미방분] 출출할 땐 역시 배달이지✨ 랭킹 1위 치킨부터 온갖 매운 음식들까지! 청두 벗들의 본격 K-야식 파티🔥 #언더커버셰프멀리서찾아온벗 EP.4",
+   "channel": "tvN Joy",
+   "program": "언더커버 셰프",
+   "start": 0,
+   "duration_sec": 760,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "ymVPWnbsCag",
+   "title": "😋맛없을 수 없는 가마솥 요리!👍 🐔시그니처 숯불 닭 짜글이부터, 묵은지 닭짜글이까지🔥 | 한솥밥 특집【맛있는 녀석들】 594회",
+   "channel": "맛있는 녀석들 (Tasty Guys)",
+   "program": "맛있는 녀석들",
+   "start": 0,
+   "duration_sec": 1127,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "H0w5wgpBGVs",
+   "title": "남대문 스카프 아저씨가 생활의 달인에 떴다!🧣 장사의 달인 #생활의달인 #달리",
+   "channel": "달리 [SBS DALI] - SBS 공식 교양 채널",
+   "program": "생활의 달인",
+   "start": 0,
+   "duration_sec": 735,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "LLjw0DZYPJc",
+   "title": "초등학교 6학년부터 요리를 시작한 달인🔪 옛날 탕수육의 달인 #생활의달인 #달리",
+   "channel": "달리 [SBS DALI] - SBS 공식 교양 채널",
+   "program": "생활의 달인",
+   "start": 0,
+   "duration_sec": 881,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "hZiISPgFpO4",
+   "title": "【맛집성지, 백년가게의 비밀】손맛 만큼 맛도 좋은 하천의 포식자 쏘가리  | 단양에 유일한 쏘가리 백년가게 | 소상공인시장tv",
+   "channel": "소상공인시장tv",
+   "program": "백년가게의 비밀",
+   "start": 0,
+   "duration_sec": 1644,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "DAwypwiPbVw",
+   "title": "[맛집성지, 백년가게의 비밀] 줄 서서 먹는 통닭집의 숨겨진 비밀 |  소상공인시장tv",
+   "channel": "소상공인시장tv",
+   "program": "백년가게의 비밀",
+   "start": 0,
+   "duration_sec": 1519,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "gT-qIuX1hYM",
+   "title": "[스페셜] [남양주 편 총집합] 여전히 계속되는 무계획! 시청자 계획으로 남양주 맛집 싹~ 파헤치기 (소 수육, 소머리국밥, 칼국수, 낙지볶음, 오리구이, 오리뼈탕) #전현무계획",
+   "channel": "MBN Entertainment",
+   "program": "전현무계획",
+   "start": 0,
+   "duration_sec": 2981,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "Iu0FmHGMTGo",
+   "title": "요즘 시장 24시: 넉넉한 인심에 추위 녹이는 온양온천전통시장 [2TV 생생정보] | KBS 261218 방송",
+   "channel": "에헤라 티비 : KBS LIFE",
+   "program": "생생정보",
+   "start": 0,
+   "duration_sec": 719,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "food",
+   "id": "HWaonSMPNug",
+   "title": "가격파괴why: 굴찜&가리비찜 무한 리필 1인 17,000원 [2TV 생생정보] | KBS 261218 방송",
+   "channel": "에헤라 티비 : KBS LIFE",
+   "program": "생생정보",
+   "start": 0,
+   "duration_sec": 900,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "5tjj7kON2_g",
+   "title": "어떤 옷이든 찰떡같이👗🌟 가벼워진 몸으로 되찾은 자신감☺️ TV CHOSUN 261214 방송 | [우리동네 건강왕] 150회 | TV조선",
+   "channel": "TVCHOSUN - TV조선",
+   "program": "우리동네 건강왕",
+   "start": 0,
+   "duration_sec": 560,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "xWwwoJG1TDI",
+   "title": "🌺진달래 미녀 삼총사 등장🌺 함께라서 행복한 이승신의 다이어트 비법✨ TV CHOSUN 260810 방송 | [우리동네 건강왕] 139회 | TV조선",
+   "channel": "TVCHOSUN - TV조선",
+   "program": "우리동네 건강왕",
+   "start": 0,
+   "duration_sec": 770,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "pIaoKEmdGa4",
+   "title": "바쁜 현대사회 속 놓치기 쉬운 필수 영양소💛 빠른 흡수부터 세포 건강까지✨ TV CHOSUN 261207 방송 | [우리동네 건강왕] 149회 | TV조선",
+   "channel": "TVCHOSUN - TV조선",
+   "program": "우리동네 건강왕",
+   "start": 0,
+   "duration_sec": 791,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "p0N7AW2V4Bw",
+   "title": "[#우리동네셀럽] 넘치는 식욕 때문에 응급실까지 갔었다?! 갱년기 비만의 늪에 빠진 그녀의 사연은?! | 우리동네 셀럽 1%의 비밀 2회",
+   "channel": "채널아하: 채널A Health & Asset",
+   "program": "셀럽 1%의 비밀",
+   "start": 0,
+   "duration_sec": 2095,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "GzTSpA9dwfA",
+   "title": "[#셀럽1%의비밀] 면역력 부족으로 얻게 된 '췌장암'! 완벽 극복 후 새로운 인생을 사는 70대 여장부의 이야기 | 우리동네 셀럽 1%의 비밀 20회",
+   "channel": "채널아하: 채널A Health & Asset",
+   "program": "셀럽 1%의 비밀",
+   "start": 0,
+   "duration_sec": 1919,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "uWuQGVfBHDs",
+   "title": "[보석이네 건강수다] 나이 들수록 중요한 혈관 건강!🧑🏻‍⚕️ 활력을 위한 아침 습관은? #보석이네건강수다",
+   "channel": "SBS STORY",
+   "program": "보석이네 건강 수다",
+   "start": 0,
+   "duration_sec": 857,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "_dhXbTBV6R8",
+   "title": "살짝만 건드려도 찾아오는 통증💥 이대로 치료 끝...?😰 TV CHOSUN 250127 방송 | [유랑닥터] 6회 | TV조선",
+   "channel": "TVCHOSUN - TV조선",
+   "program": "유랑닥터",
+   "start": 0,
+   "duration_sec": 516,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "45KHqi3wBbw",
+   "title": "성현아·한성주와 미모를 겨뤘던 미스코리아가 스님이 되어 3평 토굴에서 사는 이유 #특종세상",
+   "channel": "MBN STORY",
+   "program": "특종세상",
+   "start": 0,
+   "duration_sec": 1508,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "Sm1kf5lHaSk",
+   "title": "[멜로다큐 '가족' 347회 下] 볼거리 먹을거리 가득한 시장 나들이에 세상 행복한 104살·88살 노부부",
+   "channel": "OBS TV",
+   "program": "멜로다큐",
+   "start": 0,
+   "duration_sec": 1229,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "1DUV-KrAocg",
+   "title": "[마냥 이쁜 우리맘 38-2] 내 생명보다 귀했던 두 아들을 가슴에 묻어야 했던 그날...",
+   "channel": "몽글몽글 테레비 : OBS 휴먼다큐",
+   "program": "마냥 이쁜 우리맘",
+   "start": 0,
+   "duration_sec": 393,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "LGSrd62hzhk",
+   "title": "[#벌거벗은세계사] 부처, 열반에 이르다⁉️ 죽음을 느낀 부처가 마지막으로 남긴 유언💧",
+   "channel": "tvN D ENT",
+   "program": "벌거벗은 세계사",
+   "start": 0,
+   "duration_sec": 1181,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "o_XPnfwpr80",
+   "title": "[#벌거벗은세계사] (3시간) 비극의 세계대전이 일어났던 이유?!🔥 지옥보다 끔찍했던 전쟁의 시작과 끝 😰",
+   "channel": "디글 :Diggle",
+   "program": "벌거벗은 세계사",
+   "start": 0,
+   "duration_sec": 10123,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "exercise",
+   "id": "vTO1Iym8Neg",
+   "title": "[신바람홈트 29회] 오십견에 좋은 어깨 운동(good for the frozen shoulders)  #hometraining #senior #홈트",
+   "channel": "쿠키건강TV / KUKI HEALTH TV",
+   "program": "신바람 홈트",
+   "start": 0,
+   "duration_sec": 1787,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "exercise",
+   "id": "372ByJedKsY",
+   "title": "[신바람홈트46회]민첩성 향상운동(a movement to improve agility) #agility #민첩성 #운동 #홈트 #senior #health",
+   "channel": "쿠키건강TV / KUKI HEALTH TV",
+   "program": "신바람 홈트",
+   "start": 0,
+   "duration_sec": 1884,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "exercise",
+   "id": "Ldb-Gd5sywA",
+   "title": "[3회] 11자 복근을 위한 코어 트레이닝 | 리얼타임 피트니스 시즌5",
+   "channel": "동아TV l DONG-A TV",
+   "program": "리얼타임 피트니스",
+   "start": 0,
+   "duration_sec": 1735,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "exercise",
+   "id": "NHasTJCIAw0",
+   "title": "[2회] 여자들의 로망, 직각 어깨 만들기!! | 리얼타임 피트니스 시즌5",
+   "channel": "동아TV l DONG-A TV",
+   "program": "리얼타임 피트니스",
+   "start": 0,
+   "duration_sec": 1707,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "variety",
+   "id": "VyKFI7BCYY8",
+   "title": "[순간포착 세상에 이런 일이 레전드] 언제나 청춘★ 체력왕 ‘101세 유재춘 할머니’ 풀버전 다시보기ㅣ순간포착 세상에 이런 일이(Instant Capture)ㅣSBS Story",
+   "channel": "SBS STORY",
+   "program": "세상에 이런일이",
+   "start": 0,
+   "duration_sec": 1443,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "variety",
+   "id": "Sqrddud-syU",
+   "title": "[#습집🗂] 칼 같은 완벽주의 MY 보스 장한나의 등장!🔥 입사하자마자 퇴사 꿈꾸는 미생 비서진🥲 | 무엇이든 해줄지니 - 비서진 | SBS",
+   "channel": "SBS",
+   "program": "비서진",
+   "start": 0,
+   "duration_sec": 900,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "variety",
+   "id": "W9AXFNUg7u8",
+   "title": "[#습집🗂] 퀸 화사의 반전 매력에 제대로 스며든 비서진ㅋㅋ 굿굿바이 남주부터 네일의 세계까지 입덕 완료💅 | 무엇이든 해줄지니 - 비서진 | SBS",
+   "channel": "SBS",
+   "program": "비서진",
+   "start": 0,
+   "duration_sec": 784,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "MZN2kXMxZoA",
+   "title": "[#신랑수업2] 효영이가~ 태성이한테 뽀뽀했대요~🎶 뽀뽀했대요~🎵 펀치보다 얼얼한 뽀뽀의 여운💋 | 신랑수업2 39회",
+   "channel": "play 채널A",
+   "program": "신랑수업",
+   "start": 0,
+   "duration_sec": 1265,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "FAMaLMsLAHY",
+   "title": "[#신랑수업2] 효영 감동받게 한 이태성의 서프라이즈 이벤트🎅🏻🎄장미 백 송이~ 다이아 목걸이보다 이태성~🎶🎁 | 신랑수업2 39회",
+   "channel": "play 채널A",
+   "program": "신랑수업",
+   "start": 0,
+   "duration_sec": 1252,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "foZewCuwhHk",
+   "title": "[나는 SOLO 그 후, 사랑은 계속된다] 첫날부터 컨디션 난조인 국화... 일단 누워 볼까?! / ep 196-4",
+   "channel": "촌장엔터테인먼트TV",
+   "program": "사랑은 계속된다",
+   "start": 0,
+   "duration_sec": 830,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "vyG0ayvo2HE",
+   "title": "[나는 SOLO 그 후, 사랑은 계속된다] 사계 민박을 뒤흔들 여신 두두둥장~!  남자들 심장 조심!!  / ep 196-2",
+   "channel": "촌장엔터테인먼트TV",
+   "program": "사랑은 계속된다",
+   "start": 0,
+   "duration_sec": 664,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "kdfnvLR-7p4",
+   "title": "[골라봐야지] ＂살림 잘하는 남자가 내 이상형이야＂ 숙이언니 가모장숙 모먼트｜님과 함께 시즌2-최고의 사랑｜JTBC 151015 방송 외",
+   "channel": "JTBC Voyage",
+   "program": "님과 함께",
+   "start": 0,
+   "duration_sec": 998,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "cBncsiLq8F0",
+   "title": "(60분) 다이어트 중에 💥식욕 폭발💥 윤정수 몰래 양푼 꺼낸 김숙 열무비빔밥 먹방ㅎ｜님과 함께2 - 최고의 사랑｜JTBC 160726 방송 외",
+   "channel": "JTBC Voyage",
+   "program": "님과 함께",
+   "start": 0,
+   "duration_sec": 4035,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "2Vwa3xQvnnY",
+   "title": "💥몰아보기💥#1. 여친 있는 남자와 썸을 타버렸다⁉️중드판 환승연애 드라마💔(1화~5화) [#반숙남녀] #현대극 #로맨스 #드라마리뷰 #몰아보기 #중드 #중드추천",
+   "channel": "아시아앤 스튜디오 AsiaN STUDIO",
+   "program": "반숙남녀",
+   "start": 0,
+   "duration_sec": 3722,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "RkW48_SXtfw",
+   "title": "★60분 요약★ [신진서vs양카이원] 제16회 춘란배 세계바둑선수권ㅣ16강 다이제스트",
+   "channel": "K바둑",
+   "program": "춘란배",
+   "start": 0,
+   "duration_sec": 2908,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "q6K4lae0LSA",
+   "title": "[춘란배 준결승 Full VOD] (신진서 vs 왕싱하오) 제16회 춘란배 세계바둑선수권 준결승ㅣ바둑 생중계 春蘭杯世界職業圍棋錦標賽 | 2026/12/11",
+   "channel": "바둑TVㅣBADUK TV",
+   "program": "춘란배",
+   "start": 0,
+   "duration_sec": 16303,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "ODsjumFYQrw",
+   "title": "[하나리그 2R 4G] (3국(주) 신진서 : 홍무진) GS칼텍스 vs 한옥마을 전주ㅣ2026-2027 하나은행 한국바둑리그 2R 4G 2026/12/13",
+   "channel": "바둑TVㅣBADUK TV",
+   "program": "한국바둑리그",
+   "start": 0,
+   "duration_sec": 11286,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "Q2WNSRsX_IE",
+   "title": "[하나리그 개막식] 2026-2027 하나은행 한국바둑리그 개막식 #하나은행 2026/12/03",
+   "channel": "바둑TVㅣBADUK TV",
+   "program": "한국바둑리그",
+   "start": 0,
+   "duration_sec": 4911,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "XPyJiLe8hHw",
+   "title": "8강｜정수빈 vs 한슬기｜휴온스 LPBA챔피언십 2026-2027",
+   "channel": "SBS Sports",
+   "program": "LPBA 챔피언십",
+   "start": 0,
+   "duration_sec": 3595,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "cmk6eaT4jhE",
+   "title": "\"성지순례 왔습니다\" 디펜딩 챔피언 정수빈이 예언한 이번 대회 챔피언｜시상식｜NH농협카드 LPBA챔피언십 2026-2027",
+   "channel": "SBS Sports",
+   "program": "LPBA 챔피언십",
+   "start": 0,
+   "duration_sec": 1334,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "ALEuMZgcVdY",
+   "title": "🇧🇪쿠드롱 하이런 모음 [SK렌터카챔피언십 / 결승 / PBA / 투어프로스페셜]",
+   "channel": "SBS Sports",
+   "program": "PBA 챔피언십",
+   "start": 0,
+   "duration_sec": 720,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "4HaV5YJi5qM",
+   "title": "\"와... 진짜 예술 그 자체입니다!!\" 해설위원마저 헛웃음을 짓게 만든 사이그너의 역대급 난구풀이!!｜명장면｜하림 PBA-LPBA 챔피언십 2026",
+   "channel": "PBA TV",
+   "program": "PBA 챔피언십",
+   "start": 0,
+   "duration_sec": 748,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "RNgdwx2t6-s",
+   "title": "[여자프로농구] 신한은행 vs KB 스타즈ㅣ5분 하이라이트 (12.19)",
+   "channel": "SPOTV",
+   "program": "여자프로농구",
+   "start": 0,
+   "duration_sec": 355,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "QfhE7wNUI9M",
+   "title": "[여자프로농구] KB스타즈 vs 삼성생명ㅣ5분 하이라이트 (11.22)",
+   "channel": "SPOTV",
+   "program": "여자프로농구",
+   "start": 0,
+   "duration_sec": 366,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "Az95ae8xikA",
+   "title": "[HK흥국금융 2026~2027 V-리그] 스페셜V 42회",
+   "channel": "KOVO",
+   "program": "스페셜V",
+   "start": 0,
+   "duration_sec": 2530,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "LKEzuSceH6Y",
+   "title": "[HK흥국금융 2026~2027 V-리그] 스페셜V 41회",
+   "channel": "KOVO",
+   "program": "V-리그",
+   "start": 0,
+   "duration_sec": 2532,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "AARGEwY1RyM",
+   "title": "[BWF] 월드투어 파이널｜남자 복식｜천 보 양 & 류 이 vs 김원호 & 서승재ㅣ다시보기 [결승]",
+   "channel": "SPOTV",
+   "program": "월드투어 파이널",
+   "start": 0,
+   "duration_sec": 840,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "IUl9eTWwX6c",
+   "title": "[BWF] 월드투어 파이널｜남자 복식｜김원호 & 서승재 vs 천 보 양 & 류 이ㅣ하이라이트 [조별리그]",
+   "channel": "SPOTV",
+   "program": "월드투어 파이널",
+   "start": 0,
+   "duration_sec": 816,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "EU1O5-srxII",
+   "title": "[1차대회 하이라이트] 한국 봅슬레이 4인승 월드컵 사상 첫 메달⚡ | 2025/26 IBSF 봅슬레이 스켈레톤 월드컵",
+   "channel": "JTBC Sports",
+   "program": "봅슬레이 스켈레톤 월드컵",
+   "start": 0,
+   "duration_sec": 922,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "BkDWaYr6kDY",
+   "title": "[2026-161] 2026 로드필드 한스컵 프로볼링대회 TV파이널",
+   "channel": "KPBA",
+   "program": "한스컵 프로볼링",
+   "start": 0,
+   "duration_sec": 9357,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "l-qBqm3tCks",
+   "title": "개인전 결승 | 김태환 vs 이명훈 | 2026 로드필드•한스컵 프로볼링대회",
+   "channel": "SBS Sports",
+   "program": "한스컵 프로볼링",
+   "start": 0,
+   "duration_sec": 1471,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "TE4RHP0tL6w",
+   "title": "조영선.김효미 vs 카일 트룹.리사 그린  | 2025 인카금융 슈퍼볼링 국제오픈대회 혼성 2인조",
+   "channel": "SBS Sports",
+   "program": "슈퍼볼링",
+   "start": 0,
+   "duration_sec": 1403,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "gIL3_jIXtMU",
+   "title": "서정민 vs 앤서니 사이먼슨  | 2025 인카금융 슈퍼볼링 국제오픈대회 3위 결정전",
+   "channel": "SBS Sports",
+   "program": "슈퍼볼링",
+   "start": 0,
+   "duration_sec": 1118,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "1mzDUAzykIU",
+   "title": "NH올원뱅크·아시아투데이 제17회 대학동문골프최강전 1회",
+   "channel": "아투비즈",
+   "program": "대학동문골프최강전",
+   "start": 0,
+   "duration_sec": 2889,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "aXBTOT70Bv0",
+   "title": "NH올원뱅크·아시아투데이 제17회 대학동문골프최강전 4회",
+   "channel": "아투비즈",
+   "program": "대학동문골프최강전",
+   "start": 0,
+   "duration_sec": 2843,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "sports",
+   "id": "xHOkBkwkC_Q",
+   "title": "[장기] \"실전레슨 장기챌린지\" 1회 대공개! 시청자와 함께하는 기력 측정 테스트! #장기 #김봉철 #아마추어",
+   "channel": "BrainTV",
+   "program": "장기챌린지",
+   "start": 0,
+   "duration_sec": 2792,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "Hooq1zQ11VU",
+   "title": "[TV 동물농장 레전드/SUB]  귀여움과 대야 모두 폭발♥  ‘풍산개 꼬물이 19마리!’ 풀버전 다시 보기 #TV동물농장 #AnimalFarm #SBSstory",
+   "channel": "SBS STORY",
+   "program": "동물농장",
+   "start": 0,
+   "duration_sec": 1204,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "kVJpc9SWVlw",
+   "title": "[TV 동물농장 레전드/SUB] 태범×무궁 독립시키고 육아의 달호가 된 ‘건곤이’와 ‘아기 호랑이 5둥이’🐯풀버전 다시 보기 #TV동물농장 #AnimalFarm #SBSstory",
+   "channel": "SBS STORY",
+   "program": "동물농장",
+   "start": 0,
+   "duration_sec": 1681,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "-TAA3_WDhgI",
+   "title": "[모았동물농장] 근데 좀 많~이 큰 반려견들💦 #동물농장모음집 #동물농장 #animalfarm",
+   "channel": "SBS STORY",
+   "program": "동물농장",
+   "start": 0,
+   "duration_sec": 1497,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "sTGrHxC5ZK8",
+   "title": "[새롭동물농장] 호기심 가득! 귀여움 가득!🩷 꼬물이들의 생애 첫 야외 나들이🦝🐼 / EP.1299 #동물농장 #animalfarm",
+   "channel": "SBS STORY",
+   "program": "동물농장",
+   "start": 0,
+   "duration_sec": 899,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "cwKgNBNJK2Y",
+   "title": "[레전드 풀버전] ‘굉장히 예의가 없어요’ 강형욱도 당황한 직진 호러견ㅣKBS 개는 훌륭하다 200518 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 3379,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "TZmlLWfzGSo",
+   "title": "[풀버전] 낯선 사람을 보면 공격성을 드러내는 강아지, 희망이｜KBS 개는훌륭하다 200203 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 3758,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "animal",
+   "id": "q42PECbxbYI",
+   "title": "톱모델 강아지의 몰락, 입질 사고에 강형욱이 날린 일침은?ㅣKBS 개는 훌륭하다 220718 방송",
+   "channel": "KBS동물티비 : 애니멀포유 animal4u",
+   "program": "개는 훌륭하다",
+   "start": 0,
+   "duration_sec": 3684,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "poN_FIo6F7E",
+   "title": "[80화 하이라이트] 장서희의 짐에서 찾은 휴대폰을 보고 놀라는 유진석?! [욕망의 덫] | KBS 261216 방송",
+   "channel": "KBS Drama",
+   "program": "욕망의 덫",
+   "start": 0,
+   "duration_sec": 806,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "Rt3DE2rxy4I",
+   "title": "“ 우리 딸이라고 들었어요 ” 윤해영의 통화를 들은 박성규 [욕망의 덫] | KBS 261217 방송",
+   "channel": "KBS Drama",
+   "program": "욕망의 덫",
+   "start": 0,
+   "duration_sec": 259,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "CbJZLNYSM-s",
+   "title": "“ 이렇게까지 해야 돼? ” 윤해영 약 올리는 장서희 [욕망의 덫] | KBS 261217 방송",
+   "channel": "KBS Drama",
+   "program": "욕망의 덫",
+   "start": 0,
+   "duration_sec": 221,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "zIOW8_VF_4A",
+   "title": "[가족관계증명서] ＂당연히 기억하지!＂ 대학 후배와 마주친 한고은, MBC 261217 방송",
+   "channel": "MBCdrama",
+   "program": "가족관계증명서",
+   "start": 0,
+   "duration_sec": 230,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "3nCqefsRfDk",
+   "title": "[가족관계증명서] ＂지니가 집을 나갔어＂ 박영운X윤지원을 찾아간 성이언, MBC 261127 방송",
+   "channel": "MBCdrama",
+   "program": "가족관계증명서",
+   "start": 0,
+   "duration_sec": 220,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "a8Ec40_2e9o",
+   "title": "[가족관계증명서] ＂미안한 마음은 없어요?＂ 박세영을 괴롭혔던 이들을 데려온 윤지원, MBC 261218 방송",
+   "channel": "MBCdrama",
+   "program": "가족관계증명서",
+   "start": 0,
+   "duration_sec": 213,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "b9iS3r7Z3ok",
+   "title": "＂부엉 부엉＂ 늦은 밤 양희경의 집을 찾아온 이한위 [엄마가 미쳤어요] | KBS 261218 방송",
+   "channel": "KBS Drama",
+   "program": "엄마가 미쳤어요",
+   "start": 0,
+   "duration_sec": 220,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "UtFr408nWc0",
+   "title": "＂범인이 따로 있었구먼?＂ 과일의 행방을 알게 된 김종훈! [엄마가 미쳤어요] | KBS 261218 방송",
+   "channel": "KBS Drama",
+   "program": "엄마가 미쳤어요",
+   "start": 0,
+   "duration_sec": 240,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "yyPHVL7XNJA",
+   "title": "＂생모에 대해서는 기억하는 게 있나요?＂ 정민아에게 생모에 대해 묻는 강경헌 [엄마가 미쳤어요] | KBS 261217 방송",
+   "channel": "KBS Drama",
+   "program": "엄마가 미쳤어요",
+   "start": 0,
+   "duration_sec": 244,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "wTPTjPzEqkw",
+   "title": "엄마 여옥과 속 깊은 대화를 나누는 딸 패란. 그리고 다 같이 모여 자는 네 자매💝 #엉망진창춘가네 #兰闺喜事 #란규희사",
+   "channel": "중화TV",
+   "program": "엉망진창 춘가네",
+   "start": 0,
+   "duration_sec": 211,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "drama",
+   "id": "ZvTRoONI4hE",
+   "title": "특급 집사에게 집사 교육을 받는 노불평! 진정한 집사로 거듭니다. #엉망진창춘가네 #兰闺喜事 #란규희사",
+   "channel": "중화TV",
+   "program": "엉망진창 춘가네",
+   "start": 0,
+   "duration_sec": 223,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "bGcGQeK-IFY",
+   "title": "경남 함안 여행, 숨은 명소부터 맛집까지! | 로컬여행 오! 정해 보고 1화",
+   "channel": "서경방송PLAY",
+   "program": "정해보고",
+   "start": 0,
+   "duration_sec": 2806,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "RqoOkx5Z9gs",
+   "title": "오정해가 반한 김제 힐링 여행 | 로컬여행 오 정해보고 ep.21",
+   "channel": "서경방송PLAY",
+   "program": "정해보고",
+   "start": 0,
+   "duration_sec": 2871,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "travel",
+   "id": "taOFJOGPeic",
+   "title": "로컬여행, 오! 정해 보고_전남 순천 편",
+   "channel": "JCN울산중앙방송 공식채널",
+   "program": "정해보고",
+   "start": 0,
+   "duration_sec": 2885,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "j6wcIaFR8z8",
+   "title": "【휴먼다큐 시장사람들】연 매출 15억! 장사 경력 37년!! | 수원에 있는 대박 반찬집 | 소상공인시장tv",
+   "channel": "소상공인시장tv",
+   "program": "시장 사람들",
+   "start": 0,
+   "duration_sec": 660,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "culture",
+   "id": "vs_7TwF4c-k",
+   "title": "【휴먼다큐 시장사람들】 3평짜리 분식집에서 연매출 10억 | 영앤리치 프리티 사장님 | 소상공인시장tv",
+   "channel": "소상공인시장tv",
+   "program": "시장 사람들",
+   "start": 0,
+   "duration_sec": 684,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "YQ2b8ny7nO4",
+   "title": "(70분) ❤️‍🩹7회 요약본 | 드디어 밝혀진 돌싱녀들의 이혼사유와 자녀 유무  [연애기숙학교2기 돌싱N모솔] 매주 (화) 밤 10시 E채널 본방송",
+   "channel": "E채널",
+   "program": "연애기숙학교",
+   "start": 0,
+   "duration_sec": 4145,
+   "checked": "2026-12-20"
+  },
+  {
+   "zone": "love",
+   "id": "2VQ5iQ3hARk",
+   "title": "(1시간) ❤️‍🩹6회 요약본 | 싸우면서 크는 돌싱녀와 모솔남의 본격적인 연애전선 시작 [연애기숙학교2기 돌싱N모솔] 매주 (화) 밤 10시 E채널 본방송",
+   "channel": "E채널",
+   "program": "연애기숙학교",
+   "start": 0,
+   "duration_sec": 3470,
+   "checked": "2026-12-20"
   }
  ]
 };

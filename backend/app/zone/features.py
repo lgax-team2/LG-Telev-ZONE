@@ -121,7 +121,11 @@ class ProgramNotFound(LookupError):
 
 
 def _senior(session: Session, sid: str) -> None:
+    sid = sid.split("@", 1)[0]  # 12/18: 'id@방이름' = 그 방(부스)만의 저장 목록. 어르신은 앞 id 로 확인
     if session.get(Senior, sid) is None:
+        # 12/18: 시연 화면 id(demo1·demo2…) 는 who() 처럼 N번째 어르신으로 (API 를 직접 칠 때 404 나던 것)
+        if re.fullmatch(r"demo\d+", sid) and session.scalar(select(Senior.id).limit(1)) is not None:
+            return
         raise SeniorNotFound(sid)
 
 
@@ -242,7 +246,14 @@ def _when(t: datetime) -> str:
 
 def who(session: Session, sid: str) -> dict:
     """화면이 쓸 어르신 id: 그 id 가 있으면 그대로, 없으면(시연 화면 demo1 등) DB 첫 어르신."""
-    s = session.get(Senior, sid) or session.scalars(select(Senior).order_by(Senior.id)).first()
+    s = session.get(Senior, sid)
+    if (
+        s is None
+    ):  # 12/17: 시연 화면 demoN = N번째 어르신 (demo1·demo2 가 같은 편성이 되지 않게, '같은 시간 다른 편성표')
+        m = re.fullmatch(r"demo(\d+)", sid)
+        rows = session.scalars(select(Senior).order_by(Senior.id)).all()
+        n = int(m.group(1)) - 1 if m else 0
+        s = rows[n % len(rows)] if rows else None
     if s is None:
         raise SeniorNotFound(sid)
     return {"senior_id": s.id, "name": s.name, "asked": sid, "same": s.id == sid}

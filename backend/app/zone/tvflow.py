@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..api.schedules import get_session
 from ..settings import settings
-from . import mix, wish
+from . import mix, topicfind, wish
 from .service import Ref
 from .themes import BY_KEY
 from .tvplan import Screen, TvItem, TvPlanRequest, _item, _zone_items, loaded
@@ -169,6 +169,10 @@ def tv_search(session: Session, viewer: str, req: TvSearchRequest) -> TvSearchRe
     zones = wish.topics(req.q)
     if len(q) < 2:
         return TvSearchResponse(q=req.q, items=[], zones=zones, say="찾으실 방송 이름을 말씀해 주세요.")
+    core = topicfind.core_of(
+        req.q
+    )  # "축구 관련 영상" → 축구 (제목엔 '관련 영상'이 없으니 남는 낱말로도 찾음)
+    words = [q] if not core or core == q else [q, core]
     with loaded(session, viewer, req) as ctx:
         at = ctx.at
         hits = [
@@ -176,7 +180,7 @@ def tv_search(session: Session, viewer: str, req: TvSearchRequest) -> TvSearchRe
             for p in ctx.x.programs
             if (at is None or p.end > at)
             and ctx.x.numbers.get(p.channel_id) is not None
-            and (q in compact(p.title) or any(q in compact(c) for c in (p.cast or [])))
+            and any(w in compact(p.title) or any(w in compact(c) for c in (p.cast or [])) for w in words)
         ]
         hits.sort(key=lambda p: (not (at is not None and p.start <= at), p.start, p.title))
         seen: set[str] = set()
@@ -188,12 +192,26 @@ def tv_search(session: Session, viewer: str, req: TvSearchRequest) -> TvSearchRe
             items.append(_item(p, ctx.x.numbers.get(p.channel_id), "live", ""))
             if len(items) == SEARCH_MAX:
                 break
-    if items:
-        say = f"오늘 편성표에서 ‘{req.q}’ 방송 {len(items)}개를 찾았어요."
-    elif zones:
-        say = f"오늘 편성표에 ‘{req.q}’ 제목은 없어요. {BY_KEY[zones[0]].name.removesuffix(' ZONE')} ZONE을 열어 드릴까요?"
-    else:
-        say = f"오늘 편성표에서 ‘{req.q}’ 방송을 찾지 못했어요."
+        how = ""
+        if (
+            not items
+        ):  # 제목에 없는 주제·장르형 말 ("축구 관련 영상") → 같은 주제 방송·LG 채널·유튜브 영상 (topicfind)
+            items, how = topicfind.find(ctx, req.q, zones)
+    if how:
+        label = req.q.strip() if core == q else core or req.q  # 말한 그대로 (띄어쓰기 살림)
+        if how in ("exact", "word"):
+            say = f"‘{label}’ 볼거리 {len(items)}개를 찾았어요."
+        elif how == "topic":
+            name = topicfind.TOPIC_NOUN.get(zones[0], BY_KEY[zones[0]].short or BY_KEY[zones[0]].name)
+            say = f"‘{label}’ 방송은 오늘 없어서, 같은 {name} 볼거리 {len(items)}개를 골라 봤어요."
+        elif zones:
+            say = f"‘{label}’ 볼거리를 못 찾았어요. {BY_KEY[zones[0]].name.removesuffix(' ZONE')} ZONE을 열어 드릴까요?"
+        else:
+            say = (
+                f"‘{label}’ 영상은 못 찾았어요. 요리·여행·동물·노래·운동처럼 보고 싶은 주제로 말씀해 주세요."
+            )
+        return TvSearchResponse(q=req.q, items=items, zones=zones, say=say)
+    say = f"오늘 편성표에서 ‘{core or req.q}’ 방송 {len(items)}개를 찾았어요."
     return TvSearchResponse(q=req.q, items=items, zones=zones, say=say)
 
 

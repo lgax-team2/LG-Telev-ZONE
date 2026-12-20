@@ -197,7 +197,7 @@ class TvPlanRequest(BaseModel):
     series: list[str] = Field(default=[], description="처음 설정 2단계에서 고른 프로그램 series_key")
     date: dt.date | None = None
     clock: str | None = Field(
-        default=None, pattern=r"^\d{2}:\d{2}$", description="지금 시각 (시연일에 맞춰 씀)"
+        default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="지금 시각 (시연일에 맞춰 씀)"
     )
     days_after: int = Field(
         default=0, ge=0, le=7, description="시연용 빨리 감기: 이만큼 써 본 뒤의 오늘 (가상 시청 기록)"
@@ -927,6 +927,8 @@ class Screen:
                     x.title, self.day, self.used, x.channel_id
                 ) or ytsearch.cached(x.title, self.found)  # 손 목록에 없으면 전에 유튜브에서 찾아 둔 것
             pick = self.by_title[x.title]
+            if pick and pick.id in listed:  # 같은 프로그램이 한 목록에 두 번: 다른 회차 (12/20)
+                pick = vmatch.for_title(x.title, self.day, self.used, x.channel_id) or pick
         if pick and pick.id not in listed and self.fits(x, pick):
             return TvVideo(id=pick.id, title=pick.title, channel=pick.channel, start=pick.start, how=pick.how)
         # 12/16 사용자 "영상 연결 다 매칭되게": '같은 주제' 아무 영상(how=like)은 안 붙임 — 어린이 만화에 심장병 강의,
@@ -1078,16 +1080,24 @@ class Screen:
         themes = 바꿀 때 쓸 주제 (ZONE 은 그 ZONE 주제만, 하루표는 비워서 그분이 고른 주제)."""
         taken = {x.program_id for x in items if x.source == "youtube"}
         listed = {x.program_id.removeprefix("yt:") for x in items if x.source == "youtube"}
-        out: list[TvItem] = []
-        for x in items:
+        # 12/20: 짝 영상부터 전부 붙이고 나서 바꿈. 한 번에 하면 앞에서 바꾼 칸이 뒤 진짜 방송 칸의 짝 영상을 먼저 가져가
+        # ('TV 동물농장' 칸이 자기 영상을 뺏겨 LG·유튜브 칸으로 바뀜)
+        paired: dict[int, TvVideo] = {}
+        for i, x in enumerate(items):
             if x.source in ("youtube", "ad"):
-                out.append(x)
                 continue
             v = self.video(x, listed)
             if v:
                 listed.add(v.id)
                 taken.add(f"yt:{v.id}")
-                out.append(x.model_copy(update={"video": v}))
+                paired[i] = v
+        out: list[TvItem] = []
+        for i, x in enumerate(items):
+            if x.source in ("youtube", "ad"):
+                out.append(x)
+                continue
+            if i in paired:
+                out.append(x.model_copy(update={"video": paired[i]}))
                 continue
             # 12/16 사용자: "하루표에 (맞는 영상이) 없으면 채널플러스(LG 채널)나 유튜브로 채우는 식으로" →
             # 그 자리를 LG 채널(먼저)·유튜브 칸으로 (제목 = 나오는 영상이라 어긋날 일 없음). 채울 게 없으면 칸 그대로(그림)
@@ -1159,6 +1169,10 @@ def _tastes(session: Session, view: DayView, out: TvZone, lg_rows: list[LgConten
         change, changed = change_of(opt.direction, opt.facet, now, after)
         items = _zone_items(session, view, r, at, lg_rows, sig, changed, screen)
         items = _ensure_new(view, _near_facets(r, opt), items, at, avoid)
+        if at is not None and not any(x.changed and x.end > at for x in items):
+            items = _encore(
+                items, _zone_items(session, view, r, None, lg_rows, sig, changed, screen), at, avoid
+            )
         avoid |= {x.title for x in items if x.changed}  # 넓히기 카드가 더하기와 같은 방송을 보이지 않게
         taste = TvTaste(
             direction=opt.direction,
@@ -1211,6 +1225,18 @@ def _taste_opts(view: DayView, r: Ref, slots: list, at: datetime | None) -> list
         if w:
             opts.append(opt("wider", w))
     return opts
+
+
+def _encore(items: list[TvItem], whole: list[TvItem], at: datetime, avoid: set[str]) -> list[TvItem]:
+    """12/18 사용자: ZONE 편성이 지금 칸에서 끝나 더 넣을 칸이 없으면(밤늦게) 취향 카드가 비어 빈 기능처럼 보임
+    → 오늘 앞서 나간 같은 주제 LG 채널·유튜브 영상(다시 틀 수 있는 것)을 마지막 칸 뒤에 새 칸으로 붙임. 실시간 방송은 다시 안 씀."""
+    have = {x.title for x in items} | set(avoid)
+    old = next((y for y in whole if y.source in ("lgch", "youtube") and y.title not in have), None)
+    if old is None:
+        return items
+    start = max([at, *(x.end for x in items)])
+    new = old.model_copy(update={"start": start, "end": start + (old.end - old.start), "changed": True})
+    return [*items, new]
 
 
 TASTE_NEW_MIN = 2  # 취향 더하기·넓히기를 골랐을 때 앞으로 새로 들어오는 최소 칸
@@ -1283,6 +1309,19 @@ def _ensure_new(
             have.add(p.title)
         if fresh:
             break  # 앞 주제에서 하나라도 찾으면 거기까지 (고른 쪽과 가까운 방송만)
+    if not fresh:
+        # 12/18 사용자: 밤늦게 남은 실시간 방송이 없으면 카드가 '더 넣을 게 없어요'로 비어 빈 기능처럼 보임
+        # → 이 ZONE 편성의 다음 칸(같은 주제 LG 채널·유튜브)을 새 칸으로 올려 카드·편성에 보임 (지금 칸·광고·다른 카드 것 빼고)
+        nxt = next(
+            (
+                y
+                for y in sorted(out, key=lambda x: x.start)
+                if y.start >= at and y.source != "ad" and y.title not in avoid
+            ),
+            None,
+        )
+        if nxt is not None:
+            out = [y.model_copy(update={"changed": True}) if y is nxt else y for y in out]
     return sorted(out, key=lambda x: x.start)
 
 
@@ -1475,6 +1514,9 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> 
         order = themes + [t.key for t in THEMES if t.featured and t.key not in themes]
         screen = Screen(day, themes)
         day_items = screen.playable(day_items, [])  # 맞는 영상이 없는 칸은 그분이 고른 주제의 영상 칸으로
+        day_items = cap_youtube(
+            _fill_gaps(day_items, themes, at, screen, set())
+        )  # 12/18: 하루표 중간 15분↑ 빈 시간도 LG 채널·유튜브로 (21분 비던 것)
         shown = list(dict.fromkeys(k for k in req.show if k in BY_KEY))  # 꺼낸 것 맨 앞 (모르는 이름은 버림)
         if history:  # 써 본 뒤엔 ZONE 순서 = 요즘 본 무게 (service.ordered 와 같은 taste.by_theme)
             w = taste.by_theme(view.logs, day)

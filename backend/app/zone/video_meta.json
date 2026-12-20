@@ -17933,19 +17933,19 @@
   },
   "xGAfHE1NDpA": {
    "places": [
-    "이탈리아"
+    "포지타노"
    ],
    "animals": [],
    "foods": [],
    "people": [],
    "songs": [],
-   "summary": "절벽 위 동화 마을부터 휴양 해변 마을까지, 이탈리아 지중해안 여행 코스를 소개하는 영상이에요.",
+   "summary": "절벽 위 동화 마을부터 휴양 해변 마을까지, 이탈리아 아말피 해안 포지타노 여행 코스를 소개하는 영상이에요.",
    "hints": [
     "travel_plan"
    ],
    "title": "힐링 여행 성지! 이탈리아 해안 마을 #세계테마기행 #이탈리아 #여행",
    "zone": "travel",
-   "from": "title+description",
+   "from": "demo_pin",
    "model": "claude-haiku-5-5",
    "v": 1
   },

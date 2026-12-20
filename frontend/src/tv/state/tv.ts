@@ -5,7 +5,8 @@ import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { eunNeun,svView } from './saved.ts'
-import { CAP_MS,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { ytReplay } from '../lib/yt.ts'
+import { CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -151,13 +152,25 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     requestFeature.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
   }
   const homeFocus = () => { snapshot.s = 's04'; snapshot.f = grid().flat().indexOf('watch'); svLoad() }
-  function play(name, fromZone = false) { snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; go('s03') }
+  function play(name, fromZone = false) { snapshot.seen = true; snapshot.playAt = Date.now(); snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; go('s03') }
   // 방송 화면에서 뒤로 = 진짜 바로 전 화면 (12/15 사용자: 홈 ZONE 카드에서 왔으면 홈, 전체 편성표면 편성표)
   function backTo() { for (let i = snapshot.hist.length - 1; i >= 0; i--) if (['s04', 's05'].includes(snapshot.hist[i])) return snapshot.hist[i]; return 's04' }
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
+  // 12/18 사용자: 처음 설정 뒤 편성 기다림 줄이기 → 장르를 고르고 '다음'을 누른 순간·프로그램을 고를 때(1초 쉬면) 미리 편성을 부탁해 둠.
+  //   같은 취향이면 끝낼 때 받아 둔 답을 그대로 씀(eng.fetchPlan 기억). 서버 없으면 안 함
+  let warmT = null
+  function prewarm(now = false) {
+    if (!zapi || !snapshot.genres.length) return
+    if (warmT) clearTimeout(warmT)
+    const go = () => { warmT = null; if (SETUP(snapshot.s)) engine.fetchPlan(engine.req()).catch(() => {}) }
+    if (now) go(); else warmT = setTimeout(go, 1000)
+  }
   function setupDone() {
     if (REMEMBER) try { localStorage.setItem(USER_KEY, JSON.stringify({ genres: snapshot.genres, picked: snapshot.picked, at: Date.now() })) } catch { /* 기억 못 해도 그대로 */ }
-    snapshot.hist = []; play('걸어서 세계속으로'); lastApi = `POST /api/schedules/{id}/interests  {genres:[${snapshot.genres.map(i => GEN[i][0]).join(', ')}], series:[${snapshot.picked.length ? snapshot.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
+    snapshot.hist = []
+    if (zapi && !ENG.hero) { snapshot.waitPlay = true; go('s04'); say('고르신 취향으로 오늘 편성을 만들고 있어요…'); setTimer(() => { if (snapshot.waitPlay) { snapshot.waitPlay = false; if (snapshot.s === 's04') play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로'); emit() } }, 8000) }
+    else play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로')
+    lastApi = `POST /api/schedules/{id}/interests  {genres:[${snapshot.genres.map(i => GEN[i][0]).join(', ')}], series:[${snapshot.picked.length ? snapshot.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
   // 기억한 취향으로 설정 없이 바로 자동 편성 재생. 기억이 없으면 false (처음 설정으로)
   function resume() {
     const u = rememberedUser(); if (!u) return false
@@ -202,6 +215,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 방송 끝 (옛 '방송 끝까지 보기' 단추 · 유튜브 영상 끝): ZONE 방송이면 취향 묻기(07), 아니면 하루표 다음 방송
   function endShow() {
     if (snapshot.s !== 's03') return
+    // 12/17: 영상이 편성 칸보다 짧아 먼저 끝났으면(칸 길이를 아는 방송) 채널을 넘기지 않고 같은 영상을 처음부터 다시 틂
+    const slot = durOf(snapshot.prog)
+    if (slot > 3 && snapshot.playAt && (Date.now() - snapshot.playAt) / 6e4 < slot - 1 && ytReplay()) return
     if (snapshot.fromZone) {
       lastApi = 'GET /api/zones/{senior_id}/{ref}/taste/ask?program_id=…&watched_min=60 → ask'
       const no = snapshot.askOff ? '‘묻지 않기’를 켜 두셔서 묻지 않아요.' : snapshot.askDone ? '오늘은 이미 고르셔서 그대로 이어 볼게요.' : snapshot.skips >= 2 ? '오늘은 두 번 넘기셔서 더 묻지 않아요.' : ''
@@ -439,6 +455,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (r.status !== 'do') asVoice(null, speak)
     else if (a0 && a0.intent === 'where' && a0.topic === 'ask' && !SETUP(snapshot.s)) { point.prepareAsk(r.heard || text); asVoice(VOICE.find(([t]) => t === '저게 뭐야?')[1], speak) }
     // 12/16 "꺼 줘" = 화면 암전(진짜 전원 아님) / "볼 거 없어" = 우리 ZONE 으로 (방송 중이면 취향 카드, 아니면 ZONE 목록)
+    else if (a0 && a0.intent === 'schedule' && !SETUP(snapshot.s)) asVoice(() => go('s05'), speak)   // 12/20: "편성표 보여줘"·"다음 방송 뭐야" = 오늘 하루표(05)
     else if (a0 && a0.intent === 'power') asVoice(() => { snapshot.off = a0.value !== 'on' }, speak)
     else if (a0 && a0.intent === 'browse') asVoice(() => { if (!browseAsk(true) && !SETUP(snapshot.s)) panel.openDrawer() }, speak)
     else if (a0 && a0.intent === 'caption') { const on = a0.value !== 'off'; asVoice(() => capHook(on), on ? '자막을 켰어요.' : '자막을 껐어요.') }
@@ -526,7 +543,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'next') {
         if (snapshot.genres.length >= 1) {
           const shown = onbAll(snapshot, programsByGenre).map(x => x[0]); snapshot.picked = snapshot.picked.filter(t => shown.includes(t) || searchResults.has(t))
-          snapshot.q = null; snapshot.pTop = 0; go('s01b', 2)
+          snapshot.q = null; snapshot.pTop = 0; go('s01b', 2); prewarm(true)
         } else say('좋아하는 장르를 하나 이상 골라 주세요.')
       } else if (/^g\d+$/.test(id)) {
         const i = +id.slice(1)
@@ -536,14 +553,14 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'skip') { snapshot.picked = []; setupDone(); say('건너뛰었어요. 고른 장르로 편성할게요.') }
       else if (id === 'next') { if (snapshot.picked.length >= 1) setupDone(); else say('하나 이상 고르거나 건너뛰기를 눌러 주세요.') }
       else if (id === 'sall') onbClear()
-      else if (/^p\d+$/.test(id)) { const t = onbList(snapshot, programsByGenre)[+id.slice(1)][0]; snapshot.picked = snapshot.picked.includes(t) ? snapshot.picked.filter(x => x !== t) : [...snapshot.picked, t] }
+      else if (/^p\d+$/.test(id)) { const t = onbList(snapshot, programsByGenre)[+id.slice(1)][0]; snapshot.picked = snapshot.picked.includes(t) ? snapshot.picked.filter(x => x !== t) : [...snapshot.picked, t]; prewarm() }
     } else if (s === 's03') {
       if (id === 'mp3') { if (!zoneFx('방송 띠')) go('s10') }   // 12/16 2차 점검: 방송 중 리모컨만으로 ZONE 기능 가는 길
       else snapshot.info = !snapshot.info
     } else if (s === 's04') {
       if (id === 'watch') { play(ENG.hero ? ENG.hero.title : HOME_HERO.prog); lastApi = ENG.hero ? `하루표 지금 칸 바로 재생 → ${ENG.hero.api}` : '하루표 지금 칸(취향 1순위 요리)을 바로 재생 → GET /api/schedules/{id}/now?at=…' }
       else if (id === 'sched') go('s05')   // 12/16 사용자: 편성표 보기 = 오늘 하루표 전체(05). 12/15 'ZONE 줄로 초점만 옮김'은 되돌림
-      else if (id === 'resume') play(snapshot.prog)
+      else if (id === 'resume') play(snapshot.seen || !ENG.hero ? snapshot.prog : ENG.hero.title)   // 12/17: 아직 아무것도 안 봤으면 '이어서' = 하루표 지금 칸 (처음 기본 방송 아님)
       else if (id === 'svgo') go('sv')   // 저장한 정보 띠 → 07.1
       else if (id === 'nmic') say('리모컨의 마이크 버튼을 누르고 말씀하세요. 예: “금강산도 식후경 틀어줘”, “음식 방송 틀어줘”')
       else if (id === 'all') {
@@ -699,7 +716,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     panel.closePanel(); snapshot.prem = null
     if (snapshot.s === 'ad') return
     const skipped = SETUP(snapshot.s); snapshot.toast = ''
-    if (skipped) { if (!snapshot.genres.length) snapshot.genres = [0]; snapshot.hist = [] }
+    if (skipped) { if (!snapshot.genres.length) snapshot.genres = /^demo[2-9]$/.test(String(zapi || '')) ? [2, 3] : [0];   // 12/17: demo2 = 다른 취향(트로트·추억) → '같은 시간, 다른 편성표'
+      snapshot.hist = [] }
+    if (skipped && zapi && !ENG.plan) engine.start(false)   // 12/17 사용자: 설정을 건너뛰어도 예시(12/8) 말고 시연 날짜 편성을 받음
     homeFocus()
     if (skipped) say('처음 설정은 건너뛰었어요. 새로 고치면 다시 정할 수 있어요.')
     lastApi = '홈 버튼 = 서비스 홈 (webOS 홈 버튼과 다른 버튼)'
@@ -789,11 +808,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 마우스 휠로 01-2 카드 줄 넘기기 (포커스 카드가 안 보이면 보이는 칸으로)
   function wheel(down) {
-    if (snapshot.s !== 's01b') return
-    const n = onbList(snapshot, programsByGenre).length, rows = Math.ceil(n / ONB_COLS); if (rows <= ONB_ROWS) return
-    snapshot.pTop = Math.max(0, Math.min(rows - ONB_ROWS, snapshot.pTop + (down ? 1 : -1)))
-    const id = focusedId(), r = id && id[0] === 'p' ? Math.floor(+id.slice(1) / ONB_COLS) : -1
-    if (r >= 0 && (r < snapshot.pTop || r >= snapshot.pTop + ONB_ROWS)) snapshot.f = grid()[0].length + Math.min(n - 1, snapshot.pTop * ONB_COLS + (+id.slice(1) % ONB_COLS))
+    // 12/18 사용자: 처음 설정 1단계(장르)도 마우스 휠로 내려가게 (전엔 2단계만)
+    const one = snapshot.s === 's01'; if (!one && snapshot.s !== 's01b') return
+    const pre = one ? 'g' : 'p', key = one ? 'gTop' : 'pTop'
+    const n = one ? GEN.length : onbList(snapshot, programsByGenre).length, rows = Math.ceil(n / ONB_COLS); if (rows <= ONB_ROWS) return
+    snapshot[key] = Math.max(0, Math.min(rows - ONB_ROWS, (snapshot[key] || 0) + (down ? 1 : -1)))
+    const id = focusedId(), r = id && id[0] === pre ? Math.floor(+id.slice(1) / ONB_COLS) : -1
+    if (r >= 0 && (r < snapshot[key] || r >= snapshot[key] + ONB_ROWS)) snapshot.f = grid()[0].length + Math.min(n - 1, snapshot[key] * ONB_COLS + (+id.slice(1) % ONB_COLS))
     snapshot = { ...snapshot }; listeners.forEach(fn => fn(state()))   // 스크롤은 포커스 줄 맞춤(scrollCards)을 건너뜀
   }
 
@@ -846,7 +867,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 마우스로 칸 누르기 (옛 tv click): 그 칸으로 포커스 옮기고 실행
     click(id) { const i = grid().flat().indexOf(id); if (i >= 0) snapshot.f = i; act(id); emit() },
     reset() { dropMade(); resetEng(); engine.reset(); snapshot = createInitialState(); lastApi = ''; emit() },
-    fastForward: () => engine.fastForward(), fastForwardUndo: () => engine.ffUndo(), tasteDemo, tick: () => engine.tick(),
+    judgeBase: () => engine.baseline(), fastForward: () => engine.fastForward(), fastForwardUndo: () => engine.ffUndo(), tasteDemo, tick: () => engine.tick(),
     onReply(fn) { sendVoiceReply = fn },
     state,
     view: () => snapshot,

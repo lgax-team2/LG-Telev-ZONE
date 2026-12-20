@@ -61,8 +61,10 @@ export const bandChanged = st => (st.hl ? Math.max(addedCount(st), nextItems(st)
 // 이번 취향 반영으로 들어온 방송 수 (지금 트는 칸 포함) — 알림 줄·말 같은 숫자
 export const addedCount = st => schedRows(st).filter(r => r[2]).length
 // 04 홈 '나의 ZONE' 줄: 고정한 ZONE 먼저, 숨은·뺀 ZONE 빼고 6개 (새로 만든 ZONE 이 있으면 맨 앞)
+// 12/18 사용자: 처음 설정에서 '로맨스·인연'처럼 숨김 주제 장르를 고르면 그 ZONE(내가 중매 서고 싶네)도 홈 앞줄에 나옴 (서버 편성 themes 에 들어온 것)
+export const zoneShown = i => !ZONES[i].hidden || !!(ENG.plan && (ENG.plan.themes || []).includes(ZONES[i].key))
 export function homeOrder(st, order = ENG.order || HOME_DEF) {
-  const base = order.filter(i => !ZONES[i].hidden && !st.pinned.includes(i) && !st.dropped.includes(i))
+  const base = order.filter(i => zoneShown(i) && !st.pinned.includes(i) && !st.dropped.includes(i))
   // 12/14 사용자: 홈 앞줄에 같은 이름 ZONE 이 두 번 나오면 안 됨 → 이름(ZONE 뗀 것)이 같으면 앞의 것만
   const seen = new Set(), uniq = k => { const z = k === 'new' ? NEWZONE : ZONES[k]; const n = z && z.name.replace(/\s*ZONE$/, ''); if (!z || seen.has(n)) return false; seen.add(n); return true }
   const o = [...(st.added ? ['new'] : []), ...new Set([...st.pinned, ...base])].filter(k => k === 'new' || !ZONES[k].gone).filter(uniq); return o.slice(0, 6)
@@ -117,7 +119,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's00': return [EZ_TILES.map((_, i) => 'ez' + i), EZ_ROW2.map((_, i) => 'ey' + i)]
     case 's01': return [['next'], ...cardRows(GEN.length, 'g')]
     case 's01b': return [st.q ? ['sall', 'skip', 'next'] : ['skip', 'next'], ...cardRows(onbList(st, bygen).length, 'p')]
-    case 's03': return st.info && !bandChanged(st) ? [['mp3']] : [['noop']]   // 12/16 2차 점검: 띠 위 단추 = 이 방송 ZONE 기능 (리모컨만으로 닿게). 12/17 사용자: 취향 반영 뒤엔 단추 없음
+    case 's03': return [['noop']]   // 12/17 사용자: 방송 화면 띠 위 ZONE 단추를 모두 뺌 (기능 들어가는 길 = My Point)
     case 's04': return [['nmic', 'resume'], ['watch', 'sched'], ['all'], homeOrder(st).map(k => 'z' + k), ['svgo']]   // 12/15: 이어보기 = 검색창 왼쪽, 아래 띠 = 저장한 정보
     case 's05': { const r = schedRows(st); return [r.some(x => x[2]) ? ['undo5', 'watch'] : ['watch'], ...r.slice(1, 5).map((_, i) => ['l' + (i + 1)])] }
     case 's07': return st.s07p ? [['p7']] : [st.auto ? ['keep', 'skip7'] : ['keep'], ['deeper', 'wider']]
