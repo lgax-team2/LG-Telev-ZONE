@@ -12,6 +12,12 @@ export const AD_SEC = 3
 const adKey = () => { const d = new Date(); return `tz_ad_${d.getFullYear()}-${d.getMonth() + 1}` }
 export const adCount = () => { try { return +(localStorage.getItem(adKey()) || 0) } catch { return 0 } }
 const adAdd = () => { const n = adCount() + 1; try { localStorage.setItem(adKey(), String(n)) } catch { /* 기억 못 해도 그대로 */ } return n }
+// 12/21 사용자: 광고 1편 = 1회, 하루 3번까지 (이 TV에 기억, 날짜가 바뀌면 다시 3번). 다 쓰면 그날은 이용권·구독만
+export const AD_DAILY = 3
+const dayKey = () => { const d = new Date(); return `tz_adday_${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` }
+const dayUsed = () => { try { return +(localStorage.getItem(dayKey()) || 0) } catch { return 0 } }
+export const adLeft = () => Math.max(0, AD_DAILY - dayUsed())
+export const dayAdd = () => { try { localStorage.setItem(dayKey(), String(dayUsed() + 1)) } catch { /* 기억 못 해도 그대로 */ } }
 // 구독 권하기는 결과가 나온 직후에만, 이번 달 5번째 광고 때 딱 한 번 (자주 띄우면 짜증 — 사용자)
 export const AD_PITCH_AT = 5
 
@@ -46,15 +52,16 @@ export function createPremiumController(context: PremiumContext) {
   function finishGate(msg) { const g = context.state.gate; if (!g) return; context.state.gate = null; context.state.s = g.from; context.state.f = g.f; if (msg) say(msg); g.run() }
   function handleGateAction(id) {
     if (id === 'o0') {
+      if (!adLeft()) return   // 오늘 3번 다 씀 → 광고 길 막힘, 이용권·구독만
       context.state.s = 'ad'; context.state.ad = AD_SEC
-      const t = () => { if (context.state.s !== 'ad' || !context.state.gate) return; if (context.state.ad <= 0) { const n = adAdd(); finishGate('광고를 다 보셨어요. 한 번 쓸 수 있어요.'); emit(); if (n === AD_PITCH_AT) setTimer(() => { if (!context.state.pass.sub) { say(`이번 달 광고를 ${n}번 보셨어요. ZONE+를 구독하시면 광고 없이 바로 쓰고, 담은 것도 계속 쌓여요.`); emit() } }, 6000); return } emit(); setTimer(() => { context.state.ad--; t() }, 1000) }
+      const t = () => { if (context.state.s !== 'ad' || !context.state.gate) return; if (context.state.ad <= 0) { const n = adAdd(); dayAdd(); finishGate('광고를 다 보셨어요. 한 번 쓸 수 있어요.'); emit(); if (n === AD_PITCH_AT) setTimer(() => { if (!context.state.pass.sub) { say(`이번 달 광고를 ${n}번 보셨어요. ZONE+를 구독하시면 광고 없이 바로 쓰고, 담은 것도 계속 쌓여요.`); emit() } }, 6000); return } emit(); setTimer(() => { context.state.ad--; t() }, 1000) }
       return t()
     }
     if (id === 'o2') context.state.pass.sub = true
     finishGate(id === 'o1' ? '시연: 결제 없이 1회 이용권을 드렸어요.' : '시연: ZONE+ 구독으로 계속 쓸 수 있어요.')
   }
   // 광고 보는 중(게이트 없이 11 → 12 에서 고른 길): 3초 뒤 13
-  function tickAd() { if (context.state.s !== 'ad') return; if (context.state.ad <= 0) { context.state.s = 's13'; context.state.f = 0; emit(); return } emit(); setTimer(() => { context.state.ad--; tickAd() }, 1000) }
+  function tickAd() { if (context.state.s !== 'ad') return; if (context.state.ad <= 0) { dayAdd(); context.state.s = 's13'; context.state.f = 0; emit(); return } emit(); setTimer(() => { context.state.ad--; tickAd() }, 1000) }
   // ── AI 맞춤 서비스 (My Point 10 → 11 → 12 → 13). 결과는 지어내지 않음: 여행 = 담기 + 가까운 순서(…/outing), 음식 = 일반 요리법(…/recipe) ──
   function openPremium() {
     const place = mpPlace(context.state), dish = mpDish(context.state); context.state.prem = null

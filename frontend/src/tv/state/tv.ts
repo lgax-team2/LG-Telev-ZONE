@@ -3,7 +3,7 @@ import { createInitialState } from './initial-state.ts'
 import { createPointController } from './point.ts'
 import { PORTED } from './ported.ts'
 import { activityPlan,musicPlan } from '../data/plus.ts'
-import { AD_SEC,createPremiumController } from './premium.ts'
+import { AD_SEC,adLeft,createPremiumController } from './premium.ts'
 import { eunNeun,svView } from './saved.ts'
 import { ytReplay } from '../lib/yt.ts'
 import { bandAll,CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,tasteTarget,squash,TOAST_MS,zoneOf } from './selectors.ts'
@@ -619,6 +619,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       if (id === 'make') { go('s12'); lastApi = 'GET /api/schedules/{id}/premium/pass?at=…  → 이용권 0장이면 이 화면' } else { snapshot.s = 's10'; snapshot.f = grid().flat().indexOf('adv') }
     } else if (s === 's12') {
       lastApi = `이용 방식 선택: ${{ o0: 'ad', o1: 'buy', o2: 'subscribe' }[id]} (시연: 결제 없음)`
+      if (id === 'o0' && !adLeft()) return   // 오늘 광고 3번 다 씀
       if (id === 'o0') { snapshot.s = 'ad'; snapshot.ad = AD_SEC; adTick() } else { go('s13'); say(id === 'o1' ? '시연: 결제 없이 넘어가요.' : '시연: 구독 없이 넘어가요.') }
     } else if (s === 's13') {
       if (id === 'trip') snapshot.trip = !snapshot.trip
