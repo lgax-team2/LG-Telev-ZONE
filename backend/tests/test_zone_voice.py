@@ -760,3 +760,24 @@ def test_program_time_ads_meds_annoyed_1221(client, tmp_path):
     for t in ("약 먹을 시간이야", "아 진짜 짜증나 이 tv 뭐야"):
         r = client.post("/api/zones/demo1/voice", json={"text": t}).json()
         assert r["status"] == "answer" and r["say"], t
+
+
+def test_watching_food_questions_go_to_screen():
+    """12/21: 방송을 보며 "무슨 음식들이 있어"처럼 가리키는 말 없이 물어도 화면 속 질문 (일반 대화·웹으로 안 빠짐)."""
+    prog = "최고의 요리비결"
+    for text in [
+        "무슨 음식들이 있어",
+        "무슨 음식이 나와",
+        "뭐 만드는 거야",
+        "무슨 반찬이야",
+        "누가 나와",
+        "무슨 노래야",
+        "어느 나라야",
+    ]:
+        p = run(text, program=prog, screen="s03")
+        assert p.status == "do" and p.actions[0].intent == "where", text
+    for text in ["대한민국 수도가 어디야", "요리 방송 뭐 있어", "이런 요리 더 보여줘"]:
+        p = run(text, program=prog, screen="s03")
+        assert not (p.actions and p.actions[0].intent == "where"), text
+    p = run("무슨 음식들이 있어")  # 방송 없이 물으면 화면 질문 아님
+    assert not (p.actions and p.actions[0].intent == "where")

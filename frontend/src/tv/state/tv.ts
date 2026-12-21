@@ -499,6 +499,10 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     snapshot.mp = { ep: ans == null ? null : { status: 'answer', places: [], dishes: [], about: null, say: ans }, share: '', preview: false, q, voice: false, ask: q, sentDone: false }
     snapshot.f = 0; emit()
   }
+  function webMiss(prog) {
+    const n = String(prog || '').replace(/^(\[[^\]]*\]\s*)+/, '').trim()
+    return n ? `그건 지금 바로 찾지 못했어요. 지금 보시는 건 ‘${n}’${ida(n)}.` : '그건 지금 바로 찾지 못했어요. 다르게 한 번 더 물어봐 주세요.'
+  }
   async function webAsk(q) {
     const tok = ++webTok, recent = voiceSession.beforeLast()
     const got = fetchJson(`/api/zones/${enc(zapi)}/voice/web`, { method: 'POST', body: { text: q, program: snapshot.prog || '', recent } }).catch(() => null)
@@ -510,7 +514,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     }
     if (r === undefined) r = null
     if (tok !== webTok) return   // 그사이 새 질문
-    const ans = r && r.status === 'found' ? r.say : '지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.'
+    // 12/21 사용자: '잠시 뒤에 다시'로 끝내지 않음 → 못 찾았으면 지금 보는 방송이 무엇인지라도
+    const ans = r && r.status === 'found' ? r.say : webMiss(snapshot.prog)
     voiceSession.replaceAnswer(q, ans)
     lastApi = `웹 검색 → POST /api/zones/{id}/voice/web → ${r ? r.status + ' · ' + r.ms + 'ms' + (r.cached ? ' · 기억' : '') : '시간 초과'}`
     if (snapshot.s === 's10' && snapshot.mp && snapshot.mp.q === q) pointAnswer(q, ans)
