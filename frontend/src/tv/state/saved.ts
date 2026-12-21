@@ -26,11 +26,15 @@ export const svFull = (st, places: { name: string }[], name = '') => !(st.pass &
 const batchim = w => { const c = String(w || '').charCodeAt(String(w || '').length - 1) - 0xac00; return c >= 0 && c < 11172 ? c % 28 : 0 }
 export const eunNeun = w => (batchim(w) ? '은' : '는')
 export const euroRo = w => { const b = batchim(w); return b && b !== 8 ? '으로' : '로' }   // ㄹ 받침 = '로'
+// 12/21 사용자: 영상 썸네일(자막 글자가 비치고 저화질)은 배너·카드 그림으로 안 씀 → 고화질 실사진. 맞는 사진이 없으면 글자 없는 기본 풍경
+const isStill = s => /ytimg\.com|^yt_|\/vi\//.test(String(s || ''))
+const PLACE_PIC: [RegExp, string][] = [[/포지타노|아말피/, 'amalfi'], [/친퀘테레|친케테레/, 'cinque']]
+const placePic = (name, img) => { const k = (PLACE_PIC.find(([re]) => re.test(name)) || [])[1]; return k || (isStill(img) ? 'coast' : img) }
 const imgOf = s => (!s ? 'coast' : s.startsWith('sample:') ? s.slice(7) : s)
 
 // 서버 SavedPlace → 목록 칸
 function placeItem(p) {
-  return { name: p.name, q: `${p.name}${eunNeun(p.name)} 어디에 있나요?`, prog: p.program_title || '방송에서 찾은 곳', tag: '여행', when: '', img: imgOf(p.image),
+  return { name: p.name, q: `${p.name}${eunNeun(p.name)} 어디에 있나요?`, prog: p.program_title || '방송에서 찾은 곳', tag: '여행', when: '', img: placePic(p.name, imgOf(p.image)),
     head: [p.region, p.name].filter(Boolean).join(' '), ask: '저기는 어디예요?',
     ans: p.lead || p.note || `${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`.trim(),
     plan: SV_DEF[0].plan, place: p }
@@ -38,16 +42,18 @@ function placeItem(p) {
 
 // 지금 My Point 에서 본 것 (mpPlace·mpHead 는 tv.js 가 넘김 → 고리 import 막음)
 function nowItem(st, mpPlace, mpHead) {
-  const e = st.mp && st.mp.ep, p = mpPlace(st)
-  if (!e || (!p && !st.saved)) return null
+  const e = st.mp && st.mp.ep, p = mpPlace(st), dh = !p && e && (e.dishes || [])[0]
+  if (!e || (!p && !dh && !st.saved)) return null
   const d = SV_DEF[0]
   return { ...d, show: st.prog, name: p ? p.name : e.title || st.prog, when: '오늘', ex: false, q: p ? `${p.name}${eunNeun(p.name)} 어디에 있나요?` : (st.mp.q || d.q),
-    prog: e.title || st.prog, img: (PG[st.prog] || {}).img || d.img, head: mpHead(e) || e.title || st.prog, ask: st.mp.q || d.ask,
+    prog: e.title || st.prog, img: p ? placePic(p.name, (PG[st.prog] || {}).img || d.img) : (isStill((PG[st.prog] || {}).img) ? d.img : (PG[st.prog] || {}).img) || d.img, head: mpHead(e) || e.title || st.prog, ask: st.mp.q || d.ask,
     ans: p ? [p.note, `${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`].filter(Boolean).join(' ') : String(e.say || d.ans),
     place: p || null,
     // 12/21 QA: 곳이 아닌 질문(출연자 누구야 등)까지 '여행'으로 저장되고 여행 플래너 배너 → 신안 계획이 뜨던 것.
     // 곳이 있을 때만 여행·계획 배너, 아니면 '방송' 칸으로 배너 없이
-    ...(p ? {} : { tag: '방송', plan: null }) }
+    // 12/21 사용자: 음식이 담긴 칸은 '요리' 칸 + 레시피 만들기 (일반 요리법 그대로 서버 recipe 로, 방송 레시피 지어내지 않음)
+    ...(p ? {} : dh ? { tag: '요리', name: dh.name, dish: { name: dh.name, img: isStill((PG[st.prog] || {}).img) ? 'table' : (PG[st.prog] || {}).img || 'table', show: st.prog, kind: '', sources: [] },
+      plan: ['이 음식으로 레시피 만들기', 'AI가 재료와 만드는 순서를 짧게 정리해 드려요.'] } : { tag: '방송', plan: null }) }
 }
 
 export function svAll(st, mpPlace = () => null, mpHead = () => '') {

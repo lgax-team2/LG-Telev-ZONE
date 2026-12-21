@@ -80,8 +80,10 @@ export default function Saved() {
 
         <div className="relative min-w-0 flex-1 overflow-hidden rounded-[24px] bg-[rgba(147,147,147,0.2)]">
           <div className="relative h-[241px]">
-            <Img className="absolute inset-0" w="100%" h={241} r={24} k={cur.img} />
-            <div className="absolute inset-0 rounded-[24px]" style={{ background: 'linear-gradient(90deg, #151728 15.8%, rgba(102,102,102,0) 100%)' }} />
+            {/* 12/21 사용자: 사진이 잘리지 않게 = 16:9 그대로 오른쪽에 두고 왼쪽은 어두운 바탕으로 이어 붙임 */}
+            <div className="absolute inset-0 rounded-[24px] bg-[#151728]" />
+            <Img className="absolute right-0 top-0" w={428} h={241} r={24} k={cur.img} />
+            <div className="absolute inset-y-0 right-0 w-[428px] rounded-[24px]" style={{ background: 'linear-gradient(90deg, #151728 0%, rgba(21,23,40,0) 40%)' }} />
             <div className="absolute left-[87px] right-10 top-[55px] flex flex-col gap-[25px]">
               <FE wd="100%" px={47} w={700}>{cur.head}</FE>
               <FT px={36} color="#E2E2E2">{cur.prog}<Dot />{cur.tag}</FT>
