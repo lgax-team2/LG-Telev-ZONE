@@ -30,6 +30,17 @@ def test_trip_always_two_days_three_stops():
         for d in j["days"]
     )
     assert j["days"][0]["stops"][2]["title"] == "전망대"
+    assert j["image"].endswith("positano.jpg")  # 12/21: 오른쪽 사진 칸 (그 곳 사진)
+
+
+def test_trip_any_place_has_photo():
+    """12/21 사용자: 아무 곳이나 저장해 계획을 짜도 사진 칸이 비지 않음 → 지역 대표 사진 + 출처 표시."""
+    j = (
+        TestClient(app)
+        .post("/api/zones/demo1/features/trip", json={"place": "증도", "region": "전남 신안"})
+        .json()
+    )
+    assert j["image"].startswith("/api/zones/photos/") and j["image_credit"].startswith("지역 대표 사진")
 
 
 def test_trip_ai_bad_shape_falls_back(monkeypatch):

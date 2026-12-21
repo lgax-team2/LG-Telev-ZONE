@@ -59,6 +59,9 @@ class TripResponse(BaseModel):
     note: str
     days: list[TripDay]
     source: str  # ai · basic
+    # 12/21 사용자: 아무 곳이나 계획을 짜도 오른쪽 사진 칸이 비지 않게 — 그 곳 실제 사진, 없으면 지역 대표 사진 (features_api 가 채움)
+    image: str = ""
+    image_credit: str = ""
 
 
 STOP = {
