@@ -556,11 +556,13 @@ def test_slot_and_warm_clocks_1221():
     """12/21: 편성 기억 열쇠 = 30분 칸, 칸 절반이 지나면 다음 칸도 미리 짬, 넘치면 오래된 것만 버림."""
     from datetime import datetime
 
-    assert tvplan._clock_slot("10:07") == tvplan._clock_slot("10:29") == "10:00"
-    assert tvplan._clock_slot("10:30") == "10:30"
-    assert tvplan._slot_clocks(datetime(2026, 12, 21, 10, 5)) == ["10:00"]
-    assert tvplan._slot_clocks(datetime(2026, 12, 21, 10, 20)) == ["10:00", "10:30"]
-    assert tvplan._slot_clocks(datetime(2026, 12, 21, 23, 50)) == ["23:30"]  # 다음 날로 넘어가는 칸은 안 짬
+    # 12/21: 2시간 반 칸 (부스 13:30~16:20 = 12:30·15:00 두 칸)
+    assert tvplan._clock_slot("13:30") == tvplan._clock_slot("14:59") == "12:30"
+    assert tvplan._clock_slot("15:00") == tvplan._clock_slot("16:20") == "15:00"
+    assert tvplan._clock_slot("00:10") == "00:00"
+    assert tvplan._slot_clocks(datetime(2026, 12, 21, 12, 40)) == ["12:30"]
+    assert tvplan._slot_clocks(datetime(2026, 12, 21, 14, 0)) == ["12:30", "15:00"]
+    assert tvplan._slot_clocks(datetime(2026, 12, 21, 23, 50)) == ["22:30"]  # 다음 날로 넘어가는 칸은 안 짬
     old = dict(tvplan._memo)
     try:
         tvplan._memo.clear()

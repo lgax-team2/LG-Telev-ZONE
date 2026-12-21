@@ -121,8 +121,13 @@ def test_every_slot_plays_its_own_video_or_is_swapped(client):
     slots = [x for x in rows if x["source"] in ("live", "lgch")]
     assert any(x["source"] == "lgch" for x in slots), "LG 채널 칸이 하나는 있어야 이 테스트가 뜻이 있음"
     assert all(x["video"] for x in slots if x["source"] == "lgch"), "LG 채널 칸은 짝 지은 영상이 있는 것만"
-    hows = {x["video"]["how"] for x in slots if x["video"]}
+    day_ids = {id(x) for x in p["day"]}
+    hows = {x["video"]["how"] for x in slots if x["video"] and id(x) in day_ids}
     assert hows <= {"stand_in", "program", "topic", "search"}, hows
+    # 12/21 사용자 카드 '실시간 이름 + 비슷한 영상 재생': ZONE 의 실시간 칸만 같은 주제 영상(like)을 틀 수 있음
+    zone_hows = {x["video"]["how"] for x in slots if x["video"] and id(x) not in day_ids}
+    assert zone_hows <= {"stand_in", "program", "topic", "search", "like"}, zone_hows
+    assert all(x["source"] == "live" for x in slots if x["video"] and x["video"]["how"] == "like")
     assert any(x["swapped"] for x in rows), "맞는 영상이 없는 칸은 LG 채널·유튜브 칸으로 바뀜"
     assert not any(x["swapped"] for x in rows if x["source"] == "live")
     for c in p["channels"]:
