@@ -746,3 +746,24 @@ describe('서버 없이 바로 답하는 말 (12/17 레드팀)', () => {
   it('약 시간 = 아직 없어요', async () => { expect((await ask('약 먹을 시간 알려줘')).say).toContain('아직 없어요') })
   it('다음 방송 뭐야 = 편성표 다음 칸', async () => { expect((await ask('다음 방송 뭐야')).say).toMatch(/^다음은 /) })
 })
+
+describe('좋아하는 가수 말하면 공연 화면이 바로 바뀜 (12/21)', () => {
+  it('My Point+ 최애 모음에서 "나훈아 좋아해" → 저장 + 제목·공연이 나훈아로', async () => {
+    let prefs = { artists: ['임영웅'] }
+    const puts = []
+    const fetchJson = async (u, opt) => {
+      if (u.endsWith('/voice')) return { heard: opt.body.text, status: 'do', actions: [{ intent: 'singer_like', query: '나훈아', value: 'on' }], say: '', via: 'rule' }
+      if (u.endsWith('/features/who')) return { senior_id: 's1' }
+      if (u.includes('/tv/setup')) return { genres: [] }
+      if (u.endsWith('/features/prefs')) { if (opt && opt.method === 'PUT') { prefs = opt.body; puts.push(opt.body) } return prefs }
+      if (u.endsWith('/features/concerts')) return { artists: prefs.artists, concerts: [{ venue: '서울 공연장', area: '서울', start: '2026-12-26T15:00:00+09:00' }] }
+      throw new Error(u)
+    }
+    const tv = createTv({ zapi: 'demo1', fetchJson })
+    tv.goto('mpp')
+    expect(tv.view().plus.view.title).toContain('임영웅')
+    await tv.voice('나훈아 좋아해')
+    await vi.waitFor(() => expect(tv.view().plus.view.title).toContain('나훈아'))
+    expect(puts[0].artists[0]).toBe('나훈아')
+  })
+})
