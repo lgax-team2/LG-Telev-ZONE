@@ -3,7 +3,7 @@
 // + 오늘 LG Channels 칸·분(FAST 광고 자리) + 지금 칸 표시(시간이 되면 이 순서대로 넘어감). 서버 느림·실패·칸 0 도 안내가 나옴
 import { useEffect,useState } from 'react'
 import { useTv } from '../lib/context.ts'
-import { chipOf,hm,lane,lgStat,pairRows,pickedThemes } from '../lib/judge.ts'
+import { chipOf,hm,lgStat,pairRows,pickedThemes,tasteMin } from '../lib/judge.ts'
 import { Img } from '../components/media.tsx'
 import { pgOf } from '../state/tv.ts'
 import { engShort,tidyTitle } from '../state/server.ts'
@@ -44,12 +44,18 @@ export default function JudgeLayer() {
 
   // 12/18 사용자: 가시성 — 홈·ZONE 화면처럼 사진 카드. 같은 시각 4칸을 위(아무것도 안 골랐을 때)·아래(고르신 취향) 나란히
   const cols = rows.slice(0, 4)
-  const t0 = now, t1 = cols.length ? String(cols[cols.length - 1].mine.end) : now
-  const mins = (d: never[] | null) => (d ? hm(Math.round(lane(d, t0, t1, want, labels).filter(x => x.hit).reduce((a, x) => a + x.w, 0) * Math.max(0, Date.parse(t1.slice(0, 19)) - Date.parse(t0.slice(0, 19))) / 60000)) : '…')
-  const Card = ({ x, hit, chip, dim }: { x: { title: string } | null, hit: boolean, chip: string, dim?: boolean }) => (
+  // 12/21 사용자: 같은 방송 4칸 연속 X → 취향 없이 짠 편성에서 지금부터 서로 다른 방송 4개(시각은 카드에)
+  const seen = new Set<string>()
+  const bcols = (b || []).filter((y: any) => Date.parse(String(y.end).slice(0, 19)) > Date.parse(now.slice(0, 19)))
+    .filter((y: any) => { const k = y.series_key || clean(y.title); return !seen.has(k) && !!seen.add(k) }).slice(0, 4) as any[]
+  // 12/21 사용자: 늘었다/줄었다 문구는 실제 증감대로. 비교는 4칸 창이 아니라 오늘 남은 시간 전체
+  const tb = b ? tasteMin(b, now, want).min : 0, tm = tasteMin(mine, now, want).min
+  const verdict = !b ? `오늘 남은 취향 방송 ${hm(tm)}` : tm > tb ? `오늘 남은 취향 방송이 ${hm(tb)} → ${hm(tm)}로 늘었어요` : tm < tb ? `오늘 남은 취향 방송이 ${hm(tb)} → ${hm(tm)}로 줄었어요` : `오늘 남은 취향 방송은 ${hm(tm)}로 같아요`
+  const Card = ({ x, hit, chip, dim, at }: { x: { title: string } | null, hit: boolean, chip: string, dim?: boolean, at?: string }) => (
     <div className="relative h-[250px] min-w-0 flex-1 overflow-hidden rounded-[28px]">
       {x ? <Img w="100%" h="100%" r={28} k={pgOf(engShort(x.title)).img} className={`absolute inset-0 ${dim ? 'grayscale' : ''}`} /> : <div className="absolute inset-0 bg-[#2a2d34]" />}
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(0,0,0,.1) 15%,rgba(0,0,0,.92) 100%)' }} />
+      {at && <div className="absolute left-6 top-6 flex h-[44px] items-center rounded-full bg-[rgba(0,0,0,.6)] px-5 text-[26px] font-bold text-white">{at}</div>}
       {hit && <div className="absolute left-6 top-6 flex h-[44px] items-center rounded-full bg-white px-5 text-[26px] font-bold text-[#111]">✓ {chip}</div>}
       <div className="absolute inset-x-6 bottom-6 line-clamp-2 text-[34px] font-bold leading-[1.2] text-white">{x ? clean(x.title) : '같은 시각 방송 없음'}</div>
       {hit && <div className="pointer-events-none absolute inset-0 rounded-[28px] shadow-[inset_0_0_0_5px_#fff]" />}
@@ -59,13 +65,12 @@ export default function JudgeLayer() {
     <div className="absolute inset-0 z-[9500] flex flex-col bg-[#0f1115] px-[80px] pb-[40px] pt-[44px] text-white">
       <div className="flex items-center justify-between">
         <div className="flex h-[44px] items-center rounded-full bg-[#A50034] px-6 text-[24px] font-semibold">진행자 화면 · 입력 반영 비교</div>
-        <span className="text-[24px] text-[#C7CBD3]">Shift+J 로 닫기</span>
       </div>
       {plan && cols.length > 0 ? <>
         <div className="mt-6 flex items-center gap-10 rounded-[36px] bg-[#253043] px-12 py-8">
           <div className="min-w-0 flex-1">
             <div className="text-[30px] text-[#D6DBE8]">고르신 취향 · {labels.join(', ')}</div>
-            <div className="mt-2 text-[56px] font-bold leading-tight">취향 방송이 {mins(b)} → {mins(mine)}로 늘었어요</div>
+            <div className="mt-2 text-[56px] font-bold leading-tight">{verdict}</div>
           </div>
           <div className="shrink-0 rounded-[24px] bg-[rgba(63,84,120,.8)] px-8 py-5 text-right">
             <div className="text-[24px] text-[#D6DBE8]">오늘 LG Channels</div>
@@ -78,8 +83,8 @@ export default function JudgeLayer() {
         {[{ name: '아무것도\n안 골랐을 때', base: true }, { name: '고르신\n취향으로', base: false }].map(L => (
           <div key={L.name} className="mt-5 flex items-center gap-6">
             <div className={`w-[196px] shrink-0 whitespace-pre-line text-[32px] font-bold leading-tight ${L.base ? 'text-[#9AA0AA]' : ''}`}>{L.name}</div>
-            {cols.map(r => L.base
-              ? (b ? <Card key={r.at} x={r.base} hit={false} chip="" dim /> : <div key={r.at} className="flex h-[250px] flex-1 items-center justify-center rounded-[28px] bg-[#2a2d34] text-[28px] text-[#C7CBD3]">{base === 'wait' ? '받는 중…' : '못 받음'}</div>)
+            {cols.map((r, i) => L.base
+              ? (b ? <Card key={r.at} x={bcols[i] || null} hit={false} chip="" dim at={bcols[i] ? String(bcols[i].start).slice(11, 16) : ''} /> : <div key={r.at} className="flex h-[250px] flex-1 items-center justify-center rounded-[28px] bg-[#2a2d34] text-[28px] text-[#C7CBD3]">{base === 'wait' ? '받는 중…' : '못 받음'}</div>)
               : <Card key={r.at} x={r.mine} hit={!r.same} chip={chipOf(r.mine, labels)} />)}
           </div>
         ))}

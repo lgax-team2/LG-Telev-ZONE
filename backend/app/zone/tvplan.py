@@ -707,7 +707,7 @@ def _zone_play(
     out: list[TvItem], r: Ref, at: datetime | None, screen: "Screen", aired: set[str]
 ) -> list[TvItem]:
     keys = [t.key for t in r.parts]
-    out = screen.playable(out, keys)
+    out = screen.playable(out, keys, keep_live=True)
     if at is not None and (not out or out[0].start > at + FRONT_GAP):
         # 지금 볼 게 없음 (첫 칸이 한참 뒤 · 오늘 편성이 끝남) → 앞을 영상 칸으로. 안 나간 영상 먼저, 없으면 오늘 나간 영상 다시
         end = out[0].start - timedelta(seconds=config.AD_RESERVE_SEC) if out else at + FRONT_MAX
@@ -1075,9 +1075,11 @@ class Screen:
         out = [x.model_copy(update={"video": self.video(x)}) if x.source == "lgch" else x for x in out]
         return [x for x in out if x.source != "lgch" or x.video]
 
-    def playable(self, items: list[TvItem], themes: list[str]) -> list[TvItem]:
+    def playable(self, items: list[TvItem], themes: list[str], keep_live: bool = False) -> list[TvItem]:
         """목록의 칸마다 영상을 붙이고, 맞는 영상이 없는 방송·LG 채널 칸은 그 자리를 유튜브 영상 칸으로 바꿈.
-        themes = 바꿀 때 쓸 주제 (ZONE 은 그 ZONE 주제만, 하루표는 비워서 그분이 고른 주제)."""
+        themes = 바꿀 때 쓸 주제 (ZONE 은 그 ZONE 주제만, 하루표는 비워서 그분이 고른 주제).
+        keep_live = ZONE (12/21 사용자 카드 '실시간 이름 + 비슷한 영상 재생'): 실시간 방송 칸은 바꾸지 않고 그대로 두고,
+        시연 재생만 같은 주제 영상(how=like)으로. ZONE 이 유튜브 칸만으로 보이지 않게 (하루표는 12/16 규칙 그대로)."""
         taken = {x.program_id for x in items if x.source == "youtube"}
         listed = {x.program_id.removeprefix("yt:") for x in items if x.source == "youtube"}
         # 12/20: 짝 영상부터 전부 붙이고 나서 바꿈. 한 번에 하면 앞에서 바꾼 칸이 뒤 진짜 방송 칸의 짝 영상을 먼저 가져가
@@ -1106,6 +1108,21 @@ class Screen:
             keys = themes or [
                 k for k in x.themes if k in self.themes
             ]  # 하루표: 칸 주제가 그분 취향이면 그것, 아니면 취향 돌아가며
+            if keep_live and x.source == "live":
+                like = self.fill(x.start, x.end, keys, facets, taken, swapped=x.title) or self.fill(
+                    x.start, x.end, keys, facets, taken, swapped=x.title, reuse=True
+                )
+                g = next((y for y in like if y.source == "youtube" and y.program_id.startswith("yt:")), None)
+                if g:
+                    vid = g.program_id.removeprefix("yt:")
+                    taken.add(g.program_id)
+                    listed.add(vid)
+                    out.append(
+                        x.model_copy(
+                            update={"video": TvVideo(id=vid, title=g.title, channel=g.label, how="like")}
+                        )
+                    )
+                    continue
             got = self.fill(x.start, x.end, keys, facets, taken, swapped=x.title, lg_first=True)
             if not got:  # 12/17 사용자: 영상 대신 그림만 나오는 칸 X → 이 주제 영상을 다시 써서라도 채움
                 got = self.fill(
@@ -1784,9 +1801,11 @@ DB = Annotated[Session, Depends(get_session)]
 
 # 12/14 사용자: 서버를 쓰는 화면은 상용 서비스처럼 기다림이 없어야 함 → 같은 요청은 잠깐 기억해 둔 답을 바로 줌.
 # 처음 설정 후보(하루 고정)·하루표(같은 취향·같은 5분)는 저장 없이 계산만 하는 답이라 다시 계산할 필요가 없다. DB 주소도 열쇠에 넣음(시험 DB 끼리 안 섞임)
-CACHE_SEC = 3600  # 12/21: 다음 30분 칸을 미리 짜 두므로 한 시간은 기억
-SLOT_MIN = 30
-MEMO_MAX = 400
+# 12/21 사용자(부스 13:30~16:20, 심사위원이 아무 조합이나 고름): 칸을 2시간 반으로 넓혀 부스 시간 = 열쇠 두 개(12:30·15:00 칸).
+# 배포 뒤 스크립트(scripts/warm_plans.py)로 두 칸 × 조합 105개를 미리 짜 두면 6시간 기억 (30분 칸·1시간이면 부스 중에 계속 식음)
+CACHE_SEC = 6 * 3600
+SLOT_MIN = 150
+MEMO_MAX = 600
 _memo: dict[str, tuple[float, Any]] = {}
 _memo_lock = threading.Lock()
 
@@ -1870,14 +1889,15 @@ def _later(session: Session, key: str, make) -> None:
 
 
 def _clock_slot(clock: str | None) -> str:
-    """하루표 열쇠의 시각: 30분 단위 (같은 30분 안이면 같은 편성).
+    """하루표 열쇠의 시각: SLOT_MIN 분 단위, 0시부터 셈 (같은 칸 안이면 같은 편성).
     12/21 레드팀: 5분 열쇠라 미리 짠 편성이 금방 버려져 첫 편성이 8~19초 → 30분으로 넓히고 다음 칸을 미리 짬.
     화면(eng.ts)이 받은 편성의 지금 칸을 TV 시각으로 다시 자르므로 30분 안의 차이는 화면에 안 보임."""
     if not clock:
         now = datetime.now()
         clock = f"{now.hour:02d}:{now.minute:02d}"
     h, m = clock.split(":")
-    return f"{h}:{int(m) // SLOT_MIN * SLOT_MIN:02d}"
+    t = (int(h) * 60 + int(m)) // SLOT_MIN * SLOT_MIN
+    return f"{t // 60:02d}:{t % 60:02d}"
 
 
 @router.get("/{viewer}/tv/setup", response_model=TvSetupResponse, include_in_schema=False)
@@ -2006,9 +2026,12 @@ def rewarm_recent(open_db=get_session) -> int:
 def _slot_clocks(now: datetime | None = None) -> list[str]:
     """미리 짤 시각: 지금 30분 칸, 그리고 칸의 절반이 지났으면 다음 칸 (사람이 다음 칸에 오기 전에 다 짜 둠)."""
     now = now or datetime.now()
-    start = now.replace(minute=now.minute // SLOT_MIN * SLOT_MIN, second=0, microsecond=0)
+    mins = now.hour * 60 + now.minute
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
+        minutes=mins // SLOT_MIN * SLOT_MIN
+    )
     out = [start]
-    if now.minute % SLOT_MIN >= SLOT_MIN // 2:
+    if mins % SLOT_MIN >= SLOT_MIN // 2:
         out.append(start + timedelta(minutes=SLOT_MIN))
     return [f"{t.hour:02d}:{t.minute:02d}" for t in out if t.date() == now.date()]
 
@@ -2047,6 +2070,9 @@ def post_plan(viewer: str, req: TvPlanRequest, session: DB) -> TvPlanResponse:
     bad = [g for g in req.genres if g not in SETUP_GENRES]
     if bad:
         raise HTTPException(422, f"모르는 장르예요: {', '.join(bad)}")
+    # 12/21: 누른 순서가 달라도 같은 취향이면 같은 열쇠 (미리 짜 둔 편성을 그대로 씀, scripts/warm_plans.py)
+    order = list(SETUP_GENRES)
+    req = req.model_copy(update={"genres": sorted(dict.fromkeys(req.genres), key=order.index)})
     if (
         req.date is None
     ):  # 날짜를 안 주면 편성표에 들어온 최근 날 (오늘, 없으면 그 전날). 날짜가 열쇠에 들어가 날이 바뀌면 새로 짬

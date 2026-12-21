@@ -43,10 +43,13 @@ function FastForward({ ff }) {
       </div>
       <div className="flex w-[560px] shrink-0 flex-col gap-5 rounded-3xl bg-[#1a1d25] p-12">
         <T px={32} cls="b">자주 보신 방송</T>
-        {v.rank.length ? v.rank.map((r, i) => <div key={r.n} className="flex items-center gap-5" style={{ animation: `ff-in .5s ease-out ${0.1 * i}s both` }}>
-          <T px={30} cls="d" className="w-8 shrink-0">{i + 1}</T>
-          <T px={32} className="min-w-0 flex-1 truncate">{r.n}</T>
-          <T px={28} cls="m" className="shrink-0">{`${r.times}번`}</T>
+        {v.rank.length ? v.rank.map((r, i) => <div key={r.n} className="flex flex-col" style={{ animation: `ff-in .5s ease-out ${0.1 * i}s both` }}>
+          <div className="flex items-center gap-5">
+            <T px={30} cls="d" className="w-8 shrink-0">{i + 1}</T>
+            <T px={32} className="min-w-0 flex-1 truncate">{r.n}</T>
+            <T px={28} cls="m" className="shrink-0">{`${r.times}번 봄`}</T>
+          </div>
+          <span className={`pl-[52px] text-[28px] ${r.on ? 'text-[#ff8fa3]' : 'text-[#8a8f99]'}`}>{r.on ? `♥ 오늘 ${r.hm} 편성에 넣음` : '오늘 편성엔 안 들어갔어요'}</span>
         </div>) : <T px={30} cls="d">아직 없어요. 보실수록 여기에 쌓여요</T>}
         <div className="mt-auto flex flex-col gap-2">
           <T px={30} cls="d">처음 날과 달라진 칸</T>
@@ -54,7 +57,7 @@ function FastForward({ ff }) {
         </div>
       </div>
     </div>
-    <T px={28} cls="m" className="mt-8">{`확인: ${v.steps[v.total - 1]} 편성으로 보기 · ◀▶ 날짜 넘기기${v.hold ? '' : ' (자동으로 넘어가는 중)'} · 뒤로: 닫기 · 진행자 Shift+R 되돌리기`}</T>
+    <T px={28} cls="m" className="mt-8">{`확인: ${v.steps[v.total - 1]} 편성으로 보기 · ◀▶ 날짜 넘기기${v.hold ? '' : ' (자동으로 넘어가는 중)'}`}</T>
   </div>
 }
 

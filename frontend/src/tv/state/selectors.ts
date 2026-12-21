@@ -30,7 +30,8 @@ export function curTheme(st) {
 // 12/16 사용자: 취향을 반영해 바뀌면 편성표 화면을 따로 띄우지 않고 이 띠에서 확 보이게 → 바뀐 칸이 3칸 밖이면 뒤 칸을 빼고 당겨 옴
 export function nextItems(st) {
   const band = st.fromZone && engBand(st)
-  const all = band ? band.filter(([n]) => n !== st.prog).map(([n, when, ch, was]) => [n, when.split(' · ')[1] || '', ch, was])
+  const seen = new Set([st.prog])
+  const all = band ? band.filter(([n]) => !seen.has(n) && !!seen.add(n)).map(([n, when, ch, was]) => [n, when.split(' · ')[1] || '', ch, was])
     : st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch, ''])
       : Object.values(st.applied || {}).some(Boolean) ? schedRows(st).filter(r => r[1] !== st.prog).map(([t, n, ch, was]) => [n, t, ch, was])
         : DAY.filter(([, n]) => n !== st.prog).map(([t, n]) => [n, t, false, ''])
