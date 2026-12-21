@@ -84,6 +84,7 @@ export function connect(
   let ws: WebSocket | null = null
   let stopped = false
   let retry: ReturnType<typeof setTimeout> | undefined
+  const waiting = new Map<string, (ok: boolean) => void>()   // 사진 id → TV 가 받았다는 답을 기다리는 곳
 
   const open = () => {
     onStatus('connecting')
@@ -108,6 +109,7 @@ export function connect(
       try {
         const m = JSON.parse(e.data)
         if (m?.type === 'voice.reply' && m.data) onReply(m.data as VoiceReply)
+        if (m?.type === 'buddy.photo.ack') { const w = waiting.get(String(m.data?.id)); if (w) { waiting.delete(String(m.data.id)); w(m.data.ok !== false) } }
         if (m?.type === 'buddy.note' && m.data && typeof m.data.text === 'string') {
           const n: BuddyNote = {
             id: String(m.data.id ?? m.id ?? Date.now()),
@@ -145,10 +147,15 @@ export function connect(
       return true
     },
     /** 줄인 사진(data URL) → TV 의 '우리 집 동물 앨범' */
-    photo(src: string, note = ''): boolean {
-      if (ws?.readyState !== WebSocket.OPEN) return false
-      ws.send(envelope('buddy.photo', { src, note, from: '가족' }))
-      return true
+    photo(src: string, note = ''): Promise<'got' | 'late' | 'closed'> {
+      if (ws?.readyState !== WebSocket.OPEN) return Promise.resolve('closed')
+      const id = newId()
+      ws.send(JSON.stringify({ v: 1, type: 'buddy.photo', ts: new Date().toISOString(), id, data: { src, note, from: '가족' } }))
+      // TV 가 받았다는 답(buddy.photo.ack)을 6초 기다림. 없으면 TV 가 안 듣는 중(방이 다름 등)
+      return new Promise((res) => {
+        const t = setTimeout(() => { waiting.delete(id); res('late') }, 6000)
+        waiting.set(id, (ok) => { clearTimeout(t); res(ok ? 'got' : 'late') })
+      })
     },
     close() {
       stopped = true

@@ -544,12 +544,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
   function albumAdd(d) {
-    if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return
-    if (featuresController.dexFill(d.src)) { lastApi = '중계 buddy.photo → 동식물 도감 사진 판별'; return }   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
+    if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return false
+    if (featuresController.dexFill(d.src)) { lastApi = '중계 buddy.photo → 동식물 도감 사진 판별'; return true }   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
     ALBUM.unshift({ src: d.src, from: String(d.from || '가족').slice(0, 10), note: String(d.note || '').slice(0, 40), at: new Date().toISOString() }); ALBUM.splice(12)
     say('새 사진이 도착했어요. 우리 집 동물 앨범에 담았어요.'); lastApi = `중계 buddy.photo → 우리 집 동물 앨범 ${ALBUM.length}장 (LG 버디 가족 사진 연동 자리)`
     if (snapshot.s === 'fx' && snapshot.fx && featuresController.FX[snapshot.fx.tab].key === 'animal' && !snapshot.fx.preview) featuresController.fxLoad()
     emit()
+    return true
   }
   // 폰이 TV 가 보낸 글을 받았다고 알림 · 폰이 새로 붙으면 못 보낸 글을 다시
   function buddyGot(id) { const b = snapshot.buddy; if (b && b.id === id) { b.got++; if (b.got === 1) say('내 폰에 도착했어요.'); emit() } }
