@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { buddyLine } from '../lib/share-status.ts'
 // 06-2 ZONE 기능 화면 (fx): 옛 확인 화면 index.html 의 fxRender · fxBody · fxMine · fxMemoryBody · fxFanBody · fxExerciseBody · fxSheet · fxHero 를 옮긴 것.
 // 동작은 state/fx.js. 결과는 서버가 준 것만 그림 (서버 없이 열면 안내 글).
@@ -347,6 +348,39 @@ function Body({ v }: any) {
           )
         })}
         {v.total > 3 && <div className="absolute left-0 top-[480px]"><T px={28} cls="d">{`그 밖에 ${v.total - 3}장 더`}</T></div>}
+      </div>
+    )
+  }
+  if (v.kind === 'love') {
+    const L = v.love
+    return (
+      <div className="flex h-full flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <T px={38} cls="b">{`${L.title} · ${L.meta}`}</T>
+          <Tag on>샘플</Tag>
+        </div>
+        <div className="flex items-stretch justify-center gap-6">
+          {L.leads.map((p: any, i: number) => (
+            <Fragment key={i}>
+              {i === 1 && <div className="flex items-center"><T px={64} cls="b">♥</T></div>}
+              <Box className="flex min-w-0 flex-1 flex-col gap-2 px-8 py-5">
+                <T px={28} cls="d">{p.role}</T>
+                <TX px={40} cls="b" lines={1}>{p.name}</TX>
+                <TX px={30} lines={1}>{p.actor}</TX>
+              </Box>
+            </Fragment>
+          ))}
+        </div>
+        <div className="flex gap-6">
+          {L.around.map((p: any, i: number) => (
+            <Box key={i} className="flex min-w-0 flex-1 flex-col gap-2 px-8 py-4">
+              <TX px={34} cls="b" lines={1}>{`${p.name} (${p.actor})`}</TX>
+              <TX px={28} cls="d" lines={2}>{p.rel}</TX>
+            </Box>
+          ))}
+        </div>
+        <TX px={28} cls="d" lines={2}>{L.family}</TX>
+        <T px={28} cls="d">{L.source}</T>
       </div>
     )
   }

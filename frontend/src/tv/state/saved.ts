@@ -63,10 +63,11 @@ export const SV_TOPICS = [
   { key: '요리', name: '요리 · 우리 집 레시피', tag: '요리' },
   { key: '동물', name: '동물 · 우리 집 동물 앨범', fx: 'animal', img: 'dog', q: '오늘 나온 동물을 모아 볼까요?', ans: '오늘 방송에 나온 동물들을 사진첩처럼 모아 보여 드려요. 마음에 드는 장면은 가족에게 보낼 수 있어요.' },
   { key: '취미', name: '배움 · 가까운 체험 예약', fx: 'culture', img: 'folk', q: '이번 주, 가까운 데서 몸 좀 써 볼까요?', ans: '파크골프·스크린골프·아쿠아로빅처럼 빈자리 있는 체험을 고르고, 편한 시간에 바로 예약해 드려요.' },   // 12/16 사용자: 취미 가이드 대신 체험 예약
+  { key: '인연', name: '사랑 · 인물 관계도', fx: 'love', img: 'village', q: '누가 누구와 어떤 사이였죠?', ans: '옛 드라마 속 인물들이 서로 어떤 사이인지 한눈에 보여 드려요.' },
   { key: '공연', name: '추억 · 최애 가수 공연 소식', fx: 'memory', img: 'singing', q: '좋아하는 가수 공연이 있을까요?', ans: '즐겨 보시는 가수의 다가오는 공연 일정을 모아 보여 드려요.' },
 ]
 // 12/16 사용자: 칩 대신 펼침 목록 (VS Code 메뉴처럼) = ZONE 이름 · 기능. zone = 그 기능이 있는 ZONE (demo.ts ZONES key)
-const TOPIC_ZONE = { 여행: 'travel', 요리: 'food', 동물: 'animal', 취미: 'culture', 공연: 'memory' }
+const TOPIC_ZONE = { 여행: 'travel', 요리: 'food', 동물: 'animal', 취미: 'culture', 공연: 'memory', 인연: 'love' }
 export function svMenu(tags) {
   return tags.map(k => {
     const t = SV_TOPICS.find(x => x.key === k) || SV_TOPICS[0], z = ZONES.find(x => x.key === TOPIC_ZONE[k])

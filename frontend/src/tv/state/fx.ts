@@ -7,6 +7,7 @@ import { THEME_OF } from '../data/demo.ts'
 import { ENG,engLearn } from './eng.ts'
 import { enc } from './server.ts'
 import { SV_FULL_SAY,svFull } from './saved.ts'
+import { LOVE_SAMPLE } from '../data/love.ts'
 
 export const CULTURE = ['유적', '전시', '공연장', '박물관', '미술관']
 export const WD = '일월화수목금토'
@@ -49,6 +50,7 @@ export function makeFx(c) {
     // 응원·운동은 숨김 → 그 ZONE 에서 열었을 때만 그 탭 하나가 더 보임
     { key: 'sports', short: '팬 캘린더', name: '응원 팀 팬 캘린더', hidden: true, load: () => fxFan() },
     { key: 'exercise', short: '운동 기록', name: '운동 방송 · 이번 주 도장', hidden: true, load: () => fxExercise() },
+    { key: 'love', short: '인물 관계도', name: '사랑 · 인물 관계도', hidden: true, load: () => fxLove() },
   ]
   const fxTabs = () => FX.map((_, i) => i).filter(i => !FX[i].hidden || (st().fx && st().fx.tab === i))
   // solo = 한 기능만 (12/11 사용자: ZONE 기능은 그 ZONE 것 하나만, 탭 줄 없음)
@@ -239,6 +241,9 @@ export function makeFx(c) {
     v.shareLabel = '가족에게 새 사진 부탁하기'; v.shareTitle = '동물 사진 부탁해요'; v.shareHead = '가족에게 새 사진 부탁하기'
     airs.slice(0, 1).forEach(({ a }) => v.acts.push([`${onAir(a) ? '지금' : ampm(a.start)} ‘${String(a.title).replace(/^(\[[^\]]*\]\s*)+/, '').slice(0, 9)}’ 보기`, () => fxWatch(a)]))
     return v
+  }
+  async function fxLove() {
+    return { kind: 'love', love: LOVE_SAMPLE, acts: [], why: `‘${LOVE_SAMPLE.title}’ 인물 관계도예요`, note: '사랑 ZONE 인물 관계도 (샘플 · 위키백과 인물 소개 기준)' }
   }
   async function fxFan() {
     const r = await c.zf('fan-calendar' + fxAt())
