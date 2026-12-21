@@ -39,7 +39,7 @@ DEX: dict[str, tuple[str, str]] = {
     "portulaca": ("채송화", "flower"),
 }
 MAX_BYTES = 200_000
-TIMEOUT_S = 4.5  # 화면은 5초 기다림. 그 안에 못 오면 정답 순서로
+TIMEOUT_S = 9.0  # 화면은 10초 기다림 (12/21: 배포 직후 첫 판별 6초대가 4.5초에 끊겨 샘플 정답으로 채워지던 것). 그 안에 못 오면 정답 순서로
 
 
 class DexRequest(BaseModel):

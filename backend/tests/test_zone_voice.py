@@ -788,5 +788,43 @@ def test_meta_brief_when_kind_missing():
     from app.zone import features
 
     say = features._meta_brief("x_H6SSEWtdk", "", "animal")
-    assert "자연인" in say and say.endswith("동물 이름은 영상 정보에 없어요.")
+    # 12/21 전수 점검: 물은 것에 대한 답(없다)이 먼저, 영상 소개는 뒤
+    assert say.startswith("화면 속 동물 이름은 영상 정보에 나오지 않아요.") and "자연인" in say
     assert features._meta_brief("없는영상아이디", "", "animal") == ""
+
+
+def test_meta_brief_answers_first_for_stage_and_medley():
+    """12/21 전수 점검: 무대 방송 '저기 어디야' = 무대, 가수 모음 '노래 제목' = 곡마다 다름 (영상 소개로 돌려 답하지 않음)."""
+    from app.zone import features, vidmeta
+
+    vid = next(
+        k
+        for k, m in vidmeta._book().items()
+        if "미스터트롯" in m.get("title", "") and m.get("people") and not m.get("songs")
+    )
+    assert features._meta_brief(vid, "", "place").startswith("방송국 무대")
+    assert "곡마다 제목이 달라요" in features._meta_brief(vid, "", "song")
+
+
+def test_body_state_gets_one_line():
+    """12/21 전수 점검: "배고파"·"졸려" 같은 짧은 말은 무시하지 않고 한 줄 (위급 말은 care 가 먼저)."""
+    from app.zone import voice
+
+    assert "요리 틀어줘" in voice.canned("아이고 배고파")
+    assert "TV 꺼 줘" in voice.canned("졸려")
+    assert voice.canned("배고파서 라면 먹고 싶다") == ""
+    assert voice.canned("응") == ""
+
+
+def test_tired_of_kind_asks_without_llm():
+    """12/21: "트로트 이제 질렸어" → Claude 잡담으로 빠지지 않고 '앞으로 뺄까요?'."""
+    import asyncio
+
+    from app.zone import voice
+
+    class Boom:
+        async def reply(self, *a, **k):
+            raise AssertionError("Claude 를 부르면 안 됨")
+
+    p = asyncio.run(voice.understand("트로트 이제 질렸어", [], llm=Boom()))
+    assert p.status == "confirm" and p.actions[0].intent == "exclude" and p.actions[0].topic == "트로트"

@@ -694,7 +694,7 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
         return Action("trip")
     tired = (
         next((w for w in OFF_KINDS if compact(w) in c), None)
-        if _has(r"지겨|지겹|질려|질린|물려", c)
+        if _has(r"지겨|지겹|질려|질린|질렸|물려|물렸|싫증|신물", c)
         else None
     )
     if tired:
@@ -725,6 +725,13 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
         return Action("schedule")
     if _has(R_NEXT, c):
         return Action("next_program")
+    if _has(
+        r"(저기|거기|그곳|저곳|그동네|저동네)(는|은|엔|에|까지|로|를)?(어떻게가|가는법|가는길|가려면|어떻게찾아가)",
+        c,
+    ):
+        return Action(
+            "where", topic="ask"
+        )  # 12/21 전수 점검: "저기 어떻게 가" 를 '리모컨 쓰는 법' 으로 답하던 것
     if _has(R_WHERE_HELP, c):
         return Action("help")
     topic = help_topic(c)
@@ -1309,6 +1316,11 @@ async def understand(
                 )  # "트로트 안 나오게 할 수 있어?" 는 Claude 판단
             )
         )
+    ) or (
+        # 12/21 전수 점검: "트로트 지겨워" 되물음은 규칙이 갈래까지 봤으면 Claude 에 넘기지 않음 (Claude 가 잡담으로 받아 편성이 안 바뀌던 것)
+        [(a.intent, bool(a.topic), a.sure) for a in actions] == [("exclude", True, False)]
+        and via == "rule"
+        and not _has(R_QUESTION + "|수있|되나", compact(text))
     )
     if llm is not None and not plain:
         # 또렷하고 짧은 명령만 규칙이 바로 실행. 나머지(꼬아 말함·긴 말·규칙이 모르는 말)는 Claude 가 판단
@@ -1443,7 +1455,31 @@ def canned(text: str) -> str:
         return "0번 채널은 없어요. 보고 싶은 채널 번호나 방송 이름을 말씀해 주세요."
     if _has(R_YESTERDAY, c):
         return "어제 보신 방송을 다시 트는 기능은 아직 없어요. 방송 이름을 말씀하시면 오늘 언제 하는지 찾아 드려요."
+    if len(c) <= 12:  # 12/21 전수 점검: 짧은 몸 상태 말은 무시(토스트만)하지 않고 할 수 있는 걸 한 줄로
+        for pat, line in BODY_SAY:
+            if re.fullmatch(BODY_PRE + pat + BODY_END, c):
+                return line
     return ""
+
+
+BODY_PRE = r"(아이고|아이구|에휴|아|어휴|나|나는|내가|오늘|지금|너무|좀|되게|엄청|많이|벌써|아이고나)*"
+BODY_END = r"(네|다|요|어|야|나|죽겠네|죽겠다|죽겠어|미치겠네|구먼|구나|당께|라|ㅠ|~|!|\.)*"
+BODY_SAY: tuple[tuple[str, str], ...] = (
+    (
+        r"(배)?(가)?(고프|고파|고팠|출출하|출출해|시장하|허기지)",
+        "출출하시군요. “요리 틀어줘”라고 하시면 맛있는 방송을 틀어 드려요.",
+    ),
+    (
+        r"(졸려|졸리|잠와|잠이와|잠온|피곤해|피곤하|노곤해)",
+        "피곤하시면 “TV 꺼 줘”라고 하세요. 화면을 꺼 드려요.",
+    ),
+    (r"(추워|춥|추웁)", "TV로는 방 온도를 바꾸지 못해요. 따뜻하게 하고 보세요."),
+    (r"(더워|덥|더웁)", "TV로는 방 온도를 바꾸지 못해요. 시원하게 하고 보세요."),
+    (
+        r"(머리|허리|다리|무릎|배|속|몸)?(가|이)?(아파|아프|쑤셔|결려)",
+        "많이 불편하시면 가족분께 꼭 알려 주세요. 갑자기 심하게 아프시면 119에 전화하세요.",
+    ),
+)
 
 
 # 12/21 심사 대비: 그냥 넘기면 고장처럼 보이던 말 (Clef 가 무시하거나 엉뚱한 웹 검색으로 가던 것)

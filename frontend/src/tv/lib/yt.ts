@@ -3,10 +3,10 @@
 import { markBad } from '../state/video.ts'
 
 export const YT_WAIT = 8000   // 영상이 이만큼 안 나오면 검은 화면 대신 그림으로 (인터넷이 느리거나 막힌 경우)
-const yt = { api: false, player: null, ready: false, cur: null, playing: false, dead: '', skips: 0, t0: 0, cc: false }
-let snap = { cur: yt.cur, playing: yt.playing, dead: yt.dead, t0: yt.t0 }
+const yt = { api: false, player: null, ready: false, cur: null, playing: false, paused: false, dead: '', skips: 0, t0: 0, cc: false }
+let snap = { cur: yt.cur, playing: yt.playing, paused: yt.paused, dead: yt.dead, t0: yt.t0 }
 const subs = new Set<() => void>()
-const emit = () => { snap = { cur: yt.cur, playing: yt.playing, dead: yt.dead, t0: yt.t0 }; subs.forEach(f => f()) }
+const emit = () => { snap = { cur: yt.cur, playing: yt.playing, paused: yt.paused, dead: yt.dead, t0: yt.t0 }; subs.forEach(f => f()) }
 export const ytStore = { subscribe: f => (subs.add(f), () => subs.delete(f)), get: () => snap }
 
 let hooks = { onEnd: () => {}, say: (_text: string) => {}, vol: () => 30 }
@@ -64,12 +64,12 @@ export function sync(v, mount = el) {
   if (!yt.api) return el && load(el)
   if (!yt.ready) return
   if (yt.cur !== v.id) {
-    yt.cur = v.id; yt.playing = false; yt.t0 = Date.now(); ytVolume(false); yt.player.loadVideoById({ videoId: v.id, startSeconds: v.start || 0 }); emit()
+    yt.cur = v.id; yt.playing = false; yt.paused = false; yt.t0 = Date.now(); ytVolume(false); yt.player.loadVideoById({ videoId: v.id, startSeconds: v.start || 0 }); emit()
     setTimeout(() => { if (yt.cur === v.id && !yt.playing) emit() }, YT_WAIT + 100)
     clearTimeout(timer)   // 소리 있는 자동 재생이 막힌 브라우저면 소리를 끄고 시작
     timer = setTimeout(() => { if (yt.cur === v.id && !yt.playing) try { yt.player.mute(); yt.player.playVideo() } catch { /* 없음 */ } }, 2500)
   } else if (!yt.playing) {   // 같은 영상으로 돌아옴 = 이어서 재생 (멈춤·준비·버퍼 어떤 상태든). 2.5초 안에 안 돌면 소리 끄고 다시
-    try { yt.player.playVideo() } catch { /* 없음 */ }
+    yt.paused = false; try { yt.player.playVideo() } catch { /* 없음 */ }
     clearTimeout(timer); const id = v.id
     timer = setTimeout(() => { if (yt.cur === id && !yt.playing) try { yt.player.mute(); yt.player.playVideo() } catch { /* 없음 */ } }, 2500)
   }
@@ -78,3 +78,17 @@ export function sync(v, mount = el) {
 export function ytReplay() { try { yt.player.seekTo(0, true); yt.player.playVideo(); return true } catch { return false } }
 export const ytDead = () => !!yt.dead
 export function ytPos() { try { return { t: yt.player.getCurrentTime(), dur: yt.player.getDuration() } } catch { return { t: null, dur: null } } }
+// 12/21 전수 점검: 말로 "잠깐 멈춰"·"다시 틀어 줘"·"되감기"·"빨리 감기"·"처음부터" (전엔 멈춘 척 대답만). 못 하면 false
+export function ytCtl(cmd: string) {
+  if (!yt.ready || !yt.cur || !yt.player) return false
+  try {
+    const p = yt.player, t = p.getCurrentTime() || 0
+    if (cmd === 'pause') { p.pauseVideo(); yt.paused = true }
+    else if (cmd === 'play') { p.playVideo(); yt.paused = false }
+    else if (cmd === 'back') { p.seekTo(Math.max(0, t - 15), true); p.playVideo(); yt.paused = false }
+    else if (cmd === 'fwd') { p.seekTo(t + 30, true); p.playVideo(); yt.paused = false }
+    else if (cmd === 'start') { p.seekTo(0, true); p.playVideo(); yt.paused = false }
+    else return false
+    emit(); return true
+  } catch { return false }
+}

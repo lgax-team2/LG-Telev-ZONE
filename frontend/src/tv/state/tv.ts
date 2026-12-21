@@ -33,7 +33,7 @@ export function rememberedUser() { try { const u = JSON.parse(localStorage.getIt
 export const CH = [[7, 'KBS2', '불후의 명곡'], [9, 'KBS1', '역사저널 그날'], [11, 'MBC', '나 혼자 산다'], [19, 'TV조선', '미스터트롯3'],
   [101, 'LG Channels', '추억의 콘서트'], [102, 'LG Channels', '동물의 왕국'], [103, 'LG Channels', '주말 텃밭 교실'], [104, 'LG Channels', '그때 그 거리'], [105, 'LG Channels', '손으로 만드는 하루']]
 const STATION_ONLY = { 5: 'SBS', 13: 'EBS', 15: 'JTBC', 16: 'MBN', 17: 'tvN', 18: '채널A' }   // backend channels.STATIONS
-export const RC_SIDE = { volUp: +1, volDown: -1, chUp: +1, chDown: -1 }
+export const RC_SIDE = { volUp: +1, volDown: -1, volMute: 0, volUnmute: 0, chUp: +1, chDown: -1 }
 export const OSD_MS = 2500
 const KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', home: 'Home' }
 const LIKE_WORD = { love: '로맨스', drama: '드라마', variety: '예능', news: '뉴스', sports: '스포츠', exercise: '운동', food: '요리', travel: '여행', memory: '옛날 노래', culture: '교양', animal: '동물' }
@@ -71,7 +71,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   let said = 0
   // 말로 물은 뒤 5초(처음 설정 찾기는 8초) 안의 화면 대답은 TV 가 소리로도 읽음 (리모컨 버튼을 누르면 닫음). 소리 = lib/speech.js
   let speech: SpeechOutput = { out: () => false, drop: () => {}, set: () => false, on: () => false }, voiceUntil = 0
-  const say = t => { t = t && yoStyle(t); snapshot.toast = t; said++; if (t && Date.now() < voiceUntil) speech.out(t) }
+  let lastSaid = ''   // 12/21 "다시 말해 줘"·"뭐라고?" = 마지막으로 읽어 드린 말
+  const say = t => { t = t && yoStyle(t); snapshot.toast = t; said++; if (t && Date.now() < voiceUntil) { speech.out(t); lastSaid = t } }
   // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
   const featuresController = makeFx({ st: () => snapshot, zf: requestFeature, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { lastApi = t }, grid: () => grid(),
     buddySend: (t, x, c) => buddySend(t, x, c), shot: () => shotAsk(), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), plus: (k, o) => plusOpen(k, o), vid: t => { try { return (pickVideo(t, curTheme(snapshot)) || {}).id || null } catch { return null } }, pay: () => ({ ...snapshot.pass, gate: snapshot.gate ? snapshot.gate.label : null }) })
@@ -117,9 +118,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     infoTimer = setTimer(() => { if (infoOn()) { snapshot.info = false; snapshot.f = -1; emit() } }, snapshot.f < 0 ? INFO_IDLE : INFO_IDLE_FOC)
   }
   let preAt: string | null = null   // 기능 답 미리 받은 시각 열쇠
+  const recipeAsked = new Set<string>()
   function emit() {
     if (snapshot.shot && (!dexOpen() || Date.now() - snapshot.shot.at > SHOT_MS)) shotEnd()   // 도감에서 나가면 폰 카드도 닫음
-    if (zapi && fxAtQ() !== preAt) { preAt = fxAtQ(); fxPre() }   // 12/16 사용자 'ZONE 기능 3초 안': 켜자마자·편성 시각이 10분 넘어갈 때마다 기능 답을 미리 받아 둠
+    if (zapi && fxAtQ() !== preAt) { preAt = fxAtQ(); fxPre() }
+    // 12/21 전수 점검: 처음 누르는 레시피가 5~13초 (AI 가 처음 정리) → My Point 답에 음식이 뜨는 순간 뒤에서 미리 부탁 (서버가 기억해 둬서 버튼을 누르면 바로)
+    if (zapi && snapshot.s === 's10') { const d = mpDish(snapshot), ep = snapshot.mp && snapshot.mp.ep; if (d && d.name && !d.recipe && !recipeAsked.has(d.name)) { recipeAsked.add(d.name); requestFeature('recipe', { method: 'POST', body: { dish: d.name, ...(ep && ep.program_id ? { program_id: ep.program_id } : {}) } }).catch(() => recipeAsked.delete(d.name)) } }   // 12/16 사용자 'ZONE 기능 3초 안': 켜자마자·편성 시각이 10분 넘어갈 때마다 기능 답을 미리 받아 둠
     panel.sync(SETUP(snapshot.s))   // 다른 화면으로 넘어갔으면 판을 닫고, 판 포커스를 맞춤
     engine.beforeDraw()          // 처음 설정을 막 끝냈으면 엔진 하루표로 · 정보 띠·더하기/넓히기를 지금 상태에 맞춤
     const infoNow = infoOn() ? snapshot.prog || ' ' : ''
@@ -372,6 +376,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // ── 음량 · 채널 (옛 side · tune · osd) ──
   let osdT = 0, volHook: (unmute: boolean) => void = () => {}
   function osd(o) { snapshot.osd = { ...o, until: Date.now() + OSD_MS }; clearTimer(osdT); osdT = setTimer(() => { snapshot.osd = null; emit() }, OSD_MS + 100) }
+  let muteFrom = 0
   function side(b) {
     if (snapshot.off) { snapshot.off = false; emit(); return }
     if (!/^vol/.test(b)) snapshot.hl = false   // 채널을 직접 바꾸면 바뀐 칸 표시 끔
@@ -379,7 +384,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const d = RC_SIDE[b]
     if (/^vol/.test(b)) {
       if (snapshot.s === 'ad') return
-      snapshot.vol = Math.max(0, Math.min(100, snapshot.vol + d)); volHook(true); osd({ kind: 'vol' })
+      // 12/21 전수 점검: 음소거("소리 꺼 줘") = 0 으로, 풀면("소리 켜 줘"·소리 키우기) 끄기 전 음량으로
+      if (b === 'volMute') { if (snapshot.vol > 0) muteFrom = snapshot.vol; snapshot.vol = 0 }
+      else if (b === 'volUnmute' || (b === 'volUp' && snapshot.vol === 0 && muteFrom)) { snapshot.vol = muteFrom || 30; muteFrom = 0 }
+      else snapshot.vol = Math.max(0, Math.min(100, snapshot.vol + d))
+      volHook(true); osd({ kind: 'vol' })
       lastApi = `음량 ${snapshot.vol} (${b === 'volUp' ? '＋' : '－'}) — 진짜 TV 음량은 LG 가 TV 에 얹을 때 webOS 음량으로`; emit(); return
     }
     if (SETUP(snapshot.s) || snapshot.s === 'ad') return
@@ -476,6 +485,32 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       const nx = nextItems(snapshot)[0]
       return local(nx ? `다음은 ${nx[1] ? nx[1] + ' ' : ''}‘${nx[0]}’${ida(nx[0])}.` : '오늘 편성에 이어지는 방송이 더 없어요.')
     }
+    // 12/21 전수 점검: 서버가 '못 해요'로 답하거나 멈춘 척만 하던 말 → 화면에서 바로 (소리 끄기·켜기 · 멈춤·다시 재생·되감기 · 다시 말해 줘 · 언제 끝나)
+    if (/^(방금|아까)?(뭐라고|뭐라구|뭐래|뭐라했|뭐라고했|다시말해|다시한번말해|한번더말해|못알아들었|잘못들었|못들었)/.test(sq) && !/(말|해|하)(하면|해야|면돼|야돼|야해|할까)|할수있/.test(sq))
+      return local(lastSaid || '아직 드린 말씀이 없어요. 궁금한 걸 말씀해 주세요.')
+    if (!SETUP(snapshot.s)) {
+      if (/^(음소거|무음|소리(를|좀)?(꺼|끄|끌|없애|죽여)|조용히(해|좀|하)|소리(좀)?그만)/.test(sq) && !/(꺼|끄)지마/.test(sq))
+        return local('소리를 껐어요. “소리 켜 줘”라고 하시면 다시 나와요.', () => side('volMute'))
+      if (/^(소리|음량|볼륨)(를|좀)?(다시)?(켜|틀어|나오게)|음소거(풀|해제|꺼|끄)/.test(sq))
+        return local(snapshot.vol > 0 ? '소리는 지금 켜져 있어요.' : '소리를 다시 켰어요.', () => { if (snapshot.vol === 0) side('volUnmute') })
+      const y = snapshot.s === 's03' ? ytNow() : null, live = !(y && y.cur), ctl = (c: string) => !!(y && y.ctl && y.ctl(c))
+      const LIVE = '지금은 실시간 방송이라 멈추거나 되감을 수 없어요.'
+      if (snapshot.s === 's03' && /^(잠깐|잠시|일단)?(멈춰|멈춤|멈춰봐|정지|일시정지|스톱|스탑|세워)(줘|봐|라|요|주세요)?$|^(일시정지|잠깐멈춰|잠시멈춰)/.test(sq))
+        return local(live ? LIVE : ctl('pause') ? '잠깐 멈췄어요. “다시 틀어 줘”라고 하시면 이어서 나와요.' : LIVE)
+      if (snapshot.s === 's03' && /^(다시|계속|이어서)(틀어|재생|봐|볼래|보자|켜)|^재생(해|시켜)?(줘|봐)?$/.test(sq) && !live && y && y.paused)
+        return local('이어서 틀어 드릴게요.', () => { ctl('play') })
+      if (snapshot.s === 's03' && /되감|뒤로감|뒤로돌려|조금(만)?전으로|앞(부분|장면)(다시|으로)/.test(sq))
+        return local(live ? LIVE : ctl('back') ? '조금 앞으로 돌려 드렸어요.' : LIVE)
+      if (snapshot.s === 's03' && /빨리감|앞으로감|건너뛰어|넘겨봐|빨리넘겨/.test(sq) && !/채널|방송|다음/.test(sq))
+        return local(live ? LIVE : ctl('fwd') ? '조금 앞으로 넘겼어요.' : LIVE)
+      if (snapshot.s === 's03' && /^처음부터(다시)?(볼래|봐|틀어|보여|시작|재생)/.test(sq))
+        return local(live ? LIVE : ctl('start') ? '처음부터 다시 틀어 드릴게요.' : LIVE)
+      // "이거 몇 시에 끝나" = 지금 보는 칸 (편성표에서 같은 이름 다음 회를 찾아 답하던 것)
+      if (snapshot.s === 's03' && /^(이거|이것|이방송|이프로|지금거|지금방송|이건)?(는|은)?(몇시에|언제|몇시쯤)(끝나|끝내|마쳐|끝이)/.test(sq)) {
+        const nx = nextItems(snapshot)[0]
+        if (nx && nx[1]) return local(`‘${snapshot.prog}’${eul(snapshot.prog) === '을' ? '은' : '는'} ${nx[1]}에 끝나고, 다음은 ‘${nx[0]}’${ida(nx[0])}.`)
+      }
+    }
     // 12/16 시연 녹화: "저기 어디야"(포지타노) 다음 "거기 뭐 먹어?" 를 웹 검색이 'TV 가 뭘 먹냐'로 알아들음 → 방금 찾은 곳 이름으로 바꿔 물음
     const pl = snapshot.s === 's10' && mpPlace(snapshot)
     if (pl && pl.name && /거기|저기|그곳|그 동네|그 나라/.test(text)) text = /먹|음식|맛집|요리/.test(text) ? `${pl.name}에서 유명한 음식이 뭐예요?` : text.replace(/(거기|저기|그곳|그 동네|그 나라)(에서는|에선|에서|서|는|엔|에)?/, `${pl.name}에서 `).replace(/\s{2,}/g, ' ')
@@ -511,7 +546,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       // 12/16 사용자: 말로 소리를 바꾸면 실제 TV 처럼 음량 바가 뜨고 한 칸씩 움직이게 (첫 칸은 바로, 다음 칸은 0.25초마다)
       keys.forEach(a => { for (let i = 0; i < (a.count || 1); i++) {
         if (/^vol/.test(a.press) && i > 0) setTimer(() => { side(a.press); emit() }, i * 250)
-        else if (RC_SIDE[a.press]) side(a.press); else key(KEYS[a.press] || a.press)
+        else if (a.press in RC_SIDE) side(a.press); else key(KEYS[a.press] || a.press)
       } })
       asVoice(null, speak)
     }

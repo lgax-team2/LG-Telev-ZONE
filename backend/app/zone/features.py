@@ -116,7 +116,10 @@ def image_for(name: str) -> str:
 DISH_KIND_PHOTO: tuple[tuple[str, str], ...] = (
     ("김치찌개", "dish_kimchijjigae"),
     ("백숙|삼계|닭한마리|닭.*전골", "dish_samgyetang"),
-    ("털털이|버무리", "dish_tteok"),
+    ("털털이|버무리|산병", "dish_tteok"),
+    ("tagliatelle|Tagliatelle|탈리아텔레", "dish_pasta"),
+    ("썹써구", "dish_jogae"),  # 순천 갯벌 조개
+    ("팥적", "dish_jeon"),  # 영월 팥적 = 팥 부침
     ("부대찌개", "dish_budaejjigae"),
     ("짜글이|닭볶음탕|매운갈비찜|돼지주물럭", "dish_jjageuli"),
     ("닭갈비", "dish_dakgalbi"),
@@ -448,8 +451,11 @@ def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
             got = got.model_copy(update={"say": _meta_brief(req.video_id, req.video_title, got.kind)})
         return got
     frame = scene.frame_of(req.image, req.video_id, req.t, req.duration)
-    out = ask.look(session, p, req.q, frame, req.video_title)
-    return _meta_word(out, req.video_id, req.video_title) or _title_word(out, req.video_title)
+    out = ask.look(session, p, req.q, frame, req.video_title, quick=bool(req.video_id))
+    got = _meta_word(out, req.video_id, req.video_title) or _title_word(out, req.video_title)
+    if req.video_id and got.status == "none" and not got.say:
+        got = got.model_copy(update={"say": _meta_brief(req.video_id, req.video_title, got.kind)})
+    return got
 
 
 KIND_WORD = {
@@ -470,8 +476,31 @@ def _meta_brief(video_id: str | None, video_title: str, kind: str) -> str:
     summary = str(meta.get("summary") or "").strip()
     if not summary:
         return ""
+    # 12/21 전수 점검(사용자 12/17: 질문에 대한 직접 답이 먼저): 영상 소개로 돌려 답하던 것 → 그 종류에 대한 답을 먼저, 소개는 뒤에
+    vt = f"{video_title} {summary}"
+    people = [n for n in meta.get("people") or [] if n]
+    if kind == "place" and STUDIO.search(vt):
+        return f"방송국 무대(스튜디오)에서 찍은 장면이에요. {summary}"
+    if kind == "song" and people:
+        who = ", ".join(people[:2])
+        return f"{who} 님 무대를 모은 영상이라 곡마다 제목이 달라요. 지금 곡 제목은 화면 아래 자막에 나와요."
+    if kind == "food" and COOK_SHOW.search(vt):
+        return (
+            f"셰프들이 겨루는 방송이라 장면마다 음식이 달라요. 지금 요리 이름은 화면 자막에 나와요. {summary}"
+        )
     miss = KIND_WORD.get(kind)
-    return f"{summary} 화면 속 {miss}은 영상 정보에 없어요." if miss else summary
+    if not miss:
+        return summary
+    return (
+        f"화면 속 {miss}{'은' if miss.endswith(('름', '목')) else '는'} 영상 정보에 나오지 않아요. {summary}"
+    )
+
+
+# 무대·스튜디오에서 찍는 방송 ("저기 어디야" 의 답 = 무대)
+STUDIO = re.compile(
+    r"무대|가요|트롯|트로트|콘서트|가요제|쇼\b|힛-?트|노래자랑|열린음악회|요리\s*대결|흑백요리사|냉장고를\s*부탁|토크|강연|아침마당"
+)
+COOK_SHOW = re.compile(r"대결|흑백요리사|냉장고를\s*부탁|경연|셰프")
 
 
 META_SRC = "영상 설명에 나온 곳"
