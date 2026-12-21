@@ -58,7 +58,12 @@ def photo_credit(name: str) -> str:
         return ""
     return " · ".join(
         x
-        for x in (f"사진: {c.get('shows', '')}".rstrip(": "), c["author"], c["license"], "위키미디어 공용")
+        for x in (
+            f"사진: {c.get('shows', '')}".rstrip(": "),
+            c["author"],
+            c["license"],
+            "위키미디어 공용" if c.get("page") else "",
+        )
         if x
     )
 
@@ -113,14 +118,12 @@ def place_named(name: str) -> dict | None:
 # My Point 배경은 그 곳 사진만 — 다른 곳 사진이 그 장소처럼 보이지 않게)
 # (낱말, 사진) 앞에서부터 맞는 것 하나. 곳 이름·지역 글에 낱말이 들면 그 지역. 사진은 위 credits.json 에 있는 것만 씀
 REGION_PHOTOS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("신안", "증도", "비금도", "태평염전", "임자도", "자은도", "도초도"), "shinan.jpg"),
     (("제주", "서귀포", "성산", "한라", "우도", "마라도", "범섬", "문섬", "섶섬", "백록담"), "jeju.jpg"),
     (("여수", "순천", "광양", "고흥", "보성", "돌산", "거금도", "나로도", "득량만"), "odongdo.jpg"),
     (
         (
             "목포",
-            "신안",
-            "증도",
-            "비금도",
             "무안",
             "해남",
             "완도",
@@ -343,10 +346,12 @@ REGION_PHOTOS: tuple[tuple[tuple[str, ...], str], ...] = (
     ),
     (("중국", "베이징", "북경", "상하이", "만리장성", "장가계", "백두산", "홍콩", "마카오"), "greatwall.jpg"),
     (("베트남", "하롱", "다낭", "하노이", "호치민", "나트랑", "동남아"), "halong.jpg"),
+    (("대만", "타이완", "타이베이", "지우펀", "가오슝", "타이중", "화롄"), "taiwan.jpg"),
+    (("태국", "방콕", "치앙마이", "푸껫", "푸켓", "파타야"), "thailand.jpg"),
     (("호주", "태즈메이니아", "시드니", "멜버른"), "cradle.jpg"),
 )
 # 국내인데 지역 낱말이 없을 때 · 해외인데 나라 낱말이 없을 때 (둘 다 '지역 대표 사진'으로 표시)
-HOME_PHOTO, ABROAD_PHOTO = "jirisan.jpg", "dolomiti.jpg"
+HOME_PHOTO, ABROAD_PHOTO = "jirisan.jpg", "abroad.jpg"
 _KOREA = (
     "한국",
     "국내",
