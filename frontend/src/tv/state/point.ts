@@ -97,6 +97,8 @@ export function createPointController(context: PointContext) {
     const lock = (a, how) => {
       if (locked || context.state.mp !== mp) return
       locked = a; clearTimer(screenQuestionTimer); if (context.state.hear && context.state.hear.look) context.state.hear = null
+      // 12/21: 화면 답·제목 답 다 못 찾음 → 영상 한 줄 소개(fast 의 say)가 있으면 그걸로 바로 (없을 때만 …/ask)
+      if (!a && fast && fast.say) a = { ...fast, status: 'general' }
       if (a) { mp.ep = epOf(a); talkAdd(q, a.say || '', nameOf(a), a.kind); speakPoint(mp); context.lastApi = `POST …/features/look → ${how} · ${a.kind} · ${a.status}${nameOf(a) ? ' · ' + nameOf(a) : ''} · ${Date.now() - t0}ms` } else { mp.ask = q; askPoint(mp, t, th) }
       emit()
     }

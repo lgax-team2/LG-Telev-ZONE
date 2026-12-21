@@ -781,3 +781,12 @@ def test_watching_food_questions_go_to_screen():
         assert not (p.actions and p.actions[0].intent == "where"), text
     p = run("무슨 음식들이 있어")  # 방송 없이 물으면 화면 질문 아님
     assert not (p.actions and p.actions[0].intent == "where")
+
+
+def test_meta_brief_when_kind_missing():
+    """12/21: 영상 정보에 그 종류가 없으면 '잠시 뒤' 대신 영상 한 줄 소개 + 없다고."""
+    from app.zone import features
+
+    say = features._meta_brief("x_H6SSEWtdk", "", "animal")
+    assert "자연인" in say and say.endswith("동물 이름은 영상 정보에 없어요.")
+    assert features._meta_brief("없는영상아이디", "", "animal") == ""
