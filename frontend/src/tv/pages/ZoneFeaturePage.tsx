@@ -255,7 +255,7 @@ function StepsBody({ v, photoW, head, chipsTitle, chips, stepsTitle, steps }: an
 function Body({ v }: any) {
   if (v.kind === 'recipe') {
     const r = v.r
-    return <StepsBody v={v} photoW={760} head={<><T px={52} cls="b">{r.dish}</T><T px={30} cls="m">{`${r.servings}인분 · 일반 요리법`}</T></>}
+    return <StepsBody v={v} photoW={760} head={<><T px={52} cls="b">{r.dish}</T><T px={30} cls="m">{`${r.servings}인분 · ${/기본 요리법/.test(r.label || '') ? '이름에 맞춘 기본 요리법' : '일반 요리법'}`}</T></>}
       chipsTitle="재료 · 장보기 목록에 그대로 들어가요" chips={r.ingredients.map((i, k) => <span key={k}>{i.name} <b>{i.amount}</b></span>)} stepsTitle="만드는 순서" steps={r.steps} />
   }
   if (v.kind === 'hobby') {

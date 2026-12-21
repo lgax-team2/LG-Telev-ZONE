@@ -8,6 +8,7 @@
 """
 
 import json
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from html import escape
@@ -69,7 +70,7 @@ def photo_credit(name: str) -> str:
 
 
 def _place(p: dict, src: str) -> dict:
-    photo = p.get("photo", "")
+    photo = p.get("photo", "") or own_photo(p["name"])
     return {
         "name": p["name"],
         "region": p.get("region", ""),
@@ -117,6 +118,30 @@ def place_named(name: str) -> dict | None:
 # 12/21 사용자: 아무 곳이나 저장해 여행 계획을 짜도 사진 칸이 비면 안 됨 → 그 곳 사진이 없으면 지역 대표 실사진 (여행 계획에만.
 # My Point 배경은 그 곳 사진만 — 다른 곳 사진이 그 장소처럼 보이지 않게)
 # (낱말, 사진) 앞에서부터 맞는 것 하나. 곳 이름·지역 글에 낱말이 들면 그 지역. 사진은 위 credits.json 에 있는 것만 씀
+# 12/21 사용자가 준 곳 그림(AI 생성 예시)과 할슈타트 실사진: 그 곳 이름이 들어 있을 때만 (지역 대표가 아니라 그 곳)
+# 도시·군 이름만 말했을 때만 그 사진 ('경주 불국사'에 대릉원 사진을 붙이지 않게)
+PLACE_PHOTOS: tuple[tuple[str, str], ...] = (
+    (r"범섬", "beomseom.jpg"),
+    (r"거문도", "geomundo-lighthouse.jpg"),
+    (r"섬진강", "seomjin-river.jpg"),
+    (r"하동.*(차|다원)|^(경남 )?하동군?$", "hadong-tea.jpg"),
+    (r"다랑이|다랭이|가천마을|^(경남 )?남해군?$", "namhae-darangi.jpg"),
+    (r"봉평", "bongpyeong-buckwheat.jpg"),
+    (r"대릉원|^(경북 )?경주시?$", "gyeongju-daereungwon.jpg"),
+    (r"증도|태평염전", "jeungdo-salt.jpg"),
+    (r"광안|^부산(광역시|시)?$", "busan-gwangan.jpg"),
+    (r"할슈타트", "hallstatt.jpg"),
+)
+
+
+def own_photo(name: str) -> str:
+    """그 곳 사진 파일 이름: 사전(pointbook.json) 사진 → 받은 곳 사진. 없으면 빈 글자."""
+    n = name.strip()
+    return (place_named(n) or {}).get("photo", "") or next(
+        (f for pat, f in PLACE_PHOTOS if re.search(pat, n)), ""
+    )
+
+
 REGION_PHOTOS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("신안", "증도", "비금도", "태평염전", "임자도", "자은도", "도초도"), "shinan.jpg"),
     (("제주", "서귀포", "성산", "한라", "우도", "마라도", "범섬", "문섬", "섶섬", "백록담"), "jeju.jpg"),
@@ -391,7 +416,7 @@ def region_photo(name: str, region: str = "") -> str:
 def place_photo(name: str, region: str = "") -> tuple[str, str]:
     """곳 → (사진 주소, 출처 표시). 사전에 그 곳 사진이 있으면 그것, 없으면 지역 대표 사진 (출처 줄에 '지역 대표 사진')."""
     p = place_named(name) or next((x for x in _book()["places"] if name.strip() in x.get("keys", [])), None)
-    own = (p or {}).get("photo", "")
+    own = (p or {}).get("photo", "") or own_photo(name)
     if photo_url(own):
         return photo_url(own), photo_credit(own)
     f = region_photo(name, region or (p or {}).get("region", ""))

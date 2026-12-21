@@ -1,5 +1,6 @@
 // ZONE 기능 화면의 그림 (옛 확인 화면 ART · PIC · picOf 그대로)
 // 사진 = API 의 image ('sample:<이름>' = 이 화면에 든 예시 사진, 실제 그곳·그 음식 사진 아님). 없으면 주제 그림.
+import { DISH_PICS } from './pics.ts'
 const svg = s => 'data:image/svg+xml;utf8,' + encodeURIComponent(s)
 const img = n => `${import.meta.env.BASE_URL}img/${n}.webp`
 export const ART: Record<string, string> = (() => {
@@ -41,6 +42,7 @@ export const PIC: Record<string, string> = {
   ...Object.fromEntries(GEN.map(k => [k, img('gen-' + k)])),
   // 12/21: 레시피 실사진(위키미디어, public/img/SOURCES.md). 여기 없던 탓에 서버가 'sample:dish_kimchijjigae' 를 줘도 다 제육 밥상 그림으로 떴음
   ...Object.fromEntries(['kimchijjigae', 'budaejjigae', 'yukgaejang', 'gajibokkeum', 'gyeranmari', 'jeyuk', 'gomtang', 'galchijorim', 'samgyeopsal', 'muneo'].map(k => ['dish_' + k, img('dish-' + k)])),
+  ...Object.fromEntries(DISH_PICS.map(k => ['dish_' + k, img('dish-' + k)])),
   ...Object.fromEntries(['doenjang', 'gimjang', 'baekban', 'bibimbap'].map(k => [k, img(k)])),
 }
 PIC.animal = PIC.animal_farm; PIC.dish_table = PIC.dish_jeyuk_baekban

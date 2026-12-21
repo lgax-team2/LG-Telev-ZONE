@@ -22,6 +22,6 @@ export function premVm(st, s) {
   return { head: t ? 'My Point+ · AI 여행 플래너' : 'My Point+ · AI 레시피 정리', loading: !m.result, error: r.error || '',
     title: !m.result ? '만들고 있어요…' : r.error ? '만들지 못했어요.' : r.title, sub: !m.result ? '잠시만 기다려 주세요.' : r.error || r.sub,
     name: r.name || '', note: r.note || '', days: r.days || [], side,
-    foot: t ? '여는 날·시간·값은 자료가 없어 넣지 않았어요. 가기 전에 꼭 확인해 주세요.' : '방송 레시피 그대로가 아니라, 같은 음식의 일반 요리법을 우리 집 조건에 맞춘 거예요.' }
+    foot: t ? '여는 날·시간·값은 자료가 없어 넣지 않았어요. 가기 전에 꼭 확인해 주세요.' : /기본 요리법/.test(r.sub || '') ? '음식 이름에 맞춘 기본 요리법이에요. 방송 레시피와 다를 수 있어요.' : '방송 레시피 그대로가 아니라, 같은 음식의 일반 요리법을 우리 집 조건에 맞춘 거예요.' }
 }
 
