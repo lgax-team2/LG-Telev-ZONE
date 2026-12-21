@@ -74,3 +74,13 @@ def test_exclude_topic_reaches_screen_and_josa():
     )
     assert voice.done(voice.Action("exclude"), None, "인간극장").endswith("‘인간극장’을 편성에서 뺄게요.")
     assert voice.canned("심심해") == voice.SAY_BORED
+
+
+def test_phone_tired_and_station_on_real_box():
+    assert voice.canned("아들한테 전화해줘") == voice.SAY_PHONE
+    assert voice.canned("내 폰으로 보내줘") == ""
+    a = run("트로트 지겨워").actions[0]
+    assert (a.intent, a.topic, a.sure) == ("exclude", "트로트", False)
+    p = voice.Parsed("do", [voice.Action("channel", value="set", number=13)], "rule", "")
+    got = voice_api.no_channel(p, {14: "EBS1", 7: "KBS2"})
+    assert (got.status, got.actions[0].number) == ("do", 14)
