@@ -211,6 +211,7 @@ describe('ZONE 방송 · 07 취향 묻기 · 09 추천 ZONE', () => {
     expect(tv.state()).toMatchObject({ screen: 's07', focus: 'deeper' })
     expect(tv.view().auto).toBe(true)
     const want = tasteTarget(tv.view(), 'wider')   // 12/17 사용자: 카드의 '다음에 볼 프로그램'을 고르자마자 틂
+    expect(want).not.toBe(tasteTarget(tv.view(), 'deeper'))   // 12/21 사용자: 두 칸에 같은 방송 X
     later(tv, 'right', 'ok')
     expect(tv.state()).toMatchObject({ screen: 's03', fromZone: false, program: want })
     expect(tv.state().toast || '').not.toContain('반영')   // 12/17 사용자: 오른쪽 위 반영 말풍선 없음
