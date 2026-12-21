@@ -18,6 +18,11 @@ const dayKey = () => { const d = new Date(); return `tz_adday_${d.getFullYear()}
 const dayUsed = () => { try { return +(localStorage.getItem(dayKey()) || 0) } catch { return 0 } }
 export const adLeft = () => Math.max(0, AD_DAILY - dayUsed())
 export const dayAdd = () => { try { localStorage.setItem(dayKey(), String(dayUsed() + 1)) } catch { /* 기억 못 해도 그대로 */ } }
+// 12/21 사용자: 광고 보고 한 번 쓴 기능은 24시간 동안 광고 없이 바로 (이 TV에 기억, 횟수는 안 깎임)
+const FREE_MS = 24 * 60 * 60 * 1000
+const freeKey = (label: string) => `tz_adfree_${label}`
+const freeOpen = (label: string) => { try { return Date.now() - +(localStorage.getItem(freeKey(label)) || 0) < FREE_MS } catch { return false } }
+const freeSet = (label: string) => { try { localStorage.setItem(freeKey(label), String(Date.now())) } catch { /* 기억 못 해도 그대로 */ } }
 // 구독 권하기는 결과가 나온 직후에만, 이번 달 5번째 광고 때 딱 한 번 (자주 띄우면 짜증 — 사용자)
 export const AD_PITCH_AT = 5
 
@@ -45,6 +50,7 @@ export function createPremiumController(context: PremiumContext) {
   // 광고 1편 = 1번 · 1회 이용권 = 1번 · ZONE+ 구독 = 계속. 결제는 시연용 가짜 (flows.js PAY)
   function gate(label, run) {
     if (context.state.pass.sub) { context.lastApi = `유료 기능 ‘${label}’ → ZONE+ 구독 중이라 바로`; return run() }
+    if (freeOpen(label)) { context.lastApi = `유료 기능 ‘${label}’ → 광고 보고 쓴 지 24시간 안이라 바로`; return run() }
     if (context.state.pass.free > 0) { context.state.pass.free--; context.lastApi = `유료 기능 ‘${label}’ → 받아 둔 이용권 1장 씀 (남은 ${context.state.pass.free}장)`; return run() }
     context.state.gate = { from: context.state.s, f: context.state.f, label, run }; go('s12')
     context.lastApi = `유료 기능 ‘${label}’ → 이용 방법 선택 (광고 1편 = 1번 · 1회 이용권 = 1번 · ZONE+ 구독 = 계속, 결제 없음)`
@@ -54,7 +60,7 @@ export function createPremiumController(context: PremiumContext) {
     if (id === 'o0') {
       if (!adLeft()) return   // 오늘 3번 다 씀 → 광고 길 막힘, 이용권·구독만
       context.state.s = 'ad'; context.state.ad = AD_SEC
-      const t = () => { if (context.state.s !== 'ad' || !context.state.gate) return; if (context.state.ad <= 0) { const n = adAdd(); dayAdd(); finishGate('광고를 다 보셨어요. 한 번 쓸 수 있어요.'); emit(); if (n === AD_PITCH_AT) setTimer(() => { if (!context.state.pass.sub) { say(`이번 달 광고를 ${n}번 보셨어요. ZONE+를 구독하시면 광고 없이 바로 쓰고, 담은 것도 계속 쌓여요.`); emit() } }, 6000); return } emit(); setTimer(() => { context.state.ad--; t() }, 1000) }
+      const t = () => { if (context.state.s !== 'ad' || !context.state.gate) return; if (context.state.ad <= 0) { const n = adAdd(); dayAdd(); if (context.state.gate) freeSet(context.state.gate.label); finishGate('광고를 다 보셨어요. 한 번 쓸 수 있어요.'); emit(); if (n === AD_PITCH_AT) setTimer(() => { if (!context.state.pass.sub) { say(`이번 달 광고를 ${n}번 보셨어요. ZONE+를 구독하시면 광고 없이 바로 쓰고, 담은 것도 계속 쌓여요.`); emit() } }, 6000); return } emit(); setTimer(() => { context.state.ad--; t() }, 1000) }
       return t()
     }
     if (id === 'o2') context.state.pass.sub = true
