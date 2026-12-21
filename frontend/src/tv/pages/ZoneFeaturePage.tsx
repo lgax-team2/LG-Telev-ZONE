@@ -362,7 +362,8 @@ function Body({ v }: any) {
 // 인물 사진은 저작권 때문에 안 씀 → 이름 두 글자 동그라미(일러스트 자리). 관계 글은 data/love.ts 의 확인된 사실만
 const PINK = '#E5457F', INK = '#3B2230', SUBINK = '#7A5566'
 const given = (n: string) => String(n).split('/')[0].trim().slice(1, 3)
-function Face({ name, size, tone }: { name: string, size: number, tone: string }) {
+function Face({ name, size, tone, pic }: { name: string, size: number, tone: string, pic?: string }) {
+  if (pic) return <img src={pic} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: tone, boxShadow: '0 0 0 5px #fff, 0 6px 16px rgba(190,60,110,.25)' }} />
   return (
     <div className="flex shrink-0 items-center justify-center rounded-full font-extrabold text-white" style={{ width: size, height: size, fontSize: size * 0.32, background: tone, boxShadow: '0 0 0 5px #fff, 0 6px 16px rgba(190,60,110,.25)' }}>
       {given(name)}
@@ -373,7 +374,7 @@ function LoveCard({ p, x, y, w, lead }: any) {
   return (
     <div className="absolute flex flex-col items-center rounded-[26px] bg-white px-4 pb-4" style={{ left: x, top: y, width: w, paddingTop: lead ? 26 : 20, boxShadow: '0 8px 22px rgba(190,60,110,.18)' }}>
       {lead && <div className="absolute left-1/2 top-[10px] h-[8px] w-[56px] -translate-x-1/2 rounded-full bg-[#F6B8CF]" />}
-      <Face name={p.name} size={lead ? 100 : 84} tone={lead ? 'linear-gradient(135deg,#FF8FB5,#C56CF0)' : 'linear-gradient(135deg,#F7A8C4,#A9A3F5)'} />
+      <Face name={p.name} pic={p.pic} size={lead ? 100 : 84} tone={lead ? 'linear-gradient(135deg,#FF8FB5,#C56CF0)' : 'linear-gradient(135deg,#F7A8C4,#A9A3F5)'} />
       <div className="mt-4 max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-5 text-[30px] font-extrabold leading-[46px] text-white" style={{ background: PINK }}>{p.name}</div>
       <div className="mt-2 whitespace-nowrap text-[28px] font-semibold" style={{ color: SUBINK }}>{lead ? `${p.actor} · ${p.role}` : p.actor}</div>
     </div>
@@ -415,7 +416,7 @@ function LoveMap({ L }: any) {
       <div className="absolute -translate-x-1/2 rounded-full bg-white px-5 text-[28px] font-extrabold leading-[44px]" style={{ left: 1160, top: 350, color: PINK }}>{k.rival}</div>
       <div className="absolute bottom-3 left-8 flex items-center gap-5">
         <div className="rounded-full px-4 text-[26px] font-bold leading-[40px] text-white" style={{ background: PINK }}>가족</div>
-        {(L.family || []).map((f: any) => <div key={f.name} className="whitespace-nowrap text-[28px] font-semibold" style={{ color: INK }}>{`${f.name}(${f.actor}) ${f.rel}`}</div>)}
+        {(L.family || []).map((f: any) => <div key={f.name} className="flex items-center gap-2 whitespace-nowrap text-[28px] font-semibold" style={{ color: INK }}>{f.pic && <img src={f.pic} alt="" className="h-[48px] w-[48px] rounded-full object-cover" />}{`${f.name}(${f.actor}) ${f.rel}`}</div>)}
       </div>
     </div>
   )
