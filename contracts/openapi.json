@@ -1990,6 +1990,60 @@
         }
       }
     },
+    "/api/zones/{senior_id}/features/dex": {
+      "post": {
+        "tags": [
+          "zones",
+          "zone-features"
+        ],
+        "summary": "Dex",
+        "description": "동식물 도감: 폰으로 찍은 동물·꽃 사진 한 장 → 이름 한 줄. 모르면 이름 비움 (dex.py).",
+        "operationId": "dex_api_zones__senior_id__features_dex_post",
+        "parameters": [
+          {
+            "name": "senior_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Senior Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DexRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DexEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/zones/{senior_id}/features/culture-note": {
       "get": {
         "tags": [
@@ -3340,6 +3394,69 @@
           "videos"
         ],
         "title": "DemoVideoList"
+      },
+      "DexEntry": {
+        "properties": {
+          "sure": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "maybe",
+              "no"
+            ],
+            "title": "Sure"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "animal",
+              "flower",
+              "plant",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line"
+          },
+          "via": {
+            "type": "string",
+            "title": "Via",
+            "description": "fake | claude:모델"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sure",
+          "name",
+          "kind",
+          "line",
+          "via"
+        ],
+        "title": "DexEntry",
+        "description": "도감 카드 한 장의 이름. sure=no 면 name 빈칸 (지어내지 않음)."
+      },
+      "DexRequest": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "maxLength": 2100000,
+            "minLength": 20,
+            "title": "Image",
+            "description": "JPEG·PNG base64 (data: 앞머리 있어도 됨)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "DexRequest",
+        "description": "동식물 도감 (POST …/features/dex). 어르신이 폰으로 찍은 사진 한 장 → 이름 한 줄 (dex.py)."
       },
       "ExerciseDay": {
         "properties": {

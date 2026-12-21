@@ -6,6 +6,7 @@ GET      …/features/where?program_id= | ?title=&theme=   여행 '여기 어디
 GET      …/features/point?program_id=&title=&video=&theme=   My Point 한 장: 회차 정보 → 제목에 나온 곳·음식(pointbook) → 시연 샘플 (12/11)
 GET      …/features/ask?q=&program_id= | ?q=&title=&theme=   화면 속 질문 (누구·노래·동물·줄거리·언제·채널·음식·장소, ask.py)
 POST     …/features/look {q, image | video_id·t·duration, program_id | title}   화면을 보고 답하기 (scene.py)
+POST     …/features/dex {image}   동식물 도감: 찍은 사진 → 이름 한 줄 (dex.py)
 GET      …/features/culture-note?program_id=   배움 문화 탐방 노트 (방송 속 유적·전시)
 GET·POST …/features/places · DELETE …/features/places/{id}   가고 싶은 곳 지도 (+ 내 폰으로 보내기 본문)
 GET      …/features/outing?region=              나들이 계획 (담아 둔 곳 → 지역으로 묶어 가까운 순서, 하루 3곳)
@@ -37,6 +38,8 @@ from . import trip
 from .contracts import (
     AnimalsResponse,
     ConcertsResponse,
+    DexEntry,
+    DexRequest,
     ExerciseResponse,
     FanCalendarResponse,
     FavoritesResponse,
@@ -255,6 +258,18 @@ def look(senior_id: str, req: LookRequest, session: DB, day: Day = None) -> Feat
     """화면 보고 답하기: 지금 화면 한 장(image) 또는 유튜브 영상 장면(video_id·t)을 이미지 AI 가 보고 답함.
     언제·채널 질문, 화면 없음, 보고도 모름 → /ask 와 같은 답 (scene.py)."""
     return _run(f.look, session, senior_id, req, day or demo_day(session))
+
+
+@router.post("/dex", response_model=DexEntry)
+def dex(senior_id: str, req: DexRequest) -> DexEntry:
+    """동식물 도감: 폰으로 찍은 동물·꽃 사진 한 장 → 이름 한 줄. 모르면 이름 비움 (dex.py)."""
+    from . import dex as d
+
+    try:
+        n = d.name_photo(req.image)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    return DexEntry(sure=n.sure, name=n.name, kind=n.kind, line=n.line, via=n.via)
 
 
 @router.get("/culture-note", response_model=FeatureEpisode)

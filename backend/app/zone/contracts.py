@@ -268,6 +268,24 @@ class FeatureAnswer(BaseModel):
     )
 
 
+class DexRequest(BaseModel):
+    """동식물 도감 (POST …/features/dex). 어르신이 폰으로 찍은 사진 한 장 → 이름 한 줄 (dex.py)."""
+
+    image: str = Field(
+        min_length=20, max_length=2_100_000, description="JPEG·PNG base64 (data: 앞머리 있어도 됨)"
+    )
+
+
+class DexEntry(BaseModel):
+    """도감 카드 한 장의 이름. sure=no 면 name 빈칸 (지어내지 않음)."""
+
+    sure: Literal["yes", "maybe", "no"]
+    name: str
+    kind: Literal["animal", "flower", "plant", "other"]
+    line: str
+    via: str = Field(description="fake | claude:모델")
+
+
 class LookRequest(BaseModel):
     """화면 보고 답하기 (POST …/features/look). 화면 한 장 = image(지금 화면 JPEG) 또는 video_id(+t·duration, 유튜브 장면)."""
 

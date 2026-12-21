@@ -7,6 +7,7 @@ import { THEME_OF } from '../data/demo.ts'
 import { ENG,engLearn } from './eng.ts'
 import { enc } from './server.ts'
 import { SV_FULL_SAY,svFull } from './saved.ts'
+import { DEX_SAMPLE } from '../data/dex.ts'
 import { LOVE_SAMPLE } from '../data/love.ts'
 
 export const CULTURE = ['유적', '전시', '공연장', '박물관', '미술관']
@@ -21,7 +22,8 @@ export const PLAN_LABEL = '여행 계획 짜기 ✦'
 export const PLUS_MUSIC = 'My Point+ AI 최애 모음 ✦'
 export const PLUS_ACTIVITY = 'My Point+ AI 체험 예약 ✦'
 
-// 우리 집 동물 앨범: 가족이 보낸 사진 (시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo)
+// 나만의 동식물 도감 (12/21 사용자, 옛 '우리 집 동물 앨범'): 산책하다 폰으로 찍은 동물·꽃 사진 → 이름 붙여 모음
+// 시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo → POST …/features/dex 로 이름. 그 뒤에 샘플 15장(제미나이 그림)
 const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 export const ALBUM = (() => { try { return JSON.parse(localStorage.getItem('tz_album') || '[]').filter(a => a && DATA_IMG.test(a.src || '')) } catch { return [] } })()
 
@@ -46,7 +48,7 @@ export function makeFx(c) {
     { key: 'memory', short: '최애·공연', name: '나의 최애 모음 · 공연 소식', load: () => fxMemory() },
     { key: 'culture', short: '취미', name: '따라 해 보는 취미 가이드', zone: 'culture', titles: ['주말 텃밭 교실', '클래식 산책', '손으로 만드는 하루'], load: t => fxHobby(t) },
     { key: 'note', short: '문화 탐방', name: '문화 탐방 수첩 · 방송 속 유적·전시', titles: ['역사저널 그날', '동네 한 바퀴'], load: t => fxPlaces(t, 'culture') },
-    { key: 'animal', short: '동물 앨범', name: '우리 집 동물 앨범 · 오늘 동물 방송', load: () => fxAnimals() },
+    { key: 'animal', short: '동식물 도감', name: '나만의 동식물 도감 · 산책길에 찍은 동물·꽃', load: () => fxAnimals() },
     // 응원·운동은 숨김 → 그 ZONE 에서 열었을 때만 그 탭 하나가 더 보임
     { key: 'sports', short: '팬 캘린더', name: '응원 팀 팬 캘린더', hidden: true, load: () => fxFan() },
     { key: 'exercise', short: '운동 기록', name: '운동 방송 · 이번 주 도장', hidden: true, load: () => fxExercise() },
@@ -231,14 +233,17 @@ export function makeFx(c) {
     c.play(n, false); c.api(`ZONE 기능 → ${a.number ? a.number + '번 ' : ''}${a.channel} ‘${a.title}’ 틀기 (편성표의 지금 방송)`); c.emit()
   }
   async function fxAnimals() {
-    const r = await c.zf('animals' + fxAt()), airs = r.groups.flatMap(g => g.airings.slice(0, 1).map(a => ({ a, g }))).sort((x, y) => new Date(x.a.start).getTime() - new Date(y.a.start).getTime()).slice(0, 3)
-    const v = withFeatureControls({ kind: 'album', key: 'animal', r, photos: ALBUM.slice(0, 6), total: ALBUM.length, acts: [],
-      why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 사진을 보내 주면 여기에 모여요',
-      note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` })
-    // 12/16 사용자: 오른쪽 버튼 = 앨범과 이어지는 것 (크게 보기 · 가족에게 사진 부탁 · 오늘 동물 방송 하나)
-    if (ALBUM.length) v.acts.push(['사진 크게 보기', () => { const f = st().fx; f.preview = 'photo'; f.pi = 0; st().f = idx('pnext'); c.emit() }])
-    v.share = `[우리 집 동물 앨범]\n요즘 우리 집 아이 사진 한 장 더 보내 줄래요?\n폰 리모컨 '사진 보내기'로 보내면 TV 앨범에 바로 담겨요.`
-    v.shareLabel = '가족에게 새 사진 부탁하기'; v.shareTitle = '동물 사진 부탁해요'; v.shareHead = '가족에게 새 사진 부탁하기'
+    // 오늘 동물 방송은 늦게 와도 도감은 바로 (12/21 사용자: 멈춘 것처럼 보이면 안 됨)
+    const r: any = await within(c.zf('animals' + fxAt()), 3000).catch(() => ({ groups: [] }))
+    const airs = r.groups.flatMap(g => g.airings.slice(0, 1).map(a => ({ a, g }))).sort((x, y) => new Date(x.a.start).getTime() - new Date(y.a.start).getTime()).slice(0, 3)
+    const cards = [...ALBUM, ...DEX_SAMPLE], na = cards.filter(x => x.kind === 'animal').length, nf = cards.filter(x => x.kind === 'flower' || x.kind === 'plant').length
+    const v = withFeatureControls({ kind: 'album', key: 'animal', r, photos: cards, total: cards.length, mine: ALBUM.length, acts: [],
+      why: ALBUM.length ? `산책길에 찍은 ${ALBUM.length}장이 도감에 담겼어요. 사진을 보내면 이름을 찾아 드려요` : '산책하다 꽃이나 동물을 찍어 보내면 이름을 찾아 도감에 담아 드려요',
+      sub: `동물 ${na}종 · 꽃·나무 ${nf}종${ALBUM.length ? ` · 내가 찍은 것 ${ALBUM.length}장` : ' · 샘플 15장'}`,
+      note: `동식물 도감 ${cards.length}장 (내 사진 ${ALBUM.length} + 샘플 ${DEX_SAMPLE.length}) · POST …/features/dex · GET …/features/animals → ${r.groups.length}묶음` })
+    v.acts.push(['도감 한 장씩 보기', () => { const f = st().fx; f.preview = 'photo'; f.pi = 0; st().f = idx('pnext'); c.emit() }])
+    v.share = `[나만의 동식물 도감]\n산책하다 예쁜 꽃이나 동물을 보면 폰으로 찍어 보내 주세요.\n폰 리모컨 '사진 보내기'로 보내면 TV가 이름을 찾아 도감에 담아요.`
+    v.shareLabel = '가족에게 사진 부탁하기'; v.shareTitle = '도감에 넣을 사진 부탁해요'; v.shareHead = '가족에게 사진 부탁하기'
     airs.slice(0, 1).forEach(({ a }) => v.acts.push([`${onAir(a) ? '지금' : ampm(a.start)} ‘${String(a.title).replace(/^(\[[^\]]*\]\s*)+/, '').slice(0, 9)}’ 보기`, () => fxWatch(a)]))
     return v
   }
@@ -286,8 +291,8 @@ export function makeFx(c) {
     }
     // 12/14 사용자: 사진 한 장 크게 말고 사진첩처럼 → 왼쪽에 받은 사진 격자(최대 6장)
     if (v.kind === 'album' && v.photos.length) {
-      const a = v.photos[0], big = free.filter(b => /크게/.test(b.label)).map(b => ({ ...b, sub: `${v.photos.length}장 · 한 장씩 액자처럼` })), watch = free.filter(b => !/크게/.test(b.label)).map(b => ({ ...b, sub: '오늘 동물 방송' }))
-      return { gallery: v.photos.slice(0, 6), pic: { src: a.src }, name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...paid, ...lg, ...watch], other }
+      const a = v.photos[0], big = free.filter(b => /한 장씩/.test(b.label)).map(b => ({ ...b, sub: `${v.total}장 · 이름과 한 줄 설명` })), watch = free.filter(b => !/한 장씩/.test(b.label)).map(b => ({ ...b, sub: '오늘 동물 방송' }))
+      return { gallery: v.photos.slice(0, 6), pic: { src: a.src }, name: '나만의 동식물 도감', sub: v.sub, side: ['동식물 도감', '산책길에 찍은 동물·꽃'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...paid, ...lg, ...watch], other }
     }
     return null
   }

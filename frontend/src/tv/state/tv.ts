@@ -510,14 +510,21 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     asVoice(null, ans); emit()
     reply({ heard: q, status: 'answer', say: ans })
   }
-  // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
+  // 폰이 보낸 사진 → 나만의 동식물 도감 (12/21 사용자: 산책하다 찍어 올려 나만의 도감). 이름은 뒤에서 찾고 화면은 바로 담음
   function albumAdd(d) {
     if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return
-    ALBUM.unshift({ src: d.src, from: String(d.from || '가족').slice(0, 10), note: String(d.note || '').slice(0, 40), at: new Date().toISOString() }); ALBUM.splice(12)
-    try { localStorage.setItem('tz_album', JSON.stringify(ALBUM)) } catch { /* 저장 자리가 없으면 이번 화면에서만 */ }
-    say('새 사진이 도착했어요. 우리 집 동물 앨범에 담았어요.'); lastApi = `중계 buddy.photo → 우리 집 동물 앨범 ${ALBUM.length}장 (LG 버디 가족 사진 연동 자리)`
-    if (snapshot.s === 'fx' && snapshot.fx && featuresController.FX[snapshot.fx.tab].key === 'animal' && !snapshot.fx.preview) featuresController.fxLoad()
-    emit()
+    const e = { src: d.src, from: String(d.from || '가족').slice(0, 10), note: String(d.note || '').slice(0, 40), at: new Date().toISOString(), name: '', kind: 'other', line: '', look: 'wait' }
+    ALBUM.unshift(e); ALBUM.splice(12)
+    const keep = () => { try { localStorage.setItem('tz_album', JSON.stringify(ALBUM)) } catch { /* 저장 자리가 없으면 이번 화면에서만 */ } }
+    const redraw = () => { if (snapshot.s === 'fx' && snapshot.fx && featuresController.FX[snapshot.fx.tab].key === 'animal' && !snapshot.fx.preview) featuresController.fxLoad(); emit() }
+    keep(); say('새 사진이 도착했어요. 이름을 찾아 도감에 담을게요.'); lastApi = `중계 buddy.photo → 동식물 도감 ${ALBUM.length}장 · POST …/features/dex 보내는 중`; redraw()
+    const late = new Promise<null>(ok => setTimeout(() => ok(null), 12000))
+    Promise.race([requestFeature('dex', { method: 'POST', body: { image: d.src } }).catch(() => null), late]).then((r: any) => {
+      e.look = 'done'
+      if (r && r.sure !== 'no' && r.name) { e.name = r.name; e.kind = r.kind; e.line = r.line }
+      keep(); lastApi = `POST …/features/dex → ${r ? `${r.sure} ‘${r.name}’ · ${r.via}` : '시간 초과'}`
+      say(e.name ? `‘${e.name}’${r.sure === 'maybe' ? ' 같아요' : '예요'}. 도감에 담았어요.` : '무엇인지 잘 안 보여요. 이름 모를 친구로 담아 둘게요.'); redraw()
+    })
   }
   // 폰이 TV 가 보낸 글을 받았다고 알림 · 폰이 새로 붙으면 못 보낸 글을 다시
   function buddyGot(id) { const b = snapshot.buddy; if (b && b.id === id) { b.got++; if (b.got === 1) say('내 폰에 도착했어요.'); emit() } }

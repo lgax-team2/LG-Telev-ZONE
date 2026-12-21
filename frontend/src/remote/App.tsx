@@ -336,7 +336,7 @@ export default function App() {
               <>
                 <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
                   <strong className="text-[18px] font-bold">저장소</strong>
-                  <button className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => file.current?.click()}>사진 보내기</button>
+                  <button className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => file.current?.click()}>도감 사진 보내기</button>
                   {notes.length > 0 && <button className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-sub active:bg-chip" onClick={() => { setNotes([]); saveNotes([]) }}>모두 지우기</button>}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">

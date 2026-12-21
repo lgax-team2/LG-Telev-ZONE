@@ -8,6 +8,7 @@ import { FE } from '../components/media.tsx'
 import { ART,picOf } from '../data/art.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
+import { DEX_KIND,dexName } from '../data/dex.ts'
 import { ENG } from '../state/eng.ts'
 import { ampm,CULTURE,fxNow,hm,md,WD } from '../state/fx.ts'
 
@@ -337,13 +338,12 @@ function Body({ v }: any) {
     )
     return (
       <div className="relative flex h-full gap-[30px]">
-        {v.photos.map((a, i) => {
-          const d = new Date(a.at)
+        {v.photos.slice(0, 3).map((a, i) => {
           return (
             <Box key={i} cls="paper" className="flex h-full w-[572px] shrink-0 flex-col gap-2 p-5">
               <Photo src={a.src} r={12} className="h-[340px] w-full" />
-              <TX px={30} cls="b ink" lines={1} className="mt-1.5 px-1">{a.note || '우리 집 식구'}</TX>
-              <TX px={28} cls="ink2" lines={1} className="px-1">{`${a.from}이 보낸 사진 · ${d.getMonth() + 1}월 ${d.getDate()}일`}</TX>
+              <TX px={30} cls="b ink" lines={1} className="mt-1.5 px-1">{dexName(a)}</TX>
+              <TX px={28} cls="ink2" lines={1} className="px-1">{a.line || dexWhen(a)}</TX>
             </Box>
           )
         })}
@@ -515,16 +515,18 @@ function Sheet({ kind, v }: any) {
 // 12/16 우리 집 동물 앨범 '사진 크게 보기' = 액자처럼 한 장씩 (◀ ▶ 버튼으로 넘김)
 function PhotoSheet({ v }: any) {
   const { st } = useTv(), ps = v.photos || [], n = ps.length, i = n ? (st.fx.pi || 0) % n : 0, a = ps[i]
-  const d = a ? new Date(a.at) : null
   return (
     <>
       <div className={`${SHADE} bg-[#08090B]`} />
       <div className="absolute inset-x-0 top-[50px] flex flex-col items-center">
         <div className="rounded-[18px] bg-[#F4F1EA] p-4 shadow-[0_20px_60px_rgba(0,0,0,.6)]">
-          <div className="h-[760px] w-[1350px] rounded-xl bg-[#111] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: a ? `url('${String(a.src).replace(/'/g, '%27')}')` : 'none' }} />
-          <div className="flex h-[64px] items-center justify-between px-2 text-[30px] font-semibold text-[#3A3A3A]">
-            <span>{a ? `${a.note ? a.note + ' · ' : ''}${a.from} · ${d.getMonth() + 1}월 ${d.getDate()}일` : ''}</span><span>{`${i + 1} / ${n}`}</span>
+          <div className="h-[680px] w-[1350px] rounded-xl bg-[#111] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: a ? `url('${String(a.src).replace(/'/g, '%27')}')` : 'none' }} />
+          <div className="flex h-[64px] items-center gap-5 px-2 text-[30px] font-semibold text-[#3A3A3A]">
+            <span className="text-[40px] font-extrabold text-[#111]">{a ? dexName(a) : ''}</span>
+            {a && <span className="rounded-full bg-[#3A3A3A] px-4 text-[28px] text-white">{a.sample ? '샘플' : DEX_KIND[a.kind] || '내 사진'}</span>}
+            <span className="ml-auto">{a ? dexWhen(a) + ' · ' : ''}{`${i + 1} / ${n}`}</span>
           </div>
+          <div className="h-[64px] overflow-hidden text-ellipsis whitespace-nowrap px-2 text-[30px] text-[#3A3A3A]">{a ? a.line || (a.look === 'wait' ? '사진 속 동식물 이름을 찾고 있어요.' : '무엇인지 잘 안 보여요. 가까이서 한 장 더 찍어 보세요.') : ''}</div>
         </div>
         <div className="mt-[30px] flex gap-5">
           <B id="pprev" w={260} h={72}>◀ 이전 사진</B><B id="pnext" w={260} h={72} pri>다음 사진 ▶</B><B id="pclose" w={200} h={72}>닫기</B>
@@ -554,16 +556,16 @@ function HeroLink({ id, children }: any) {
   return <div {...props} className={`flex h-[60px] w-[220px] cursor-pointer items-center justify-center rounded-[30px] text-[27px] font-semibold outline-none ${on ? 'bg-[#3A3B3E] text-white shadow-[inset_0_0_0_3px_#E9D3A2]' : 'text-[#C9CCD2]'}`}>{children}</div>
 }
 // 우리 집 동물 앨범: 받은 사진을 사진첩처럼 (1장 = 크게, 2장 = 나란히, 3~4장 = 2×2, 5~6장 = 3×2). 사진 아래 보낸 사람·날짜
+const dexWhen = (a: any) => a.sample ? '샘플' : (d => `${d.getMonth() + 1}월 ${d.getDate()}일`)(new Date(a.at))
 function Gallery({ photos }: any) {
   const n = photos.length, cols = n <= 2 ? n : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cap = rows > 1 ? 40 : 48
   return (
     <div className="mt-9 grid h-[540px] w-[1040px] gap-6" style={{ gridTemplateColumns: `repeat(${cols},1fr)`, gridTemplateRows: `repeat(${rows},1fr)` }}>
       {photos.map((a, i) => {
-        const d = new Date(a.at)
         return (
-          <div key={i} className="flex min-h-0 flex-col rounded-[14px] bg-[#F4F1EA] p-3 shadow-[0_10px_30px_rgba(0,0,0,.45)]" style={{ transform: `rotate(${n > 1 ? (i % 2 ? 0.8 : -0.8) : 0}deg)` }}>
+          <div key={i} className="relative flex min-h-0 flex-col rounded-[14px] bg-[#F4F1EA] p-3 shadow-[0_10px_30px_rgba(0,0,0,.45)]" style={{ transform: `rotate(${n > 1 ? (i % 2 ? 0.8 : -0.8) : 0}deg)` }}>
             <div className="min-h-0 flex-1 rounded-lg bg-cover bg-center" style={{ backgroundImage: `url('${String(a.src).replace(/'/g, '%27')}')` }} />
-            <div className="flex items-center overflow-hidden text-ellipsis whitespace-nowrap text-[24px] font-semibold text-[#3A3A3A]" style={{ height: cap }}>{`${a.note ? a.note + ' · ' : ''}${a.from} · ${d.getMonth() + 1}월 ${d.getDate()}일`}</div>
+            <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap px-1 text-[28px] font-bold text-[#222]" style={{ height: cap }}><span className="min-w-0 overflow-hidden text-ellipsis">{dexName(a)}</span><span className="ml-auto shrink-0 text-[28px] font-semibold text-[#555]">{dexWhen(a)}</span></div>
           </div>
         )
       })}

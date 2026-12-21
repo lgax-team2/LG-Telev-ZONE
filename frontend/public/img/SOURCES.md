@@ -37,3 +37,7 @@ CC BY·CC BY-SA 는 저작자 표시가 조건 → 이 표가 표시. 화면 밖
 | dish-muneo.webp | [Korean cuisine-Muneo sukhoe-01.jpg](https://commons.wikimedia.org/wiki/File:Korean_cuisine-Muneo_sukhoe-01.jpg) | egg (Hong, Yun Seon) | CC BY 2.0 | 레시피 '문어 숙회' 결과·폰 카드 (가로 1280) |
 | ph-parkgolf.webp | [ParkGolf-Eniwa swing.JPG](https://commons.wikimedia.org/wiki/File:ParkGolf-Eniwa_swing.JPG) | Keith Blayney | CC BY-SA 3.0 | My Point+ 체험 예약 오른쪽 사진 — 파크골프 (아래쪽 잘라 냄) |
 | ph-aqua.webp | [Aqua Aerobics.JPG](https://commons.wikimedia.org/wiki/File:Aqua_Aerobics.JPG) | www.localfitness.com.au | CC BY-SA 3.0 | My Point+ 체험 예약 오른쪽 사진 — 아쿠아로빅 |
+
+## 동식물 도감 샘플 (12/21)
+
+`dex-*.webp` 15장 = 사용자가 제미나이로 만든 예시 그림(실제 사진 아님). 생성 도구 표시가 있는 가장자리를 잘라 내고 640px 로 줄임. 화면엔 '샘플'로 표시.
