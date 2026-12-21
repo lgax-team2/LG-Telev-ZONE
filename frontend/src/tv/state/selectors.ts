@@ -41,7 +41,10 @@ export function mix3(all, st) {
 }
 // 정보 띠 다음 3칸: ZONE 에서 틀었으면 그 ZONE 편성, 아니면 하루표 [이름, 시각, 바뀜]
 // 12/16 사용자: 취향을 반영해 바뀌면 편성표 화면을 따로 띄우지 않고 이 띠에서 확 보이게 → 바뀐 칸이 3칸 밖이면 뒤 칸을 빼고 당겨 옴
-export function nextItems(st) {
+export const nextItems = st => bandCore(st).head
+// 12/21 사용자: 화살표로 3칸에서 멈추지 말고 편성된 칸 끝까지 → 앞 3칸(위 규칙) + 나머지 편성 칸
+export const bandAll = st => { const { head, all } = bandCore(st), used = new Set(head.map(x => x[0])); return [...head, ...all.filter(x => !used.has(x[0])).map(([n, t, ch, was]) => [n, t, st.hl ? ch : false, st.hl ? was : ''])] }
+function bandCore(st) {
   const band = st.fromZone && engBand(st)
   const seen = new Set([st.prog])
   const all = band ? band.filter(([n]) => !seen.has(n) && !!seen.add(n)).map(([n, when, ch, was]) => [n, when.split(' · ')[1] || '', ch, was])
@@ -51,10 +54,10 @@ export function nextItems(st) {
   // 12/21 사용자: 무조건 3칸 → 모자라면 엔진 편성(그 ZONE 전체 → 하루표)에서 이어 채움
   if (all.length < 3) for (const [n, t] of engMore(st)) { if (all.length >= 3) break; if (!seen.has(n) && n !== st.prog) { seen.add(n); all.push([n, t, false, '']) } }
   // 12/17 사용자: 바뀐 표시는 채널을 직접 바꾸면 사라짐(st.hl) — 편성 자체는 그대로
-  if (!st.hl) return mix3(all, st).map(([n, t]) => [n, t, false, ''])
+  if (!st.hl) return { all, head: mix3(all, st).map(([n, t]) => [n, t, false, '']) }
   const keep = all.slice(0, 3), more = all.slice(3).filter(x => x[2])
   while (more.length) { const j = keep.map(x => !!x[2]).lastIndexOf(false); if (j < 0) break; keep.splice(j, 1); keep.push(more.shift()) }
-  return keep
+  return { all, head: keep }
 }
 // 12/17 사용자: 취향 카드 '다음에 볼 프로그램' = 고르면 바로 트는 방송 = 편성에 처음 들어오는 새 칸 (카드와 실제가 같게)
 export function tasteTarget(st, d) {

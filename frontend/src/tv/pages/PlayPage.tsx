@@ -5,7 +5,7 @@ import { useTv } from '../lib/context.ts'
 import { platOf,spanOf } from '../lib/program.ts'
 import { YT_WAIT,ytStore } from '../lib/yt.ts'
 import { ENG,engProg } from '../state/eng.ts'
-import { nextItems,pgOf } from '../state/tv.ts'
+import { bandAll,pgOf } from '../state/tv.ts'
 
 // 03 개인 전체 편성 자동 재생 (피그마 02): 방송 그림(또는 대체 영상) + 아래 유리판(지금 방송 + 다음 방송 3칸)
 const progOf = n => engProg(n) || [60, 24]   // [총 분, 남은 분] (엔진 하루표 시각, 없으면 시연 값)
@@ -27,7 +27,7 @@ export function PlayPanel({ st }: any) {
           <b className="font-semibold">{left}분</b> 남았어요
         </div>
       </div>
-      {nextItems(st).map(([n, t, ch, was], i) => {
+      {(() => { const its = bandAll(st), s0 = Math.max(0, Math.min(its.length - 3, (st.bi ?? -1) - 2)); return its.slice(s0, s0 + 3).map((it, j) => [...it, s0 + j]) })().map(([n, t, ch, was, i]) => {
         const p = pgOf(n), pick = st.bi === i
         return (
           // 12/17 사용자(피그마 05.1): 바뀐 칸은 색 그대로 두고 흰 테두리로만 표시
