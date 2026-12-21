@@ -443,12 +443,35 @@ def look(session: Session, sid: str, req, day: date) -> FeatureAnswer:
             status="none",
             say="",
         )
-        return _meta_word(base, req.video_id, req.video_title) or _title_word(
-            base, req.video_title, fast=True
-        )
+        got = _meta_word(base, req.video_id, req.video_title) or _title_word(base, req.video_title, fast=True)
+        if got.status == "none" and not got.say:
+            got = got.model_copy(update={"say": _meta_brief(req.video_id, req.video_title, got.kind)})
+        return got
     frame = scene.frame_of(req.image, req.video_id, req.t, req.duration)
     out = ask.look(session, p, req.q, frame, req.video_title)
     return _meta_word(out, req.video_id, req.video_title) or _title_word(out, req.video_title)
+
+
+KIND_WORD = {
+    "place": "곳 이름",
+    "food": "음식 이름",
+    "animal": "동물 이름",
+    "who": "나오는 분 이름",
+    "song": "노래 제목",
+}
+
+
+def _meta_brief(video_id: str | None, video_title: str, kind: str) -> str:
+    """12/21: 제목·영상 정보로 그 종류(곳·음식…)를 못 찾았을 때 화면이 마지막에 쓸 말 (status none 그대로, 화면 답이 오면 그게 먼저).
+    '잠시 뒤에' 대신 영상 한 줄 소개(제목·설명에 쓰인 것만) + 못 찾은 것은 못 찾았다고. 카드 없으면 ''."""
+    from . import vidmeta
+
+    meta = vidmeta.get(video_id) or vidmeta.by_title(video_title) or {}
+    summary = str(meta.get("summary") or "").strip()
+    if not summary:
+        return ""
+    miss = KIND_WORD.get(kind)
+    return f"{summary} 화면 속 {miss}은 영상 정보에 없어요." if miss else summary
 
 
 META_SRC = "영상 설명에 나온 곳"
