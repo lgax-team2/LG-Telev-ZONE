@@ -143,7 +143,8 @@ export function engBand(st) {
     const o = orig.find(y => String(y.start) < String(x.end) && String(y.end) > String(x.start)), n = o && engShort(o.title)
     return n && n !== engShort(x.title) ? n : ''
   }
-  return xs.slice(from, from + 4).map((x, k) => [names[from + k], engWhen(x, k), !!x.changed, wasOf(x)])
+  // 12/21 사용자: 다음 칸이 2개만 보임 → 지금 방송·같은 이름이 빠져도 3칸 남게 넉넉히 넘김 (자르는 건 nextItems)
+  return xs.slice(from, from + 10).map((x, k) => [names[from + k], engWhen(x, k), !!x.changed, wasOf(x)])
 }
 // 지금 ZONE 의 취향 더하기·넓히기 = 엔진이 그 ZONE 에 세부 주제를 더해 다시 짠 편성 (07·08·오프닝 '바뀜')
 export function engSync(st) {

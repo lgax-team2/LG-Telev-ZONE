@@ -11,7 +11,7 @@ export default function YtLayer({ video }) {
   return (
     // 12/16: 판이 16:9 가 아닐 때(맥북 16:10 = 위아래, 넓은 창 = 양옆) 영상 안 검은 띠가 안 생기게 16:9 영상을 판에 꽉 차게 키우고 가운데 맞춤 (가장자리 조금 잘림)
     <div id="yt" ref={box} className="absolute inset-0 overflow-hidden bg-black [container-type:size]" style={{ display: video ? 'block' : 'none' }}>
-      <div ref={host} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 [&_iframe]:h-full [&_iframe]:w-full" style={{ width: 'max(100cqw, 177.78cqh)', height: 'max(100cqh, 56.25cqw)' }} />
+      <div ref={host} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 [&_iframe]:pointer-events-none [&_iframe]:h-full [&_iframe]:w-full" style={{ width: 'max(100cqw, 177.78cqh)', height: 'max(100cqh, 56.25cqw)' }} />
     </div>
   )
 }
