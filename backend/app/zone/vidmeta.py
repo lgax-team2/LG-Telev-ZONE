@@ -186,6 +186,27 @@ def _in(name: str, text: str) -> bool:
     return bool(name) and _norm(name) in text
 
 
+# 12/21 전수 점검: 음식 칸에 들어왔던 음식 아닌 말 (레시피 버튼·"무슨 음식" 답에 '껌'·'맷돌'이 뜨던 것)
+NOT_FOOD = {
+    "껌",
+    "빙그레",
+    "맷돌",
+    "산골",
+    "야시장",
+    "수라간",
+    "이모카세",
+    "음식",
+    "장",
+    "조",
+    "무",
+    "알긴산",
+    "울릉도 특식 사료",
+    "종이냄비 요리",
+    "산지오베제",
+    "독옷",
+}
+
+
 def clean(raw: dict, text: str) -> tuple[dict, int]:
     """Claude 답 거르기. (정리된 카드, 버린 이름 수). text = 제목+설명+태그 (띄어쓰기 없앤 것)."""
     out: dict = {}
@@ -200,7 +221,7 @@ def clean(raw: dict, text: str) -> tuple[dict, int]:
                     text.count(_norm(n)) >= 2 and P._ok(n) and not P.foods(n) and not P.animals(n)
                 )
             elif ok and k == "foods":
-                ok = P.valid(n, "food")
+                ok = P.valid(n, "food") and n not in NOT_FOOD
             elif ok and k == "people":
                 ok = 2 <= len(n) <= 12
             if ok:

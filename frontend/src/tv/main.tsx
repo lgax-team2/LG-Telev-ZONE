@@ -4,7 +4,7 @@ import App from './App.tsx'
 import './index.css'
 import { eyeShot,installEye } from './lib/eye.ts'
 import { makeSpeech } from './lib/speech.ts'
-import { setCaption,ytDuck,ytHooks,ytPos,ytStore,ytVolume } from './lib/yt.ts'
+import { setCaption,ytCtl,ytDuck,ytHooks,ytPos,ytStore,ytVolume } from './lib/yt.ts'
 import { installRelay } from './remote/relay.ts'
 import { installRemote } from './remote/remote.ts'
 import { onPic } from './state/eng.ts'
@@ -28,7 +28,7 @@ let opKind = Number(opH?.[1] || opQ) || OPENING_KIND
 if (tv.view().s === 's00' && opQ !== 'off') tv.opening(opKind)
 addEventListener('keydown', e => { if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyO') { opKind = opKind % OPENING_KINDS + 1; tv.opening(opKind) } })
 tv.setVolHook(ytVolume)
-tv.setYtHook(() => ({ ...ytStore.get(), pos: ytPos, shot: eyeShot }))
+tv.setYtHook(() => ({ ...ytStore.get(), pos: ytPos, shot: eyeShot, ctl: ytCtl }))
 installEye({ on: tv.zapiOn, videoOnly: () => { const s = tv.state(); return s.screen === 's03' && !tv.view().panel && ytStore.get().playing }, log: t => console.info('[eye]', t), busy: () => !!tv.view().op })
 onPic(() => tv.refresh())
 if (tv.zapiOn) setInterval(() => tv.tick(), 20e3)   // 지금 칸이 끝났거나 30분 지났으면 편성을 다시 받음

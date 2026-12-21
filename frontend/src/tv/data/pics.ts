@@ -36,7 +36,7 @@ export function pic(key) {
 }
 
 // 폰에 보낼 때는 폰이 열 수 있는 전체 주소로 (12/16: 폰 레시피·여행 카드 사진)
-export const absPic = (key: string) => { try { return new URL(String(pic(key)), location.href).href } catch { return String(pic(key)) } }
+export const absPic = (key: string) => { const yt = /^yt_([\w-]{11})$/.exec(key); if (yt && /^data:/.test(String(pic(key)))) return `https://i.ytimg.com/vi/${yt[1]}/sddefault.jpg`; try { return new URL(String(pic(key)), location.href).href } catch { return String(pic(key)) } }
 
 // 그 영상 공식 썸네일 → 그림 'yt_ID'. 처음엔 mqdefault(늘 있음, 16:9), 1280 짜리가 있으면 바꿔 끼움 (없는 영상은 120px 회색이라 너비로 거름)
 let picHook = () => {}
@@ -45,8 +45,29 @@ export function ytPic(id: string) {
   const k = 'yt_' + id, at = (n: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${n}.jpg`
   if (hasPic(k)) return k
   setPic(k, at('mqdefault'))
-  if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { if (im.naturalWidth > 320) { setPic(k, im.src); picHook() } }; im.src = at('maxresdefault') }
+  if (typeof Image !== 'undefined') {
+    const im = new Image()
+    im.onload = () => { if (im.naturalWidth > 320) { setPic(k, im.src); picHook() } else sdPic(k, at('sddefault')) }
+    im.onerror = () => sdPic(k, at('sddefault'))
+    im.src = at('maxresdefault')
+  }
   return k
+}
+// 12/21 전수 점검: 1280 짜리가 없는 영상 38개는 320px(mqdefault)가 큰 칸에 늘어나 흐렸음 →
+// 640×480(sddefault)의 위아래 검은 띠(각 60px)를 잘라 낸 640×360 으로 (i.ytimg.com 은 CORS 허용이라 캔버스로 자름)
+function sdPic(k: string, src: string) {
+  if (typeof document === 'undefined') return
+  const im = new Image(); im.crossOrigin = 'anonymous'
+  im.onload = () => {
+    if (im.naturalWidth < 640) return
+    try {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 360
+      const g = c.getContext('2d'); if (!g) return
+      g.drawImage(im, 0, 60, 640, 360, 0, 0, 640, 360)
+      setPic(k, c.toDataURL('image/jpeg', 0.92)); picHook()
+    } catch { /* 못 자르면 mqdefault 그대로 */ }
+  }
+  im.src = src
 }
 // 썸네일 주소로 온 그림도 같은 열쇠로 (hqdefault 는 위아래 검은 띠 + 저화질)
 export const stillKey = (k: string) => { const m = /ytimg\.com\/vi\/([\w-]{11})\//.exec(String(k || '')); return m ? ytPic(m[1]) : k }

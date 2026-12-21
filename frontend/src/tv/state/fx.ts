@@ -362,15 +362,18 @@ export function makeFx(c) {
     } catch { /* 소리 없이 */ }
   }
   // 도감 한 칸 채우기 (12/21 사용자: 폰으로 찍어 보내야 채워짐 → 같은 날 '실제 인식(B)'). photo = 폰이 보낸 사진
-  // 서버 …/features/dex (Claude 비전) 가 종을 정함: 도감 칸 / 새 종(새 칸) / 동물·꽃 아님. 5초 안에 못 오거나 오류면 예전처럼 빈칸 순서대로(샘플 정답) → 화면에 오류 없음
+  // 서버 …/features/dex (Claude 비전) 가 종을 정함: 도감 칸 / 새 종(새 칸) / 동물·꽃 아님. 10초 안에 못 오거나 오류면 예전처럼 빈칸 순서대로(샘플 정답) → 화면에 오류 없음
   function dexFill(photo) {
     const f = st().fx; if (!f || f.preview !== 'dex' || (f.dnew && f.dnew.wait)) return false
     if (!photo) return false
     const t0 = Date.now()
     f.dnew = { key: null, wait: true, photo }; f.dmsg = ''; shutter(); c.say('사진이 왔어요. 이름을 찾고 있어요.'); c.emit()
     const ask = dexShrink(photo, 192, 7400).then(img => (img ? c.zf('dex', { method: 'POST', body: { image: img } }) : null))
-    const late = new Promise(res => setTimeout(() => res(null), 5000))
+    // 12/21 전수 점검: 5초로는 배포 직후 첫 판별(6초대)이 늘 샘플 정답(엉뚱한 동물)으로 채워졌음 → 10초까지 기다리고, 5초 넘으면 한 번 안내
+    const slow = setTimeout(() => { if (st().fx === f && f.dnew && f.dnew.wait) { c.say('조금만 더 살펴볼게요.'); c.emit() } }, 5000)
+    const late = new Promise(res => setTimeout(() => res(null), 10000))
     Promise.all([Promise.race([ask.catch(() => null), late]), dexShrink(photo, 320, 0)]).then(([r, thumb]) => {
+      clearTimeout(slow)
       const wait = Math.max(0, 1500 - (Date.now() - t0))   // 찰칵 화면은 잠깐이라도 보이게
       setTimeout(() => { if (st().fx === f && f.preview === 'dex') dexPut(f, r && r.status ? r : { status: 'unknown' }, thumb || photo) }, wait)
     })

@@ -29,7 +29,7 @@ KINDS: tuple[tuple[str, str], ...] = (
     ("when", r"언제|몇시|끝나|끝내|시작해|시작하|남았"),
     ("channel", r"몇번|무슨채널|어느채널|채널이|어디서해|어디서하|방송국"),
     ("song", r"노래|곡|음악|부른|부르는"),
-    ("food", r"음식|요리|반찬|메뉴|먹는|먹던|만드는|레시피|찌개|김치|나물"),
+    ("food", r"음식|요리|반찬|메뉴|먹는|먹던|먹어|먹을|먹지|먹고|먹니|먹나|만드는|레시피|찌개|김치|나물"),
     ("animal", r"동물|강아지|고양이|멍멍이|댕댕이|품종|무슨종|물고기|짐승"),
     (
         "who",
@@ -208,7 +208,7 @@ def general(question: str, title: str, about=None) -> str | None:
 
 
 def look(
-    session: Session, p: Program, question: str, frame, video_title: str = "", eye=None
+    session: Session, p: Program, question: str, frame, video_title: str = "", eye=None, quick: bool = False
 ) -> FeatureAnswer:
     """화면 한 장을 보고 답하기 (12/14 사용자: "저 장소 어디야" "저 동물 뭐야" 처럼 편성표에 없는 것).
 
@@ -227,6 +227,18 @@ def look(
         log.warning("화면 보기 안 함 %s: %s", p.title, e)
         seen = None
     say = scene.tidy(seen.answer) if seen and seen.sure in ("yes", "maybe") else ""
+    if not say and quick:
+        # 12/21 전수 점검: 유튜브 영상 칸은 화면이 못 보면 영상 정보로 바로 답함 (편성표·일반 상식 길은 10~30초 걸려
+        # 화면이 5초 뒤 포기한 뒤에야 끝나고, 그동안 서버가 막혀 502 가 남)
+        return FeatureAnswer(
+            program_id=p.id,
+            title=episode.base_title(p.title),
+            air_date=p.start.date().isoformat(),
+            question=question,
+            kind=kind,
+            status="none",
+            say="",
+        )
     if not say:
         return answer(session, p, question)
     if frame.source == "thumbnail":  # 지금 장면이 아니라 영상 대표 장면 → 그렇다고 밝힘
