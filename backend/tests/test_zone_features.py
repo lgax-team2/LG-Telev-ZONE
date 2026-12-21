@@ -866,12 +866,12 @@ def test_dish_image_differs_by_kind():
     assert features.dish_image("김치찌개") == "sample:dish_kimchijjigae"
     assert features.dish_image("건정찜") == "sample:dish_galchijorim"
     assert features.dish_image("건정 고추장 장아찌") == "sample:gimjang"
-    assert features.dish_image("처음 듣는 음식") == "sample:baekban"
+    assert features.dish_image("처음 듣는 음식") == "sample:dish_hansik"
     assert features.dish_image("갓김치") == "sample:dish_gatkimchi"  # 사전 사진이 먼저
 
 
-def test_claude_recipe_unknown_dish_is_empty(monkeypatch):
-    """12/21: AI 가 모르는 지역 음식이면 지어내지 않고 빈 요리법 (화면은 '아직 준비하지 못했어요')."""
+def test_claude_recipe_unknown_dish_falls_back_to_its_name(monkeypatch):
+    """12/21: AI 가 모르는 지역 음식이고 답이 부실하면(재료 1개) 이름에 맞춘 기본 요리법."""
     from app.zone import adapters
 
     ai = adapters.ClaudeAI.__new__(adapters.ClaudeAI)
@@ -887,7 +887,8 @@ def test_claude_recipe_unknown_dish_is_empty(monkeypatch):
         raising=False,
     )
     r = ai.recipe("건정찜", 2)
-    assert r.steps == [] and r.ingredients == []
+    assert r.basic and r.ingredients[0]["name"] == "건정" and len(r.steps) >= 3
+    assert not any("두부" in i["name"] for i in r.ingredients)  # 다른 재료로 바꾸지 않음
     r = ai.recipe("김치찌개", 2)  # 사전 요리법이 먼저 (AI 안 부름)
     assert r.steps
 

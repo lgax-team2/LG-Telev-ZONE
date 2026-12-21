@@ -19,6 +19,7 @@ from typing import Any, Protocol
 
 from ..data.sources import SourceError
 from ..settings import settings
+from .basic_recipe import basic
 from .env import env
 
 # ---------------------------------------------------------------- 공통 모양
@@ -57,6 +58,7 @@ class Recipe:
     shopping: list[str]
     general: bool  # True = 일반 요리법 (방송 그대로 아님)
     cook: list[str] = field(default_factory=list)  # LG 가전으로 보낼 때의 불 세기·시간 제안 (연동 자리)
+    basic: bool = False  # True = 이름만 보고 맞춘 기본 요리법 (화면에 그렇게 알림)
 
 
 @dataclass
@@ -87,7 +89,7 @@ class ZoneAI(Protocol):
 
     def find_episode(self, title: str, channel: str, air_date: str, themes: list[str]) -> Found: ...
     def ask_episode(self, title: str, channel: str, air_date: str, question: str, kind: str) -> Answer: ...
-    def recipe(self, dish: str, servings: int) -> Recipe: ...
+    def recipe(self, dish: str, servings: int, hint: str = "") -> Recipe: ...
     def hobby_guide(self, topic: str) -> Guide: ...
 
 
@@ -148,7 +150,7 @@ class FakeAI:
         self.calls += 1
         return Answer(matched=False, model=self.name)
 
-    def recipe(self, dish: str, servings: int) -> Recipe:
+    def recipe(self, dish: str, servings: int, hint: str = "") -> Recipe:
         self.calls += 1
         n = max(1, servings)
         r = recipe_named(dish)
@@ -163,8 +165,7 @@ class FakeAI:
                 general=True,
                 cook=list(r.get("cook", [])),
             )
-        # 사전에 없는 음식: 빈 틀('주재료·손질해요')로 채우지 않고 없다고 답함 (12/11 사용자: 그게 전부는 아니잖아)
-        return Recipe(dish=dish, servings=n, ingredients=[], steps=[], shopping=[], general=True)
+        return basic_for(dish, n)
 
     def hobby_guide(self, topic: str) -> Guide:
         self.calls += 1
@@ -180,6 +181,21 @@ class FakeAI:
             )
         # 모르는 주제: 빈 틀('○○ 기초 방송 한 편 보기')을 만들지 않고 비워 둠 → features.hobby 가 '아직 없어요'로 알림
         return Guide(topic=topic, steps=[], prep=[], record_tip="")
+
+
+def basic_for(dish: str, servings: int) -> Recipe:
+    """사전에도 없고 AI 도 못 준 음식 → 이름의 재료·조리법에 맞춘 기본 요리법 (12/21 사용자: 어떤 음식이든 무조건 나오게)."""
+    ing, steps = basic(dish)
+    items = [{"name": a, "amount": scale_amount(b, max(1, servings) / 2)} for a, b in ing]
+    return Recipe(
+        dish=dish,
+        servings=servings,
+        ingredients=items,
+        steps=steps,
+        shopping=[i["name"] for i in items if not re.match(r"(찬|뜨거운 )?물$", i["name"])],
+        general=True,
+        basic=True,
+    )
 
 
 _FRAC = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3}
@@ -414,7 +430,7 @@ class ClaudeAI:
             model=self.name,
         )
 
-    def recipe(self, dish: str, servings: int) -> Recipe:
+    def recipe(self, dish: str, servings: int, hint: str = "") -> Recipe:
         # 12/21: 손으로 확인한 요리법 사전이 먼저 (AI 는 사전에 없는 음식만)
         if recipe_named(dish):
             return FakeAI().recipe(dish, servings)
@@ -422,11 +438,15 @@ class ClaudeAI:
             f"'{dish}' 집에서 만드는 일반 요리법을 {servings}인분으로 정리하세요. 시니어가 읽기 쉽게 짧은 문장으로. "
             "재료는 분량을 꼭 쓰고, shopping 은 장 볼 재료 이름만. 특정 방송의 레시피라고 말하지 마세요. "
             f"'{dish}'가 어떤 음식인지(주재료·조리법) 확실히 알 때만 known=true. 지역 말·처음 듣는 이름이라 "
-            "짐작해야 하면 known=false 로 하고 ingredients·steps·shopping 은 빈 목록으로 두세요. 비슷한 다른 요리로 바꾸지 마세요.",
+            "짐작해야 하면 known=false. known=false 여도 요리법은 꼭 채우되, 이름과 아래 영상 설명에 나온 재료를 주재료로, "
+            "이름의 조리법(찜·국·구이…)대로만 쓰세요. 이름에 없는 고기·두부 등을 주재료로 넣거나 다른 요리로 바꾸지 마세요. "
+            f"'{dish}'가 요리가 아니라 재료·과일·음료면 그것을 주재료로 집에서 흔히 해 먹는 방법 하나로 쓰세요. "
+            "재료 3개 이상, 순서 3단계 이상. 고기·해산물·달걀은 속까지 익히는 순서를 넣으세요."
+            + (f"\n영상 설명: {hint[:300]}" if hint else ""),
             RECIPE_SCHEMA,
         )
-        if not got.get("known"):
-            return Recipe(dish=dish, servings=servings, ingredients=[], steps=[], shopping=[], general=True)
+        if len(got.get("ingredients") or []) < 2 or len(got.get("steps") or []) < 2:
+            return basic_for(dish, servings)  # 빈 답이면 기본 요리법
         return Recipe(
             dish=dish,
             servings=servings,
@@ -434,6 +454,7 @@ class ClaudeAI:
             steps=list(got.get("steps", [])),
             shopping=list(got.get("shopping", [])),
             general=True,
+            basic=not got.get("known"),
         )
 
     def hobby_guide(self, topic: str) -> Guide:

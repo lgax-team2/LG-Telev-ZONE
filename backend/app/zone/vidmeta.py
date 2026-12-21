@@ -140,6 +140,16 @@ def place_thumb(name: str, hint: str = "", video_id: str | None = None) -> str:
     return url.format(first) if first else ""
 
 
+def food_hint(dish: str) -> str:
+    """그 음식이 나온 영상의 한 줄 설명 (요리법 AI 가 모르는 지역 음식을 짐작 대신 설명으로 알게). 없으면 빈 글자."""
+    n = dish.strip()
+    for d in (_book(), _LIVE_MEMO or _live()):
+        for m in d.values():
+            if n and n in (m.get("foods") or []):
+                return " / ".join(x for x in (m.get("title", ""), m.get("summary", "")) if x)
+    return ""
+
+
 def _norm(s: str) -> str:
     return re.sub(r"\s+", "", s or "")
 

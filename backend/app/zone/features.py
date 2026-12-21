@@ -47,6 +47,7 @@ from .adapters import (
     make_geocoder,
     snapshot_concerts,
 )
+from .basic_recipe import safe_steps
 from .contracts import (
     AnimalGroup,
     AnimalsResponse,
@@ -90,7 +91,6 @@ CULTURE_KINDS = ("유적", "전시", "공연장", "박물관", "미술관")
 OSM_CREDIT = "© OpenStreetMap contributors (ODbL)"
 KOPIS_CREDIT = "자료: KOPIS 공연예술통합전산망 (예술경영지원센터)"
 NO_INFO = "방송 정보에 없어요."
-NO_RECIPE = "이 음식의 요리법은 아직 준비하지 못했어요."
 NO_GUIDE = "이 방송에 맞는 취미 가이드는 아직 준비하지 못했어요."
 NO_GUIDE_HEALTH = (
     "건강 방송은 따라 하기 가이드를 만들지 않아요. 몸 상태에 맞는 방법은 병원에서 확인해 주세요."
@@ -116,18 +116,90 @@ def image_for(name: str) -> str:
 DISH_KIND_PHOTO: tuple[tuple[str, str], ...] = (
     ("김치찌개", "dish_kimchijjigae"),
     ("부대찌개", "dish_budaejjigae"),
+    ("짜글이|닭볶음탕|매운갈비찜|돼지주물럭", "dish_jjageuli"),
+    ("닭갈비", "dish_dakgalbi"),
+    ("떡볶이", "dish_tteokbokki"),
+    ("물회|회무침|활어|홍어|회$", "dish_hoe"),
+    ("초밥|스시|오세치", "dish_sushi"),
+    ("김밥|주먹밥", "dish_gimbap"),
+    ("국밥", "dish_gomtang"),
+    ("비빔밥|덮밥|볶음밥|[가-힣]밥$", "bibimbap"),
+    ("죽$", "dish_juk"),
+    ("짜장|자장", "dish_jjajang"),
+    ("짬뽕", "dish_jjamppong"),
+    ("라면|라멘", "dish_ramyeon"),
+    ("쌀국수|소이|팟타이|라이스페이퍼|몐셴", "dish_pho"),
+    ("파스타|스파게티|푸타네스카|리조또|볼로네제|라구", "dish_pasta"),
+    ("콩국수", "dish_kongguksu"),
+    ("비빔국수|쫄면", "dish_bibimguksu"),
+    ("냉면", "dish_naengmyeon"),
+    ("막국수|메밀.*국수", "dish_makguksu"),
+    ("국수|수제비|칼싹두기|면$", "dish_kalguksu"),
+    ("만두", "dish_mandu"),
+    ("피자", "dish_pizza"),
+    ("빙수", "dish_bingsu"),
+    ("아이스크림|젤라또", "dish_icecream"),
+    ("호떡", "dish_hotteok"),
+    ("케이크|수플레", "dish_cake"),
+    ("꼬치", "dish_eomuk"),
+    ("빵|도넛|토스트|갈레트|타코", "dish_bread"),
+    ("커피|아메리카노|라떼|카페", "dish_coffee"),
+    ("막걸리|모주|[가-힣]주$|맥주", "dish_makgeolli"),
+    ("차$|두유|채수", "dish_tea"),
+    ("떡갈비", "dish_bulgogi"),
+    ("떡$|설기|송편|인절미|시루|찹쌀|멥쌀", "dish_tteok"),
+    ("게장", "dish_gejang"),
     ("육개장|개장", "dish_yukgaejang"),
-    ("된장|청국장|찌개|전골", "doenjang"),
-    ("곰탕|설렁탕|국밥|갈비탕|탕$|국$", "dish_gomtang"),
-    ("김치|김장|장아찌|짠지|겉절이|깍두기|젓갈|절임", "gimjang"),
-    ("숙회|문어|낙지|주꾸미|오징어|회$|해물", "dish_muneo"),
-    ("달걀|계란", "dish_gyeranmari"),
-    ("삼겹|구이|불고기|갈비|수육|보쌈", "dish_samgyeopsal"),
+    ("백숙|삼계", "dish_samgyetang"),
+    ("해장국|우거지|내장국", "dish_haejangguk"),
+    ("매운탕|추어탕|어탕|우럭탕|농어탕|장어탕|복국|쫄복|추복", "dish_maeuntang"),
+    ("닭고기|꿩", "dish_andong_jjimdak"),
+    ("다슬기|고디", "dish_jogae"),
+    ("홍갓|묵은지$", "gimjang"),
+    ("도토리묵|메밀묵|미역$|죽순|미나리|해조|매생이$", "dish_namul"),
+    ("보르츠|스팀보트", "dish_gomtang"),
+    ("중식", "dish_tangsuyuk"),
+    ("새우$", "dish_muneo"),
+    ("멸치|까나리|미꾸라지", "dish_fishgui"),
+    ("된장|청국장|찌개|전골|시래기", "doenjang"),
+    ("곰탕|설렁탕|국밥|갈비탕|육수|사골|탕$|국$|머릿고기|소머리", "dish_gomtang"),
+    ("탕수|꿔바로우|유산슬|빠스|강정|쓰촨", "dish_tangsuyuk"),
+    ("치킨|닭튀김|닭발", "dish_chicken"),
+    ("돈가스|튀김|덴푸라|피쉬", "dish_donkatsu"),
+    ("게찜|대게|홍게|킹크랩|참게|붉은대게", "dish_crab"),
+    ("전복", "dish_jeonbok"),
+    ("조개|가리비|굴$|벚굴|소라|고둥|멍게|해삼|키조개", "dish_jogae"),
+    ("부침|전병|반대기|[가-힣]전$|메밀가루|파전", "dish_jeon"),
+    ("장어", "dish_eel"),
+    ("김치|김장|장아찌|짠지|겉절이|깍두기|젓|절임|식해", "gimjang"),
+    ("숙회|문어|낙지|주꾸미|오징어|해물", "dish_muneo"),
+    ("달걀|계란|유정란|오믈렛|프라이", "dish_gyeranmari"),
+    ("족발", "dish_jokbal"),
+    ("수육|보쌈|삼합", "dish_bossam"),
     ("제육|불백|두루치기", "dish_jeyuk"),
-    ("조림|찜|생선|건정|굴비|조기|민어|우럭|고등어|갈치|병어|가자미|코다리|명태|황태", "dish_galchijorim"),
-    ("볶음|나물|무침|가지", "dish_gajibokkeum"),
-    ("밥|비빔|죽", "bibimbap"),
+    ("불고기|한우|소고기|칡소|곱창|갈비", "dish_bulgogi"),
+    ("삼겹|돼지고기|앞다리|구이용|고기", "dish_samgyeopsal"),
+    ("조림|생선찜|붕어찜|우럭찜|잉어찜|명태|황태|코다리|갈치|병어|도루묵|건정", "dish_galchijorim"),
+    (
+        "생선|구이|고등어|굴비|조기|민어|우럭|가자미|삼치|방어|농어|매가리|망둑|밴댕이|자리돔|능성어|송어|잉어",
+        "dish_fishgui",
+    ),
+    ("찜닭|닭찜|영계|닭요리|닭고기", "dish_andong_jjimdak"),
+    ("찜", "dish_galchijorim"),
+    ("샐러드|냉채", "dish_salad"),
+    ("두부|콩가루|콩$", "dish_tofu"),
+    ("잡채", "dish_japchae"),
+    ("버섯", "dish_mushroom"),
+    ("고구마|감자", "dish_sweetpotato"),
+    ("토마토", "dish_tomato"),
+    ("귤|레몬|자몽", "dish_citrus"),
+    ("사과|바나나|참외|앵두|자두|살구|무화과|곶감|과일|푸룬", "dish_fruit"),
+    ("어묵|오뎅", "dish_eomuk"),
+    ("가지|볶음", "dish_gajibokkeum"),
+    ("나물|무침|냉이|달래|봄동|머위|더덕|쑥|비빔", "dish_namul"),
+    ("배추|고추|채소|대파|파프리카|옥수수|양파|열무|상추|농산물|농작물|인삼|산삼|홍삼|칡", "dish_vegetable"),
 )
+DEFAULT_DISH_PHOTO = "dish_hansik"  # 한식 한 상
 
 
 def dish_image(name: str) -> str:
@@ -135,7 +207,7 @@ def dish_image(name: str) -> str:
     if got := image_for(name):
         return got
     n = name.strip()
-    key = next((k for pat, k in DISH_KIND_PHOTO if re.search(pat, n)), "baekban")
+    key = next((k for pat, k in DISH_KIND_PHOTO if re.search(pat, n)), DEFAULT_DISH_PHOTO)
     return f"sample:{key}"
 
 
@@ -685,6 +757,74 @@ NOT_DISH |= {
     "쌀",
     "물",
 }
+# 12/21: 음식이 아닌 낱말·묶음 말 (이것만 있으면 레시피 단추를 안 붙임)
+NOT_DISH |= {
+    "음식",
+    "한식",
+    "일식",
+    "독일음식",
+    "조선음식",
+    "사찰 음식",
+    "사찰음식",
+    "궁중요리",
+    "수라간",
+    "엄마의 밥상",
+    "할머니의 밥상",
+    "집밥",
+    "밀키트",
+    "여주 밀키트",
+    "안주",
+    "야참",
+    "보양식",
+    "울릉도 특식",
+    "사료",
+    "타이벡",
+    "야시장 한 상",
+    "맷돌",
+    "청자5호",
+    "종이냄비 요리",
+    "농가맛집",
+    "농산물",
+    "농작물",
+    "은행나무 씨앗",
+    "파그",
+    "독도 새우 사료",
+    "유",
+    "붓",
+    "순록",
+    "초이왕",
+    "빙그레",
+    "뽕소금",
+    "붉나무 소금",
+    "핑크 소금",
+    "허브 소금",
+    "죽염",
+    "자죽염",
+    "고춧가루",
+    "밀가루",
+    "부침가루",
+    "메밀가루",
+    "콩가루",
+    "찹쌀가루",
+    "멥쌀가루",
+    "조청",
+    "까나리 액젓",
+    "전주 고추장",
+    "장",
+    "자리",
+    "파",
+    "이모카세",
+    "개체굴가스",
+    "부석태",
+    "알긴산",
+    "흰 물고기",
+    "산지오베제",
+    "수수노치",
+    "쥐치애",
+    "산골",
+    "야시장",
+    "한 상",
+}
 # 만드는 일 이름 → 그 영상에서 만든 음식 (김장 영상 = 배추김치)
 # 12/17 사용자가 영상을 보고 알려 준 음식 (설명에 음식 이름이 없던 12/11 요리 칸 영상). 반찬가게 = 반찬 요리법 위주
 VIDEO_DISHES: dict[str, tuple[str, ...]] = {
@@ -787,7 +927,7 @@ def _saved(r: ZonePlace) -> SavedPlace:
         sample=r.sample,
         # 12/21 사용자: 그 곳 실사진(pointbook)이 있으면 영상 썸네일보다 먼저
         image=image_for(r.name)
-        or pointbook.photo_url((pointbook.place_named(r.name) or {}).get("photo", ""))
+        or pointbook.photo_url(pointbook.own_photo(r.name))
         or vidmeta.place_thumb(r.name, r.program_title),
     )
 
@@ -1035,6 +1175,23 @@ def home_words(home: list[str]) -> list[str]:
     return [HOME[h] for h in home if h in HOME]
 
 
+def _any_recipe(ai, dish: str, n: int):
+    """(요리법, 기억할지). AI 가 꺼짐·상한·네트워크로 못 줘도 이름에 맞춘 기본 요리법으로 늘 채움 (12/21 사용자: 무조건 나오게)."""
+    from . import vidmeta
+    from .adapters import basic_for
+
+    hint = ""
+    try:
+        hint = vidmeta.food_hint(dish)
+        r = ai.recipe(dish, n, hint)
+        if r.steps and r.ingredients:
+            return r, True
+    except Exception as e:  # noqa: BLE001 — 어떤 실패든 화면은 비지 않게
+        log.warning("요리법 AI 실패 → 기본 요리법: %s (%s)", dish, type(e).__name__)
+        return basic_for(dish, n), False
+    return basic_for(dish, n), True
+
+
 def recipe(session: Session, sid: str, req: RecipeRequest) -> RecipeResponse:
     prefs = get_prefs(session, sid)
     dish = req.dish.strip()
@@ -1049,22 +1206,24 @@ def recipe(session: Session, sid: str, req: RecipeRequest) -> RecipeResponse:
     ai = make_ai()
     key = (getattr(ai, "name", ""), dish, n, tuple(home))
     if key not in _recipes:
-        r = ai.recipe(dish, n)
+        r, keep = _any_recipe(ai, dish, n)
         ings = list(r.ingredients)
         shop = r.shopping or [i["name"] for i in ings]
         amount = {i["name"]: i["amount"] for i in ings}
-        steps = list(r.steps) + (_home_steps(home, [i["name"] for i in ings]) if r.steps else [])
+        steps = safe_steps(dish, list(r.steps)) + (
+            _home_steps(home, [i["name"] for i in ings]) if r.steps else []
+        )
         cond = " · ".join([f"{n}인분", *home_words(home)])
-        _recipes[key] = RecipeResponse(
+        made = RecipeResponse(
             dish=dish,
             servings=n,
             ingredients=[Ingredient(**i) for i in ings],
             steps=steps,
             shopping=shop,
-            # 재료·순서가 비면(사전에 없는 음식 + AI 꺼짐) 빈 틀 대신 없다고 알림
-            label=f"방송에서 본 요리를 우리 집 조건({cond})으로 맞춘 일반 요리법이에요. 방송 레시피 그대로가 아니에요."
-            if r.steps
-            else NO_RECIPE,
+            # 이름만 보고 맞춘 요리법이면 그렇다고 알림
+            label=f"‘{dish}’ 이름에 맞춘 기본 요리법({cond})이에요. 방송 레시피와 다를 수 있어요."
+            if getattr(r, "basic", False)
+            else f"방송에서 본 요리를 우리 집 조건({cond})으로 맞춘 일반 요리법이에요. 방송 레시피 그대로가 아니에요.",
             home=home_words(home),
             # 내 폰으로 가는 장보기 글에는 분량도 (얼마나 살지 알 수 있게)
             share_text="\n".join(
@@ -1074,6 +1233,9 @@ def recipe(session: Session, sid: str, req: RecipeRequest) -> RecipeResponse:
             else "",
             appliance=list(getattr(r, "cook", []) or []),
         )
+        if not keep:  # AI 가 잠깐 안 된 것이면 기억하지 않음 → 다음에 다시 물어봄
+            return made.model_copy(update={"recipe_url": url, "image": dish_image(dish)})
+        _recipes[key] = made
     return _recipes[key].model_copy(update={"recipe_url": url, "image": dish_image(dish)})
 
 

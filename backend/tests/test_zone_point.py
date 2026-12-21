@@ -5,6 +5,7 @@
 
 import json
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -130,6 +131,7 @@ def test_photo_credits_are_free_licences():
     used = (
         {p["photo"] for p in BOOK["places"] if p.get("photo")}
         | {f for _, f in pointbook.REGION_PHOTOS}
+        | {f for _, f in pointbook.PLACE_PHOTOS}
         | {pointbook.HOME_PHOTO, pointbook.ABROAD_PHOTO}
     )
     assert set(credits) <= used  # 안 쓰는 사진을 장부에 두지 않음 (곳 사진 + 지역 대표 사진)
@@ -206,14 +208,55 @@ def test_doenjang_jjigae_is_a_real_recipe(client):
     assert r["share_text"].startswith("[장보기] 된장찌개 3인분")
 
 
-def test_unknown_dish_says_so_instead_of_an_empty_template(client):
+def test_unknown_dish_still_gets_a_recipe_from_its_name(client):
+    """12/21 사용자: 어떤 음식이든 레시피·사진이 무조건 나오게. 이름의 재료를 쓰고, 방송 레시피가 아니라고 알림."""
     r = client.post(url("recipe"), json={"dish": "붕장어짜글이"}).json()
-    assert (
-        r["ingredients"] == []
-        and r["steps"] == []
-        and r["label"] == features.NO_RECIPE
-        and r["share_text"] == ""
-    )
+    assert r["ingredients"][0]["name"] == "붕장어" and len(r["steps"]) >= 4
+    assert "기본 요리법" in r["label"] and "다를 수 있어요" in r["label"]
+    assert r["image"] == "sample:dish_jjageuli" and "· 붕장어 " in r["share_text"]
+
+
+def test_every_dish_in_our_videos_has_a_recipe_and_a_photo_file():
+    """영상 설명에 나온 음식 전부: 재료·순서가 차 있고, 사진 키가 화면에 있는 파일."""
+    from app.zone import vidmeta
+    from app.zone.basic_recipe import basic
+
+    img = Path(__file__).parents[2] / "frontend/public/img"
+    names = {n for v in vidmeta._book().values() for n in features._meta_dishes(v)}
+    assert len(names) > 300
+    for n in names | {"처음 듣는 음식", "ABC", "가"}:
+        ing, steps = basic(n)
+        assert len(ing) >= 3 and len(steps) >= 3 and all(a for a, _ in ing), n
+        assert "{" not in "".join(steps), n
+        k = features.dish_image(n).removeprefix("sample:")
+        assert any((img / f"{x}.webp").is_file() for x in (k, k.replace("_", "-"), f"gen-{k}")), (n, k)
+
+
+def test_ai_failure_still_gives_a_recipe_and_is_not_remembered(client, monkeypatch):
+    class Down:
+        name = "down"
+
+        def recipe(self, dish, servings, hint=""):
+            raise RuntimeError("AI 꺼짐")
+
+    monkeypatch.setattr(features, "make_ai", lambda: Down())
+    r = client.post(url("recipe"), json={"dish": "묵은지 닭짜글이"}).json()
+    assert r["steps"] and r["ingredients"]
+    assert not any(k[0] == "down" for k in features._recipes)
+
+
+def test_puffer_fish_always_warns():
+    from app.zone.basic_recipe import PUFFER_NOTE, safe_steps
+
+    assert safe_steps("복어매운탕", ["끓여요"])[0] == PUFFER_NOTE
+    assert safe_steps("전복죽", ["끓여요"]) == ["끓여요"]
+
+
+def test_given_place_photos_only_for_that_place():
+    assert pointbook.own_photo("거문도 등대") == "geomundo-lighthouse.jpg"
+    assert pointbook.own_photo("부산") == "busan-gwangan.jpg"
+    assert pointbook.own_photo("경주 불국사") != "gyeongju-daereungwon.jpg"
+    assert all((pointbook.PHOTOS / f).is_file() for _, f in pointbook.PLACE_PHOTOS)
 
 
 def test_recipe_named_by_word_in_a_longer_name():

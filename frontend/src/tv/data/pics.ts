@@ -19,6 +19,9 @@ const GEN_PICS = ['animal_bird', 'animal_cat', 'animal_dog', 'animal_farm', 'ani
   'dish_gamja_ongsimi', 'dish_gatkimchi', 'dish_godeungeo_mujorim', 'dish_gondre_bap', 'dish_jeyuk_baekban', 'dish_mugeunji_jjim', 'dish_siraegi_doenjangguk',
   'hobby_calligraphy', 'hobby_craft', 'hobby_garden', 'hobby_music', 'love_walk', 'love_bouquet', 'love_teatable']
 GEN_PICS.forEach(k => { F[k] = 'gen-' + k })
+// 12/21 사용자: 어떤 음식이든 맞는 사진 → 음식 종류별 실사진 (위키미디어, public/img/SOURCES.md)
+export const DISH_PICS = ['kalguksu', 'makguksu', 'naengmyeon', 'jjajang', 'jjamppong', 'pho', 'jeon', 'tteok', 'tteokbokki', 'bread', 'cake', 'jjageuli', 'samgyetang', 'dakgalbi', 'jokbal', 'bossam', 'chicken', 'fishgui', 'gejang', 'crab', 'jogae', 'mandu', 'gimbap', 'coffee', 'tea', 'makgeolli', 'citrus', 'salad', 'tofu', 'japchae', 'eel', 'bulgogi', 'bibimguksu', 'maeuntang', 'icecream', 'pizza', 'namul', 'donkatsu', 'hansik', 'kongguksu', 'tangsuyuk', 'haejangguk', 'sushi', 'hoe', 'hotteok', 'bingsu', 'jeonbok', 'pasta', 'juk', 'ramyeon', 'mushroom', 'fruit', 'sweetpotato', 'tomato', 'vegetable', 'eomuk']
+DISH_PICS.forEach(k => { F['dish_' + k] = 'dish-' + k })
 
 // 화면이 실행 중에 더하는 그림 (유튜브 썸네일 'yt_ID' 등): 열쇠 → 주소
 const EXTRA: Record<string, string> = {}
