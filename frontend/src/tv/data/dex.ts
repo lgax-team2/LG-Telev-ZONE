@@ -2,7 +2,7 @@
 // 그림 = 사용자가 제미나이로 만든 예시 그림(생성 도구 표시만 잘라 냄, public/img/dex-*.webp). 화면엔 '샘플'로 표시
 // 한 줄 = 널리 알려진 사실만 (어디서 찍었는지·날짜는 지어내지 않음)
 export type DexKind = 'animal' | 'flower' | 'plant' | 'other'
-export type DexCard = { src: string; name: string; kind: DexKind; line: string; sample?: boolean; from?: string; at?: string; look?: 'wait' | 'done'; note?: string }
+export type DexCard = { key?: string; src: string; name: string; kind: DexKind; line: string; sample?: boolean; from?: string; at?: string; look?: 'wait' | 'done'; note?: string }
 const img = (n: string) => `${import.meta.env.BASE_URL}img/dex-${n}.webp`
 const S: [string, string, DexKind, string][] = [
   ['jindo', '진돗개', 'animal', '전남 진도가 고향인 우리 토종개예요. 천연기념물이에요.'],
@@ -21,7 +21,5 @@ const S: [string, string, DexKind, string][] = [
   ['mum', '국화', 'flower', '서리 내리는 늦가을까지 피는 가을꽃이에요.'],
   ['portulaca', '채송화', 'flower', '해가 쨍할 때 꽃이 활짝 펴요.'],
 ]
-export const DEX_SAMPLE: DexCard[] = S.map(([k, name, kind, line]) => ({ src: img(k), name, kind, line, sample: true, from: '샘플' }))
+export const DEX_SAMPLE: DexCard[] = S.map(([k, name, kind, line]) => ({ key: k, src: img(k), name, kind, line, sample: true, from: '샘플' }))
 export const DEX_KIND: Record<DexKind, string> = { animal: '동물', flower: '꽃', plant: '나무·풀', other: '그 밖' }
-// 내가 찍은 사진의 이름 칸: 찾는 중 / 못 찾음
-export const dexName = (a: DexCard) => a.name || (a.look === 'wait' ? '이름 찾는 중…' : '이름 모를 친구')

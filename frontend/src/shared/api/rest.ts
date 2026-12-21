@@ -412,26 +412,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/zones/{senior_id}/features/dex": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dex
-         * @description 동식물 도감: 폰으로 찍은 동물·꽃 사진 한 장 → 이름 한 줄. 모르면 이름 비움 (dex.py).
-         */
-        post: operations["dex_api_zones__senior_id__features_dex_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/zones/{senior_id}/features/culture-note": {
         parameters: {
             query?: never;
@@ -955,42 +935,6 @@ export interface components {
             };
             /** Videos */
             videos: components["schemas"]["DemoVideo"][];
-        };
-        /**
-         * DexEntry
-         * @description 도감 카드 한 장의 이름. sure=no 면 name 빈칸 (지어내지 않음).
-         */
-        DexEntry: {
-            /**
-             * Sure
-             * @enum {string}
-             */
-            sure: "yes" | "maybe" | "no";
-            /** Name */
-            name: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "animal" | "flower" | "plant" | "other";
-            /** Line */
-            line: string;
-            /**
-             * Via
-             * @description fake | claude:모델
-             */
-            via: string;
-        };
-        /**
-         * DexRequest
-         * @description 동식물 도감 (POST …/features/dex). 어르신이 폰으로 찍은 사진 한 장 → 이름 한 줄 (dex.py).
-         */
-        DexRequest: {
-            /**
-             * Image
-             * @description JPEG·PNG base64 (data: 앞머리 있어도 됨)
-             */
-            image: string;
         };
         /** ExerciseDay */
         ExerciseDay: {
@@ -3612,41 +3556,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureAnswer"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dex_api_zones__senior_id__features_dex_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                senior_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DexRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DexEntry"];
                 };
             };
             /** @description Validation Error */

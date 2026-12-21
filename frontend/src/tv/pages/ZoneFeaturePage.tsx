@@ -8,9 +8,9 @@ import { FE } from '../components/media.tsx'
 import { ART,picOf } from '../data/art.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
-import { DEX_KIND,dexName } from '../data/dex.ts'
+import { DEX_KIND,DEX_SAMPLE } from '../data/dex.ts'
 import { ENG } from '../state/eng.ts'
-import { ampm,CULTURE,fxNow,hm,md,WD } from '../state/fx.ts'
+import { ampm,CULTURE,DEX_FOUND,fxNow,hm,md,WD } from '../state/fx.ts'
 
 // 우리나라 지도 그림 (해안선 대략 · 울릉도·독도 포함). 담은 곳에 번호 핀
 const KR = [[37.68, 126.35], [37.78, 126.68], [37.95, 126.68], [38.12, 127.05], [38.3, 127.55], [38.32, 128.05], [38.45, 128.2], [38.61, 128.35], [38.32, 128.52], [38.05, 128.68], [37.8, 128.9], [37.55, 129.1], [37.3, 129.27], [37.05, 129.4], [36.75, 129.47], [36.4, 129.4], [36.1, 129.4], [36.07, 129.57], [35.85, 129.48], [35.55, 129.45], [35.35, 129.33], [35.15, 129.15], [35.05, 128.95], [35.05, 128.75], [34.85, 128.65], [34.9, 128.4], [34.82, 128.15], [34.95, 127.95], [34.75, 127.75], [34.85, 127.55], [34.6, 127.4], [34.5, 127.15], [34.6, 126.95], [34.42, 126.8], [34.3, 126.55], [34.45, 126.3], [34.7, 126.3], [34.9, 126.4], [35.1, 126.3], [35.4, 126.45], [35.6, 126.55], [35.85, 126.7], [36.0, 126.65], [36.25, 126.55], [36.5, 126.4], [36.75, 126.15], [36.95, 126.35], [36.98, 126.75], [37.2, 126.7], [37.4, 126.6], [37.55, 126.62]]
@@ -338,12 +338,13 @@ function Body({ v }: any) {
     )
     return (
       <div className="relative flex h-full gap-[30px]">
-        {v.photos.slice(0, 3).map((a, i) => {
+        {v.photos.map((a, i) => {
+          const d = new Date(a.at)
           return (
             <Box key={i} cls="paper" className="flex h-full w-[572px] shrink-0 flex-col gap-2 p-5">
               <Photo src={a.src} r={12} className="h-[340px] w-full" />
-              <TX px={30} cls="b ink" lines={1} className="mt-1.5 px-1">{dexName(a)}</TX>
-              <TX px={28} cls="ink2" lines={1} className="px-1">{a.line || dexWhen(a)}</TX>
+              <TX px={30} cls="b ink" lines={1} className="mt-1.5 px-1">{a.note || '우리 집 식구'}</TX>
+              <TX px={28} cls="ink2" lines={1} className="px-1">{`${a.from}이 보낸 사진 · ${d.getMonth() + 1}월 ${d.getDate()}일`}</TX>
             </Box>
           )
         })}
@@ -420,6 +421,7 @@ function Sheet({ kind, v }: any) {
   const main = kind === 'buddy' && v.sendOpts   // 고르는 보내기 창은 '보내기'가 주 버튼
   let body = null
   if (kind === 'photo') return <PhotoSheet v={v} />
+  if (kind === 'dex') return <DexSheet />
   if (kind === 'steps') {
     const r = v.r || { steps: [] }
     body = <><SheetHead a={`${r.topic || r.dish || ''} · 따라 하는 순서`} b="천천히 하나씩 해 보세요 · 뒤로 = 닫기" /><div className="mt-[46px] flex flex-col gap-4">{r.steps.slice(0, 6).map((x, i) => <Step key={i} n={i + 1}>{x}</Step>)}</div></>
@@ -513,20 +515,56 @@ function Sheet({ kind, v }: any) {
 }
 
 // 12/16 우리 집 동물 앨범 '사진 크게 보기' = 액자처럼 한 장씩 (◀ ▶ 버튼으로 넘김)
+// My Point+ 동식물 도감 (12/21 사용자: 포켓몬 도감 채우듯). 15칸, 찾은 칸 = 그림+이름, 빈칸 = '?'+번호. 정답은 샘플 (실제 인식 X)
+function DexSheet() {
+  const { st } = useTv(), nw = st.fx.dnew, n = DEX_FOUND.length, all = DEX_SAMPLE.length
+  const last = nw && !nw.wait ? DEX_SAMPLE.find(x => x.key === nw.key) : null
+  return (
+    <>
+      <div className={`${SHADE} bg-[#08090B]`} />
+      <div className="absolute inset-x-0 top-[40px] flex flex-col items-center">
+        <div className="flex w-[1640px] items-center gap-5">
+          <T px={44} cls="b">나만의 동식물 도감</T>
+          <Tag on>샘플</Tag>
+          <span className="ml-auto text-[36px] font-bold text-[#ffe9a8]">{`${all}종 중 ${n}종 발견`}</span>
+        </div>
+        <div className="mt-6 grid w-[1640px] grid-cols-5 gap-5">
+          {DEX_SAMPLE.map((x, i) => {
+            const got = DEX_FOUND.includes(x.key), wait = nw && nw.wait && nw.key === x.key, fresh = nw && !nw.wait && nw.key === x.key
+            return (
+              <div key={x.key} className={`flex h-[232px] flex-col overflow-hidden rounded-[16px] ${got ? 'bg-[#F4F1EA]' : 'bg-[#23262d]'} ${fresh || wait ? 'outline outline-[6px] outline-[#ffd33d]' : ''}`}>
+                {got ? <div className="min-h-0 flex-1 bg-cover bg-center" style={{ backgroundImage: `url('${x.src}')` }} />
+                  : <div className="flex min-h-0 flex-1 items-center justify-center text-[72px] font-extrabold text-[#5a5f69]">{wait ? '…' : '?'}</div>}
+                <div className={`flex h-[52px] items-center gap-3 px-4 text-[28px] font-bold ${got ? 'text-[#222]' : 'text-[#A9ADB5]'}`}>
+                  <span>{`No.${String(i + 1).padStart(2, '0')}`}</span>
+                  <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{got ? x.name : wait ? '찾는 중…' : DEX_KIND[x.kind]}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <div className="mt-6 flex h-[48px] w-[1640px] items-center text-[30px] text-[#e8e8e8]">
+          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '사진을 보고 이름을 찾고 있어요…' : '산책하다 찍은 사진을 보내면 빈칸이 하나씩 채워져요.'}
+        </div>
+        <div className="mt-5 flex gap-5">
+          <B id="dfill" w={520} h={72} pri>{n >= all ? '처음부터 다시 채우기' : '사진 찍어 채우기 (체험)'}</B><B id="pclose" w={200} h={72}>닫기</B>
+        </div>
+      </div>
+    </>
+  )
+}
 function PhotoSheet({ v }: any) {
   const { st } = useTv(), ps = v.photos || [], n = ps.length, i = n ? (st.fx.pi || 0) % n : 0, a = ps[i]
+  const d = a ? new Date(a.at) : null
   return (
     <>
       <div className={`${SHADE} bg-[#08090B]`} />
       <div className="absolute inset-x-0 top-[50px] flex flex-col items-center">
         <div className="rounded-[18px] bg-[#F4F1EA] p-4 shadow-[0_20px_60px_rgba(0,0,0,.6)]">
-          <div className="h-[680px] w-[1350px] rounded-xl bg-[#111] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: a ? `url('${String(a.src).replace(/'/g, '%27')}')` : 'none' }} />
-          <div className="flex h-[64px] items-center gap-5 px-2 text-[30px] font-semibold text-[#3A3A3A]">
-            <span className="text-[40px] font-extrabold text-[#111]">{a ? dexName(a) : ''}</span>
-            {a && <span className="rounded-full bg-[#3A3A3A] px-4 text-[28px] text-white">{a.sample ? '샘플' : DEX_KIND[a.kind] || '내 사진'}</span>}
-            <span className="ml-auto">{a ? dexWhen(a) + ' · ' : ''}{`${i + 1} / ${n}`}</span>
+          <div className="h-[760px] w-[1350px] rounded-xl bg-[#111] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: a ? `url('${String(a.src).replace(/'/g, '%27')}')` : 'none' }} />
+          <div className="flex h-[64px] items-center justify-between px-2 text-[30px] font-semibold text-[#3A3A3A]">
+            <span>{a ? `${a.note ? a.note + ' · ' : ''}${a.from} · ${d.getMonth() + 1}월 ${d.getDate()}일` : ''}</span><span>{`${i + 1} / ${n}`}</span>
           </div>
-          <div className="h-[64px] overflow-hidden text-ellipsis whitespace-nowrap px-2 text-[30px] text-[#3A3A3A]">{a ? a.line || (a.look === 'wait' ? '사진 속 동식물 이름을 찾고 있어요.' : '무엇인지 잘 안 보여요. 가까이서 한 장 더 찍어 보세요.') : ''}</div>
         </div>
         <div className="mt-[30px] flex gap-5">
           <B id="pprev" w={260} h={72}>◀ 이전 사진</B><B id="pnext" w={260} h={72} pri>다음 사진 ▶</B><B id="pclose" w={200} h={72}>닫기</B>
@@ -556,16 +594,16 @@ function HeroLink({ id, children }: any) {
   return <div {...props} className={`flex h-[60px] w-[220px] cursor-pointer items-center justify-center rounded-[30px] text-[27px] font-semibold outline-none ${on ? 'bg-[#3A3B3E] text-white shadow-[inset_0_0_0_3px_#E9D3A2]' : 'text-[#C9CCD2]'}`}>{children}</div>
 }
 // 우리 집 동물 앨범: 받은 사진을 사진첩처럼 (1장 = 크게, 2장 = 나란히, 3~4장 = 2×2, 5~6장 = 3×2). 사진 아래 보낸 사람·날짜
-const dexWhen = (a: any) => a.sample ? '샘플' : (d => `${d.getMonth() + 1}월 ${d.getDate()}일`)(new Date(a.at))
 function Gallery({ photos }: any) {
   const n = photos.length, cols = n <= 2 ? n : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cap = rows > 1 ? 40 : 48
   return (
     <div className="mt-9 grid h-[540px] w-[1040px] gap-6" style={{ gridTemplateColumns: `repeat(${cols},1fr)`, gridTemplateRows: `repeat(${rows},1fr)` }}>
       {photos.map((a, i) => {
+        const d = new Date(a.at)
         return (
-          <div key={i} className="relative flex min-h-0 flex-col rounded-[14px] bg-[#F4F1EA] p-3 shadow-[0_10px_30px_rgba(0,0,0,.45)]" style={{ transform: `rotate(${n > 1 ? (i % 2 ? 0.8 : -0.8) : 0}deg)` }}>
+          <div key={i} className="flex min-h-0 flex-col rounded-[14px] bg-[#F4F1EA] p-3 shadow-[0_10px_30px_rgba(0,0,0,.45)]" style={{ transform: `rotate(${n > 1 ? (i % 2 ? 0.8 : -0.8) : 0}deg)` }}>
             <div className="min-h-0 flex-1 rounded-lg bg-cover bg-center" style={{ backgroundImage: `url('${String(a.src).replace(/'/g, '%27')}')` }} />
-            <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap px-1 text-[28px] font-bold text-[#222]" style={{ height: cap }}><span className="min-w-0 overflow-hidden text-ellipsis">{dexName(a)}</span><span className="ml-auto shrink-0 text-[28px] font-semibold text-[#555]">{dexWhen(a)}</span></div>
+            <div className="flex items-center overflow-hidden text-ellipsis whitespace-nowrap text-[24px] font-semibold text-[#3A3A3A]" style={{ height: cap }}>{`${a.note ? a.note + ' · ' : ''}${a.from} · ${d.getMonth() + 1}월 ${d.getDate()}일`}</div>
           </div>
         )
       })}

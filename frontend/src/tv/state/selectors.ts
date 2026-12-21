@@ -91,7 +91,7 @@ export const progZone = st => {
   const k = curTheme(st); return ZONES.findIndex(z => !z.hidden && z.key === (SIDE_ZONE[k] || k))
 }
 // 12/16 2차 점검: ZONE 기능 이름 (방송 띠 단추 · My Point 줄). 저장한 정보 펼침 목록 이름과 같게
-export const FX_LABEL = { food: '우리 집 레시피', travel: '방송 속 그곳 담기', memory: '최애 가수 공연', culture: '가까운 체험 예약', animal: '동식물 도감', love: '인물 관계도' }
+export const FX_LABEL = { food: '우리 집 레시피', travel: '방송 속 그곳 담기', memory: '최애 가수 공연', culture: '가까운 체험 예약', animal: '동물 앨범·도감', love: '인물 관계도' }
 export const fxLabel = st => { const zi = progZone(st), z = zi >= 0 && ZONES[zi]; return (z && FX_LABEL[z.key.split('+')[0]]) || '' }
 export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
 
