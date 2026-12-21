@@ -184,6 +184,18 @@ describe('ZONE 방송 · 07 취향 묻기 · 09 추천 ZONE', () => {
     vi.useRealTimers()
   })
 
+  it('방송 띠에서 ◀▶ 로 다음 방송 칸을 고르고 확인 = 그 방송으로 (12/21 QA)', () => {
+    const tv = toZone()
+    expect(tv.state().screen).toBe('s03')
+    const its = nextItems(tv.view()); expect(its.length).toBeGreaterThan(1)
+    later(tv, 'right', 'right'); expect(tv.view().bi).toBe(1)
+    later(tv, 'left'); expect(tv.view().bi).toBe(0)
+    later(tv, 'right', 'ok')
+    expect(tv.state()).toMatchObject({ screen: 's03', program: its[1][0] })
+    expect(tv.view().bi).toBe(-1)
+    vi.useRealTimers()
+  })
+
   // 12/17 사용자: 고르면 결과 화면 없이 실시간 편성(지금 방송)으로 바로 + 고른 쪽 방송이 띠에 색으로 표시, 채널을 직접 바꾸면 표시 사라짐
   it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 바로 실시간 편성 + 띠에 새 칸 표시, 채널 바꾸면 표시 끔', () => {
     const tv = toZone(); later(tv, 'ok'); tv.endShow()

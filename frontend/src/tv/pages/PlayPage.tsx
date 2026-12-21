@@ -27,11 +27,11 @@ export function PlayPanel({ st }: any) {
           <b className="font-semibold">{left}분</b> 남았어요
         </div>
       </div>
-      {nextItems(st).map(([n, t, ch, was]) => {
-        const p = pgOf(n)
+      {nextItems(st).map(([n, t, ch, was], i) => {
+        const p = pgOf(n), pick = st.bi === i
         return (
           // 12/17 사용자(피그마 05.1): 바뀐 칸은 색 그대로 두고 흰 테두리로만 표시
-          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: ch ? 'inset 0 0 0 3px #fff' : undefined }}>
+          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: pick ? '0 0 0 6px #fff' : ch ? 'inset 0 0 0 3px #fff' : undefined, background: pick ? '#5A5A5A' : undefined }}>
             <PRow name={platOf(n)} time={spanOf(n, t)} />
             <Img w="100%" h={125} r={16} k={p.img} style={{ marginTop: 16 }} />
             <div className="mt-[13px]"><FE wd="100%" px={30} w={700}>{n}</FE></div>
