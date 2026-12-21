@@ -221,3 +221,30 @@ def test_web_miss_marks_tried_so_it_is_not_searched_again():
     llm.search = lambda prompt: SimpleNamespace(text="찾지 못했어요", sources=[], supports=[], queries=[])
     have = vidmeta.build([{"id": "x2", "title": "무제", "channel": "c", "zone": ""}], {}, llm, web_ok=True)
     assert have["x2"]["web_tried"] and not vidmeta.retry(have["x2"])
+
+
+def test_what_is_that_on_food_video_carries_foods():
+    """12/21 사용자: '저게 뭐야'로 저장한 음식에도 레시피 만들기 → 요리 영상이면 음식 이름(재료보다 요리 먼저)을 같이 줌."""
+    from app.zone import features
+    from app.zone.contracts import FeatureAnswer
+
+    food = card(title="t", foods=["묵은지", "숯불 닭 짜글이"], summary="요리 영상이에요.", hints=["recipe"])
+    trip = card(title="t2", foods=["귤"], summary="여행 영상이에요.")
+    trip.update(zone="travel", hints=[])
+    old = vidmeta._book
+    vidmeta._book = lambda: {"v1": food, "v2": trip}
+    try:
+        out = FeatureAnswer(
+            program_id="p", title="t", air_date="", question="저게 뭐야", kind="other", status="none", say=""
+        )
+        got = features._meta_word(out, "v1", "t")
+        assert got.foods[0] == "숯불 닭 짜글이" and got.say == "요리 영상이에요."
+        assert features._meta_word(out, "v2", "t2").foods == []
+    finally:
+        vidmeta._book = old
+
+
+def test_saved_place_prefers_real_photo_over_thumbnail():
+    from app.zone import pointbook
+
+    assert pointbook.photo_url(pointbook.place_named("포지타노")["photo"]) == "/api/zones/photos/positano.jpg"

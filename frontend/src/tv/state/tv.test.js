@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
+import { fitOf, stillKey } from '../data/pics.ts'
 import { svSummary, svView } from './saved.ts'
 import { createTv, homeOrder, nextItems, TOAST_MS } from './tv.ts'
 import { tasteTarget } from './selectors.ts'
@@ -765,5 +766,21 @@ describe('좋아하는 가수 말하면 공연 화면이 바로 바뀜 (12/21)',
     await tv.voice('나훈아 좋아해')
     await vi.waitFor(() => expect(tv.view().plus.view.title).toContain('나훈아'))
     expect(puts[0].artists[0]).toBe('나훈아')
+  })
+})
+
+describe('저장한 정보: 음식 칸·썸네일 (12/21)', () => {
+  const st = ep => ({ prog: '맛있는 녀석들', saved: true, mp: { q: '저게 뭐야', ep: { status: 'answer', places: [], dishes: [], say: '가마솥 요리 영상이에요.', ...ep } } })
+  it("'저게 뭐야'로 저장한 요리 영상도 레시피 만들기가 붙음", () => {
+    const it = svView(st({ foods: ['숯불 닭 짜글이'] }), 'i0', () => null, () => '').cur
+    expect([it.tag, it.dish.name, it.plan[0]]).toEqual(['요리', '숯불 닭 짜글이', '이 음식으로 레시피 만들기'])
+  })
+  it('음식이 없으면 방송 칸 그대로 (배너 없음)', () => {
+    const it = svView(st({}), 'i0', () => null, () => '').cur
+    expect([it.tag, it.plan]).toEqual(['방송', null])
+  })
+  it('썸네일은 자르지 않고, 실사진은 칸을 채움', () => {
+    expect(fitOf(stillKey('https://i.ytimg.com/vi/xGAfHE1NDpA/hqdefault.jpg')).backgroundSize).toBe('contain')
+    expect(fitOf('positano')).toEqual({})
   })
 })

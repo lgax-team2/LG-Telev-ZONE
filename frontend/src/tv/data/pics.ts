@@ -1,6 +1,7 @@
 // 사진 열쇠 → 파일 (옛 index.html 의 P: 피그마 그림 + 실제 사진 PHOTO + 바꿔 끼우기 + 예시 그림 GEN_PICS 를 다 적용한 결과)
 const F: Record<string, string> = {
   subsave: 'sub-save', subplus: 'sub-plus', subnoad: 'sub-noad',   // 12/18 사용자: 구독 화면 사진 (제미나이 생성, 별 표시 지움)
+  positano: 'positano',   // 12/21 실제 포지타노 사진 (위키미디어, SOURCES.md)
   coast: 'new-coast', coast2: 'new-coast2', coastcard: 'new-coast_card', seaside: 'new-seaside', solo: 'new-solo',
   village: 'fig-village_hd', alley: 'img-alley', cinque: 'img-cinque', homehero: 'fig-hero_hd', sports: 'fig-sports', jog: 'fig-jog', dog: 'fig-dog', table: 'fig-table',
   amalfi: 'fig-amalfi', hanok: 'fig-hanok', mic74: 'fig-mic74', mic62: 'fig-mic62', easyhome: 'p-easyhome3', opening: 'opening',
@@ -33,3 +34,18 @@ export function pic(key) {
 
 // 폰에 보낼 때는 폰이 열 수 있는 전체 주소로 (12/16: 폰 레시피·여행 카드 사진)
 export const absPic = (key: string) => { try { return new URL(String(pic(key)), location.href).href } catch { return String(pic(key)) } }
+
+// 그 영상 공식 썸네일 → 그림 'yt_ID'. 처음엔 mqdefault(늘 있음, 16:9), 1280 짜리가 있으면 바꿔 끼움 (없는 영상은 120px 회색이라 너비로 거름)
+let picHook = () => {}
+export const onPic = fn => { picHook = fn }
+export function ytPic(id: string) {
+  const k = 'yt_' + id, at = (n: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${n}.jpg`
+  if (hasPic(k)) return k
+  setPic(k, at('mqdefault'))
+  if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { if (im.naturalWidth > 320) { setPic(k, im.src); picHook() } }; im.src = at('maxresdefault') }
+  return k
+}
+// 썸네일 주소로 온 그림도 같은 열쇠로 (hqdefault 는 위아래 검은 띠 + 저화질)
+export const stillKey = (k: string) => { const m = /ytimg\.com\/vi\/([\w-]{11})\//.exec(String(k || '')); return m ? ytPic(m[1]) : k }
+// 12/21 사용자: 썸네일은 자막 글자가 들어 있어 칸에 맞춰 자르면 글자가 잘려 보임 → 자르지 않고 통째로. 실사진은 지금처럼 칸을 채움
+export const fitOf = (k: string, pos = 'center') => /^yt_|ytimg\.com/.test(String(k || '')) ? { backgroundSize: 'contain', backgroundPosition: pos, backgroundColor: '#14161B' } : {}

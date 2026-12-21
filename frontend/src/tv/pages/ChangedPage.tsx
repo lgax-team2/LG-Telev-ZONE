@@ -2,7 +2,7 @@
 import { B,Photo,T } from '../components/kit.tsx'
 import { Page,Title } from '../components/layout.tsx'
 import { CHANGE,PG } from '../data/demo.ts'
-import { pic } from '../data/pics.ts'
+import { fitOf,pic } from '../data/pics.ts'
 import { useTv } from '../lib/context.ts'
 
 // 12/15 반응형: 바뀐 방송 3칸이 너비를 나눠 가짐, 아래 줄 = 안내(왼쪽) · 버튼(오른쪽)
@@ -18,7 +18,7 @@ export default function Changed() {
       <div className="mt-11"><T px={37} cls="b">변경된 다음 방송</T></div>
       <div className="mt-[26px] flex h-[324px] shrink-0 gap-[30px]">
         {c.items.map(([n, tag], i) => (
-          <Photo key={i} src={pic((PG[n] || { img: 'coast' }).img)} ov className="min-w-0 flex-1" style={{ height: 324 }}>
+          <Photo key={i} src={pic((PG[n] || { img: 'coast' }).img)} ov className="min-w-0 flex-1" style={{ height: 324, ...fitOf((PG[n] || { img: 'coast' }).img, 'top') }}>
             <div className="absolute bottom-[42px] left-6 z-10 text-[28px] font-bold leading-[1.19] text-white">{n}</div>
             <div className="absolute bottom-[16px] left-6 z-10 text-[21px] leading-[1.19] text-[#c7cbd3]">{tag}</div>
           </Photo>
