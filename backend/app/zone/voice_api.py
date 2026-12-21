@@ -25,10 +25,23 @@ from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
-from . import clef, flowtalk, followup, program_time, service, smalltalk, speak, stt, voice, voicellm, web
+from . import (
+    clef,
+    coop,
+    flowtalk,
+    followup,
+    program_time,
+    service,
+    smalltalk,
+    speak,
+    stt,
+    voice,
+    voicellm,
+    web,
+)
 from .day import demo_day
 
-router = APIRouter(tags=["zones"])
+router = APIRouter(tags=["zones"], dependencies=[Depends(coop.human)])  # 12/21: 처리 중엔 뒤 편성 계산이 쉼
 DB = Annotated[Session, Depends(get_session)]
 Intent = Literal[
     "zone_on",

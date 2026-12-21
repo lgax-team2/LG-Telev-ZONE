@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from ..api.schedules import get_session
 from ..engine.service import SeniorNotFound
-from . import dex, pointbook, trip
+from . import coop, dex, pointbook, trip
 from . import features as f
 from . import reply_book as book
 from .contracts import (
@@ -58,7 +58,9 @@ from .contracts import (
 from .day import demo_day
 
 log = logging.getLogger(__name__)
-router = APIRouter(prefix="/{senior_id}/features", tags=["zone-features"])
+router = APIRouter(
+    prefix="/{senior_id}/features", tags=["zone-features"], dependencies=[Depends(coop.human)]
+)  # 12/21: 처리 중엔 뒤 편성 계산이 쉼
 DB = Annotated[Session, Depends(get_session)]
 Day = Annotated[date | None, Query(alias="date")]
 
