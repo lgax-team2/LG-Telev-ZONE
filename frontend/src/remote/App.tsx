@@ -125,7 +125,8 @@ export default function App() {
       setAnswer('사진을 보내는 중이에요…')
       setShot(null)
       const r = (await conn.current?.photo(src)) ?? 'closed'
-      setAnswer(r === 'got' ? 'TV가 사진을 받았어요.' : r === 'late' ? '보냈는데 TV가 받았다는 답이 없어요. TV 화면과 같은 방인지 확인해 주세요.' : 'TV와 연결되지 않았어요.')
+      // 12/21: 끊겨 있어도 다시 붙는 대로 TV 가 받을 때까지 계속 보냄(최대 1분) → 실패는 1분 뒤에만
+      setAnswer(r === 'got' ? 'TV가 사진을 받았어요.' : r === 'late' ? '1분 동안 보냈는데 TV가 받았다는 답이 없어요. TV 화면이 켜져 있고 주소의 방(room)이 같은지 확인해 주세요.' : '1분 동안 TV와 연결되지 않았어요. 인터넷을 확인하고 다시 찍어 주세요.')
     } catch {
       setAnswer('이 사진은 보낼 수 없어요. 다른 사진으로 해 보세요.')
     }

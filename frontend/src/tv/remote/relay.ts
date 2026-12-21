@@ -43,6 +43,7 @@ export function installRelay(tv, remote, win = window) {
   tv.onReply(d => list.forEach(r => { if (open(r)) r.ws.send(msg('voice.reply', d)) }))
   tv.setBuddy((type, d) => list.filter(r => r.phones !== undefined && open(r)).reduce((n, r) => { r.ws.send(msg(type, d)); return n + (r.phones || 0) }, 0))
   let stopped = false
+  const got = new Map<string, boolean>()   // 받은 사진 id → 넣었는지 (다시 온 것 거르기)
   const timers = new Set<number>()
   const later = r => { const t = win.setTimeout(() => { timers.delete(t); connect(r) }, 2000); timers.add(t) }
   function connect(r) {
@@ -55,7 +56,15 @@ export function installRelay(tv, remote, win = window) {
       if (!m || typeof m !== 'object') return
       if (m.type === 'relay.peers') { r.phones = m.data && m.data.remote; show(); tv.buddyRetry(r.phones); return }
       if (m.type === 'buddy.ack') { tv.buddyGot(m.data && m.data.id); return }   // 폰이 TV 가 보낸 글을 받음
-      if (m.type === 'buddy.photo') { const ok = tv.albumAdd(m.data); if (open(r)) r.ws.send(msg('buddy.photo.ack', { id: m.id, ok: !!ok })); return }   // 폰이 보낸 사진 → 도감(열려 있으면)·앨범. 받았다고 폰에 알림
+      if (m.type === 'buddy.photo') {   // 폰이 보낸 사진 → 도감(열려 있으면)·앨범. 받았다고 폰에 알림
+        // 12/21: 폰은 답을 받을 때까지 같은 id 로 다시 보냄 → 이미 받은 id 면 다시 넣지 않고 답만 다시
+        const id = String(m.id || '')
+        let ok = got.get(id)
+        if (ok === undefined) { ok = !!tv.albumAdd(m.data); if (id) { got.set(id, ok); if (got.size > 50) got.delete(got.keys().next().value) } }
+        if (open(r)) r.ws.send(msg('buddy.photo.ack', { id: m.id, ok }))
+        return
+      }
+      if (m.type === 'relay.pong') return
       if (['buddy.note', 'buddy.shot', 'buddy.photo.ack', 'ui.ready', 'voice.reply'].includes(m.type)) return       // 같은 방의 폰·다른 TV 가 보낸 것
       const b = m.type === 'remote.press' && m.data && m.data.button
       if (typeof b === 'string') remote.press(RELAY_NAME[b] || b)
@@ -64,5 +73,7 @@ export function installRelay(tv, remote, win = window) {
     ws.onclose = () => { r.ok = false; if (r.phones !== undefined) r.phones = null; show(); later(r) }   // 오류 뒤에도 onclose 가 오므로 재접속은 여기서만
   }
   list.forEach(connect)
-  return () => { stopped = true; timers.forEach(t => win.clearTimeout(t)); list.forEach(r => { if (r.ws) { r.ws.onclose = null; r.ws.close() } }); badge.remove() }
+  // 12/21: 오래 아무 말 없으면 중간(CloudFront·ALB)이 연결을 끊을 수 있어 20초마다 살아 있다고 알림 (중계는 relay.pong 으로만 답하고 남에게 안 넘김)
+  const beat = win.setInterval(() => list.forEach(r => { if (open(r)) r.ws.send(JSON.stringify({ type: 'relay.ping' })) }), 20000)
+  return () => { stopped = true; win.clearInterval(beat); timers.forEach(t => win.clearTimeout(t)); list.forEach(r => { if (r.ws) { r.ws.onclose = null; r.ws.close() } }); badge.remove() }
 }

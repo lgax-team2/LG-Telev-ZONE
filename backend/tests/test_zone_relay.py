@@ -43,6 +43,19 @@ def test_forwards_to_same_room_only():
             assert _peers(tv) == {"tv": 1, "remote": 0}
 
 
+def test_ping_answers_sender_only():
+    """폰·TV 가 살았는지 묻는 relay.ping 은 보낸 쪽에만 pong, 같은 방 다른 쪽엔 안 넘김."""
+    with TestClient(app) as c, c.websocket_connect(f"{URL}?room=p&role=tv") as tv:
+        _peers(tv)
+        with c.websocket_connect(f"{URL}?room=p&role=remote") as phone:
+            _peers(phone)
+            _peers(tv)
+            phone.send_text(json.dumps({"type": "relay.ping"}))
+            assert json.loads(phone.receive_text()) == {"type": "relay.pong"}
+            phone.send_text(json.dumps({"tvRemote": "up"}))
+            assert json.loads(tv.receive_text()) == {"tvRemote": "up"}  # ping 은 TV 에 안 옴
+
+
 def test_drops_bad_messages():
     with (
         TestClient(app) as c,

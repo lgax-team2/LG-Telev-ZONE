@@ -75,7 +75,10 @@ export function readCard(c: any): NoteCard | undefined {
   return undefined
 }
 
-/** 끊기면 2초 뒤 다시 붙는 연결. press(button) 으로 버튼을, voice(text) 로 말한 글자를 보낸다. */
+/** 끊기면 2초 뒤 다시 붙는 연결. press(button) 으로 버튼을, voice(text) 로 말한 글자를 보낸다.
+ *  12/21 사진: 폰 카메라가 열리는 동안 브라우저가 페이지를 뒤로 보내 연결이 끊기거나(죽은 채 '열림'으로 남기도) 한다.
+ *  → 화면에 돌아오면 바로 새로 붙고, 보낼 사진은 TV 가 받았다고 답(buddy.photo.ack)할 때까지 붙을 때마다·4초마다 같은 id 로 다시 보냄(TV 가 id 로 중복을 거름). 60초 넘으면 포기.
+ *  20초마다 relay.ping 을 보내 중계가 relay.pong 으로 답하는지 보고, 답이 없으면 죽은 연결로 보고 새로 붙는다. */
 export function connect(
   onStatus: (s: Status) => void,
   onReply: (r: VoiceReply) => void = () => {},
@@ -85,33 +88,47 @@ export function connect(
   let ws: WebSocket | null = null
   let stopped = false
   let retry: ReturnType<typeof setTimeout> | undefined
-  const waiting = new Map<string, (ok: boolean) => void>()   // 사진 id → TV 가 받았다는 답을 기다리는 곳
+  let lastPong = Date.now()
+  let hiddenAt = 0
+  // 사진 id → 보낼 글·포기 시각·끝낼 곳 (TV 가 받았다는 답을 기다리는 중)
+  const outbox = new Map<string, { text: string; until: number; done: (r: 'got' | 'late' | 'closed') => void }>()
+  const isOpen = () => ws?.readyState === WebSocket.OPEN
+  const flush = () => { if (isOpen()) outbox.forEach((o) => ws!.send(o.text)) }
 
   const open = () => {
+    clearTimeout(retry)
+    if (stopped) return
     onStatus('connecting')
+    let me: WebSocket
     try {
-      ws = new WebSocket(serverUrl())
+      me = ws = new WebSocket(serverUrl())
     } catch (err) {
       console.error('[remote] 중계 서버 접속 실패', err)
       onStatus('closed')
-      if (!stopped) retry = setTimeout(open, 2000)
+      retry = setTimeout(open, 2000)
       return
     }
-    ws.onopen = () => {
+    me.onopen = () => {
+      if (ws !== me) return
+      lastPong = Date.now()
       onStatus('open')
-      ws?.send(envelope('ui.ready', { screen: 'remote' }))
+      me.send(envelope('ui.ready', { screen: 'remote' }))
+      flush()   // 끊긴 동안 못 보낸 사진
     }
-    ws.onclose = () => {
+    me.onclose = () => {
+      if (ws !== me) return   // 새로 붙느라 버린 옛 연결
       onStatus('closed')
-      if (!stopped) retry = setTimeout(open, 2000)
+      retry = setTimeout(open, 2000)
     }
     // TV 가 보낸 voice.reply 만 씀 (clock.tick 등은 리모컨에서는 안 씀)
-    ws.onmessage = (e) => {
+    me.onmessage = (e) => {
+      if (ws !== me) return
+      lastPong = Date.now()   // 무엇이든 오면 살아 있는 연결
       try {
         const m = JSON.parse(e.data)
         if (m?.type === 'voice.reply' && m.data) onReply(m.data as VoiceReply)
         if (m?.type === 'buddy.shot' && m.data) onShot({ id: String(m.data.id ?? ''), title: String(m.data.title ?? '사진을 찍어 주세요').slice(0, 40) })
-        if (m?.type === 'buddy.photo.ack') { const w = waiting.get(String(m.data?.id)); if (w) { waiting.delete(String(m.data.id)); w(m.data.ok !== false) } }
+        if (m?.type === 'buddy.photo.ack') { const id = String(m.data?.id); const o = outbox.get(id); if (o) { outbox.delete(id); o.done(m.data.ok !== false ? 'got' : 'late') } }
         if (m?.type === 'buddy.note' && m.data && typeof m.data.text === 'string') {
           const n: BuddyNote = {
             id: String(m.data.id ?? m.id ?? Date.now()),
@@ -121,47 +138,83 @@ export function connect(
             card: readCard(m.data.card),
           }
           onNote(n)
-          ws?.send(envelope('buddy.ack', { id: n.id })) // TV 화면에 "내 폰에 도착했어요"
+          me.send(envelope('buddy.ack', { id: n.id })) // TV 화면에 "내 폰에 도착했어요"
         }
       } catch {
         // JSON 이 아니면 무시
       }
     }
   }
+  /** 옛 연결을 버리고 바로 새로 붙음 */
+  const reopen = () => {
+    const old = ws
+    ws = null
+    if (old) { old.onopen = old.onclose = old.onmessage = null; try { old.close() } catch { /* 이미 끊김 */ } }
+    open()
+  }
   open()
+
+  // 화면에 돌아오면(카메라·다른 앱 갔다 옴) 3초 넘게 떠나 있었거나 연결이 안 열려 있으면 바로 새로 붙음
+  const onVisible = () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return }
+    if (!isOpen() || (hiddenAt && Date.now() - hiddenAt > 3000)) reopen()
+    hiddenAt = 0
+  }
+  const onOnline = () => { if (!isOpen()) reopen() }
+  document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('pageshow', onVisible)
+  window.addEventListener('online', onOnline)
+  // 20초마다 살았는지 확인, 4초마다 답 못 받은 사진 다시 보내기·시간 넘은 사진 포기
+  const beat = setInterval(() => {
+    if (document.visibilityState === 'hidden') return
+    if (isOpen()) {
+      if (Date.now() - lastPong > 45000) { reopen(); return }
+      ws!.send(JSON.stringify({ type: 'relay.ping' }))
+    }
+  }, 20000)
+  const resend = setInterval(() => {
+    const now = Date.now()
+    outbox.forEach((o, id) => { if (now > o.until) { outbox.delete(id); o.done(isOpen() ? 'late' : 'closed') } })
+    if (outbox.size && isOpen()) flush()
+    else if (outbox.size && document.visibilityState !== 'hidden' && ws?.readyState !== WebSocket.CONNECTING) reopen()
+  }, 4000)
 
   return {
     press(button: RemoteButton): boolean {
-      if (ws?.readyState !== WebSocket.OPEN) return false
-      ws.send(envelope('remote.press', { button }))
+      if (!isOpen()) return false
+      ws!.send(envelope('remote.press', { button }))
       return true
     },
     /** 말한 글자 → TV. TV 가 음성 API 에 묻고 실행하고 대답을 소리로 읽는다. alts = 받아쓰기의 다른 후보 */
     voice(text: string, alts: string[] = []): boolean {
-      if (ws?.readyState !== WebSocket.OPEN) return false
-      ws.send(envelope('voice.text', { text, alts }))
+      if (!isOpen()) return false
+      ws!.send(envelope('voice.text', { text, alts }))
       return true
     },
     /** 말하는 중 들린 데까지(중간 결과) → TV 아래 자막 바. done = 손 뗌(자막 바는 대답이 올 때까지 남음) */
     hearing(text: string, done = false): boolean {
-      if (ws?.readyState !== WebSocket.OPEN) return false
-      ws.send(envelope('voice.partial', { text, done }))
+      if (!isOpen()) return false
+      ws!.send(envelope('voice.partial', { text, done }))
       return true
     },
-    /** 줄인 사진(data URL) → TV 의 '우리 집 동물 앨범' */
+    /** 줄인 사진(data URL) → TV 의 '우리 집 동물 앨범'·도감. 연결이 없어도 줄에 넣고, 붙는 대로 TV 가 받을 때까지 다시 보냄 */
     photo(src: string, note = ''): Promise<'got' | 'late' | 'closed'> {
-      if (ws?.readyState !== WebSocket.OPEN) return Promise.resolve('closed')
       const id = newId()
-      ws.send(JSON.stringify({ v: 1, type: 'buddy.photo', ts: new Date().toISOString(), id, data: { src, note, from: '가족' } }))
-      // TV 가 받았다는 답(buddy.photo.ack)을 6초 기다림. 없으면 TV 가 안 듣는 중(방이 다름 등)
-      return new Promise((res) => {
-        const t = setTimeout(() => { waiting.delete(id); res('late') }, 6000)
-        waiting.set(id, (ok) => { clearTimeout(t); res(ok ? 'got' : 'late') })
+      const text = JSON.stringify({ v: 1, type: 'buddy.photo', ts: new Date().toISOString(), id, data: { src, note, from: '가족' } })
+      return new Promise((done) => {
+        outbox.set(id, { text, until: Date.now() + 60000, done })
+        if (isOpen()) ws!.send(text)
+        else if (ws?.readyState !== WebSocket.CONNECTING) reopen()
       })
     },
     close() {
       stopped = true
       clearTimeout(retry)
+      clearInterval(beat)
+      clearInterval(resend)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('pageshow', onVisible)
+      window.removeEventListener('online', onOnline)
       ws?.close()
     },
   }
