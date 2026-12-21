@@ -230,7 +230,9 @@ def _out(a: voice.Action, senior_id: str, zone_ref: str | None, day: str | None)
         press=PRESS.get((a.intent, a.value)),
         count=a.count,
         number=a.number,
-        topic=a.topic if a.intent == "where" else None,
+        topic=a.topic
+        if a.intent in ("where", "exclude")
+        else None,  # 12/21: 갈래 빼기("뉴스 그만")는 화면이 topic 으로 엔진에서 뺌 (tv.ts engine.off)
         screen=SCREEN.get(a.intent),
         api=api,
         group=voice.GROUP.get(a.intent),
@@ -489,7 +491,13 @@ async def _decide(
     )
     # 12/15 이어 묻기: '거기'를 앞 대상으로 바꾼 말은 지금 화면이 아니라 그 대상을 묻는 것 → 화면 찾기(where) 대신 일반 질문으로
     asks_screen = p.status == "do" and len(p.actions) == 1 and p.actions[0].intent == "where"
-    if (p.status == "guide" and p.say == voice.GUIDE) or (
+    generic = (
+        p.say == voice.GUIDE
+        or (  # 12/21: Claude 가 거절해 그 말 전용 안내가 된 날씨 질문은 전처럼 웹 검색까지
+            p.via == "llm" and voice._has(r"날씨|기온|미세먼지", voice.compact(req.text))
+        )
+    )
+    if (p.status == "guide" and generic) or (
         followed and asks_screen
     ):  # 명령이 아니었고 따로 안내할 말도 없을 때만 일반 질문으로
         now = datetime.now(smalltalk.KST)
@@ -563,7 +571,12 @@ def _to_web(text: str, p: voice.Parsed) -> bool:
         return False
     if p.via == "llm" and p.say.startswith("그건 제가 잘 모르겠"):
         return True
-    return p.status == "guide" and p.say == voice.GUIDE and bool(R_ASK.search(voice.compact(text)))
+    weather = voice._has(r"날씨|기온|미세먼지", voice.compact(text))
+    return (
+        p.status == "guide"
+        and (p.say == voice.GUIDE or weather)
+        and bool(R_ASK.search(voice.compact(text)) or weather)
+    )
 
 
 @router.post("/{senior_id}/voice/web", response_model=WebResponse)

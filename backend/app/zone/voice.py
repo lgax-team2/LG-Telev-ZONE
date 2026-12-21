@@ -1096,6 +1096,19 @@ def _ch(a: Action) -> str:
     return label(a.number or 0)
 
 
+def _eul(word: str) -> str:
+    """을/를 (끝 글자 받침). 따옴표·괄호는 건너뜀."""
+    w = re.sub(r"[^가-힣0-9a-zA-Z]+$", "", word or "")
+    ch = w[-1:] if w else ""
+    if "가" <= ch <= "힣":
+        return "을" if (ord(ch) - 0xAC00) % 28 else "를"
+    return "을" if ch in "013678" else "를"
+
+
+R_BORED = r"(아이고|아)?(너무|되게|참|엄청)?심심(해|하다|하네|한데|혀|해요|하구만|허네)"
+SAY_BORED = "심심하시면 “볼 거 없어”라고 말씀해 보세요. 좋아하시는 주제로 볼 만한 걸 골라 드려요."
+
+
 def question(a: Action) -> str:
     return {
         "zone_on": f"{a.zone.name if a.zone else 'ZONE'}을 틀어 드릴까요?",
@@ -1157,7 +1170,9 @@ def done(a: Action, screen: str | None, program: str | None) -> str:
         else f"좋아하시는군요. {a.zone.name if a.zone else 'ZONE'}을 홈 앞줄에 올려 드릴게요.",
         "more_like": "이런 방송을 더 넣어 드릴게요.",
         "other_mood": "다른 분위기 방송을 찾아 드릴게요.",
-        "exclude": f"‘{a.topic}’ 방송은 앞으로 편성에서 뺄게요." if a.topic else f"{this}을 편성에서 뺄게요.",
+        "exclude": f"‘{a.topic}’ 방송은 앞으로 편성에서 뺄게요."
+        if a.topic
+        else f"{this}{_eul(this)} 편성에서 뺄게요.",
         "go_back": "아까 보시던 방송으로 돌아갈게요.",
         "help": _help(a, screen, program),
         "caption": "자막을 켰어요." if a.value != "off" else "자막을 껐어요.",
@@ -1405,6 +1420,8 @@ def canned(text: str) -> str:
     c = compact(t)
     if _has(R_INJECT, c):
         return SAY_INJECT
+    if re.fullmatch(R_BORED, c):  # 12/21: Claude 가 '도와드리기 어려워요'로 덮던 것 → 다음에 할 말 안내
+        return SAY_BORED
     if re.fullmatch(R_THANKS, c):
         return SAY_THANKS
     if re.fullmatch(R_LOVE, c):
