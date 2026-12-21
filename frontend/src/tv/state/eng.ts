@@ -562,10 +562,11 @@ export function ffView(v) {
   const all = q => q.day.filter(x => x.source !== 'ad'), hs = q => new Set(q.history.map(h => h.series_key))
   const at = String(first.at || ''), row = q => q.day.filter(x => x.source !== 'ad' && (!at || String(x.end) > at)).slice(0, FF_ROWS)   // 세 날 모두 같은 시각부터
   const had = new Set(all(first).map(x => engShort(x.title)))
-  const today = new Set(all(p).map(x => x.series_key))
   // 오른쪽 판 = 그날까지 자주 보신 방송 순위 (가상 기록) + 오늘 편성에 들어왔으면 ✓ — 1일째엔 비어 있다가 날마다 쌓임
   const top: Record<string, { n: number; m: number; k: string }> = {}; p.history.forEach(h => { const t = top[h.title] ||= { n: 0, m: 0, k: h.series_key }; t.n++; t.m += h.minutes })
-  const rank = Object.entries(top).sort((x, y) => y[1].m - x[1].m).slice(0, 4).map(([t, x]) => ({ n: engShort(t), times: x.n, on: today.has(x.k) }))
+  // 12/21 사용자: 순위는 분으로 매기고 '번'을 보여 줘 순서가 틀려 보였음 → 본 횟수 순(같으면 분). 오늘 편성 어디에 들어갔는지 시각까지
+  const slotOf = k => all(p).find(x => x.series_key === k)
+  const rank = Object.entries(top).sort((x, y) => y[1].n - x[1].n || y[1].m - x[1].m).slice(0, 4).map(([t, x]) => { const it = slotOf(x.k); return { n: engShort(t), times: x.n, on: !!it, hm: it ? engHm(it.start) : '' } })
   const rows = row(p).map(it => { const n = engShort(it.title); return { hm: engHm(it.start), n, nu: step.days > 0 && !had.has(n), mine: hs(p).has(it.series_key) } })
   const changed = step.days ? all(p).filter(x => !had.has(engShort(x.title))).length : 0
   const d = new Date(`${String(first.date).slice(0, 10)}T12:00:00`); d.setDate(d.getDate() + step.days)
