@@ -58,13 +58,17 @@ export function nextItems(st) {
 }
 // 12/17 사용자: 취향 카드 '다음에 볼 프로그램' = 고르면 바로 트는 방송 = 편성에 처음 들어오는 새 칸 (카드와 실제가 같게)
 export function tasteTarget(st, d) {
-  const zi = progZone(st), i = zi >= 0 ? zi : st.zi || 0
-  const rows = schedRows({ ...st, applied: { ...(st.applied || {}), [i]: d } }), r = rows.find(x => x[2] && x[1] !== st.prog)
+  // 12/21 사용자: 더하기·넓히기 두 칸에 같은 방송이 뜸 → 넓히기는 더하기와 다른 방송 (고르면 실제로 그 방송을 틂, tv.tasteVoice)
+  const avoid = d === 'wider' ? tastePick(st, 'deeper', '') : ''
+  return tastePick(st, d, avoid) || (avoid && tastePick(st, d, ''))
+}
+function tastePick(st, d, avoid) {
+  const zi = progZone(st), i = zi >= 0 ? zi : st.zi || 0, ok = (n: string) => !!n && n !== st.prog && n !== avoid
+  const rows = schedRows({ ...st, applied: { ...(st.applied || {}), [i]: d } }), r = rows.find(x => x[2] && ok(x[1]))
   if (r) return r[1]
   // 12/21 사용자·QA: 넣을 새 방송이 없을 때 카드가 비어 보임 → 고르면 실제로 이어서 볼 지금 편성의 다음 방송 (그림·제목 그대로)
-  // (고르면 tasteVoice 가 실시간 편성 지금 칸을 틂 → 그 칸, 보던 방송이면 그다음 칸)
-  if (ENG.plan) { const nx = rows.find(x => x[1] && x[1] !== st.prog); return nx ? nx[1] : '' }
-  const items = ((CHANGE[d] && CHANGE[d].items) || []).filter(v => v[0] !== st.prog)
+  if (ENG.plan) { const nx = rows.find(x => ok(x[1])); return nx ? nx[1] : '' }
+  const items = ((CHANGE[d] && CHANGE[d].items) || []).filter(v => ok(v[0]))
   const it = items.find(v => v[1] === '새롭게 추가') || items[0]
   return it ? it[0] : ''
 }
@@ -148,7 +152,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
     case 'sub': return [['go', 'later']]
-    case 'mpp': return [['tv', 'send'], ['k0', 'k1', 'k2', 'p2'], ['j0', 'j1', 'j2', 'p0'], ['p1']]   // My Point+ 결과 (pages/PlusPage): 고르는 칸 + 제휴 랜딩 p2
+    case 'mpp': { const ids = new Set(((st.plus && st.plus.view && st.plus.view.acts) || [{ id: 'p0' }, { id: 'p1' }]).map(a => a.id)); return [['tv', 'send'], ['k0', 'k1', 'k2', 'p2'], ['j0', 'j1', 'j2', ...(ids.has('p0') ? ['p0'] : [])], ids.has('p1') ? ['p1'] : []].filter(r => r.length) }   // My Point+ 결과 (pages/PlusPage): 고르는 칸 + 제휴 랜딩 p2
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : st.prem && st.prem.kind === 'food' ? [['thinq', 'tv']] : [['thinq'], ['tv']]   // 요리 결과 = 버튼 가로 → ◀▶ (12/16 사용자)   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
     case 'sv': { const v = svView(st, null, mpPlace, mpHead), sub = st.pass && st.pass.sub; return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : v.cur && v.cur.plan ? ['i0', 'plan'] : ['i0'])), ...(sub ? [] : [['lock']])] }   // tz = 펼침 목록(ZONE 이름 · 기능), lock = 무료 2칸 아래 잠금
     default: return [['noop']]

@@ -6,7 +6,7 @@ import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { eunNeun,svView } from './saved.ts'
 import { ytReplay } from '../lib/yt.ts'
-import { CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,tasteTarget,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -185,12 +185,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function tasteVoice(d, chosen = false) {
     if (SETUP(snapshot.s)) return
     const zi = snapshot.fromZone && snapshot.zone !== 'new' ? snapshot.zi : progZone(snapshot), i = zi >= 0 ? zi : snapshot.zi || 0
+    const pick = chosen ? tasteTarget(snapshot, d) : ''   // 카드에 보인 '다음에 볼 프로그램' (바꾸기 전 상태로 계산)
     const was = snapshot.applied, news = dd => schedRows({ ...snapshot, applied: { ...was, [i]: dd } }).filter(r => r[2]).length
     if (!chosen && !news(d) && news(d === 'deeper' ? 'wider' : 'deeper')) d = d === 'deeper' ? 'wider' : 'deeper'   // 말로 했을 때만: 더할 방송이 없으면 넓히기로 (반대도)
     snapshot.zone = null; snapshot.zi = i; snapshot.askDone = d; snapshot.change = d; snapshot.s07p = null
     snapshot.applied = { ...was, [i]: d }; snapshot.hl = true; engSync(snapshot)
     // 12/17 사용자: 편성이 바뀌는 순간 바뀐 방송(카드의 '다음에 볼 프로그램')을 바로 틂. 새 칸이 없으면 실시간 편성 지금 칸
-    const rows = schedRows(snapshot), tgt = chosen && rows.find(r => r[2]), r0 = rows[0], to = tgt ? tgt[1] : r0 && r0[1]   // 말로 하면 보던 방송 그대로
+    const rows = schedRows(snapshot), tgt = chosen && (rows.find(r => r[2] && r[1] === pick) || rows.find(r => r[2])), r0 = rows[0], to = tgt ? tgt[1] : r0 && r0[1]   // 말로 하면 보던 방송 그대로
     if (to && (snapshot.s !== 's03' || snapshot.fromZone || snapshot.prog !== to)) play(to, false)
     else if (snapshot.s !== 's03') snapshot.s = 's03'
     snapshot.fromZone = false; snapshot.info = true
@@ -227,11 +228,17 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 서버가 잦은 채널 전환을 감지하면 취향 카드로 안내한다. 묻지 않는 조건이면 기존 한 줄 제안을 사용한다.
   function browseAsk(byVoice = false) {
-    // 12/17 녹화: 취향을 이미 고른 뒤 채널을 휙휙 넘겨도 카드가 안 뜸 → 채널을 여러 번 넘기는 건 '볼 거 찾는 중'이라 고른 뒤에도 다시 물음 ('묻지 않기'만 지킴)
     if (snapshot.s !== 's03' || snapshot.askOff || !ZONES.length) return false
+    // 12/21 사용자: 채널 5번 넘길 때마다 카드가 다시 뜸 → 하루 한 번만. 이미 띄웠거나 오늘 골랐거나(방송 끝 카드 포함)
+    // 두 번 넘겼으면 조용히 넘어감 (true = 처리함 → 한 줄 제안도 안 띄움). 말로 직접 청하면 늘 엶
+    if (!byVoice && (snapshot.browsed || snapshot.askDone || snapshot.skips >= 2)) return true
+    snapshot.browsed = true
+    // 12/21 사용자: 카드 추천이 늘 같은 방송 → 예전 ZONE 번호(zi, 기본 0)를 그대로 써서 늘 같은 ZONE 의 첫 새 방송이었음.
+    // 지금 보던 방송의 ZONE 을 쓰고, 모르면 홈 앞줄 첫 ZONE (취향 순)
+    const own = THEME_OF[snapshot.prog] ? progZone({ ...snapshot, fromZone: false }) : -1, home = homeOrder(snapshot).find(k => k !== 'new')
+    snapshot.zi = own >= 0 ? own : typeof home === 'number' ? home : Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
     snapshot.fromZone = true
     if (snapshot.zone === 'new') snapshot.zone = null
-    snapshot.zi = Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
     startAsk()
     say(byVoice ? '우리 ZONE에서 취향에 맞춰 골라 드릴까요?' : '채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
     lastApi = 'POST …/watch/event channel ×5 (1분) → suggest browsing → 취향 더하기·넓히기 (07)'
@@ -513,7 +520,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
   function albumAdd(d) {
     if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return
-    if (featuresController.dexFill(d.src)) { lastApi = '중계 buddy.photo → 동식물 도감 한 칸 (샘플 정답)'; return }   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
+    if (featuresController.dexFill(d.src)) { lastApi = '중계 buddy.photo → 동식물 도감 사진 판별'; return }   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
     ALBUM.unshift({ src: d.src, from: String(d.from || '가족').slice(0, 10), note: String(d.note || '').slice(0, 40), at: new Date().toISOString() }); ALBUM.splice(12)
     try { localStorage.setItem('tz_album', JSON.stringify(ALBUM)) } catch { /* 저장 자리가 없으면 이번 화면에서만 */ }
     say('새 사진이 도착했어요. 우리 집 동물 앨범에 담았어요.'); lastApi = `중계 buddy.photo → 우리 집 동물 앨범 ${ALBUM.length}장 (LG 버디 가족 사진 연동 자리)`
@@ -721,7 +728,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (id === 'tv') { snapshot.plus = null; snapshot.s = 's03'; snapshot.f = 0; return }
     if (id === 'send') { p.sent = true; const cd = v.card ? v.card(p.sel) : null; buddySend(v.shareTitle, v.share(p.sel), cd ? { ...cd, img: absPic(cd.img) } : undefined); lastApi = `My Point+ → LG 버디로 내 폰에 보냄 (중계 buddy.note) · ${v.note}`; return }
     if (/^[kj]\d$/.test(id)) { p.sel[id[0] === 'k' ? 0 : 1] = +id[1]; p.done.p2 = false; p.sent = false; return }   // 고르면 예매 버튼 글이 바뀜
-    if (id === 'p2') { const c = v.cta(p.sel); p.done.p2 = true; say(c.say); lastApi = `My Point+ ‘${c.label}’ = 제휴사 랜딩 자리 (시연, 실제 예매·예약 없음)`; return }
+    if (id === 'p2') {
+      const c = v.cta(p.sel); p.done.p2 = true; say(c.say); lastApi = `My Point+ ‘${c.label}’ = 제휴사 랜딩 자리 (시연, 실제 예매·예약 없음)`
+      if (c.sendNow) { p.sent = true; const cd = v.card ? v.card(p.sel) : null; buddySend(v.shareTitle, v.share(p.sel), cd ? { ...cd, img: absPic(cd.img) } : undefined); lastApi += ' · 예약 알림을 LG 버디로 내 폰에 보냄 (중계 buddy.note)' }
+      return
+    }
     const a = v.acts.find(x => x.id === id); if (!a) return
     p.done[id] = true; say(a.say); lastApi = `My Point+ ‘${a.label}’ = 연동 자리 (시연, 실제 알림·결제 없음)`
   }

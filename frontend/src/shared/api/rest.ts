@@ -412,6 +412,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/zones/{senior_id}/features/dex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dex Identify
+         * @description 동식물 도감: 폰 사진 → 도감 칸(match)·새 종(new)·동물·꽃 아님(none). 못 하면 unknown (화면이 정답 순서로).
+         */
+        post: operations["dex_identify_api_zones__senior_id__features_dex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/zones/{senior_id}/features/culture-note": {
         parameters: {
             query?: never;
@@ -935,6 +955,47 @@ export interface components {
             };
             /** Videos */
             videos: components["schemas"]["DemoVideo"][];
+        };
+        /** DexRequest */
+        DexRequest: {
+            /**
+             * Image
+             * @description 폰 사진 JPEG base64 (data: 앞머리 있어도 됨)
+             */
+            image: string;
+        };
+        /** DexResult */
+        DexResult: {
+            /**
+             * Status
+             * @description match=도감 칸 / new=도감에 없는 동물·꽃 / none=동물·꽃 아님 / unknown=판별 못 함(화면이 정답 순서로)
+             * @enum {string}
+             */
+            status: "match" | "new" | "none" | "unknown";
+            /** Key */
+            key?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Kind
+             * @default other
+             * @enum {string}
+             */
+            kind: "animal" | "flower" | "plant" | "other";
+            /**
+             * Line
+             * @description 새 종일 때만: 널리 알려진 사실 한 문장
+             * @default
+             */
+            line: string;
+            /**
+             * By
+             * @default
+             */
+            by: string;
         };
         /** ExerciseDay */
         ExerciseDay: {
@@ -3556,6 +3617,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dex_identify_api_zones__senior_id__features_dex_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                senior_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DexRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DexResult"];
                 };
             };
             /** @description Validation Error */

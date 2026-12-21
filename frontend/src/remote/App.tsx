@@ -76,6 +76,7 @@ export default function App() {
   const [showNotes, setShowNotes] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)   // 12/16 사용자: 받은 글 = 목록에서 골라 하나씩 (null = 목록)
   const file = useRef<HTMLInputElement | null>(null)
+  const cam = useRef<HTMLInputElement | null>(null)   // 12/21 사용자: 누르면 카메라가 바로 (capture)
   const conn = useRef<ReturnType<typeof connect> | null>(null)
   const mic = useRef<{ stop(): void } | null>(null)
   // 받아쓰기를 못 쓰는 곳(폰에서 http 주소 등)이면 그 까닭을 버튼 안에 보여 줌
@@ -205,11 +206,22 @@ export default function App() {
         </span>
       </header>
 
-      {/* 12/21 사용자: '나만의 TV 리모컨' 글자 줄 뺌, 저장소 칩은 뒤로·홈 사이로 */}
+      {/* 12/21 사용자: '나만의 TV 리모컨' 글자 줄 뺌, 저장소 칩은 뒤로·홈 사이로(개수 숫자 없이 '저장소'만) */}
       <input
         ref={file}
         type="file"
         accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          void sendPhoto(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={cam}
+        type="file"
+        accept="image/*"
+        capture="environment"
         className="hidden"
         onChange={(e) => {
           void sendPhoto(e.target.files?.[0])
@@ -232,9 +244,7 @@ export default function App() {
               {heard && `“${heard}” `}
               {answer && <b className="font-semibold text-white">{answer}</b>}
             </>
-          ) : (
-            '“금강산도 식후경 틀어줘”'
-          )}
+          ) : null /* 12/21 사용자: 예시 말 안내 문구 뺌 */}
         </small>
       </button>
 
@@ -243,11 +253,12 @@ export default function App() {
         <button className={PILL} {...press('back')}>
           뒤로
         </button>
+        {/* 12/21 사용자: 줄엔 '저장소' 하나만, 사진 '찍기'(카메라 바로)·'앨범'은 저장소 안에 */}
         <button
           className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
           onClick={() => { setOpenId(null); setShowNotes(true) }}
         >
-          저장소{notes.length > 0 ? ` ${notes.length}` : ''}
+          저장소
         </button>
         <button className={PILL} {...press('home')}>
           홈
@@ -314,7 +325,7 @@ export default function App() {
             if (cur) return (
               <>
                 <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
-                  <button className="-ml-1 rounded-full px-2 py-1 text-[16px] font-semibold text-sub active:bg-chip" onClick={() => setOpenId(null)}>← 저장소 {notes.length}</button>
+                  <button className="-ml-1 rounded-full px-2 py-1 text-[16px] font-semibold text-sub active:bg-chip" onClick={() => setOpenId(null)}>← 저장소</button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">
                   <article className="overflow-hidden rounded-2xl bg-panel p-4">
@@ -332,7 +343,8 @@ export default function App() {
               <>
                 <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
                   <strong className="text-[18px] font-bold">저장소</strong>
-                  <button className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => file.current?.click()}>사진 보내기</button>
+                  <button className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => cam.current?.click()}>찍기</button>
+                  <button className="rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => file.current?.click()}>앨범</button>
                   {notes.length > 0 && <button className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-sub active:bg-chip" onClick={() => { setNotes([]); saveNotes([]) }}>모두 지우기</button>}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">
