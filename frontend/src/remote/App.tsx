@@ -343,7 +343,7 @@ export default function App() {
                   {notes.length > 0 && <button className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-sub active:bg-chip" onClick={() => { setNotes([]); saveNotes([]) }}>모두 지우기</button>}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">
-                  <div className="mb-2 text-[14px] text-sub">TV에서 보낸 정보 {notes.length}개</div>
+                  <div className="mb-2 text-[14px] text-sub">TV에서 보낸 정보</div>
                   {notes.length === 0 && <p className="py-6 text-center text-[15px] text-sub">TV에서 ‘내 폰으로 보내기’를 누르면 여기에 모여요.</p>}
                   {notes.map((n, i) => {
                     const c = n.card, img = c && 'img' in c ? c.img : undefined
