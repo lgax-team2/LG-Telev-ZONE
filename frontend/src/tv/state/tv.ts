@@ -15,7 +15,7 @@ export * from './selectors.ts'
 // React 와 따로 둠 → TVRemote.state() 가 바로(동기로) 답하고, 테스트도 DOM 없이 돎. 화면은 subscribe 로 다시 그림.
 import { CHANGE,DAY,NEWZONE,PG,THEME_OF,ZN,ZONES } from '../data/demo.ts'
 import { BYGEN,GEN,NAMES } from '../data/setup.ts'
-import { ENG,engAt,engCtx,engItemOf,engSrc,engSync,makeEngine,resetEng } from './eng.ts'
+import { ENG,engAt,engCtx,engHm,engItemOf,engSrc,engSync,makeEngine,resetEng } from './eng.ts'
 import { ALBUM,fxAtQ,makeFx } from './fx.ts'
 import { focusId,moveFocus } from './grid.ts'
 import { dropMade,makePanel } from './panel.ts'
@@ -152,7 +152,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     requestFeature.pre(['prefs', 'places', 'concerts', 'favorites' + at, 'animals' + at, 'exercise' + at])
   }
   const homeFocus = () => { snapshot.s = 's04'; snapshot.f = grid().flat().indexOf('watch'); svLoad() }
-  function play(name, fromZone = false) { snapshot.seen = true; snapshot.playAt = Date.now(); snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; go('s03') }
+  function play(name, fromZone = false) { snapshot.seen = true; snapshot.playAt = Date.now(); snapshot.demo = null; snapshot.other = null; snapshot.prog = name; snapshot.fromZone = fromZone; snapshot.info = true; snapshot.bi = -1; go('s03') }
   // 방송 화면에서 뒤로 = 진짜 바로 전 화면 (12/15 사용자: 홈 ZONE 카드에서 왔으면 홈, 전체 편성표면 편성표)
   function backTo() { for (let i = snapshot.hist.length - 1; i >= 0; i--) if (['s04', 's05'].includes(snapshot.hist[i])) return snapshot.hist[i]; return 's04' }
   // ?remember=1: 처음 설정을 이 브라우저에 기억 → 다시 열면 이지 TV 홈의 테레비:ZONE 타일에서 설정 없이 바로 (옛 ZF.user · resume)
@@ -738,11 +738,26 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     lastApi = '홈 버튼 = 서비스 홈 (webOS 홈 버튼과 다른 버튼)'
   }
 
+  // 12/21 사용자 QA: 띠에서 고른 칸으로 이동. 아직 시작 안 한 실시간 방송 = 그 채널로 가서 지금 하는 방송을 틀고 '알림 예약해 드릴까요?' 팝업
+  function bandGo(it) {
+    const x: any = engItemOf(it[0], snapshot) || ENG.item[it[0]], n = x && Number(x.channel_number)
+    if (x && n && engSrc(x) === 'live' && String(x.start) > engAt() && engine.tune(n, false) === true) {
+      snapshot.rsv = { title: it[0], hm: engHm(x.start), n }; snapshot.f = -1
+      lastApi = `띠에서 고른 실시간 방송 '${it[0]}' (${engHm(x.start)} 시작) → ${n}번 채널로 이동 + 알림 예약 묻기 (실제 알림 전송은 연동 몫)`; return
+    }
+    play(it[0], snapshot.fromZone); lastApi = `띠에서 고른 방송 '${it[0]}' 으로 이동 (채널 ▲▼ 아님)`
+  }
   // k = 키보드 이름 (ArrowUp … Enter · Escape · Home)
   function key(k) {
     if (!['Escape', 'Home', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return false
     if (snapshot.off) { snapshot.off = false; emit(); return true }   // 꺼 둔 화면: 아무 버튼 = 다시 켜기
     if (snapshot.op) { snapshot.op = 0; emit(); return true }     // 12/16 오프닝: 아무 버튼 = 건너뛰고 이지 TV 홈
+    if (!snapshot.info) snapshot.bi = -1
+    if (snapshot.rsv) {   // 알림 예약 팝업: 확인 = 예약, 그 밖의 버튼 = 닫기
+      const r = snapshot.rsv; snapshot.rsv = null
+      if (k === 'Enter') { snapshot.rsvDone = [...(snapshot.rsvDone || []), r.title]; say(`알림을 예약했어요. ${r.hm}에 ‘${r.title}’이 시작하면 알려 드릴게요.`) }
+      emit(); return true
+    }
     voiceUntil = 0; speech.drop()   // 버튼을 누르면 말 대답 차례 끝 (버튼 결과는 읽지 않음, 늦게 온 대답 소리도 버림)
     if (snapshot.panel && panel.key(k)) { emit(); return true }   // 판이 열려 있으면 판이 받음 (홈은 판을 닫고 원래 길로)
     if (snapshot.ff) { engine.ffKey(k); return true }                 // 빨리 감기 전/후 판: 확인 = 바뀐 편성으로, 뒤로·홈 = 닫기
@@ -757,6 +772,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (k === 'Escape') back()
     else if (k === 'Home') home()
     else if (snapshot.s === 'fx' && featuresController.fxKey(k, focusedId())) return true
+    // 12/21 사용자 QA: 띠가 떠 있을 때 ◀▶ 로 다음 방송 칸을 고르고 확인 = 그 방송으로 (고른 칸이 없으면 확인은 옛 동작)
+    else if (infoOn() && (k === 'ArrowLeft' || k === 'ArrowRight' || (k === 'Enter' && (snapshot.bi ?? -1) >= 0)) && nextItems(snapshot).length && (snapshot.f < 0 || focusedId() === 'noop')) {
+      const its = nextItems(snapshot), cur = snapshot.bi ?? -1
+      if (k === 'Enter') { const it = its[cur]; if (it) bandGo(it) }
+      else snapshot.bi = Math.max(0, Math.min(its.length - 1, cur + (k === 'ArrowRight' ? 1 : -1)))
+    }
     else if (infoOn() && (snapshot.f < 0 || focusedId() === 'noop')) { if (k === 'Enter') snapshot.info = false; else snapshot.f = bandChanged(snapshot) ? -1 : 0 }
     else if (k === 'Enter') { if (snapshot.s === 's03' && !snapshot.info) snapshot.info = true; else act(focusedId()) }
     else if (snapshot.s === 's03' && !snapshot.info) snapshot.info = true

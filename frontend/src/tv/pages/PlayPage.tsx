@@ -27,11 +27,11 @@ export function PlayPanel({ st }: any) {
           <b className="font-semibold">{left}분</b> 남았어요
         </div>
       </div>
-      {nextItems(st).map(([n, t, ch, was]) => {
-        const p = pgOf(n)
+      {nextItems(st).map(([n, t, ch, was], i) => {
+        const p = pgOf(n), pick = st.bi === i
         return (
           // 12/17 사용자(피그마 05.1): 바뀐 칸은 색 그대로 두고 흰 테두리로만 표시
-          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: ch ? 'inset 0 0 0 3px #fff' : undefined }}>
+          <div key={n} className="relative flex h-[303px] min-w-0 flex-1 flex-col rounded-[32px] bg-[#3D3D3D]/[.92] px-9 pt-7" style={{ boxShadow: pick ? '0 0 0 6px #fff' : ch ? 'inset 0 0 0 3px #fff' : undefined, background: pick ? '#5A5A5A' : undefined }}>
             <PRow name={platOf(n)} time={spanOf(n, t)} />
             <Img w="100%" h={125} r={16} k={p.img} style={{ marginTop: 16 }} />
             <div className="mt-[13px]"><FE wd="100%" px={30} w={700}>{n}</FE></div>
@@ -60,6 +60,16 @@ export default function Play({ video }: any) {
   return (
     <>
       <PlayBg video={video} k={pgOf(st.prog).img} />
+      {st.rsv && (
+        <div className="glass absolute left-1/2 top-1/2 flex w-[1100px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-8 rounded-[56px] px-[82px] py-[62px]">
+          <FE wd={940} px={44} w={700}>{`‘${st.rsv.title}’은 ${st.rsv.hm}에 시작해요`}</FE>
+          <FE wd={940} px={32} color="#C6C6C6">지금은 {st.rsv.n}번 채널에서 하는 방송을 보여 드려요. 시작할 때 알림 예약해 드릴까요?</FE>
+          <div className="flex gap-6">
+            <div className="rounded-[28px] bg-white px-12 py-5 text-[32px] font-bold text-black">확인 · 예약할게요</div>
+            <div className="rounded-[28px] bg-[#3D3D3D] px-12 py-5 text-[32px] text-white">뒤로 · 괜찮아요</div>
+          </div>
+        </div>
+      )}
       {st.info && (
         <>
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />
