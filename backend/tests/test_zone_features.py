@@ -852,3 +852,41 @@ def test_extra_food_videos_always_name_a_dish():
             or (pointbook.find(r["title"], "", "food", ai=False) or pointbook.Point()).dishes
         )
         assert found, (r["id"], r["title"])
+
+
+def test_meta_dishes_skip_seasoning_and_prefer_cooked_dish():
+    """12/21 사용자: 한국인의 밥상 증도 편 = 소금·건정 → '건정' 요리법에 엉뚱한 제육이 뜸. 양념 빼고 요리 이름만."""
+    got = features._meta_dishes({"foods": ["소금", "건정", "건정찜", "건정 고추장 장아찌"]})
+    assert got == ["건정찜", "건정 고추장 장아찌"]
+    assert features._meta_dishes({"foods": ["표고버섯", "리조또"]})[0] == "리조또"
+
+
+def test_dish_image_differs_by_kind():
+    """12/21 사용자: 음식 사진이 다 똑같이 뜸 → 사전에 없는 음식도 종류별 실사진."""
+    assert features.dish_image("김치찌개") == "sample:dish_kimchijjigae"
+    assert features.dish_image("건정찜") == "sample:dish_galchijorim"
+    assert features.dish_image("건정 고추장 장아찌") == "sample:gimjang"
+    assert features.dish_image("처음 듣는 음식") == "sample:baekban"
+    assert features.dish_image("갓김치") == "sample:dish_gatkimchi"  # 사전 사진이 먼저
+
+
+def test_claude_recipe_unknown_dish_is_empty(monkeypatch):
+    """12/21: AI 가 모르는 지역 음식이면 지어내지 않고 빈 요리법 (화면은 '아직 준비하지 못했어요')."""
+    from app.zone import adapters
+
+    ai = adapters.ClaudeAI.__new__(adapters.ClaudeAI)
+    monkeypatch.setattr(
+        ai,
+        "_json",
+        lambda p, s: {
+            "known": False,
+            "ingredients": [{"name": "두부", "amount": "1모"}],
+            "steps": ["볶아요"],
+            "shopping": [],
+        },
+        raising=False,
+    )
+    r = ai.recipe("건정찜", 2)
+    assert r.steps == [] and r.ingredients == []
+    r = ai.recipe("김치찌개", 2)  # 사전 요리법이 먼저 (AI 안 부름)
+    assert r.steps
