@@ -253,27 +253,13 @@ export default function App() {
         <button className={PILL} {...press('back')}>
           뒤로
         </button>
-        {/* 12/21 사용자: 동식물 도감 빈칸은 폰 사진으로만 채움 → '찍기'(카메라 바로)·'앨범'(고르기)을 저장소 옆에 바로 보이게 */}
-        <div className="flex gap-1.5">
-          <button
-            className="rounded-full bg-chip px-3 py-2 text-[15px] font-semibold active:bg-chip-press"
-            onClick={() => cam.current?.click()}
-          >
-            찍기
-          </button>
-          <button
-            className="rounded-full bg-chip px-3 py-2 text-[15px] font-semibold active:bg-chip-press"
-            onClick={() => file.current?.click()}
-          >
-            앨범
-          </button>
-          <button
-            className="rounded-full bg-chip px-3 py-2 text-[15px] font-semibold active:bg-chip-press"
-            onClick={() => { setOpenId(null); setShowNotes(true) }}
-          >
-            저장소
-          </button>
-        </div>
+        {/* 12/21 사용자: 줄엔 '저장소' 하나만, 사진 '찍기'(카메라 바로)·'앨범'은 저장소 안에 */}
+        <button
+          className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
+          onClick={() => { setOpenId(null); setShowNotes(true) }}
+        >
+          저장소
+        </button>
         <button className={PILL} {...press('home')}>
           홈
         </button>
@@ -357,7 +343,8 @@ export default function App() {
               <>
                 <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
                   <strong className="text-[18px] font-bold">저장소</strong>
-                  <button className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => file.current?.click()}>사진 보내기</button>
+                  <button className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => cam.current?.click()}>찍기</button>
+                  <button className="rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press" onClick={() => file.current?.click()}>앨범</button>
                   {notes.length > 0 && <button className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-sub active:bg-chip" onClick={() => { setNotes([]); saveNotes([]) }}>모두 지우기</button>}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">

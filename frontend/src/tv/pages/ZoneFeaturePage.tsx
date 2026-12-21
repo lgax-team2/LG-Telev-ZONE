@@ -603,7 +603,7 @@ function DexSheet() {
           })}
         </div>
         <div className="mt-6 flex h-[48px] w-[1760px] items-center text-[30px] text-[#e8e8e8]">
-          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : st.fx.dmsg ? st.fx.dmsg : nw && nw.wait ? '찰칵! 사진을 보고 이름을 찾고 있어요…' : '산책하다 만난 꽃·동물을 폰 리모컨 ‘찍기’로 바로 찍거나 ‘앨범’에서 골라 보내 주세요. 사진을 보고 이름을 찾아 칸을 채워요.'}
+          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : st.fx.dmsg ? st.fx.dmsg : nw && nw.wait ? '찰칵! 사진을 보고 이름을 찾고 있어요…' : '산책하다 만난 꽃·동물을 폰 리모컨 ‘저장소’에서 ‘찍기’나 ‘앨범’으로 보내 주세요. 사진을 보고 이름을 찾아 칸을 채워요.'}
         </div>
         <div className="mt-5 flex gap-5">
           <B id="dreset" w={300} h={72}>처음 3종으로</B><B id="pclose" w={200} h={72}>닫기</B>
