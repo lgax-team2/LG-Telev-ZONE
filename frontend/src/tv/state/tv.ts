@@ -6,7 +6,7 @@ import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { eunNeun,svView } from './saved.ts'
 import { ytReplay } from '../lib/yt.ts'
-import { CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,tasteTarget,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { bandAll,CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,tasteTarget,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -784,8 +784,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     else if (k === 'Home') home()
     else if (snapshot.s === 'fx' && featuresController.fxKey(k, focusedId())) return true
     // 12/21 사용자 QA: 띠가 떠 있을 때 ◀▶ 로 다음 방송 칸을 고르고 확인 = 그 방송으로 (고른 칸이 없으면 확인은 옛 동작)
-    else if (infoOn() && (k === 'ArrowLeft' || k === 'ArrowRight' || (k === 'Enter' && (snapshot.bi ?? -1) >= 0)) && nextItems(snapshot).length && (snapshot.f < 0 || focusedId() === 'noop')) {
-      const its = nextItems(snapshot), cur = snapshot.bi ?? -1
+    else if (infoOn() && (k === 'ArrowLeft' || k === 'ArrowRight' || (k === 'Enter' && (snapshot.bi ?? -1) >= 0)) && bandAll(snapshot).length && (snapshot.f < 0 || focusedId() === 'noop')) {
+      const its = bandAll(snapshot), cur = snapshot.bi ?? -1
       if (k === 'Enter') { const it = its[cur]; if (it) bandGo(it) }
       else snapshot.bi = Math.max(0, Math.min(its.length - 1, cur + (k === 'ArrowRight' ? 1 : -1)))
     }
