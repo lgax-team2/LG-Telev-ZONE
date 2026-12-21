@@ -3,7 +3,7 @@
 // 화면 표(PG · DAY · LIST · ZONES · CHANGE · NEWZONE · THEME_OF)를 그 편성으로 바꿈. 서버가 없으면 아무것도 안 함 (예시 편성 그대로).
 // 화면 표는 모듈 하나를 같이 씀 (옛 화면과 같음) → 테스트·다시 시작은 resetEng() 로 처음 값으로 되돌림
 import { CHANGE,COPY,DAY,LIST,NEWZONE,PART_IMG,PART_ITEMS,PG,THEME_OF,ZN,ZONES } from '../data/demo.ts'
-import { hasPic,setPic } from '../data/pics.ts'
+import { hasPic,ytPic } from '../data/pics.ts'
 import { GEN,HOME_DEF } from '../data/setup.ts'
 import { enc,engShort,tidyTitle } from './server.ts'
 import { delVideo,setVeto,setVideo } from './video.ts'
@@ -54,14 +54,7 @@ const ENG_CHANGE0 = clone(CHANGE)
 export const engHash = t => [...String(t)].reduce((a, context) => (a * 31 + context.charCodeAt(0)) >>> 0, 7)
 export const engKey = x => (x.themes || [])[0] || (x.genres || []).map(g => ENG_GENRE[g]).find(Boolean) || 'culture'
 // 그 프로그램 공식 유튜브 썸네일 → 그림 'yt_ID'. 처음엔 mqdefault(늘 있음, 16:9), 1280 짜리가 있으면 바꿔 끼움 (없는 영상은 120px 회색이라 너비로 거름)
-let picHook = () => {}
-export const onPic = fn => { picHook = fn }
-export function ytPic(id) {
-  const k = 'yt_' + id; if (hasPic(k)) return k
-  setPic(k, `https://i.ytimg.com/vi/${enc(id)}/mqdefault.jpg`)
-  if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { if (im.naturalWidth > 320) { setPic(k, im.src); picHook() } }; im.src = `https://i.ytimg.com/vi/${enc(id)}/maxresdefault.jpg` }
-  return k
-}
+export { onPic } from '../data/pics.ts'   // ytPic 은 data/pics.ts (저장한 정보도 같이 씀)
 export const engImg = x => {
   const kw = ENG_KW.find(([re, k]) => hasPic(k) && re.test(x.title || '')); if (kw) return kw[1]
   const l = (ENG_IMG[engKey(x)] || ENG_IMG.culture).filter(hasPic); return l.length ? l[engHash(x.title) % l.length] : 'hanok_st'

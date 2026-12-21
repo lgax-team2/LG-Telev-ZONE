@@ -257,6 +257,11 @@ class FeatureAnswer(BaseModel):
     episode: FeatureEpisode | None = Field(
         default=None, description="음식·장소 질문이면 회차 정보 (지도·레시피 버튼에 씀)"
     )
+    foods: list[str] = Field(
+        default_factory=list,
+        description="음식을 콕 집어 묻지 않았어도('저게 뭐야') 요리 영상이면 그 영상에 나온 음식 이름 "
+        "(저장한 정보의 레시피 만들기에 씀)",
+    )
     sample: bool = False
     seen_from: Literal["screen", "thumbnail", "meta"] | None = Field(
         default=None,

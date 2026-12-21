@@ -83,6 +83,7 @@ export function createPointController(context: PointContext) {
       // 화면 보고 찾은 곳도 저장·여행 계획이 그곳으로 (이미지 AI 가 말한 이름 그대로, 지역은 서버가 좌표로 찾음)
       const seenAt = a.status === 'seen' && a.kind === 'place' && (a.names || [])[0]
       if (seenAt && !ep.places.length) ep.places = [{ name: seenAt, region: '', kind: '', note: '', sources: [], sights: [] }]
+      if ((a.foods || []).length) ep.foods = a.foods   // 저장한 정보에서 레시피 만들기
       if (!ep.program_id && a.program_id) ep.program_id = a.program_id
       return ep
     }
