@@ -71,7 +71,7 @@ export const ZN = {food: "요리", travel: "여행", memory: "추억", culture: 
 
 export const TILE = {0: ["#6E3EA8", "#300860", "note", "#6E3EA8"], 1: ["#1B6D89", "#042F48", "plane", "#427D90"], 2: ["#487DD5", "#0E2752", "pot", "#3562B0"], 3: ["#E47549", "#B33300", "book", "#E48A67"], 4: ["#3E9A6B", "#0C3B26", "paw", "#4F9F78"], new: ["#C2457A", "#5A0F33", "spark", "#D2638F"]}
 
-export const TILE_KEY = {love: ["#E8508F", "#7A1B4A", "heart", "#F27FB0"], drama: ["#9A6A4A", "#3E2212", "spark", "#B08466"], variety: ["#C9A12A", "#5E4306", "spark", "#D6B456"],
+export const TILE_KEY = {love: ["#E8508F", "#7A1B4A", "heart", "#F27FB0"], animal: ["#3E9A5C", "#0F3D20", "paw", "#5BAF76"], drama: ["#9A6A4A", "#3E2212", "spark", "#B08466"], variety: ["#C9A12A", "#5E4306", "spark", "#D6B456"],
   news: ["#6A7C92", "#202A38", "book", "#8495AA"], sports: ["#3B7BDA", "#0F2E66", "spark", "#5B90E0"], exercise: ["#5FA344", "#1F4A10", "spark", "#7DB866"]}
 
 export const LIVE = ["food", "travel", "memory", "culture", "animal"]
