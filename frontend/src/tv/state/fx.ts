@@ -25,6 +25,7 @@ export const PLUS_DEX = 'My Point+ AI 동식물 도감 ✦'
 // 동식물 도감 (12/21 사용자: 기본은 그냥 앨범, 유료는 '포켓몬 도감 채우는 느낌'). 실제 인식 X = 우리가 넣어 둔 정답(샘플 15종)으로 칸이 채워짐
 const DEX_START = ['jindo', 'azalea', 'cat']
 export const DEX_FOUND: string[] = (() => { try { const a = JSON.parse(localStorage.getItem('tz_dex') || 'null'); return Array.isArray(a) ? a : [...DEX_START] } catch { return [...DEX_START] } })()
+export const DEX_PIC: Record<string, string> = { golden: (() => { try { return localStorage.getItem('tz_dex_golden') || '' } catch { return '' } })() }
 const dexKeep = () => { try { localStorage.setItem('tz_dex', JSON.stringify(DEX_FOUND)) } catch { /* 이번 화면에서만 */ } }
 
 // 우리 집 동물 앨범: 가족이 보낸 사진 (시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo)
@@ -301,7 +302,7 @@ export function makeFx(c) {
   function fxGrid(s) {
     const f = s.fx, v = f.view || {}
     if (f.preview === 'photo') return [['pprev', 'pnext', 'pclose']]
-    if (f.preview === 'dex') return [['dfill', 'pclose']]
+    if (f.preview === 'dex') return [['dfill', 'dreset', 'pclose']]
     if (f.preview) return [...(f.preview === 'buddy' && v.sendOpts ? [v.sendOpts.slice(0, 3).map((_, i) => 'so' + i), ...(v.r && v.r.servings ? [['sserv']] : [])] : []), [...(fxSend(v) ? ['psend'] : []), 'pclose']]
     const hx = fxHeroVm(v); if (hx) return [...hx.btns.slice(0, 4).map(b => [b.id]), [...(hx.other ? [hx.other.id] : []), 'close']]
     return [f.solo ? [] : fxTabs().map(i => 't' + i), (v.cards || []).map((_, i) => 'c' + i), (v.acts || []).map((_, i) => 'a' + i), [...(v.lg ? ['lg'] : []), ...(v.share ? ['share'] : []), 'close']].filter(r => r.length)
@@ -310,18 +311,9 @@ export function makeFx(c) {
   function fxAct(id) {
     const s = st(), f = s.fx, v = f.view || {}; if (!id) return
     if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' || f.preview === 'dex' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
-    else if (id === 'dfill') {
-      // 사진 찍어 채우기 (체험): 빈칸 하나를 '찾는 중' → 1.5초 뒤 정답으로 채움. 다 채우면 처음 3종으로 돌아감
-      if (f.dnew && f.dnew.wait) return
-      if (DEX_FOUND.length >= DEX_SAMPLE.length) { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); dexKeep(); f.dnew = null; c.say('도감을 처음부터 다시 채워 볼까요?'); c.emit(); return }
-      const k = DEX_SAMPLE.map(x => x.key).find(x => !DEX_FOUND.includes(x)), x = DEX_SAMPLE.find(y => y.key === k)
-      f.dnew = { key: k, wait: true }; c.say('사진을 보고 이름을 찾고 있어요.'); c.emit()
-      setTimeout(() => {
-        if (st().fx !== f || f.preview !== 'dex') return
-        DEX_FOUND.push(k); dexKeep(); f.dnew = { key: k, wait: false }
-        c.say(`새로 발견했어요! ‘${x.name}’. ${x.line} 도감 ${DEX_FOUND.length}종째예요.`); c.api(`동식물 도감 칸 채움 ‘${x.name}’ (샘플 정답) → ${DEX_FOUND.length}/${DEX_SAMPLE.length}`); c.emit()
-      }, 1500)
-    }
+    else if (id === 'dfill') dexFill(null)
+    // 다음 조가 오면 처음 3종으로 (책갈피 골든 리트리버가 다시 첫 칸)
+    else if (id === 'dreset') { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); dexKeep(); f.dnew = null; c.say('도감을 처음 3종으로 되돌렸어요.') }
     else if (id === 'pprev' || id === 'pnext') { const n = Math.max(1, (v.photos || []).length); f.pi = ((f.pi || 0) + (id === 'pnext' ? 1 : -1) + n) % n }
     else if (id === 'close') { s.s = s.hist.pop() || 's03'; s.f = 0 }
     // 12/18 사용자 표: 취미 = 무료(활동 방법·준비물 = 이 화면) / My Point+ 'AI 취미 가이드'(단계별 따라 하기) = 유료
@@ -345,7 +337,22 @@ export function makeFx(c) {
     if ((focus === 'serv' || focus === 'sserv') && (k === 'ArrowLeft' || k === 'ArrowRight')) { fxServings(k === 'ArrowLeft' ? -1 : 1); return true }
     return false
   }
-  return { FX, fxTabs, openFx, fxLoad, fxRun, fxAct, fxGrid, fxKey, fxHeroVm, fxSend, fxSide, fxSaved, fxShare }
+  // 도감 한 칸 채우기 (12/21 사용자: 폰으로 찍어 보내야 채워짐). photo = 폰이 보낸 사진(빈칸에 잠깐 보임), null = 폰 없을 때 예비 버튼
+  // 실제 인식 X: 빈칸 순서대로 넣어 둔 정답(샘플). 다 채우면 처음 3종으로
+  function dexFill(photo) {
+    const f = st().fx; if (!f || f.preview !== 'dex' || (f.dnew && f.dnew.wait)) return false
+    if (DEX_FOUND.length >= DEX_SAMPLE.length) { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); dexKeep(); f.dnew = null; if (!photo) { c.say('도감을 처음부터 다시 채워 볼까요?'); c.emit(); return true } }
+    const k = DEX_SAMPLE.map(x => x.key).find(x => !DEX_FOUND.includes(x)), x = DEX_SAMPLE.find(y => y.key === k)
+    if (k === 'golden' && photo) { try { localStorage.setItem('tz_dex_golden', photo) } catch { /* 이번 화면에서만 */ } DEX_PIC.golden = photo }
+    f.dnew = { key: k, wait: true, photo }; c.say(photo ? '사진이 왔어요. 이름을 찾고 있어요.' : '사진을 보고 이름을 찾고 있어요.'); c.emit()
+    setTimeout(() => {
+      if (st().fx !== f || f.preview !== 'dex') return
+      DEX_FOUND.push(k); dexKeep(); f.dnew = { key: k, wait: false, photo }
+      c.say(`새로 발견했어요! ‘${x.name}’. ${x.line} 도감 ${DEX_FOUND.length}종째예요.`); c.api(`동식물 도감 칸 채움 ‘${x.name}’ (${photo ? '폰 사진' : '예비 버튼'}, 샘플 정답) → ${DEX_FOUND.length}/${DEX_SAMPLE.length}`); c.emit()
+    }, 2000)
+    return true
+  }
+  return { FX, fxTabs, openFx, dexFill, fxLoad, fxRun, fxAct, fxGrid, fxKey, fxHeroVm, fxSend, fxSide, fxSaved, fxShare }
 }
 
 export const fxNow = () => (ENG.plan && ENG.plan.at ? new Date(ENG.plan.at) : null)

@@ -10,7 +10,7 @@ import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { DEX_KIND,DEX_SAMPLE } from '../data/dex.ts'
 import { ENG } from '../state/eng.ts'
-import { ampm,CULTURE,DEX_FOUND,fxNow,hm,md,WD } from '../state/fx.ts'
+import { ampm,CULTURE,DEX_FOUND,DEX_PIC,fxNow,hm,md,WD } from '../state/fx.ts'
 
 // 우리나라 지도 그림 (해안선 대략 · 울릉도·독도 포함). 담은 곳에 번호 핀
 const KR = [[37.68, 126.35], [37.78, 126.68], [37.95, 126.68], [38.12, 127.05], [38.3, 127.55], [38.32, 128.05], [38.45, 128.2], [38.61, 128.35], [38.32, 128.52], [38.05, 128.68], [37.8, 128.9], [37.55, 129.1], [37.3, 129.27], [37.05, 129.4], [36.75, 129.47], [36.4, 129.4], [36.1, 129.4], [36.07, 129.57], [35.85, 129.48], [35.55, 129.45], [35.35, 129.33], [35.15, 129.15], [35.05, 128.95], [35.05, 128.75], [34.85, 128.65], [34.9, 128.4], [34.82, 128.15], [34.95, 127.95], [34.75, 127.75], [34.85, 127.55], [34.6, 127.4], [34.5, 127.15], [34.6, 126.95], [34.42, 126.8], [34.3, 126.55], [34.45, 126.3], [34.7, 126.3], [34.9, 126.4], [35.1, 126.3], [35.4, 126.45], [35.6, 126.55], [35.85, 126.7], [36.0, 126.65], [36.25, 126.55], [36.5, 126.4], [36.75, 126.15], [36.95, 126.35], [36.98, 126.75], [37.2, 126.7], [37.4, 126.6], [37.55, 126.62]]
@@ -523,31 +523,32 @@ function DexSheet() {
     <>
       <div className={`${SHADE} bg-[#08090B]`} />
       <div className="absolute inset-x-0 top-[40px] flex flex-col items-center">
-        <div className="flex w-[1640px] items-center gap-5">
+        <div className="flex w-[1760px] items-center gap-5">
           <T px={44} cls="b">나만의 동식물 도감</T>
           <Tag on>샘플</Tag>
           <span className="ml-auto text-[36px] font-bold text-[#ffe9a8]">{`${all}종 중 ${n}종 발견`}</span>
         </div>
-        <div className="mt-6 grid w-[1640px] grid-cols-5 gap-5">
+        <div className="mt-8 grid w-[1760px] grid-cols-8 gap-5">
           {DEX_SAMPLE.map((x, i) => {
             const got = DEX_FOUND.includes(x.key), wait = nw && nw.wait && nw.key === x.key, fresh = nw && !nw.wait && nw.key === x.key
+            const pic = wait ? nw.photo : got ? x.src || DEX_PIC[x.key] : ''
             return (
-              <div key={x.key} className={`flex h-[232px] flex-col overflow-hidden rounded-[16px] ${got ? 'bg-[#F4F1EA]' : 'bg-[#23262d]'} ${fresh || wait ? 'outline outline-[6px] outline-[#ffd33d]' : ''}`}>
-                {got ? <div className="min-h-0 flex-1 bg-cover bg-center" style={{ backgroundImage: `url('${x.src}')` }} />
-                  : <div className="flex min-h-0 flex-1 items-center justify-center text-[72px] font-extrabold text-[#5a5f69]">{wait ? '…' : '?'}</div>}
-                <div className={`flex h-[52px] items-center gap-3 px-4 text-[28px] font-bold ${got ? 'text-[#222]' : 'text-[#A9ADB5]'}`}>
-                  <span>{`No.${String(i + 1).padStart(2, '0')}`}</span>
+              <div key={x.key} className={`relative flex h-[300px] flex-col overflow-hidden rounded-[16px] ${got ? 'bg-[#F4F1EA]' : 'bg-[#23262d]'} ${fresh || wait ? 'outline outline-[6px] outline-[#ffd33d]' : ''}`}>
+                {pic ? <div className="min-h-0 flex-1 bg-cover bg-center" style={{ backgroundImage: `url('${String(pic).replace(/'/g, '%27')}')` }} />
+                  : <div className="flex min-h-0 flex-1 items-center justify-center text-[72px] font-extrabold text-[#5a5f69]">{wait ? '…' : got ? '♥' : '?'}</div>}
+                <span className="absolute left-2 top-2 rounded-full bg-black/60 px-3 text-[28px] font-bold text-white">{String(i + 1).padStart(2, '0')}</span>
+                <div className={`flex h-[60px] items-center justify-center px-2 text-[28px] font-bold ${got ? 'text-[#222]' : 'text-[#A9ADB5]'}`}>
                   <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{got ? x.name : wait ? '찾는 중…' : DEX_KIND[x.kind]}</span>
                 </div>
               </div>
             )
           })}
         </div>
-        <div className="mt-6 flex h-[48px] w-[1640px] items-center text-[30px] text-[#e8e8e8]">
-          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '사진을 보고 이름을 찾고 있어요…' : '산책하다 찍은 사진을 보내면 빈칸이 하나씩 채워져요.'}
+        <div className="mt-6 flex h-[48px] w-[1760px] items-center text-[30px] text-[#e8e8e8]">
+          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '사진을 보고 이름을 찾고 있어요…' : '폰 리모컨 ‘사진 보내기’로 찍어 보내 주세요. 빈칸이 하나씩 채워져요.'}
         </div>
         <div className="mt-5 flex gap-5">
-          <B id="dfill" w={520} h={72} pri>{n >= all ? '처음부터 다시 채우기' : '사진 찍어 채우기 (체험)'}</B><B id="pclose" w={200} h={72}>닫기</B>
+          <B id="dfill" w={420} h={72}>{n >= all ? '처음부터 다시 채우기' : '폰 없이 한 칸 채우기'}</B><B id="dreset" w={300} h={72}>처음 3종으로</B><B id="pclose" w={200} h={72}>닫기</B>
         </div>
       </div>
     </>

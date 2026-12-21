@@ -5,6 +5,8 @@ export type DexKind = 'animal' | 'flower' | 'plant' | 'other'
 export type DexCard = { key?: string; src: string; name: string; kind: DexKind; line: string; sample?: boolean; from?: string; at?: string; look?: 'wait' | 'done'; note?: string }
 const img = (n: string) => `${import.meta.env.BASE_URL}img/dex-${n}.webp`
 const S: [string, string, DexKind, string][] = [
+  // 12/21 사용자: 굿즈 책갈피 4종 중 동물 = 골든 리트리버 → 책갈피를 찍으면 이 칸이 먼저 채워짐 (그림 = 찍어 보낸 사진)
+  ['golden', '골든 리트리버', 'animal', '순하고 사람을 잘 따라서 안내견으로도 많이 일해요.'],
   ['jindo', '진돗개', 'animal', '전남 진도가 고향인 우리 토종개예요. 천연기념물이에요.'],
   ['azalea', '진달래', 'flower', '봄에 잎보다 꽃이 먼저 피어요. 꽃잎으로 화전을 부쳐 먹었어요.'],
   ['cat', '고양이', 'animal', '눈이 밝아서 어두운 곳에서도 잘 봐요.'],
@@ -21,5 +23,5 @@ const S: [string, string, DexKind, string][] = [
   ['mum', '국화', 'flower', '서리 내리는 늦가을까지 피는 가을꽃이에요.'],
   ['portulaca', '채송화', 'flower', '해가 쨍할 때 꽃이 활짝 펴요.'],
 ]
-export const DEX_SAMPLE: DexCard[] = S.map(([k, name, kind, line]) => ({ key: k, src: img(k), name, kind, line, sample: true, from: '샘플' }))
+export const DEX_SAMPLE: DexCard[] = S.map(([k, name, kind, line]) => ({ key: k, src: k === 'golden' ? '' : img(k), name, kind, line, sample: true, from: '샘플' }))
 export const DEX_KIND: Record<DexKind, string> = { animal: '동물', flower: '꽃', plant: '나무·풀', other: '그 밖' }
