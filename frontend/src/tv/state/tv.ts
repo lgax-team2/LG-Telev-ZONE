@@ -401,10 +401,30 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 대답을 화면 안내로: fn 이 아무 말도 안 했을 때만 (옛 asVoice)
   function asVoice(fn, text) { voiceUntil = Date.now() + 5000; const n = said; const r = fn ? fn() : undefined; if (said === n && text) say(text); return r }
+  // "나훈아 좋아해" = 좋아하는 가수에 저장하고, 공연 화면(My Point+ 최애 모음·추억 기능)이 열려 있으면 그 가수 공연으로 바로 바꿈 (12/21: 말만 하고 화면은 임영웅 그대로이던 것)
+  function singerLike(name: string, off: boolean) {
+    if (!zapi) return
+    requestFeature('prefs').then(p => {
+      const list = (p.artists || []).filter(a => a !== name)
+      return requestFeature('prefs', { method: 'PUT', body: { ...p, artists: off ? list : [name, ...list].slice(0, 5) } })
+    }).then(async p => {
+      lastApi = `PUT …/features/prefs {artists: [${(p.artists || []).join(', ')}]} → 공연 일정(…/features/concerts)이 이 이름으로 찾음`
+      const pl = snapshot.plus
+      if (snapshot.s === 'mpp' && pl && pl.kind === 'music') {
+        const con = await requestFeature('concerts')
+        const view = musicPlan((p.artists || [])[0] || (con.artists || [])[0] || '', con.concerts || [])
+        snapshot.plus = { kind: 'music', view, sel: [0, 0], done: {}, sent: false }; snapshot.f = 5; lastApi = view.note
+      } else if (snapshot.s === 'fx' && snapshot.fx && snapshot.fx.tab === featuresController.FX.findIndex(t => t.key === 'memory')) {
+        featuresController.fxLoad()
+      }
+      emit()
+    }).catch(() => { say('좋아하는 가수에 넣지 못했어요. 잠시 뒤에 다시 말씀해 주세요.'); emit() })
+  }
   // 음성 API 응답의 ZONE 동작 (옛 fromVoice): 'ZONE 틀어줘'(zone_on) · '좋아해'(zone_like)
   function zoneVoice(r) {
     const a0 = (r.actions || [])[0], k = a0 && a0.intent === 'zone_on' && /^theme:(\w+)$/.exec(a0.zone_ref || '')
     if (a0 && a0.intent === 'zone_like' && likeZone(a0.zone_ref, a0.value === 'off')) return
+    if (a0 && a0.intent === 'singer_like' && a0.query) { singerLike(String(a0.query), a0.value === 'off'); return }
     if (k && !openZone(k[1]) && !SETUP(snapshot.s)) say(`이 확인 화면에는 아직 없는 ZONE이에요: ‘${a0.zone_name || k[1]}’`)
   }
   // 말 한 마디 (폰 리모컨 · TVRemote.voice). 서버가 있으면 음성 API 가 알아듣고, 없으면 예시 문장과 똑같을 때만
