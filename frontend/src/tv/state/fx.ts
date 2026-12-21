@@ -7,7 +7,7 @@ import { THEME_OF } from '../data/demo.ts'
 import { ENG } from './eng.ts'
 import { enc } from './server.ts'
 import { SV_FULL_SAY,svFull } from './saved.ts'
-import { DEX_SAMPLE } from '../data/dex.ts'
+import { type DexCard,DEX_SAMPLE } from '../data/dex.ts'
 import { LOVE_SAMPLE } from '../data/love.ts'
 
 export const CULTURE = ['유적', '전시', '공연장', '박물관', '미술관']
@@ -25,8 +25,23 @@ export const PLUS_DEX = 'My Point+ AI 동식물 도감 ✦'
 // 동식물 도감 (12/21 사용자: 기본은 그냥 앨범, 유료는 '포켓몬 도감 채우는 느낌'). 실제 인식 X = 우리가 넣어 둔 정답(샘플 15종)으로 칸이 채워짐
 const DEX_START = ['jindo', 'azalea', 'cat']
 export const DEX_FOUND: string[] = (() => { try { const a = JSON.parse(localStorage.getItem('tz_dex') || 'null'); return Array.isArray(a) ? a : [...DEX_START] } catch { return [...DEX_START] } })()
-export const DEX_PIC: Record<string, string> = { golden: (() => { try { return localStorage.getItem('tz_dex_golden') || '' } catch { return '' } })() }
-const dexKeep = () => { try { localStorage.setItem('tz_dex', JSON.stringify(DEX_FOUND)) } catch { /* 이번 화면에서만 */ } }
+const dexLoad = (k, d) => { try { const a = JSON.parse(localStorage.getItem(k) || 'null'); return a && typeof a === 'object' ? a : d } catch { return d } }
+// 12/21: 찍어 보낸 사진(작게 줄인 것)을 칸마다 기억 + 도감에 없던 종은 새 칸(최대 8)
+export const DEX_PIC: Record<string, string> = dexLoad('tz_dex_pic', {})
+export const DEX_EXTRA: DexCard[] = dexLoad('tz_dex_extra', [])
+export const dexAll = () => [...DEX_SAMPLE, ...DEX_EXTRA]
+export const dexGot = () => DEX_FOUND.length + DEX_EXTRA.length
+const dexKeep = () => { try { localStorage.setItem('tz_dex', JSON.stringify(DEX_FOUND)); localStorage.setItem('tz_dex_extra', JSON.stringify(DEX_EXTRA)); localStorage.setItem('tz_dex_pic', JSON.stringify(DEX_PIC)) } catch { /* 이번 화면에서만 */ } }
+// 사진 줄이기 (CloudFront 본문 8KB 제한 → 보낼 것 ≈5.5KB 아래 · 칸에 보일 것 320px). DOM 없으면(테스트) null
+function dexShrink(src, side, cap) {
+  return new Promise(res => {
+    try {
+      const im = new Image(); im.onerror = () => res(null)
+      im.onload = () => { try { const r = Math.min(1, side / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * r); cv.height = Math.round(im.height * r); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); let q = 0.7, out = cv.toDataURL('image/jpeg', q); while (cap && out.length > cap && q > 0.25) { q -= 0.1; out = cv.toDataURL('image/jpeg', q) } res(cap && out.length > cap ? null : out) } catch { res(null) } }
+      im.src = src
+    } catch { res(null) }
+  })
+}
 
 // 우리 집 동물 앨범: 가족이 보낸 사진 (시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo)
 const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
@@ -237,7 +252,7 @@ export function makeFx(c) {
       why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 사진을 보내 주면 여기에 모여요',
       note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` })
     // 12/16 사용자: 오른쪽 버튼 = 앨범과 이어지는 것 (크게 보기 · 가족에게 사진 부탁 · 오늘 동물 방송 하나)
-    v.acts.push([PLUS_DEX, () => c.gate('AI 동식물 도감', () => { const f = st().fx; f.preview = 'dex'; f.dnew = null; st().f = idx('dreset'); c.api(`My Point+ 동식물 도감 → ${DEX_FOUND.length}/${DEX_SAMPLE.length}종 (샘플 정답, 실제 인식 아님)`); c.emit() })])
+    v.acts.push([PLUS_DEX, () => c.gate('AI 동식물 도감', () => { const f = st().fx; f.preview = 'dex'; f.dnew = null; st().f = idx('dreset'); c.api(`My Point+ 동식물 도감 → ${dexGot()}/${dexAll().length}종 (사진 판별, 못 하면 샘플 정답)`); c.emit() })])
     if (ALBUM.length) v.acts.push(['사진 크게 보기', () => { const f = st().fx; f.preview = 'photo'; f.pi = 0; st().f = idx('pnext'); c.emit() }])
     v.share = `[우리 집 동물 앨범]\n요즘 우리 집 아이 사진 한 장 더 보내 줄래요?\n폰 리모컨 '사진 보내기'로 보내면 TV 앨범에 바로 담겨요.`
     v.shareLabel = '가족에게 새 사진 부탁하기'; v.shareTitle = '동물 사진 부탁해요'; v.shareHead = '가족에게 새 사진 부탁하기'
@@ -289,7 +304,7 @@ export function makeFx(c) {
     // 12/14 사용자: 사진 한 장 크게 말고 사진첩처럼 → 왼쪽에 받은 사진 격자(최대 6장)
     if (v.kind === 'album' && v.photos.length) {
       const a = v.photos[0], big = free.filter(b => /크게/.test(b.label)).map(b => ({ ...b, sub: `${v.photos.length}장 · 한 장씩 액자처럼` })), watch = free.filter(b => !/크게/.test(b.label)).map(b => ({ ...b, sub: '오늘 동물 방송' }))
-      return { gallery: v.photos.slice(0, 6), pic: { src: a.src }, name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...paid.map(b => ({ ...b, sub: `${DEX_FOUND.length}/${DEX_SAMPLE.length}종 발견 · ${b.sub}` })), ...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...lg, ...watch], other }
+      return { gallery: v.photos.slice(0, 6), pic: { src: a.src }, name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...paid.map(b => ({ ...b, sub: `${dexGot()}/${dexAll().length}종 발견 · ${b.sub}` })), ...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...lg, ...watch], other }
     }
     return null
   }
@@ -306,7 +321,7 @@ export function makeFx(c) {
     const s = st(), f = s.fx, v = f.view || {}; if (!id) return
     if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' || f.preview === 'dex' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
     // 다음 조가 오면 처음 3종으로 (책갈피 골든 리트리버가 다시 첫 칸)
-    else if (id === 'dreset') { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); dexKeep(); f.dnew = null; c.say('도감을 처음 3종으로 되돌렸어요.') }
+    else if (id === 'dreset') { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); DEX_EXTRA.splice(0); Object.keys(DEX_PIC).forEach(k => delete DEX_PIC[k]); dexKeep(); f.dnew = null; f.dmsg = ''; c.say('도감을 처음 3종으로 되돌렸어요.') }
     else if (id === 'pprev' || id === 'pnext') { const n = Math.max(1, (v.photos || []).length); f.pi = ((f.pi || 0) + (id === 'pnext' ? 1 : -1) + n) % n }
     else if (id === 'close') { s.s = s.hist.pop() || 's03'; s.f = 0 }
     // 12/18 사용자 표: 취미 = 무료(활동 방법·준비물 = 이 화면) / My Point+ 'AI 취미 가이드'(단계별 따라 하기) = 유료
@@ -344,20 +359,42 @@ export function makeFx(c) {
       setTimeout(() => { try { ac.close() } catch { /* 이미 닫힘 */ } }, 600)
     } catch { /* 소리 없이 */ }
   }
-  // 도감 한 칸 채우기 (12/21 사용자: 폰으로 찍어 보내야 채워짐). photo = 폰이 보낸 사진(빈칸에 잠깐 보임), null = 폰 없을 때 예비 버튼
-  // 실제 인식 X: 빈칸 순서대로 넣어 둔 정답(샘플). 다 채우면 처음 3종으로
+  // 도감 한 칸 채우기 (12/21 사용자: 폰으로 찍어 보내야 채워짐 → 같은 날 '실제 인식(B)'). photo = 폰이 보낸 사진
+  // 서버 …/features/dex (Claude 비전) 가 종을 정함: 도감 칸 / 새 종(새 칸) / 동물·꽃 아님. 5초 안에 못 오거나 오류면 예전처럼 빈칸 순서대로(샘플 정답) → 화면에 오류 없음
   function dexFill(photo) {
     const f = st().fx; if (!f || f.preview !== 'dex' || (f.dnew && f.dnew.wait)) return false
-    if (DEX_FOUND.length >= DEX_SAMPLE.length) { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); dexKeep(); f.dnew = null; if (!photo) { c.say('도감을 처음부터 다시 채워 볼까요?'); c.emit(); return true } }
-    const k = DEX_SAMPLE.map(x => x.key).find(x => !DEX_FOUND.includes(x)), x = DEX_SAMPLE.find(y => y.key === k)
-    if (k === 'golden' && photo) { try { localStorage.setItem('tz_dex_golden', photo) } catch { /* 이번 화면에서만 */ } DEX_PIC.golden = photo }
-    f.dnew = { key: k, wait: true, photo }; shutter(); c.say(photo ? '사진이 왔어요. 이름을 찾고 있어요.' : '사진을 보고 이름을 찾고 있어요.'); c.emit()
-    setTimeout(() => {
-      if (st().fx !== f || f.preview !== 'dex') return
-      DEX_FOUND.push(k); dexKeep(); f.dnew = { key: k, wait: false, photo }
-      c.say(`새로 발견했어요! ‘${x.name}’. ${x.line} 도감 ${DEX_FOUND.length}종째예요.`); c.api(`동식물 도감 칸 채움 ‘${x.name}’ (${photo ? '폰 사진' : '예비 버튼'}, 샘플 정답) → ${DEX_FOUND.length}/${DEX_SAMPLE.length}`); c.emit()
-    }, 2000)
+    if (!photo) return false
+    const t0 = Date.now()
+    f.dnew = { key: null, wait: true, photo }; f.dmsg = ''; shutter(); c.say('사진이 왔어요. 이름을 찾고 있어요.'); c.emit()
+    const ask = dexShrink(photo, 192, 7400).then(img => (img ? c.zf('dex', { method: 'POST', body: { image: img } }) : null))
+    const late = new Promise(res => setTimeout(() => res(null), 5000))
+    Promise.all([Promise.race([ask.catch(() => null), late]), dexShrink(photo, 320, 0)]).then(([r, thumb]) => {
+      const wait = Math.max(0, 1500 - (Date.now() - t0))   // 찰칵 화면은 잠깐이라도 보이게
+      setTimeout(() => { if (st().fx === f && f.preview === 'dex') dexPut(f, r && r.status ? r : { status: 'unknown' }, thumb || photo) }, wait)
+    })
     return true
+  }
+  function dexPut(f, r, pic) {
+    if (r.status === 'none') {
+      f.dnew = null; f.dmsg = '사진에서 동물이나 꽃을 찾지 못했어요. 가까이 찍어 다시 보내 주세요.'
+      c.say(f.dmsg); c.api('동식물 도감 사진 판별 → 동물·꽃 아님'); c.emit(); return
+    }
+    let k = r.status === 'match' ? r.key : null, x = k ? DEX_SAMPLE.find(y => y.key === k) : null
+    if (r.status === 'new') {
+      x = DEX_EXTRA.find(y => y.name === r.name) || null
+      if (!x) { x = { key: 'x' + Date.now(), src: '', name: r.name, kind: r.kind, line: r.line || '도감에 처음 들어온 친구예요.', from: '사진' }; DEX_EXTRA.push(x); if (DEX_EXTRA.length > 8) delete DEX_PIC[DEX_EXTRA.shift().key] } else k = x.key
+      k = x.key
+    }
+    let by = '사진 판별'
+    if (!x) {   // 판별 못 함 → 빈칸 순서대로 (샘플 정답)
+      if (DEX_FOUND.length >= DEX_SAMPLE.length) DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START)
+      k = DEX_SAMPLE.map(y => y.key).find(y => !DEX_FOUND.includes(y)); x = DEX_SAMPLE.find(y => y.key === k); by = '샘플 정답'
+    }
+    const had = DEX_FOUND.includes(k) || (r.status === 'new' && DEX_PIC[k])
+    if (DEX_SAMPLE.some(y => y.key === k) && !DEX_FOUND.includes(k)) DEX_FOUND.push(k)
+    DEX_PIC[k] = pic; dexKeep(); f.dnew = { key: k, wait: false, photo: pic }
+    c.say(had ? `‘${x.name}’예요. 이미 도감에 있어서 사진을 새것으로 바꿔 두었어요.` : `새로 발견했어요! ‘${x.name}’. ${x.line} 도감 ${dexGot()}종째예요.`)
+    c.api(`동식물 도감 ‘${x.name}’ (${by}${r.by ? ' · ' + r.by : ''}) → ${dexGot()}/${dexAll().length}`); c.emit()
   }
   return { FX, fxTabs, openFx, dexFill, fxLoad, fxRun, fxAct, fxGrid, fxKey, fxHeroVm, fxSend, fxSide, fxSaved, fxShare }
 }

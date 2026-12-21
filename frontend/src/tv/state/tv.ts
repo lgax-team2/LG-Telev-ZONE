@@ -513,7 +513,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
   function albumAdd(d) {
     if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return
-    if (featuresController.dexFill(d.src)) { lastApi = '중계 buddy.photo → 동식물 도감 한 칸 (샘플 정답)'; return }   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
+    if (featuresController.dexFill(d.src)) { lastApi = '중계 buddy.photo → 동식물 도감 사진 판별'; return }   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
     ALBUM.unshift({ src: d.src, from: String(d.from || '가족').slice(0, 10), note: String(d.note || '').slice(0, 40), at: new Date().toISOString() }); ALBUM.splice(12)
     try { localStorage.setItem('tz_album', JSON.stringify(ALBUM)) } catch { /* 저장 자리가 없으면 이번 화면에서만 */ }
     say('새 사진이 도착했어요. 우리 집 동물 앨범에 담았어요.'); lastApi = `중계 buddy.photo → 우리 집 동물 앨범 ${ALBUM.length}장 (LG 버디 가족 사진 연동 자리)`
