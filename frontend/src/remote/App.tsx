@@ -205,7 +205,7 @@ export default function App() {
         </span>
       </header>
 
-      {/* 12/21 사용자: '나만의 TV 리모컨' 글자 줄 뺌, 저장소 칩은 뒤로·홈 사이로 */}
+      {/* 12/21 사용자: '나만의 TV 리모컨' 글자 줄 뺌, 저장소 칩은 뒤로·홈 사이로(개수 숫자 없이 '저장소'만) */}
       <input
         ref={file}
         type="file"
@@ -232,9 +232,7 @@ export default function App() {
               {heard && `“${heard}” `}
               {answer && <b className="font-semibold text-white">{answer}</b>}
             </>
-          ) : (
-            '“금강산도 식후경 틀어줘”'
-          )}
+          ) : null /* 12/21 사용자: 예시 말 안내 문구 뺌 */}
         </small>
       </button>
 
@@ -247,7 +245,7 @@ export default function App() {
           className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
           onClick={() => { setOpenId(null); setShowNotes(true) }}
         >
-          저장소{notes.length > 0 ? ` ${notes.length}` : ''}
+          저장소
         </button>
         <button className={PILL} {...press('home')}>
           홈
@@ -314,7 +312,7 @@ export default function App() {
             if (cur) return (
               <>
                 <div className="flex items-center gap-2 border-b-[1.5px] border-line pb-3.5">
-                  <button className="-ml-1 rounded-full px-2 py-1 text-[16px] font-semibold text-sub active:bg-chip" onClick={() => setOpenId(null)}>← 저장소 {notes.length}</button>
+                  <button className="-ml-1 rounded-full px-2 py-1 text-[16px] font-semibold text-sub active:bg-chip" onClick={() => setOpenId(null)}>← 저장소</button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-3">
                   <article className="overflow-hidden rounded-2xl bg-panel p-4">
