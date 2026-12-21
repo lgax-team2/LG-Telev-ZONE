@@ -24,14 +24,15 @@ export const PLUS_ACTIVITY = 'My Point+ AI 체험 예약 ✦'
 export const PLUS_DEX = 'My Point+ AI 동식물 도감 ✦'
 // 동식물 도감 (12/21 사용자: 기본은 그냥 앨범, 유료는 '포켓몬 도감 채우는 느낌'). 실제 인식 X = 우리가 넣어 둔 정답(샘플 15종)으로 칸이 채워짐
 const DEX_START = ['jindo', 'azalea', 'cat']
-export const DEX_FOUND: string[] = (() => { try { const a = JSON.parse(localStorage.getItem('tz_dex') || 'null'); return Array.isArray(a) ? a : [...DEX_START] } catch { return [...DEX_START] } })()
-const dexLoad = (k, d) => { try { const a = JSON.parse(localStorage.getItem(k) || 'null'); return a && typeof a === 'object' ? a : d } catch { return d } }
+// 12/21 사용자: 앨범·도감 사진은 새로고침하면 비워짐 → 브라우저(localStorage)에 안 남김. 예전에 남은 것도 지움
+for (const k of ['tz_dex', 'tz_dex_extra', 'tz_dex_pic', 'tz_album']) try { localStorage.removeItem(k) } catch { /* 저장소 없음 */ }
+export const DEX_FOUND: string[] = [...DEX_START]
 // 12/21: 찍어 보낸 사진(작게 줄인 것)을 칸마다 기억 + 도감에 없던 종은 새 칸(최대 8)
-export const DEX_PIC: Record<string, string> = dexLoad('tz_dex_pic', {})
-export const DEX_EXTRA: DexCard[] = dexLoad('tz_dex_extra', [])
+export const DEX_PIC: Record<string, string> = {}
+export const DEX_EXTRA: DexCard[] = []
 export const dexAll = () => [...DEX_SAMPLE, ...DEX_EXTRA]
 export const dexGot = () => DEX_FOUND.length + DEX_EXTRA.length
-const dexKeep = () => { try { localStorage.setItem('tz_dex', JSON.stringify(DEX_FOUND)); localStorage.setItem('tz_dex_extra', JSON.stringify(DEX_EXTRA)); localStorage.setItem('tz_dex_pic', JSON.stringify(DEX_PIC)) } catch { /* 이번 화면에서만 */ } }
+const dexKeep = () => { /* 이번 화면에서만 (새로고침하면 비워짐) */ }
 // 사진 줄이기 (CloudFront 본문 8KB 제한 → 보낼 것 ≈5.5KB 아래 · 칸에 보일 것 320px). DOM 없으면(테스트) null
 function dexShrink(src, side, cap) {
   return new Promise(res => {
@@ -44,8 +45,7 @@ function dexShrink(src, side, cap) {
 }
 
 // 우리 집 동물 앨범: 가족이 보낸 사진 (시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo)
-const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
-export const ALBUM = (() => { try { return JSON.parse(localStorage.getItem('tz_album') || '[]').filter(a => a && DATA_IMG.test(a.src || '')) } catch { return [] } })()
+export const ALBUM: { src: string; from: string; note: string; at: string }[] = []
 
 // ZONE 기능 요청의 시각 = 엔진 하루표 시각을 10분 단위로 내림 (12/16 사용자 '기능 3초 안': 켤 때 미리 받은 답을 같은 열쇠로 다시 씀. 매분 바뀌면 미리 받기가 헛됨)
 export const fxAtQ = () => {
