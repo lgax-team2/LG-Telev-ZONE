@@ -15,7 +15,7 @@ export * from './selectors.ts'
 // React 와 따로 둠 → TVRemote.state() 가 바로(동기로) 답하고, 테스트도 DOM 없이 돎. 화면은 subscribe 로 다시 그림.
 import { CHANGE,DAY,NEWZONE,PG,THEME_OF,ZN,ZONES } from '../data/demo.ts'
 import { BYGEN,GEN,NAMES } from '../data/setup.ts'
-import { ENG,engAt,engCtx,engSync,makeEngine,resetEng } from './eng.ts'
+import { ENG,engAt,engCtx,engItemOf,engSrc,engSync,makeEngine,resetEng } from './eng.ts'
 import { ALBUM,fxAtQ,makeFx } from './fx.ts'
 import { focusId,moveFocus } from './grid.ts'
 import { dropMade,makePanel } from './panel.ts'
@@ -168,7 +168,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function setupDone() {
     if (REMEMBER) try { localStorage.setItem(USER_KEY, JSON.stringify({ genres: snapshot.genres, picked: snapshot.picked, at: Date.now() })) } catch { /* 기억 못 해도 그대로 */ }
     snapshot.hist = []
-    if (zapi && !ENG.hero) { snapshot.waitPlay = true; go('s04'); say('고르신 취향으로 오늘 편성을 만들고 있어요…'); setTimer(() => { if (snapshot.waitPlay) { snapshot.waitPlay = false; if (snapshot.s === 's04') play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로'); emit() } }, 8000) }
+    if (zapi && !ENG.hero) { snapshot.waitPlay = true; go('s04'); say('고르신 취향으로 오늘 편성을 만들고 있어요.'); setTimer(() => { if (snapshot.waitPlay) { snapshot.waitPlay = false; if (snapshot.s === 's04') play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로'); emit() } }, 25000) }   // 12/21 QA: 8초면 편성이 오기 전에 예시 '걸어서 세계속으로'가 먼저 틀려 늘 같은 방송으로 시작 → 25초까지 기다림 (편성이 오면 바로 지금 칸)
     else play(ENG.hero ? ENG.hero.title : '걸어서 세계속으로')
     lastApi = `POST /api/schedules/{id}/interests  {genres:[${snapshot.genres.map(i => GEN[i][0]).join(', ')}], series:[${snapshot.picked.length ? snapshot.picked.join(', ') : '건너뜀'}]} → GET /api/schedules/{id}` }
   // 기억한 취향으로 설정 없이 바로 자동 편성 재생. 기억이 없으면 false (처음 설정으로)
@@ -577,7 +577,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
       else {
         // 12/17 녹화: 15시에 18:10 '가요무대'를 고르면 바로 틀었음 → 실시간 방송은 지금 하는 것만 틀고, 나중 칸은 시작할 때 자동으로 (지금 방송 그대로)
         const rows = schedRows(snapshot), r = rows[id === 'watch' ? 0 : +id.slice(1)]
-        if (r === rows[0] || !r[0]) play(r[1])
+        // 12/21 QA: 유튜브·LG VOD 칸은 다시 보기라 시각을 기다릴 필요 없음 → 바로 틂 (실시간 방송만 시작할 때 자동)
+        const rx = r && (engItemOf(r[1], snapshot) || ENG.item[r[1]]), vod = !!rx && (engSrc(rx) === 'yt' || /VOD/.test(rx.channel_id || ''))
+        if (r === rows[0] || !r[0] || vod) play(r[1])
         else { say(`‘${r[1]}’${eunNeun(r[1])} ${r[0]}에 시작해요. 시작하면 자동으로 틀어 드릴게요.`); lastApi = `편성표 ${r[0]} ‘${r[1]}’ → 아직 안 한 실시간 방송이라 지금 안 틂 (그 시각 자동 전환)` }
       }
     }

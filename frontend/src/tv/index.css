@@ -104,3 +104,9 @@
 @keyframes nudge-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
 /* 12/16 진행자 '써 볼수록 바뀌는 하루표' (Shift+F): 날짜가 넘어갈 때 판·새 칸이 살짝 올라오며 나타남 */
 @keyframes ff-in { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
+/* 12/21 동식물 도감: 사진이 오면 칸이 한 번 하얗게 번쩍 (셔터) */
+@keyframes dex-flash { 0% { opacity: .95 } 100% { opacity: 0 } }
+.dex-flash { animation: dex-flash .45s ease-out forwards; pointer-events: none }
+/* 12/21 QA: 첫 편성 기다리는 화면 로딩 막대 (한 번만 차오름, 되풀이 X) */
+@keyframes eng-load { 0% { width: 4% } 100% { width: 90% } }
+.eng-load { width: 4%; animation: eng-load 18s cubic-bezier(.2,.7,.3,1) forwards }

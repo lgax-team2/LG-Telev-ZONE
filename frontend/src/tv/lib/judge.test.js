@@ -30,7 +30,8 @@ describe('Shift+J 비교', () => {
   })
   it('칩은 고른 장르 이름, 아니면 주제', () => {
     expect(chipOf({ title: '가요무대', start: '', end: '', themes: ['memory'] }, ['트로트·가요'])).toBe('트로트·가요')
-    expect(chipOf({ title: '뉴스', start: '', end: '', themes: ['news'] }, ['트로트·가요'])).toBe('뉴스')
+    expect(chipOf({ title: '뉴스', start: '', end: '', themes: ['news'] }, ['트로트·가요'])).toBe('')
+    expect(chipOf({ title: '야인시대 다시보기 18', start: '', end: '', themes: ['memory'] }, ['트로트·가요'])).toBe('')
     expect(chipOf(null, [])).toBe('')
   })
   it('고른 취향 방송 시간은 분으로', () => {

@@ -49,7 +49,7 @@ export default function JudgeLayer() {
   const bcols = (b || []).filter((y: any) => Date.parse(String(y.end).slice(0, 19)) > Date.parse(now.slice(0, 19)))
     .filter((y: any) => { const k = y.series_key || clean(y.title); return !seen.has(k) && !!seen.add(k) }).slice(0, 4) as any[]
   // 12/21 사용자: 늘었다/줄었다 문구는 실제 증감대로. 비교는 4칸 창이 아니라 오늘 남은 시간 전체
-  const tb = b ? tasteMin(b, now, want).min : 0, tm = tasteMin(mine, now, want).min
+  const tb = b ? tasteMin(b, now, want, labels).min : 0, tm = tasteMin(mine, now, want, labels).min
   const verdict = !b ? `오늘 남은 취향 방송 ${hm(tm)}` : tm > tb ? `오늘 남은 취향 방송이 ${hm(tb)} → ${hm(tm)}로 늘었어요` : tm < tb ? `오늘 남은 취향 방송이 ${hm(tb)} → ${hm(tm)}로 줄었어요` : `오늘 남은 취향 방송은 ${hm(tm)}로 같아요`
   const Card = ({ x, hit, chip, dim, at }: { x: { title: string } | null, hit: boolean, chip: string, dim?: boolean, at?: string }) => (
     <div className="relative h-[250px] min-w-0 flex-1 overflow-hidden rounded-[28px]">
@@ -85,7 +85,7 @@ export default function JudgeLayer() {
             <div className={`w-[196px] shrink-0 whitespace-pre-line text-[32px] font-bold leading-tight ${L.base ? 'text-[#9AA0AA]' : ''}`}>{L.name}</div>
             {cols.map((r, i) => L.base
               ? (b ? <Card key={r.at} x={bcols[i] || null} hit={false} chip="" dim at={bcols[i] ? String(bcols[i].start).slice(11, 16) : ''} /> : <div key={r.at} className="flex h-[250px] flex-1 items-center justify-center rounded-[28px] bg-[#2a2d34] text-[28px] text-[#C7CBD3]">{base === 'wait' ? '받는 중…' : '못 받음'}</div>)
-              : <Card key={r.at} x={r.mine} hit={!r.same} chip={chipOf(r.mine, labels)} />)}
+              : <Card key={r.at} x={r.mine} hit={!r.same && !!chipOf(r.mine, labels)} chip={chipOf(r.mine, labels)} />)}
           </div>
         ))}
         <div className="mt-auto text-[26px] text-[#C7CBD3]">흰 테두리 ✓ = 고르신 취향으로 바뀐 방송 · 시간이 되면 아래 줄 순서대로 저절로 넘어가요</div>

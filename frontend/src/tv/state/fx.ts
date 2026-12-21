@@ -337,6 +337,20 @@ export function makeFx(c) {
     if ((focus === 'serv' || focus === 'sserv') && (k === 'ArrowLeft' || k === 'ArrowRight')) { fxServings(k === 'ArrowLeft' ? -1 : 1); return true }
     return false
   }
+  // 12/21 사용자: 찍어서 채우는 느낌 → 칸이 채워질 때 카메라 셔터 소리 (짧은 잡음 두 번, 소리 장치가 없으면 조용히 넘어감)
+  function shutter() {
+    try {
+      const A = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext; if (!A) return
+      const ac = new A(), len = Math.floor(ac.sampleRate * 0.05)
+      ;[0, 0.09].forEach(t => {
+        const b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0)
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3)
+        const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.35
+        src.buffer = b; src.connect(g); g.connect(ac.destination); src.start(ac.currentTime + t)
+      })
+      setTimeout(() => { try { ac.close() } catch { /* 이미 닫힘 */ } }, 600)
+    } catch { /* 소리 없이 */ }
+  }
   // 도감 한 칸 채우기 (12/21 사용자: 폰으로 찍어 보내야 채워짐). photo = 폰이 보낸 사진(빈칸에 잠깐 보임), null = 폰 없을 때 예비 버튼
   // 실제 인식 X: 빈칸 순서대로 넣어 둔 정답(샘플). 다 채우면 처음 3종으로
   function dexFill(photo) {
@@ -344,7 +358,7 @@ export function makeFx(c) {
     if (DEX_FOUND.length >= DEX_SAMPLE.length) { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); dexKeep(); f.dnew = null; if (!photo) { c.say('도감을 처음부터 다시 채워 볼까요?'); c.emit(); return true } }
     const k = DEX_SAMPLE.map(x => x.key).find(x => !DEX_FOUND.includes(x)), x = DEX_SAMPLE.find(y => y.key === k)
     if (k === 'golden' && photo) { try { localStorage.setItem('tz_dex_golden', photo) } catch { /* 이번 화면에서만 */ } DEX_PIC.golden = photo }
-    f.dnew = { key: k, wait: true, photo }; c.say(photo ? '사진이 왔어요. 이름을 찾고 있어요.' : '사진을 보고 이름을 찾고 있어요.'); c.emit()
+    f.dnew = { key: k, wait: true, photo }; shutter(); c.say(photo ? '사진이 왔어요. 이름을 찾고 있어요.' : '사진을 보고 이름을 찾고 있어요.'); c.emit()
     setTimeout(() => {
       if (st().fx !== f || f.preview !== 'dex') return
       DEX_FOUND.push(k); dexKeep(); f.dnew = { key: k, wait: false, photo }

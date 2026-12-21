@@ -95,13 +95,13 @@ export default function Saved() {
             <div className="flex h-[59px] w-[59px] shrink-0 items-center justify-center rounded-[7.4px] bg-[#373737] text-[26px] font-semibold text-[#E2E2E2]">A</div>
             <div className="pt-2"><FW wd={780} px={28} color="#DADADA" lines={3} lh={44}>{cur.ans}</FW></div>
           </div>
-          <FBox id="plan" h={231} r={22} bg="#393A44" className="!absolute bottom-[71px] left-[59px] right-[56px] flex items-center px-[68px]">
+          {cur.plan && <FBox id="plan" h={231} r={22} bg="#393A44" className="!absolute bottom-[71px] left-[59px] right-[56px] flex items-center px-[68px]">
             <div className="flex min-w-0 flex-1 flex-col gap-6">
               <FT px={31} w={600}>{cur.plan[0]}</FT>
               <FW wd={560} px={24} color="#DADADA" lines={2} lh={40}>{cur.plan[1]}</FW>
             </div>
             <img src={planIll} alt="" className="shrink-0 select-none" draggable={false} />
-          </FBox>
+          </FBox>}
         </div>
       </div>
     </Page>

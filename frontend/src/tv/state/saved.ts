@@ -44,7 +44,10 @@ function nowItem(st, mpPlace, mpHead) {
   return { ...d, show: st.prog, name: p ? p.name : e.title || st.prog, when: '오늘', ex: false, q: p ? `${p.name}${eunNeun(p.name)} 어디에 있나요?` : (st.mp.q || d.q),
     prog: e.title || st.prog, img: (PG[st.prog] || {}).img || d.img, head: mpHead(e) || e.title || st.prog, ask: st.mp.q || d.ask,
     ans: p ? [p.note, `${[p.region, p.kind].filter(Boolean).join(' ')} ‘${p.name}’로 알려진 곳이에요.`].filter(Boolean).join(' ') : String(e.say || d.ans),
-    place: p || null }
+    place: p || null,
+    // 12/21 QA: 곳이 아닌 질문(출연자 누구야 등)까지 '여행'으로 저장되고 여행 플래너 배너 → 신안 계획이 뜨던 것.
+    // 곳이 있을 때만 여행·계획 배너, 아니면 '방송' 칸으로 배너 없이
+    ...(p ? {} : { tag: '방송', plan: null }) }
 }
 
 export function svAll(st, mpPlace = () => null, mpHead = () => '') {
@@ -99,6 +102,7 @@ export function svBand(st, mpPlace, mpHead) {
   // 12/15 사용자: 기본 = 예시 포지타노 (방금 본 게 있으면 그것)
   const it = nowItem(st, mpPlace, mpHead) || SV_DEF[0], nm = it.name, when = it.ex ? '방송에서 본' : it.when ? `${it.when} 저장한` : '저장한'
   if (it.tag === '요리') return `${when} ‘${nm}’, 식구 수에 맞게 레시피 정리해 볼까요?`
+  if (it.tag === '방송') return `${when} ‘${nm}’ 이야기, 다시 확인해 보세요.`
   return `${when} ‘${nm}’${euroRo(nm)} 여행 계획 짜 볼까요?`
 }
 
