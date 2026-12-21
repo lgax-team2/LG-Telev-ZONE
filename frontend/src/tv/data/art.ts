@@ -39,6 +39,9 @@ export const PIC: Record<string, string> = {
   place_village: img('new-village'), place_folk: img('img-folk'), place_seaside: img('new-seaside'), mem_singing: img('new-singing'), mem_vinyl: img('new-vinylcard'), mem_show: img('new-show'), mem_radio: img('img-radio'),
   ...ART,
   ...Object.fromEntries(GEN.map(k => [k, img('gen-' + k)])),
+  // 12/21: 레시피 실사진(위키미디어, public/img/SOURCES.md). 여기 없던 탓에 서버가 'sample:dish_kimchijjigae' 를 줘도 다 제육 밥상 그림으로 떴음
+  ...Object.fromEntries(['kimchijjigae', 'budaejjigae', 'yukgaejang', 'gajibokkeum', 'gyeranmari', 'jeyuk', 'gomtang', 'galchijorim', 'samgyeopsal', 'muneo'].map(k => ['dish_' + k, img('dish-' + k)])),
+  ...Object.fromEntries(['doenjang', 'gimjang', 'baekban', 'bibimbap'].map(k => [k, img(k)])),
 }
 PIC.animal = PIC.animal_farm; PIC.dish_table = PIC.dish_jeyuk_baekban
 // ref = API image → {src, ex(예시 사진인지)}. 없거나 모르는 이름이면 주제 그림(fall)

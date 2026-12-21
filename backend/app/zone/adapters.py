@@ -285,8 +285,10 @@ RECIPE_SCHEMA = {
         },
         "steps": {"type": "array", "items": {"type": "string"}},
         "shopping": {"type": "array", "items": {"type": "string"}},
+        # 12/21: 처음 듣는 지역 음식('건정')에 엉뚱한 요리법(두부 제육)을 지어내던 것 → 확실히 아는 음식만 true
+        "known": {"type": "boolean"},
     },
-    "required": ["ingredients", "steps", "shopping"],
+    "required": ["known", "ingredients", "steps", "shopping"],
     "additionalProperties": False,
 }
 
@@ -413,11 +415,18 @@ class ClaudeAI:
         )
 
     def recipe(self, dish: str, servings: int) -> Recipe:
+        # 12/21: 손으로 확인한 요리법 사전이 먼저 (AI 는 사전에 없는 음식만)
+        if recipe_named(dish):
+            return FakeAI().recipe(dish, servings)
         got = self._json(
             f"'{dish}' 집에서 만드는 일반 요리법을 {servings}인분으로 정리하세요. 시니어가 읽기 쉽게 짧은 문장으로. "
-            "재료는 분량을 꼭 쓰고, shopping 은 장 볼 재료 이름만. 특정 방송의 레시피라고 말하지 마세요.",
+            "재료는 분량을 꼭 쓰고, shopping 은 장 볼 재료 이름만. 특정 방송의 레시피라고 말하지 마세요. "
+            f"'{dish}'가 어떤 음식인지(주재료·조리법) 확실히 알 때만 known=true. 지역 말·처음 듣는 이름이라 "
+            "짐작해야 하면 known=false 로 하고 ingredients·steps·shopping 은 빈 목록으로 두세요. 비슷한 다른 요리로 바꾸지 마세요.",
             RECIPE_SCHEMA,
         )
+        if not got.get("known"):
+            return Recipe(dish=dish, servings=servings, ingredients=[], steps=[], shopping=[], general=True)
         return Recipe(
             dish=dish,
             servings=servings,
