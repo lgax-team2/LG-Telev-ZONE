@@ -7,6 +7,7 @@
   {"tvRemote": "up"}                                 버튼 (TVRemote.press 와 같은 이름)
   {"tvSay": "홈 화면 보여줘"} · {"tvVoice": {...}}      음성 결과 (voice-test 가 BroadcastChannel 로 보내던 것과 같은 모양)
   {"type": "remote.press", "data": {"button": "ok"}}   팀원 리모컨 앱 모양도 그대로 통과
+{"type": "relay.ping"} 은 넘기지 않고 보낸 쪽에만 {"type": "relay.pong"} (연결 살았는지 확인용).
 방에 누가 들어오고 나갈 때마다 모두에게 {"type": "relay.peers", "data": {"tv": n, "remote": n}}.
 저장·학습 없음. 서버 한 대 안에서만 동작 (여러 대로 늘리면 방이 나뉨).
 """
@@ -26,6 +27,7 @@ MAX_PER_ROOM = 20
 MAX_ROOMS = 200
 
 _rooms: dict[str, dict[WebSocket, str]] = defaultdict(dict)
+_PONG = json.dumps({"type": "relay.pong"})
 
 
 def clean_room(room: str | None) -> str:
@@ -71,7 +73,10 @@ async def relay(ws: WebSocket, room: str | None = None, role: str | None = None)
                 msg = json.loads(text)
             except ValueError:
                 continue
-            if isinstance(msg, dict):
+            if isinstance(msg, dict) and msg.get("type") == "relay.ping":
+                # 12/21: 살아 있는지 확인(폰·TV 가 20초마다). 보낸 쪽에만 답하고 남에게 안 넘김
+                await ws.send_text(_PONG)
+            elif isinstance(msg, dict):
                 await _send_all(room, text, skip=ws)
     except WebSocketDisconnect:
         pass
