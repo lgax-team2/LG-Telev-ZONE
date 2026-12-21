@@ -6,7 +6,7 @@ import { activityPlan,musicPlan } from '../data/plus.ts'
 import { AD_SEC,createPremiumController } from './premium.ts'
 import { eunNeun,svView } from './saved.ts'
 import { ytReplay } from '../lib/yt.ts'
-import { CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,squash,TOAST_MS,zoneOf } from './selectors.ts'
+import { CAP_MS,durOf,curTheme,ida,nextItems,yoStyle,eul,gridOf,HOME_HERO,homeOrder,INFO_IDLE,INFO_IDLE_FOC,mpDish,mpHead,mpPlace,OK2,ONB_COLS,ONB_ROWS,onbAll,onbList,onbWords,bandChanged,progZone,s13New,schedRows,tasteTarget,squash,TOAST_MS,zoneOf } from './selectors.ts'
 import type { SpeechOutput,VoiceReply } from './types.ts'
 import { createVoiceSession } from './voice.ts'
 export { PORTED } from './ported.ts'
@@ -185,12 +185,13 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   function tasteVoice(d, chosen = false) {
     if (SETUP(snapshot.s)) return
     const zi = snapshot.fromZone && snapshot.zone !== 'new' ? snapshot.zi : progZone(snapshot), i = zi >= 0 ? zi : snapshot.zi || 0
+    const pick = chosen ? tasteTarget(snapshot, d) : ''   // 카드에 보인 '다음에 볼 프로그램' (바꾸기 전 상태로 계산)
     const was = snapshot.applied, news = dd => schedRows({ ...snapshot, applied: { ...was, [i]: dd } }).filter(r => r[2]).length
     if (!chosen && !news(d) && news(d === 'deeper' ? 'wider' : 'deeper')) d = d === 'deeper' ? 'wider' : 'deeper'   // 말로 했을 때만: 더할 방송이 없으면 넓히기로 (반대도)
     snapshot.zone = null; snapshot.zi = i; snapshot.askDone = d; snapshot.change = d; snapshot.s07p = null
     snapshot.applied = { ...was, [i]: d }; snapshot.hl = true; engSync(snapshot)
     // 12/17 사용자: 편성이 바뀌는 순간 바뀐 방송(카드의 '다음에 볼 프로그램')을 바로 틂. 새 칸이 없으면 실시간 편성 지금 칸
-    const rows = schedRows(snapshot), tgt = chosen && rows.find(r => r[2]), r0 = rows[0], to = tgt ? tgt[1] : r0 && r0[1]   // 말로 하면 보던 방송 그대로
+    const rows = schedRows(snapshot), tgt = chosen && (rows.find(r => r[2] && r[1] === pick) || rows.find(r => r[2])), r0 = rows[0], to = tgt ? tgt[1] : r0 && r0[1]   // 말로 하면 보던 방송 그대로
     if (to && (snapshot.s !== 's03' || snapshot.fromZone || snapshot.prog !== to)) play(to, false)
     else if (snapshot.s !== 's03') snapshot.s = 's03'
     snapshot.fromZone = false; snapshot.info = true

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTv, homeOrder } from './tv.ts'
-import { nextItems, schedRows } from './selectors.ts'
+import { nextItems, schedRows, tasteTarget } from './selectors.ts'
 import { ENG, OFF, engItems, offPlan, recut, resetEng } from './eng.ts'
 import { DAY, LIST, ZONES } from '../data/demo.ts'
 import { KEYMAP } from '../remote/remote.ts'
@@ -158,6 +158,7 @@ describe('채널 넘김 취향 카드는 하루 한 번 (12/21 사용자)', () =
     await flush(); await flush()
     tv.side('chDown'); await flush(); await flush()
     expect(tv.state().screen).toBe('s07')
+    expect(tasteTarget(tv.view(), 'wider')).not.toBe(tasteTarget(tv.view(), 'deeper'))   // 12/21 사용자: 두 칸에 같은 방송 X
     tv.side('back'); await flush()
     if (tv.state().screen !== 's03') press(tv, 'back')
     expect(tv.state().screen).toBe('s03')

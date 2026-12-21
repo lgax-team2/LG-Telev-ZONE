@@ -58,13 +58,17 @@ export function nextItems(st) {
 }
 // 12/17 사용자: 취향 카드 '다음에 볼 프로그램' = 고르면 바로 트는 방송 = 편성에 처음 들어오는 새 칸 (카드와 실제가 같게)
 export function tasteTarget(st, d) {
-  const zi = progZone(st), i = zi >= 0 ? zi : st.zi || 0
-  const rows = schedRows({ ...st, applied: { ...(st.applied || {}), [i]: d } }), r = rows.find(x => x[2] && x[1] !== st.prog)
+  // 12/21 사용자: 더하기·넓히기 두 칸에 같은 방송이 뜸 → 넓히기는 더하기와 다른 방송 (고르면 실제로 그 방송을 틂, tv.tasteVoice)
+  const avoid = d === 'wider' ? tastePick(st, 'deeper', '') : ''
+  return tastePick(st, d, avoid) || (avoid && tastePick(st, d, ''))
+}
+function tastePick(st, d, avoid) {
+  const zi = progZone(st), i = zi >= 0 ? zi : st.zi || 0, ok = (n: string) => !!n && n !== st.prog && n !== avoid
+  const rows = schedRows({ ...st, applied: { ...(st.applied || {}), [i]: d } }), r = rows.find(x => x[2] && ok(x[1]))
   if (r) return r[1]
   // 12/21 사용자·QA: 넣을 새 방송이 없을 때 카드가 비어 보임 → 고르면 실제로 이어서 볼 지금 편성의 다음 방송 (그림·제목 그대로)
-  // (고르면 tasteVoice 가 실시간 편성 지금 칸을 틂 → 그 칸, 보던 방송이면 그다음 칸)
-  if (ENG.plan) { const nx = rows.find(x => x[1] && x[1] !== st.prog); return nx ? nx[1] : '' }
-  const items = ((CHANGE[d] && CHANGE[d].items) || []).filter(v => v[0] !== st.prog)
+  if (ENG.plan) { const nx = rows.find(x => ok(x[1])); return nx ? nx[1] : '' }
+  const items = ((CHANGE[d] && CHANGE[d].items) || []).filter(v => ok(v[0]))
   const it = items.find(v => v[1] === '새롭게 추가') || items[0]
   return it ? it[0] : ''
 }
