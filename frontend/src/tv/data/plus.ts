@@ -12,7 +12,7 @@ export interface PlusAct { id: string; label: string; done: string; say: string 
 export interface PlusView {
   kind: PlusKind; head: string; title: string; sub: string; why?: string; bg: string; rows: PlusRow[]
   side(sel: number[]): { pic: string; title: string; text: string }
-  cta(sel: number[]): { label: string; done: string; say: string }   // 제휴사 랜딩 자리 (여행 = LG Travel+ 처럼)
+  cta(sel: number[]): { label: string; done: string; say: string; sendNow?: boolean }   // 제휴사 랜딩 자리 (여행 = LG Travel+ 처럼)
   acts: PlusAct[]
   shareTitle: string; share(sel: number[]): string; note: string
   // 12/16: 폰에 글 대신 '티켓' 카드로 (공연·체험). img = 사진 열쇠 (보낼 때 주소로 바꿈)
@@ -98,9 +98,10 @@ export function activityPlan(watched: string[] = []): PlusView {
       { label: '시간 고르기', title: '편한\n시간', opts: TIMES },
     ],
     side: sel => { const { x } = pick(sel); return { pic: x.pic, title: `${x.title}, 이런 분께 좋아요`, text: x.fit } },
-    cta: sel => { const { x, t } = pick(sel); return { label: `${x.title} ${t.tag} 예약하기`, done: `${x.where}로 넘겼어요`, say: `${t.tag} ${t.title} ${x.title} 자리를 ${x.where}에 잡아 두었어요. 내 폰에서 확인만 하시면 돼요.` } },
+    // 12/21 사용자: '예약하기'와 '하루 전 알림'을 하나로 → 예약하면 바로 내 폰으로 예약 알림이 감 (tv.ts plusAct 의 sendNow)
+    cta: sel => { const { x, t } = pick(sel); return { label: `${x.title} ${t.tag} 예약하고 폰으로 알림 받기`, done: '예약했어요 · 내 폰에 알림 보냄', sendNow: true,
+      say: `${t.tag} ${t.title} ${x.title} 자리를 ${x.where}에 잡아 두었어요. 내 폰으로 예약 알림을 보냈고, 하루 전 저녁에도 알려 드릴게요.` } },
     acts: [
-      { id: 'p0', label: '하루 전 알림 (이지 TV 알리미)', done: '알림 켰어요 · 하루 전 저녁', say: '체험 하루 전 저녁에 TV와 내 폰으로 알려 드릴게요.' },
       { id: 'p1', label: '같이 갈 친구에게 보내기', done: '친구에게 보냈어요', say: '고른 체험과 시간을 친구에게 보냈어요.' },
     ],
     shareTitle: '이번 주 체험 예약',

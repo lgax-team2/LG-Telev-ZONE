@@ -9,7 +9,7 @@ import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
 import { DEX_KIND,DEX_SAMPLE } from '../data/dex.ts'
 import { ENG } from '../state/eng.ts'
-import { ampm,CULTURE,DEX_FOUND,DEX_PIC,fxNow,hm,md,WD } from '../state/fx.ts'
+import { ampm,CULTURE,dexAll,DEX_FOUND,DEX_PIC,dexGot,fxNow,hm,md,WD } from '../state/fx.ts'
 
 // 우리나라 지도 그림 (해안선 대략 · 울릉도·독도 포함). 담은 곳에 번호 핀
 const KR = [[37.68, 126.35], [37.78, 126.68], [37.95, 126.68], [38.12, 127.05], [38.3, 127.55], [38.32, 128.05], [38.45, 128.2], [38.61, 128.35], [38.32, 128.52], [38.05, 128.68], [37.8, 128.9], [37.55, 129.1], [37.3, 129.27], [37.05, 129.4], [36.75, 129.47], [36.4, 129.4], [36.1, 129.4], [36.07, 129.57], [35.85, 129.48], [35.55, 129.45], [35.35, 129.33], [35.15, 129.15], [35.05, 128.95], [35.05, 128.75], [34.85, 128.65], [34.9, 128.4], [34.82, 128.15], [34.95, 127.95], [34.75, 127.75], [34.85, 127.55], [34.6, 127.4], [34.5, 127.15], [34.6, 126.95], [34.42, 126.8], [34.3, 126.55], [34.45, 126.3], [34.7, 126.3], [34.9, 126.4], [35.1, 126.3], [35.4, 126.45], [35.6, 126.55], [35.85, 126.7], [36.0, 126.65], [36.25, 126.55], [36.5, 126.4], [36.75, 126.15], [36.95, 126.35], [36.98, 126.75], [37.2, 126.7], [37.4, 126.6], [37.55, 126.62]]
@@ -557,8 +557,10 @@ const Finder = () => (
   </div>
 )
 function DexSheet() {
-  const { st } = useTv(), nw = st.fx.dnew, n = DEX_FOUND.length, all = DEX_SAMPLE.length
-  const last = nw && !nw.wait ? DEX_SAMPLE.find(x => x.key === nw.key) : null
+  const { st } = useTv(), nw = st.fx.dnew, list = dexAll(), n = dexGot(), all = list.length
+  const last = nw && !nw.wait ? list.find(x => x.key === nw.key) : null
+  // 판별 중엔 첫 빈칸에 '찰칵'(어느 칸이 될지는 서버 답이 정함) · 칸이 3줄이면 낮게
+  const waitKey = nw && nw.wait ? (DEX_SAMPLE.find(x => !DEX_FOUND.includes(x.key)) || { key: '' }).key : '', tall = all > 16 ? 'h-[200px]' : 'h-[300px]'
   return (
     <>
       <div className={`${SHADE} bg-[#08090B]`} />
@@ -573,11 +575,11 @@ function DexSheet() {
           </div>
         </div>
         <div className="mt-7 grid w-[1760px] grid-cols-8 gap-5">
-          {DEX_SAMPLE.map((x, i) => {
-            const got = DEX_FOUND.includes(x.key), wait = nw && nw.wait && nw.key === x.key, fresh = nw && !nw.wait && nw.key === x.key
-            const pic = wait ? nw.photo : got ? x.src || DEX_PIC[x.key] : '', no = 'No.' + String(i + 1).padStart(2, '0')
+          {list.map((x, i) => {
+            const got = DEX_FOUND.includes(x.key) || i >= DEX_SAMPLE.length, wait = !!waitKey && waitKey === x.key, fresh = nw && !nw.wait && nw.key === x.key
+            const pic = wait ? nw.photo : got ? DEX_PIC[x.key] || x.src : '', no = 'No.' + String(i + 1).padStart(2, '0')
             if (got || wait) return (
-              <div key={x.key} className={`relative flex h-[300px] flex-col rounded-[10px] bg-[#FBF7EE] p-[10px] pb-0 ${fresh || wait ? 'outline outline-[6px] outline-[#ffd33d]' : ''}`} style={{ boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}>
+              <div key={x.key} className={`relative flex ${tall} flex-col rounded-[10px] bg-[#FBF7EE] p-[10px] pb-0 ${fresh || wait ? 'outline outline-[6px] outline-[#ffd33d]' : ''}`} style={{ boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}>
                 <div className="relative min-h-0 flex-1 overflow-hidden rounded-[4px] bg-[#d9d4c8]">
                   {pic ? <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('${String(pic).replace(/'/g, '%27')}')` }} />
                     : <div className="absolute inset-0 flex items-center justify-center text-[#8d8577]"><Cam s={64} /></div>}
@@ -591,7 +593,7 @@ function DexSheet() {
               </div>
             )
             return (
-              <div key={x.key} className="relative flex h-[300px] flex-col items-center justify-center gap-3 rounded-[10px] border-[3px] border-dashed border-[#4a4f59] bg-[#1b1e24] text-[#6f7580]">
+              <div key={x.key} className={`relative flex ${tall} flex-col items-center justify-center gap-3 rounded-[10px] border-[3px] border-dashed border-[#4a4f59] bg-[#1b1e24] text-[#6f7580]`}>
                 <span className="absolute left-3 top-2 text-[24px] font-bold text-[#8c929c]">{no}</span>
                 <Cam s={56} />
                 <span className="text-[64px] font-extrabold leading-none text-[#4f5560]">?</span>
@@ -601,10 +603,10 @@ function DexSheet() {
           })}
         </div>
         <div className="mt-6 flex h-[48px] w-[1760px] items-center text-[30px] text-[#e8e8e8]">
-          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '찰칵! 사진을 보고 이름을 찾고 있어요…' : '산책하다 만난 꽃·동물을 폰 리모컨 ‘사진 보내기’로 찍어 보내 주세요. 빈칸이 하나씩 채워져요.'}
+          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : st.fx.dmsg ? st.fx.dmsg : nw && nw.wait ? '찰칵! 사진을 보고 이름을 찾고 있어요…' : '산책하다 만난 꽃·동물을 폰 리모컨 ‘사진’ 버튼으로 찍거나 골라 보내 주세요. 사진을 보고 이름을 찾아 칸을 채워요.'}
         </div>
         <div className="mt-5 flex gap-5">
-          <B id="dfill" w={420} h={72}>{n >= all ? '처음부터 다시 채우기' : '폰 없이 한 칸 채우기'}</B><B id="dreset" w={300} h={72}>처음 3종으로</B><B id="pclose" w={200} h={72}>닫기</B>
+          <B id="dreset" w={300} h={72}>처음 3종으로</B><B id="pclose" w={200} h={72}>닫기</B>
         </div>
       </div>
     </>
@@ -715,7 +717,7 @@ export default function Fx() {
   const row = [...(v.lg ? [['lg', v.lg[0]]] : []), ...(v.share ? [['share', v.shareLabel || '내 폰으로 보내기']] : []), ['close', '닫기']]
   return (
     <>
-      <Page right={f.solo ? 'ZONE 기능 · 뒤로 = 돌아가기' : 'ZONE 기능 · 리모컨 ◀▶ 로 다른 기능'}>
+      <Page>
         <T px={40} cls="b" className="mt-1">{t.name}</T>
         {f.solo ? (f.fromProg && f.items[0] ? <T px={28} cls="d" className="mt-[30px]">뒤로를 누르면 보던 방송으로 돌아가요</T> : null)
           : <div className="mt-4 flex gap-3">{tabs.map(i => <B key={i} id={'t' + i} h={68} pri={i === f.tab} className="max-w-[288px] flex-1">{tv.fx.FX[i].short}</B>)}</div>}

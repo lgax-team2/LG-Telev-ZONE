@@ -18,7 +18,7 @@ export const SV_DEF = [
         steps: ['맛밤을 우유에 살짝 끓여 갈아요', '밤 퓨레에 크림치즈를 섞어 식혀요', '다이제를 토피넛 라떼에 적셔 깔아요', '크림빵 크림 + 밤 크림을 올려요', '볶은 그래놀라를 얹으면 끝'] } } },
 ]
 // 12/16: 예시 칸은 '예시'로 표시(저장한 척 X). 12/16 사용자: 무료 = 2칸, 그 아래는 잠금 (ZONE+ 구독하면 열림)
-export const SV_FREE = 2   // 12/17 사용자(최신): 무료 2개, 3번째 칸부터 잠금 (앞서 고른 3개를 되돌림)
+export const SV_FREE = 3   // 12/21 사용자(최신): 무료 3개, 4번째 칸부터 잠금
 // 12/18 사용자: 저장 자체를 ZONE 상관없이 전체 2개까지 (ZONE마다 2개면 사실상 무제한). 구독하면 제한 없음
 export const SV_FULL_SAY = '무료로는 2개까지 담을 수 있어요. 담은 것을 빼거나 ZONE+로 더 담아 보세요.'
 export const svFull = (st, places: { name: string }[], name = '') => !(st.pass && st.pass.sub) && places.length >= SV_FREE && !places.some(p => p.name === name)
@@ -51,7 +51,7 @@ function nowItem(st, mpPlace, mpHead) {
 }
 
 export function svAll(st, mpPlace = () => null, mpHead = () => '') {
-  const now = nowItem(st, mpPlace, mpHead), real = (st.svPlaces || []).map(placeItem)
+  const now = nowItem(st, mpPlace, mpHead), real = (st.svPlaces || []).filter((p, i, a) => a.findIndex(q => q.name === p.name) === i).map(placeItem)   // 12/21: 같은 곳 두 줄이면 한 칸
   const list = [...(now ? [now] : []), ...real.filter(r => !now || r.name !== now.name)]
   if (!list.length) return SV_DEF
   return list.some(x => x.tag === '요리') ? list : [...list, SV_DEF[1]]   // 요리 예시는 시연용으로 늘 한 칸
@@ -66,7 +66,7 @@ export const SV_TOPICS = [
   { key: '요리', name: '요리 · 우리 집 레시피', tag: '요리' },
   { key: '동물', name: '동물 · 앨범과 동식물 도감', fx: 'animal', img: 'dog', q: '이 꽃 이름이 뭐였더라?', ans: '가족이 보낸 사진은 앨범에 모이고, 도감에선 찍은 동물·꽃으로 빈칸을 하나씩 채워요.' },
   { key: '취미', name: '배움 · 가까운 체험 예약', fx: 'culture', img: 'folk', q: '이번 주, 가까운 데서 몸 좀 써 볼까요?', ans: '파크골프·스크린골프·아쿠아로빅처럼 빈자리 있는 체험을 고르고, 편한 시간에 바로 예약해 드려요.' },   // 12/16 사용자: 취미 가이드 대신 체험 예약
-  { key: '인연', name: '사랑 · 인물 관계도', fx: 'love', img: 'village', q: '누가 누구와 어떤 사이였죠?', ans: '옛 드라마 속 인물들이 서로 어떤 사이인지 한눈에 보여 드려요.' },
+  { key: '인연', name: '사랑 · 인물 관계도', fx: 'love', img: 'love_walk', q: '누가 누구와 어떤 사이였죠?', ans: '옛 드라마 속 인물들이 서로 어떤 사이인지 한눈에 보여 드려요.' },
   { key: '공연', name: '추억 · 최애 가수 공연 소식', fx: 'memory', img: 'singing', q: '좋아하는 가수 공연이 있을까요?', ans: '즐겨 보시는 가수의 다가오는 공연 일정을 모아 보여 드려요.' },
 ]
 // 12/16 사용자: 칩 대신 펼침 목록 (VS Code 메뉴처럼) = ZONE 이름 · 기능. zone = 그 기능이 있는 ZONE (demo.ts ZONES key)
@@ -94,7 +94,7 @@ export function svView(st, focus, mpPlace, mpHead) {
   const open = topic.fx || (st.pass && st.pass.sub) ? sorted : sorted.slice(0, SV_FREE), locked = sorted.length - open.length
   const at = /^i\d+$/.test(String(focus || '')) ? +focus.slice(1) : st.svi || 0
   return { all, tags: topics.map(t => t.key), tag: topic.key, name: topic.name, list: open, locked, cur: open[at] || open[0],
-    quota: st.pass && st.pass.sub ? '' : `${Math.min(all.length, SV_FREE)}/${SV_FREE}개 저장했어요` }   // 12/17 워딩표 B: 한도를 처음부터 보여 줌
+    quota: st.pass && st.pass.sub ? '' : `${Math.min(all.length, SV_FREE)}/${SV_FREE}` }   // 12/21 사용자: 숫자만('저장했어요' 글 뺌)
 }
 
 // 홈 띠 한 줄: 최근 저장한 것 하나 + 그걸로 할 수 있는 일 (매번 바뀜)
