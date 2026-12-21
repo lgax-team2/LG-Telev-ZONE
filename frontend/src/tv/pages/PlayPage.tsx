@@ -60,6 +60,16 @@ export default function Play({ video }: any) {
   return (
     <>
       <PlayBg video={video} k={pgOf(st.prog).img} />
+      {st.rsv && (
+        <div className="glass absolute left-1/2 top-1/2 flex w-[1100px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-8 rounded-[56px] px-[82px] py-[62px]">
+          <FE wd={940} px={44} w={700}>{`‘${st.rsv.title}’은 ${st.rsv.hm}에 시작해요`}</FE>
+          <FE wd={940} px={32} color="#C6C6C6">지금은 {st.rsv.n}번 채널에서 하는 방송을 보여 드려요. 시작할 때 알림 예약해 드릴까요?</FE>
+          <div className="flex gap-6">
+            <div className="rounded-[28px] bg-white px-12 py-5 text-[32px] font-bold text-black">확인 · 예약할게요</div>
+            <div className="rounded-[28px] bg-[#3D3D3D] px-12 py-5 text-[32px] text-white">뒤로 · 괜찮아요</div>
+          </div>
+        </div>
+      )}
       {st.info && (
         <>
           <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(8,9,11,0) 30%,rgba(8,9,11,.88))' }} />

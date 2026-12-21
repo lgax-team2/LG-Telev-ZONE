@@ -196,6 +196,15 @@ describe('ZONE 방송 · 07 취향 묻기 · 09 추천 ZONE', () => {
     vi.useRealTimers()
   })
 
+  it('방송 띠에서 알림 예약 팝업: 확인 = 예약, 다른 버튼 = 닫기 (12/21 QA)', () => {
+    vi.useFakeTimers(); const tv = createTv({ zapi: null }); later(tv, 'home')
+    tv.view().rsv = { title: '테스트 방송', hm: '21:00', n: 7 }
+    later(tv, 'ok'); expect(tv.view().rsv).toBe(null); expect(tv.view().rsvDone).toEqual(['테스트 방송']); expect(tv.view().toast).toContain('21:00')
+    tv.view().rsv = { title: '또 방송', hm: '22:00', n: 9 }
+    later(tv, 'back'); expect(tv.view().rsv).toBe(null); expect(tv.view().rsvDone).toEqual(['테스트 방송'])
+    vi.useRealTimers()
+  })
+
   // 12/17 사용자: 고르면 결과 화면 없이 실시간 편성(지금 방송)으로 바로 + 고른 쪽 방송이 띠에 색으로 표시, 채널을 직접 바꾸면 표시 사라짐
   it('ZONE 방송 끝 → 07 저절로 (30초 건너뛰기), 넓히기 → 바로 실시간 편성 + 띠에 새 칸 표시, 채널 바꾸면 표시 끔', () => {
     const tv = toZone(); later(tv, 'ok'); tv.endShow()
