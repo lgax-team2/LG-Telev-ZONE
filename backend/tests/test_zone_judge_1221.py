@@ -64,3 +64,13 @@ def test_ignored_taste_becomes_question_and_rude_gets_reply():
     empty = out.model_copy(update={"status": "guide", "actions": []})
     assert voice_api._not_ignore("개새끼", empty).say == voice.RUDE
     assert voice_api._not_ignore("배고파", empty) is None
+
+
+def test_exclude_topic_reaches_screen_and_josa():
+    a = voice.Action("exclude", topic="뉴스")
+    assert voice_api._out(a, "s1", None, None).topic == "뉴스"
+    assert voice.done(voice.Action("exclude"), None, "걸어서 세계속으로").endswith(
+        "‘걸어서 세계속으로’를 편성에서 뺄게요."
+    )
+    assert voice.done(voice.Action("exclude"), None, "인간극장").endswith("‘인간극장’을 편성에서 뺄게요.")
+    assert voice.canned("심심해") == voice.SAY_BORED
