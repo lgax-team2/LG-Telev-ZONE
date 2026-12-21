@@ -14,16 +14,17 @@ export const adCount = () => { try { return +(localStorage.getItem(adKey()) || 0
 const adAdd = () => { const n = adCount() + 1; try { localStorage.setItem(adKey(), String(n)) } catch { /* 기억 못 해도 그대로 */ } return n }
 // 12/21 사용자: 광고 1편 = 1회, 하루 3번까지 (이 TV에 기억, 날짜가 바뀌면 다시 3번). 다 쓰면 그날은 이용권·구독만
 export const AD_DAILY = 3
-const dayKey = () => { const d = new Date(); return `tz_adday_${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` }
-const dayUsed = () => { try { return +(localStorage.getItem(dayKey()) || 0) } catch { return 0 } }
+// 시연용: 새로고침하면 3번·24시간 열림 모두 처음으로 (메모리에만 기억)
+let dayUsedN = 0
+const dayUsed = () => dayUsedN
 export const adLeft = () => Math.max(0, AD_DAILY - dayUsed())
-export const dayAdd = () => { try { localStorage.setItem(dayKey(), String(dayUsed() + 1)) } catch { /* 기억 못 해도 그대로 */ } }
+export const dayAdd = () => { dayUsedN++ }
 // 12/21 사용자: 광고 보고 한 번 쓴 기능은 24시간 동안 광고 없이 바로 (이 TV에 기억, 횟수는 안 깎임)
 const MAKE_LABEL = 'AI 맞춤 서비스'   // 11→12 길(광고 후 바로 13)의 기능 이름
 const FREE_MS = 24 * 60 * 60 * 1000
-const freeKey = (label: string) => `tz_adfree_${label}`
-const freeOpen = (label: string) => { try { return Date.now() - +(localStorage.getItem(freeKey(label)) || 0) < FREE_MS } catch { return false } }
-const freeSet = (label: string) => { try { localStorage.setItem(freeKey(label), String(Date.now())) } catch { /* 기억 못 해도 그대로 */ } }
+const freeAt = new Map<string, number>()
+const freeOpen = (label: string) => Date.now() - (freeAt.get(label) || 0) < FREE_MS
+const freeSet = (label: string) => { freeAt.set(label, Date.now()) }
 // 구독 권하기는 결과가 나온 직후에만, 이번 달 5번째 광고 때 딱 한 번 (자주 띄우면 짜증 — 사용자)
 export const AD_PITCH_AT = 5
 

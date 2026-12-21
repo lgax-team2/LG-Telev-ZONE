@@ -65,8 +65,7 @@ function PassCard({ i }: any) {
       <div className="mt-[22px] h-px w-full bg-[#B0B0B0]" />
       <div className="mt-[33px]"><FT px={32} color="#C7CBD3">이용 조건</FT></div>
       <div className="mt-[20px]"><FT px={32} color="#C7CBD3" w={600}>{c}</FT></div>
-      <div className={`mt-auto flex h-[89px] w-full items-center justify-center rounded-2xl text-[28px] font-semibold ${on ? 'bg-white text-[#2A2A2A]' : 'bg-[#141414] text-white shadow-[inset_0_0_0_1px_#DBDBDB]'}`}>{d}</div>
-      {i === 0 && <div className="mt-4 text-center text-[28px] font-semibold text-white">{`${adLeft()}/${AD_DAILY}`}</div>}
+      <div className={`mt-auto flex h-[89px] w-full items-center justify-center rounded-2xl text-[28px] font-semibold ${on ? 'bg-white text-[#2A2A2A]' : 'bg-[#141414] text-white shadow-[inset_0_0_0_1px_#DBDBDB]'}`}>{i === 0 ? `${d} (${adLeft()}/${AD_DAILY})` : d}</div>
       {i === 0 && adCount() > 0 && <div className="mt-4 text-center text-[28px] text-white">{`이번 달 광고를 ${adCount()}번 보셨어요`}</div>}
     </div>
   )
