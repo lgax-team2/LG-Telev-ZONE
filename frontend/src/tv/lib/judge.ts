@@ -73,3 +73,19 @@ export function lane(day: Item[], from: string, to: string, want: Set<string>, l
     return { x: (s - a) / span, w: (e - s) / span, title: x.title, hit: hit(x, want), chip: chipOf(x, labels) }
   })
 }
+
+// 고른 장르 하나 → 오늘 남은 편성에서 그 장르에 맞는 첫 방송 (지금 하는 칸 포함). 없으면 item=null
+export type Link = { label: string, item: Item | null, now: boolean }
+export function linkRows(day: Item[], now: string, labels: string[]): Link[] {
+  const left = (day || []).filter(x => ms(x.end) > ms(now) && x.kind !== 'ad').sort((a, b) => ms(a.start) - ms(b.start))
+  return labels.map(label => {
+    const th = GENRE_THEMES[label] || []
+    const item = left.find(x => [engKey(x), ...(x.themes || [])].some(t => th.includes(t))) || null
+    return { label, item, now: !!item && ms(item.start) <= ms(now) }
+  })
+}
+// 오늘 남은 방송 중 고른 주제 칸 수·분
+export function tasteCount(day: Item[], now: string, want: Set<string>) {
+  const n = (day || []).filter(x => ms(x.end) > ms(now) && x.kind !== 'ad' && hit(x, want)).length
+  return { n, min: tasteMin(day, now, want).min }
+}
