@@ -65,7 +65,8 @@ export function installRelay(tv, remote, win = window) {
         return
       }
       if (m.type === 'relay.pong') return
-      if (['buddy.note', 'buddy.shot', 'buddy.photo.ack', 'ui.ready', 'voice.reply'].includes(m.type)) return       // 같은 방의 폰·다른 TV 가 보낸 것
+      if (m.type === 'buddy.shot.done') { tv.shotDone(String(m.data && m.data.id)); return }   // 폰이 사진 요청 카드를 닫음('나중에')
+      if (['buddy.note', 'buddy.shot', 'buddy.shot.cancel', 'buddy.photo.ack', 'ui.ready', 'voice.reply'].includes(m.type)) return       // 같은 방의 폰·다른 TV 가 보낸 것
       const b = m.type === 'remote.press' && m.data && m.data.button
       if (typeof b === 'string') remote.press(RELAY_NAME[b] || b)
       else remote.fromOutside(m)

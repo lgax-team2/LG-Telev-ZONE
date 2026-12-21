@@ -252,7 +252,7 @@ export function makeFx(c) {
       why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 사진을 보내 주면 여기에 모여요',
       note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` })
     // 12/16 사용자: 오른쪽 버튼 = 앨범과 이어지는 것 (크게 보기 · 가족에게 사진 부탁 · 오늘 동물 방송 하나)
-    v.acts.push([PLUS_DEX, () => c.gate('AI 동식물 도감', () => { const f = st().fx; f.preview = 'dex'; f.dnew = null; f.dmsg = ''; st().f = idx('dshot'); c.api(`My Point+ 동식물 도감 → ${dexGot()}/${dexAll().length}종 (사진 판별, 못 하면 샘플 정답)`); c.emit() })])
+    v.acts.push([PLUS_DEX, () => c.gate('AI 동식물 도감', () => { const f = st().fx; f.preview = 'dex'; f.dnew = null; f.dmsg = ''; f.dexAt = Date.now(); st().f = idx('dshot'); c.api(`My Point+ 동식물 도감 → ${dexGot()}/${dexAll().length}종 (사진 판별, 못 하면 샘플 정답)`); c.emit() })])
     if (ALBUM.length) v.acts.push(['사진 크게 보기', () => { const f = st().fx; f.preview = 'photo'; f.pi = 0; st().f = idx('pnext'); c.emit() }])
     v.share = `[우리 집 동물 앨범]\n요즘 우리 집 아이 사진 한 장 더 보내 줄래요?\n폰 리모컨 '사진 보내기'로 보내면 TV 앨범에 바로 담겨요.`
     v.shareLabel = '가족에게 새 사진 부탁하기'; v.shareTitle = '동물 사진 부탁해요'; v.shareHead = '가족에게 새 사진 부탁하기'
@@ -321,6 +321,7 @@ export function makeFx(c) {
     const s = st(), f = s.fx, v = f.view || {}; if (!id) return
     if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' || f.preview === 'dex' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
     // 다음 조가 오면 처음 3종으로 (책갈피 골든 리트리버가 다시 첫 칸)
+    else if (id === 'dshot' && Date.now() - (f.dexAt || 0) < 800) return   // 12/21: 도감에 들어오며 누른 확인이 '폰으로 찍기'까지 눌리지 않게
     else if (id === 'dshot') { const n = c.shot(); f.dnew = null; f.dmsg = n ? '폰에 ‘사진 찍기’ 요청을 보냈어요. 폰 화면의 ‘찍기’를 눌러 주세요.' : '연결된 폰이 없어요. 폰 리모컨을 열면 요청이 가요.'; c.say(f.dmsg) }
     else if (id === 'dreset') { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); DEX_EXTRA.splice(0); Object.keys(DEX_PIC).forEach(k => delete DEX_PIC[k]); dexKeep(); f.dnew = null; f.dmsg = ''; c.say('도감을 처음 3종으로 되돌렸어요.') }
     else if (id === 'pprev' || id === 'pnext') { const n = Math.max(1, (v.photos || []).length); f.pi = ((f.pi || 0) + (id === 'pnext' ? 1 : -1) + n) % n }

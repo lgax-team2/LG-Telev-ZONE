@@ -112,9 +112,17 @@ export default function App() {
         setShowNotes(true)
       },
       (r) => { navigator.vibrate?.([30, 60, 30]); setShot(r) },
+      (id) => setShot((cur) => (cur && (!id || cur.id === id) ? null : cur)),   // TV 가 도감에서 나가면 카드도 닫힘
     )
     return () => conn.current?.close()
   }, [])
+
+  // 12/21: 사진 요청 카드는 2분 지나면 저절로 닫힘 (TV 쪽 요청도 2분이면 끝)
+  useEffect(() => {
+    if (!shot) return
+    const t = setTimeout(() => setShot(null), 120000)
+    return () => clearTimeout(t)
+  }, [shot])
 
   // 사진 고르기 → 줄여서 TV 의 '우리 집 동물 앨범'으로
   const sendPhoto = async (f: File | undefined) => {
@@ -245,12 +253,12 @@ export default function App() {
         }}
       />
       {shot && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black/90 px-6 text-center">
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black px-6 text-center">
           <strong className="text-[28px] font-bold">TV가 사진을 부탁해요</strong>
-          <span className="text-[20px] text-white/80">{shot.title}. 꽃이나 동물을 찍어 주세요.</span>
+          <span className="text-[22px] text-white/85">도감에 넣을 꽃이나 동물을 찍어 주세요.</span>
           <button className="h-[120px] w-full max-w-[320px] rounded-[20px] bg-accent text-[30px] font-bold active:bg-accent-press" onClick={() => cam.current?.click()}>찍기</button>
           <button className="rounded-full bg-chip px-6 py-3 text-[18px] font-semibold" onClick={() => file.current?.click()}>앨범에서 고르기</button>
-          <button className="text-[16px] text-white/60 underline" onClick={() => setShot(null)}>나중에</button>
+          <button className="text-[16px] text-white/60 underline" onClick={() => { conn.current?.shotDone(shot.id); setShot(null) }}>나중에</button>
         </div>
       )}
       {/* 눌러서 말하기 */}
