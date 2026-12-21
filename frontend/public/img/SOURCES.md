@@ -41,3 +41,12 @@ CC BY·CC BY-SA 는 저작자 표시가 조건 → 이 표가 표시. 화면 밖
 ## 동식물 도감 샘플 (12/21)
 
 `dex-*.webp` 15장 = 사용자가 제미나이로 만든 예시 그림(실제 사진 아님). 생성 도구 표시가 있는 가장자리를 잘라 내고 640px 로 줄임. 화면엔 '샘플'로 표시.
+
+## 배경 사진 고화질 교체 (12/21)
+
+TV 1920×1080 화면에서 늘어나 흐려지거나 잘려 보이지 않게 아래처럼 다시 만듦. 파일 이름은 그대로(코드 변경 없음). 새 사진을 더 들이지 않았으므로 위 표의 저작자·라이선스는 그대로.
+
+- **위키미디어 사진 다시 받기**: 위 표의 같은 원본을 위키미디어 공용에서 가로 1920px(파노라마·와이드는 3840px)로 다시 받아, 가운데 기준 16:9 로 잘라 1920×1080 WebP(품질 68~80)로 저장. 대상: doenjang, baekban, bibimbap, seorak, seorak2, palace, hanok_st, yeosu, seoul, baseball, lion, orchestra, gimjang, hwaseong, vinyl_r. 레시피·디저트 사진은 비율을 그대로 두고 긴 변 최대 1600px: dish-budaejjigae, dish-yukgaejang, dish-gomtang, dish-muneo, dish-kimchijjigae, tiramisu.
+- **원본이 너무 작아 못 키운 것(기존 유지)**: baduk(원본 600px), oldseoul(원본 600px), dish-galchijorim(640px), dish-jeyuk(450px), dish-gajibokkeum(1030px), ph-aqua(800px). 위키미디어 서버 요청 제한으로 못 받은 dish-samgyeopsal·dish-gyeranmari 도 기존 유지.
+- **`img-*.webp` 11장(alley, cinque, folk, food, food2, jeju_coast, lighthouse, market, market_old, mountain, radio)**: 위키미디어 사진이 아니라 팀이 만든 생성 그림이라 다시 받을 원본이 없음 → 오픈소스 초해상 모델 EDSR(×2, OpenCV dnn_superres, 모델 [Saafke/EDSR_Tensorflow](https://github.com/Saafke/EDSR_Tensorflow), MIT)로 960px → 1920px 로 키워 WebP 품질 80 으로 저장(비율 유지).
+- **손대지 않은 것**: `fig-*`(1280×720 생성 그림), `new-*`(카드용 가로로 긴 배너), `gen-*`·`dex-*`(예시 그림), `sub-*`·`p-*`·`opening`·`ph-*`. 원본이 없어 같은 장면으로 대체할 수 없거나 이미 카드 크기에 맞음.
