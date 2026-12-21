@@ -7,6 +7,8 @@ import { THEME_OF } from '../data/demo.ts'
 import { ENG,engLearn } from './eng.ts'
 import { enc } from './server.ts'
 import { SV_FULL_SAY,svFull } from './saved.ts'
+import { DEX_SAMPLE } from '../data/dex.ts'
+import { LOVE_SAMPLE } from '../data/love.ts'
 
 export const CULTURE = ['유적', '전시', '공연장', '박물관', '미술관']
 export const WD = '일월화수목금토'
@@ -19,6 +21,11 @@ export const PLAN_LABEL = '여행 계획 짜기 ✦'
 // My Point+ = ZONE 안 유료 추가 기능 (12/16 사용자 이름 통일). ✦ = 유료 표시
 export const PLUS_MUSIC = 'My Point+ AI 최애 모음 ✦'
 export const PLUS_ACTIVITY = 'My Point+ AI 체험 예약 ✦'
+export const PLUS_DEX = 'My Point+ AI 동식물 도감 ✦'
+// 동식물 도감 (12/21 사용자: 기본은 그냥 앨범, 유료는 '포켓몬 도감 채우는 느낌'). 실제 인식 X = 우리가 넣어 둔 정답(샘플 15종)으로 칸이 채워짐
+const DEX_START = ['jindo', 'azalea', 'cat']
+export const DEX_FOUND: string[] = (() => { try { const a = JSON.parse(localStorage.getItem('tz_dex') || 'null'); return Array.isArray(a) ? a : [...DEX_START] } catch { return [...DEX_START] } })()
+const dexKeep = () => { try { localStorage.setItem('tz_dex', JSON.stringify(DEX_FOUND)) } catch { /* 이번 화면에서만 */ } }
 
 // 우리 집 동물 앨범: 가족이 보낸 사진 (시연 = 폰 리모컨 '사진 보내기' → 중계 buddy.photo)
 const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
@@ -45,10 +52,11 @@ export function makeFx(c) {
     { key: 'memory', short: '최애·공연', name: '나의 최애 모음 · 공연 소식', load: () => fxMemory() },
     { key: 'culture', short: '취미', name: '따라 해 보는 취미 가이드', zone: 'culture', titles: ['주말 텃밭 교실', '클래식 산책', '손으로 만드는 하루'], load: t => fxHobby(t) },
     { key: 'note', short: '문화 탐방', name: '문화 탐방 수첩 · 방송 속 유적·전시', titles: ['역사저널 그날', '동네 한 바퀴'], load: t => fxPlaces(t, 'culture') },
-    { key: 'animal', short: '동물 앨범', name: '우리 집 동물 앨범 · 오늘 동물 방송', load: () => fxAnimals() },
+    { key: 'animal', short: '동물 앨범', name: '우리 집 동물 앨범 · 동식물 도감', load: () => fxAnimals() },
     // 응원·운동은 숨김 → 그 ZONE 에서 열었을 때만 그 탭 하나가 더 보임
     { key: 'sports', short: '팬 캘린더', name: '응원 팀 팬 캘린더', hidden: true, load: () => fxFan() },
     { key: 'exercise', short: '운동 기록', name: '운동 방송 · 이번 주 도장', hidden: true, load: () => fxExercise() },
+    { key: 'love', short: '인물 관계도', name: '사랑 · 인물 관계도', hidden: true, load: () => fxLove() },
   ]
   const fxTabs = () => FX.map((_, i) => i).filter(i => !FX[i].hidden || (st().fx && st().fx.tab === i))
   // solo = 한 기능만 (12/11 사용자: ZONE 기능은 그 ZONE 것 하나만, 탭 줄 없음)
@@ -234,11 +242,15 @@ export function makeFx(c) {
       why: ALBUM.length ? `가족이 보내 준 사진 ${ALBUM.length}장이에요. 새 사진이 오면 여기에 바로 담겨요` : '가족이 사진을 보내 주면 여기에 모여요',
       note: `우리 집 동물 앨범 ${ALBUM.length}장 · GET …/features/animals → ${r.groups.length}묶음` })
     // 12/16 사용자: 오른쪽 버튼 = 앨범과 이어지는 것 (크게 보기 · 가족에게 사진 부탁 · 오늘 동물 방송 하나)
+    v.acts.push([PLUS_DEX, () => c.gate('AI 동식물 도감', () => { const f = st().fx; f.preview = 'dex'; f.dnew = null; st().f = idx('dfill'); c.api(`My Point+ 동식물 도감 → ${DEX_FOUND.length}/${DEX_SAMPLE.length}종 (샘플 정답, 실제 인식 아님)`); c.emit() })])
     if (ALBUM.length) v.acts.push(['사진 크게 보기', () => { const f = st().fx; f.preview = 'photo'; f.pi = 0; st().f = idx('pnext'); c.emit() }])
     v.share = `[우리 집 동물 앨범]\n요즘 우리 집 아이 사진 한 장 더 보내 줄래요?\n폰 리모컨 '사진 보내기'로 보내면 TV 앨범에 바로 담겨요.`
     v.shareLabel = '가족에게 새 사진 부탁하기'; v.shareTitle = '동물 사진 부탁해요'; v.shareHead = '가족에게 새 사진 부탁하기'
     airs.slice(0, 1).forEach(({ a }) => v.acts.push([`${onAir(a) ? '지금' : ampm(a.start)} ‘${String(a.title).replace(/^(\[[^\]]*\]\s*)+/, '').slice(0, 9)}’ 보기`, () => fxWatch(a)]))
     return v
+  }
+  async function fxLove() {
+    return { kind: 'love', love: LOVE_SAMPLE, acts: [], why: `‘${LOVE_SAMPLE.title}’ 인물 관계도예요`, note: '사랑 ZONE 인물 관계도 (샘플 · 위키백과 인물 소개 기준)' }
   }
   async function fxFan() {
     const r = await c.zf('fan-calendar' + fxAt())
@@ -282,13 +294,14 @@ export function makeFx(c) {
     // 12/14 사용자: 사진 한 장 크게 말고 사진첩처럼 → 왼쪽에 받은 사진 격자(최대 6장)
     if (v.kind === 'album' && v.photos.length) {
       const a = v.photos[0], big = free.filter(b => /크게/.test(b.label)).map(b => ({ ...b, sub: `${v.photos.length}장 · 한 장씩 액자처럼` })), watch = free.filter(b => !/크게/.test(b.label)).map(b => ({ ...b, sub: '오늘 동물 방송' }))
-      return { gallery: v.photos.slice(0, 6), pic: { src: a.src }, name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...paid, ...lg, ...watch], other }
+      return { gallery: v.photos.slice(0, 6), pic: { src: a.src }, name: '우리 집 식구', sub: `가족이 보낸 사진 ${v.total}장 · 최근 ${a.from}이 보냄`, side: ['우리 집 동물 앨범', '가족이 보낸 사진'], btns: [...paid.map(b => ({ ...b, sub: `${DEX_FOUND.length}/${DEX_SAMPLE.length}종 발견 · ${b.sub}` })), ...big, ...share.map(b => ({ ...b, sub: '무료 · 가족 폰으로 바로' })), ...lg, ...watch], other }
     }
     return null
   }
   function fxGrid(s) {
     const f = s.fx, v = f.view || {}
     if (f.preview === 'photo') return [['pprev', 'pnext', 'pclose']]
+    if (f.preview === 'dex') return [['dfill', 'pclose']]
     if (f.preview) return [...(f.preview === 'buddy' && v.sendOpts ? [v.sendOpts.slice(0, 3).map((_, i) => 'so' + i), ...(v.r && v.r.servings ? [['sserv']] : [])] : []), [...(fxSend(v) ? ['psend'] : []), 'pclose']]
     const hx = fxHeroVm(v); if (hx) return [...hx.btns.slice(0, 4).map(b => [b.id]), [...(hx.other ? [hx.other.id] : []), 'close']]
     return [f.solo ? [] : fxTabs().map(i => 't' + i), (v.cards || []).map((_, i) => 'c' + i), (v.acts || []).map((_, i) => 'a' + i), [...(v.lg ? ['lg'] : []), ...(v.share ? ['share'] : []), 'close']].filter(r => r.length)
@@ -296,7 +309,19 @@ export function makeFx(c) {
   const idx = id => c.grid().flat().indexOf(id)
   function fxAct(id) {
     const s = st(), f = s.fx, v = f.view || {}; if (!id) return
-    if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
+    if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' || f.preview === 'dex' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
+    else if (id === 'dfill') {
+      // 사진 찍어 채우기 (체험): 빈칸 하나를 '찾는 중' → 1.5초 뒤 정답으로 채움. 다 채우면 처음 3종으로 돌아감
+      if (f.dnew && f.dnew.wait) return
+      if (DEX_FOUND.length >= DEX_SAMPLE.length) { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); dexKeep(); f.dnew = null; c.say('도감을 처음부터 다시 채워 볼까요?'); c.emit(); return }
+      const k = DEX_SAMPLE.map(x => x.key).find(x => !DEX_FOUND.includes(x)), x = DEX_SAMPLE.find(y => y.key === k)
+      f.dnew = { key: k, wait: true }; c.say('사진을 보고 이름을 찾고 있어요.'); c.emit()
+      setTimeout(() => {
+        if (st().fx !== f || f.preview !== 'dex') return
+        DEX_FOUND.push(k); dexKeep(); f.dnew = { key: k, wait: false }
+        c.say(`새로 발견했어요! ‘${x.name}’. ${x.line} 도감 ${DEX_FOUND.length}종째예요.`); c.api(`동식물 도감 칸 채움 ‘${x.name}’ (샘플 정답) → ${DEX_FOUND.length}/${DEX_SAMPLE.length}`); c.emit()
+      }, 1500)
+    }
     else if (id === 'pprev' || id === 'pnext') { const n = Math.max(1, (v.photos || []).length); f.pi = ((f.pi || 0) + (id === 'pnext' ? 1 : -1) + n) % n }
     else if (id === 'close') { s.s = s.hist.pop() || 's03'; s.f = 0 }
     // 12/18 사용자 표: 취미 = 무료(활동 방법·준비물 = 이 화면) / My Point+ 'AI 취미 가이드'(단계별 따라 하기) = 유료

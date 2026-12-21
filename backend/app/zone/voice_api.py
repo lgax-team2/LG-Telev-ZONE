@@ -10,6 +10,7 @@ import asyncio
 import re
 import time
 from datetime import date, datetime
+from datetime import time as dtime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -24,7 +25,7 @@ from ..engine.service import SeniorNotFound
 from ..models.db import Channel, Program
 from ..settings import settings
 from . import channels as chtable
-from . import clef, flowtalk, followup, service, smalltalk, speak, stt, voice, voicellm, web
+from . import clef, flowtalk, followup, program_time, service, smalltalk, speak, stt, voice, voicellm, web
 from .day import demo_day
 
 router = APIRouter(tags=["zones"])
@@ -343,6 +344,17 @@ def no_channel(p: voice.Parsed, real: dict[int, str]) -> voice.Parsed:
     )
 
 
+def _program_time(session: Session, req: VoiceRequest):
+    now = datetime.now(smalltalk.KST)
+    h, m = (int(req.clock[:2]) % 24, int(req.clock[3:]) % 60) if req.clock else (now.hour, now.minute)
+    at = datetime.combine(demo_day(session), dtime(h, m))
+    try:
+        return program_time.find(session, req.text, at, req.program)
+    except Exception as e:  # noqa: BLE001 — 편성표를 못 읽으면 원래 음성 처리로
+        print(f"방송 시각 찾기 실패 ({type(e).__name__}: {e})", flush=True)
+        return None
+
+
 async def _answer(
     session: Session, senior_id: str, req: VoiceRequest, stt_ms: int | None = None
 ) -> VoiceResponse:
@@ -353,6 +365,24 @@ async def _answer(
     kind = voice.care(req.text)
     if kind:  # 12/20: "죽고 싶어"·"외로워"는 혼잣말처럼 들려도 늘 대답
         return VoiceResponse(heard=req.text, status="answer", actions=[], say=kind, via="rule", stt_ms=stt_ms)
+    said0 = voice.canned(req.text)
+    if said0:
+        return VoiceResponse(
+            heard=req.text, status="answer", actions=[], say=said0, via="rule", stt_ms=stt_ms
+        )
+    found = await asyncio.to_thread(_program_time, session, req)
+    if (
+        found
+    ):  # 12/21 레드팀: 편성표에 있는 방송 이름으로 묻거나 틀어 달라면 편성표에서 답 (AI·웹 검색보다 먼저)
+        acts = [VoiceAction(intent="channel", value="set", number=found.number)] if found.number else []
+        return VoiceResponse(
+            heard=req.text,
+            status="do" if acts else "answer",
+            actions=acts,
+            say=found.say,
+            via="rule",
+            stt_ms=stt_ms,
+        )
     said = followup.resolve(req.text, req.recent)
     followed = said != req.text
     if followed:  # 12/15 이어 묻기: '거기' → 앞에서 찾은 곳

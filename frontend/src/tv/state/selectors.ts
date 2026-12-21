@@ -71,7 +71,7 @@ export function homeOrder(st, order = ENG.order || HOME_DEF) {
 }
 export const HOME_HERO = { title: '요리 대결의 맛있고 짜릿한 순간', line: '즐겨 보신 요리 서바이벌 취향을 담았어요', prog: '요리 대결 서바이벌' }
 // ZONE 기능 열쇠 (state/fx.js 의 FX 와 같은 순서)
-export const FX_KEYS = ['food', 'travel', 'memory', 'culture', 'note', 'animal', 'sports', 'exercise']
+export const FX_KEYS = ['food', 'travel', 'memory', 'culture', 'note', 'animal', 'sports', 'exercise', 'love']
 // 06 ZONE 화면의 기능 단추: 요리 ZONE 은 없음(레시피는 My Point·음성으로), 기능이 없는 ZONE 도 없음
 export const zmore = st => { const k = zoneOf(st).key.split('+')[0]; return k !== 'food' && FX_KEYS.includes(k) }
 export const FX_NAME = { travel: '가고 싶은 곳 지도', memory: '최애·공연 일정', culture: '취미 가이드' }
@@ -91,7 +91,7 @@ export const progZone = st => {
   const k = curTheme(st); return ZONES.findIndex(z => !z.hidden && z.key === (SIDE_ZONE[k] || k))
 }
 // 12/16 2차 점검: ZONE 기능 이름 (방송 띠 단추 · My Point 줄). 저장한 정보 펼침 목록 이름과 같게
-export const FX_LABEL = { food: '우리 집 레시피', travel: '방송 속 그곳 담기', memory: '최애 가수 공연', culture: '가까운 체험 예약', animal: '우리 집 동물 앨범' }
+export const FX_LABEL = { food: '우리 집 레시피', travel: '방송 속 그곳 담기', memory: '최애 가수 공연', culture: '가까운 체험 예약', animal: '동물 앨범·도감', love: '인물 관계도' }
 export const fxLabel = st => { const zi = progZone(st), z = zi >= 0 && ZONES[zi]; return (z && FX_LABEL[z.key.split('+')[0]]) || '' }
 export const pgOf = n => PG[n] || { sub: '', img: 'coast' }
 

@@ -718,3 +718,45 @@ def test_trip_voice_1220(client):
     for t in ("여행 일정 지워줘", "여행 틀어줘"):
         r = client.post("/api/zones/demo1/voice", json={"text": t}).json()
         assert "trip" not in [a["intent"] for a in r["actions"]], t
+
+
+def test_program_time_ads_meds_annoyed_1221(client, tmp_path):
+    """12/21 레드팀: 편성표에 있는 방송 이름으로 물으면 편성표로 답 · 광고 빼줘는 편성 안 바꿈 · 약·짜증 무응답 X."""
+    from datetime import datetime, time, timedelta
+
+    from app.models.db import Program
+    from app.zone import program_time
+    from app.zone.day import demo_day
+
+    client.post("/api/zones/demo1/voice", json={"text": "소리 키워"})  # 시험 DB 만들기
+    db = next(open_session(tmp_path / "voice.db"))
+    day = demo_day(db)
+    at = datetime.combine(day, time(10, 0))
+    progs = [
+        p
+        for p in db.query(Program).filter(Program.start >= at, Program.start < at + timedelta(days=1))
+        if len(program_time._core(p.title)) >= 4 and program_time._core(p.title).isalpha()
+    ]
+    assert progs, "시험용 편성 없음"
+    later = next(p for p in progs if p.start > at)
+    name = later.title
+    r = client.post("/api/zones/demo1/voice", json={"text": f"{name} 언제 해", "clock": "10:00"}).json()
+    assert r["status"] == "answer" and "해요" in r["say"] and "모르" not in r["say"], r
+    r = client.post("/api/zones/demo1/voice", json={"text": f"{name} 몇 시야", "clock": "10:00"}).json()
+    assert "지금은" not in r["say"], r  # 지금 시각으로 답하지 않음
+    r = client.post("/api/zones/demo1/voice", json={"text": f"{name} 틀어줘", "clock": "10:00"}).json()
+    assert r["status"] == "answer" and not r["actions"], r  # 안 하는 시간엔 틀지 않고 시각만
+    on = next((p for p in progs if p.start <= at < p.end), None)
+    if on is not None:
+        r = client.post(
+            "/api/zones/demo1/voice", json={"text": f"{on.title} 틀어줘", "clock": "10:00"}
+        ).json()
+        assert r["status"] == "do" and r["actions"][0]["intent"] == "channel", r
+    for t in ("트로트 틀어줘", "7번 틀어줘", "편성표 보여줘", "지금 몇 시야"):
+        r = client.post("/api/zones/demo1/voice", json={"text": t, "clock": "10:00"}).json()
+        assert "에서 해요" not in r["say"], t
+    r = client.post("/api/zones/demo1/voice", json={"text": "광고 빼줘"}).json()
+    assert r["status"] == "answer" and not r["actions"] and "광고" in r["say"]
+    for t in ("약 먹을 시간이야", "아 진짜 짜증나 이 tv 뭐야"):
+        r = client.post("/api/zones/demo1/voice", json={"text": t}).json()
+        assert r["status"] == "answer" and r["say"], t

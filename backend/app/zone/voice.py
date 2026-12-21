@@ -1332,3 +1332,25 @@ def care(text: str) -> str | None:
     if _has(R_LONELY, c):
         return SAY_LONELY
     return None
+
+
+# 12/21 레드팀: 그냥 넘기면 안 되는 말 (무응답·오작동이던 것). 편성은 안 바꾸고 한 줄만 답함
+R_AD = r"광고"
+R_AD_OFF = r"빼|없애|안\s*보|싫|그만|꺼|넘겨|건너"
+R_MEDS = r"약\s*(먹을|드실|먹는|챙길)|약\s*시간|병원\s*(갈|가는)\s*(시간|날)"
+R_ANNOYED = r"짜증|답답|왜\s*이래|이상해|고장|말을\s*안\s*들|못\s*알아"
+SAY_AD = "광고는 방송을 무료로 보시는 대신 잠깐 나와요. 보시던 편성은 그대로 둘게요."
+SAY_MEDS = "약 드실 시간은 제가 챙겨 드리지 못해요. 휴대폰 알람이나 가족분께 부탁해 보세요."
+SAY_ANNOYED = "불편하셨죠. “딴 거 틀어줘”라고 하시면 바로 바꿔 드리고, “편성표 보여줘”라고 하시면 오늘 순서를 보여 드려요."
+
+
+def canned(text: str) -> str:
+    """편성을 바꾸면 안 되거나 무응답이면 안 되는 말의 한 줄 답 (없으면 빈 문자열)."""
+    t = text or ""
+    if re.search(R_AD, t) and re.search(R_AD_OFF, t):
+        return SAY_AD
+    if re.search(R_MEDS, t):
+        return SAY_MEDS
+    if re.search(R_ANNOYED, t):
+        return SAY_ANNOYED
+    return ""
