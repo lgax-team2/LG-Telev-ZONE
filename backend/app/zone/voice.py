@@ -692,6 +692,13 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
         return Action("recipe", sure=False) if len(c) <= SHORT else None
     if _has(R_TRIP, c) and _has(R_TRIP_VERB, c) and not _has(R_TRIP_NOT, c) and _has(r"여행|나들이|관광", c):
         return Action("trip")
+    tired = (
+        next((w for w in OFF_KINDS if compact(w) in c), None)
+        if _has(r"지겨|지겹|질려|질린|물려", c)
+        else None
+    )
+    if tired:
+        return Action("exclude", topic=tired, sure=False)  # 12/21: "트로트 지겨워" → 앞으로 뺄까요? (되물음)
     if _has(R_EXCLUDE, c):
         # 12/15: "트로트 그만 나오게 해" = 지금 방송 하나가 아니라 그 갈래 전체 (topic = 그 낱말)
         kind = next((w for w in OFF_KINDS if compact(w) in c), None)
@@ -1105,6 +1112,8 @@ def _eul(word: str) -> str:
     return "을" if ch in "013678" else "를"
 
 
+R_PHONE = r"전화(좀)?(걸|해|연결|돌려|넣어)|(한테|에게|께)전화"
+SAY_PHONE = "전화는 TV에서 걸 수 없어요. 휴대폰으로 걸어 주세요. 소식을 보내시려면 “내 폰으로 보내 줘”라고 말씀해 주세요."
 R_BORED = r"(아이고|아)?(너무|되게|참|엄청)?심심(해|하다|하네|한데|혀|해요|하구만|허네)"
 SAY_BORED = "심심하시면 “볼 거 없어”라고 말씀해 보세요. 좋아하시는 주제로 볼 만한 걸 골라 드려요."
 
@@ -1420,6 +1429,8 @@ def canned(text: str) -> str:
     c = compact(t)
     if _has(R_INJECT, c):
         return SAY_INJECT
+    if _has(R_PHONE, c) and not _has(r"폰으로보내|폰에보내", c):
+        return SAY_PHONE
     if re.fullmatch(R_BORED, c):  # 12/21: Claude 가 '도와드리기 어려워요'로 덮던 것 → 다음에 할 말 안내
         return SAY_BORED
     if re.fullmatch(R_THANKS, c):

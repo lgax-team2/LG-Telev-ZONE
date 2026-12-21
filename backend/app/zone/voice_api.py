@@ -347,6 +347,16 @@ def no_channel(p: voice.Parsed, real: dict[int, str]) -> voice.Parsed:
     a = p.actions[0] if p.status in ("do", "confirm") and len(p.actions) == 1 else None
     if not real or a is None or a.intent != "channel" or a.value != "set" or a.number in real:
         return p
+    st = voice.compact(chtable.STATION_OF.get(a.number, ""))
+    same = sorted(n for n, nm in real.items() if st and voice.compact(nm).startswith(st))
+    if same:  # 12/21: "EBS 보여줘" → 시연 채널표 13번이 셋톱엔 14번 EBS1 → 없다고 하지 않고 그 방송국으로
+        a2 = voice.Action("channel", value="set", number=same[0], sure=a.sure)
+        return voice.Parsed(
+            p.status,
+            [a2],
+            p.via,
+            f"{same[0]}번 {real[same[0]]} 채널로 돌릴게요." if a.sure else voice.question(a2),
+        )
     near = min(real, key=lambda n: (abs(n - a.number), n))
     name = real[near]
     ask = voice.Action("channel", value="set", number=near, sure=False)
