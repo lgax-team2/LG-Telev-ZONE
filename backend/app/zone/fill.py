@@ -21,7 +21,7 @@ from functools import lru_cache
 from math import ceil
 from pathlib import Path
 
-from . import ads, config, demo_video, limits, seed_taste, taste, topic
+from . import ads, config, coop, demo_video, limits, seed_taste, taste, topic
 from .planner import Signal, Slot, keys_of_slot, signal_boost, signal_weight
 from .reader import DayView
 from .themes import FACETS, Theme, facets_of, norm, themes_of, title_of
@@ -462,6 +462,7 @@ def compose(
     """하루 전체 편성 = 실시간 칸 + 영상 칸 + 광고 칸 (시작 순).
     같은 입력이면 답이 같아서 잠깐 기억해 둠 (12/14 사용자: 편성 기다림 최소). 지금 시각은 입력이 아니라
     5분 뒤·다른 장르를 고른 분도 같은 ZONE 실시간 칸이면 다시 계산하지 않음."""
+    coop.pause()
     pool = candidates(parts, lg_rows)
     key = _compose_key(view, parts, live, lg_rows, signals, recent, pool)
     with _memo_lock:

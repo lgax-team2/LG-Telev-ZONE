@@ -10,7 +10,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
-from . import config, limits, recent, taste
+from . import config, coop, limits, recent, taste
 from .reader import Cand, DayView
 from .themes import FACETS, GENRE_FACETS, Theme, facets_of, in_theme
 
@@ -82,6 +82,7 @@ def rank(
     view: DayView, parts: list[Theme], signals: list[Signal] = (), now: datetime | None = None
 ) -> list[Slot]:
     """테마 후보 + 가산점 (아직 겹침 정리 전)."""
+    coop.pause()  # 뒤 계산이면 사람 요청에 양보 (coop.py)
     shares = {t.key: recent.shares(view.logs, t, view.day) for t in parts}
     liked = taste.by_series(view.logs, view.day)
     out = []
@@ -142,6 +143,7 @@ def _balanced(pool: list[Slot], parts: list[Theme]) -> list[Slot]:
     """조합 편성: _best 가 긴 방송 한 주제로 쏠리면(예: 여행 다큐가 먹는 방송을 다 밀어냄) 모자란 주제 칸 무게를 올려 다시.
 
     주제마다 시간 비중 MIX_PART_FLOOR/재료 수 이상이 목표 (그날 그 주제 방송이 모자라면 있는 만큼). 특정 조합용 아님."""
+    coop.pause()
     chosen = _best(pool)
     keys = [t.key for t in parts]
     if len(keys) < 2:

@@ -47,7 +47,7 @@ from ..engine_v2.reason import make_reason
 from ..engine_v2.service import load_inputs
 from ..models.db import Channel, LgContent, Program, Senior, WatchLog, make_session_factory
 from ..settings import settings
-from . import config, fill, mix, setup_search, taste, trip, vmatch, ytsearch
+from . import config, coop, fill, mix, setup_search, taste, trip, vmatch, ytsearch
 from .contracts import ZoneTasteOption
 from .day import demo_day
 from .planner import Signal, Slot, build
@@ -663,6 +663,7 @@ def _zone_items(
 ) -> list[TvItem]:
     """팀 ZONE 자동 편성 (service.timeline 과 같은 길: 적합한 실시간 → LG채널·유튜브 채우기 → 광고).
     timeline 은 DB 에 저장된 취향 신호만 읽어서, 더하기·넓히기 미리 보기 신호를 넘기려고 같은 순서를 여기서 부름."""
+    coop.pause()
     sig = list(sig)
     live = build(view, r.parts, sig, None, fit=True)
     out = []
@@ -1486,7 +1487,9 @@ def loaded(session: Session, viewer: str, req: TvPlanRequest) -> Iterator[Simple
     at = datetime.combine(day, time.fromisoformat(req.clock)) if req.clock else None
     seed, themes = seed_of(session, req, day)
     with new_senior(session, SENIOR_PREFIX + viewer, seed) as senior:
+        coop.pause()
         x = polite(load_inputs(session, senior.id, day))
+        coop.pause()
         history: list[WatchLog] = []
         if req.days_after:
             key = json.dumps(
@@ -1516,7 +1519,9 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> 
         seed, themes, history, lg_rows = ctx.seed, ctx.themes, ctx.history, ctx.lg_rows
         # 12/11 사용자: 빨리 감기 뒤 어린이·학습 방송이 '새로' 들어감 → 하루표 후보에서만 뺌 (채널 ▲▼ 편성표는 그대로)
         progs = [p for p in x.programs if not _kids(p)]
+        coop.pause()
         entries = build_plan(progs, x.lg, x.senior, x.profile, x.rules, day, x.extra)
+        coop.pause()
         day_items = [_day_item(e, x) for e in entries]
         day_items = _no_overlap(day_items)
         # 12/16 2차 점검: 음식을 1순위로 골랐는데 하루표에 요리 0칸 / 1~2분 칸(미니프로그램) → 우리 응답에서만 고침 (엔진 그대로)
@@ -1766,6 +1771,7 @@ async def _lifespan(_app: object) -> AsyncIterator[None]:
         def run() -> None:
             from . import day as zday
 
+            coop.background()
             done = None
             while True:  # 편성표 날짜가 바뀌면(새 날 수집·자정) 그 날로 다시 미리 계산
                 try:
@@ -1782,6 +1788,7 @@ async def _lifespan(_app: object) -> AsyncIterator[None]:
                 threading.Event().wait(zday.CHECK_SEC)
 
         def keep_warm() -> None:
+            coop.background()
             threading.Event().wait(60)  # 켤 때 대신 편성(warm)이 먼저
             while True:
                 try:
