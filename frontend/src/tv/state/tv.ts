@@ -118,6 +118,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   let preAt: string | null = null   // 기능 답 미리 받은 시각 열쇠
   function emit() {
+    if (snapshot.shot && (!dexOpen() || Date.now() - snapshot.shot.at > SHOT_MS)) shotEnd()   // 도감에서 나가면 폰 카드도 닫음
     if (zapi && fxAtQ() !== preAt) { preAt = fxAtQ(); fxPre() }   // 12/16 사용자 'ZONE 기능 3초 안': 켜자마자·편성 시각이 10분 넘어갈 때마다 기능 답을 미리 받아 둠
     panel.sync(SETUP(snapshot.s))   // 다른 화면으로 넘어갔으면 판을 닫고, 판 포커스를 맞춤
     engine.beforeDraw()          // 처음 설정을 막 끝냈으면 엔진 하루표로 · 정보 띠·더하기/넓히기를 지금 상태에 맞춤
@@ -275,10 +276,21 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     snapshot.buddy = { id, title, text, card, sent: n, got: 0 }; return snapshot.buddy
   }
   // 12/21 사용자: 도감 화면에서 '폰으로 찍기' → 폰에 '사진을 찍어 주세요' 카드(buddy.shot). 폰이 찍으면 buddy.photo 가 도감 칸으로. 폰이 없으면 붙을 때 다시 보냄
+  // 12/21 사용자 "도감 안에서만": 요청은 도감 화면이 열려 있는 동안만 살아 있음. 나가면 폰 카드도 닫음(buddy.shot.cancel), 2분 지나도 끝
+  //   이미 보낸 요청이 살아 있으면(폰 카드가 떠 있음) 확인을 또 눌러도 다시 안 보냄
+  const SHOT_MS = 120000
+  const dexOpen = () => snapshot.s === 'fx' && !!snapshot.fx && snapshot.fx.preview === 'dex'
   function shotAsk() {
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n = buddyPost('buddy.shot', { id, title: '도감에 넣을 사진', text: '꽃이나 동물을 찍어 주세요', from: 'TV' })
-    snapshot.shot = { id, sent: n }; lastApi = `동식물 도감 폰으로 찍기 → 중계 buddy.shot (${n ? '폰 ' + n + '대' : '연결된 폰 없음, 붙으면 다시 보냄'})`
+    const old = snapshot.shot
+    if (old && old.sent && Date.now() - old.at < SHOT_MS) { lastApi = '동식물 도감 폰으로 찍기 → 이미 폰에 요청해 둠 (다시 안 보냄)'; return old.sent }
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n = buddyPost('buddy.shot', { id, title: '도감', text: '도감에 넣을 꽃이나 동물을 찍어 주세요.', from: 'TV' })
+    snapshot.shot = { id, sent: n, at: Date.now() }; lastApi = `동식물 도감 폰으로 찍기 → 중계 buddy.shot (${n ? '폰 ' + n + '대' : '연결된 폰 없음, 붙으면 다시 보냄'})`
     return n
+  }
+  function shotEnd() {
+    const sh = snapshot.shot; if (!sh) return
+    snapshot.shot = null
+    if (sh.sent) buddyPost('buddy.shot.cancel', { id: sh.id, title: '', text: '', from: 'TV' })
   }
   // 12/16 2차 점검: 지금 보는 방송의 ZONE 기능 열기 (방송 띠 단추 · My Point '…기능 열기' 같이 씀). ZONE 이 없으면 false
   function zoneFx(from) {
@@ -551,7 +563,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   // 폰이 보낸 사진 → 우리 집 동물 앨범 (옛 albumAdd)
   function albumAdd(d) {
     if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return false
-    if (featuresController.dexFill(d.src)) { lastApi = '중계 buddy.photo → 동식물 도감 사진 판별'; return true }   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
+    if (featuresController.dexFill(d.src)) { snapshot.shot = null; lastApi = '중계 buddy.photo → 동식물 도감 사진 판별'; return true }   // 사진이 왔으면 요청은 끝 (다음 '폰으로 찍기'는 새 요청)   // 도감 화면이 열려 있으면 앨범 대신 도감 칸
     ALBUM.unshift({ src: d.src, from: String(d.from || '가족').slice(0, 10), note: String(d.note || '').slice(0, 40), at: new Date().toISOString() }); ALBUM.splice(12)
     say('새 사진이 도착했어요. 우리 집 동물 앨범에 담았어요.'); lastApi = `중계 buddy.photo → 우리 집 동물 앨범 ${ALBUM.length}장 (LG 버디 가족 사진 연동 자리)`
     if (snapshot.s === 'fx' && snapshot.fx && featuresController.FX[snapshot.fx.tab].key === 'animal' && !snapshot.fx.preview) featuresController.fxLoad()
@@ -560,7 +572,8 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 폰이 TV 가 보낸 글을 받았다고 알림 · 폰이 새로 붙으면 못 보낸 글을 다시
   function buddyGot(id) { const b = snapshot.buddy; if (b && b.id === id) { b.got++; if (b.got === 1) say('내 폰에 도착했어요.'); emit() } }
-  function buddyRetry(phones) { const sh = snapshot.shot; if (sh && !sh.sent && phones > 0) sh.sent = buddyPost('buddy.shot', { id: sh.id, title: '도감에 넣을 사진', text: '꽃이나 동물을 찍어 주세요', from: 'TV' }); const b = snapshot.buddy; if (b && !b.sent && phones > 0) b.sent = buddyPost('buddy.note', { id: b.id, title: b.title, text: b.text.slice(0, 1500), from: 'TV', ...(b.card ? { card: b.card } : {}) }) }
+  function shotDone(id) { if (snapshot.shot && snapshot.shot.id === id) snapshot.shot = null }   // 폰에서 '나중에' → 요청 끝 (다시 고르면 새로 보냄)
+  function buddyRetry(phones) { const sh = snapshot.shot; if (sh && !sh.sent && phones > 0 && dexOpen() && Date.now() - sh.at < SHOT_MS) sh.sent = buddyPost('buddy.shot', { id: sh.id, title: '도감', text: '도감에 넣을 꽃이나 동물을 찍어 주세요.', from: 'TV' }); const b = snapshot.buddy; if (b && !b.sent && phones > 0) b.sent = buddyPost('buddy.note', { id: b.id, title: b.title, text: b.text.slice(0, 1500), from: 'TV', ...(b.card ? { card: b.card } : {}) }) }
   function onbClear() { snapshot.q = null; snapshot.pTop = 0; searchRequestId++; snapshot.f = grid()[0].length }
 
   function act(id) {
@@ -922,7 +935,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
 
   return {
     key, voice, wheel, onbFind, endShow, say: sayText, VOICE: VOICE.map(v => v[0]),
-    fx: featuresController, panel, side, channel: n => tune(Number(n)), albumAdd, buddyGot, buddyRetry,
+    fx: featuresController, panel, side, channel: n => tune(Number(n)), albumAdd, buddyGot, buddyRetry, shotDone,
     setVolHook(fn) { volHook = fn }, setYtHook(fn) { ytNow = fn },
     fromVoice(r, text) { asVoice(() => zoneVoice(r), text); emit() },   // 다른 창의 {tvVoice: 응답}
     speak(text) { asVoice(null, text); emit() },                          // 대답만 ({speak} · {tvSpeak})

@@ -84,6 +84,7 @@ export function connect(
   onReply: (r: VoiceReply) => void = () => {},
   onNote: (n: BuddyNote) => void = () => {},
   onShot: (s: { id: string; title: string }) => void = () => {},
+  onShotEnd: (id: string) => void = () => {},
 ) {
   let ws: WebSocket | null = null
   let stopped = false
@@ -128,6 +129,7 @@ export function connect(
         const m = JSON.parse(e.data)
         if (m?.type === 'voice.reply' && m.data) onReply(m.data as VoiceReply)
         if (m?.type === 'buddy.shot' && m.data) onShot({ id: String(m.data.id ?? ''), title: String(m.data.title ?? '사진을 찍어 주세요').slice(0, 40) })
+        if (m?.type === 'buddy.shot.cancel') onShotEnd(String(m.data?.id ?? ''))   // TV 가 도감에서 나감 → 카드 닫기
         if (m?.type === 'buddy.photo.ack') { const id = String(m.data?.id); const o = outbox.get(id); if (o) { outbox.delete(id); o.done(m.data.ok !== false ? 'got' : 'late') } }
         if (m?.type === 'buddy.note' && m.data && typeof m.data.text === 'string') {
           const n: BuddyNote = {
@@ -206,6 +208,10 @@ export function connect(
         if (isOpen()) ws!.send(text)
         else if (ws?.readyState !== WebSocket.CONNECTING) reopen()
       })
+    },
+    /** 사진 요청 카드를 '나중에'로 닫음 → TV 가 요청을 끝냄(다시 '폰으로 찍기'를 고르면 새로 옴) */
+    shotDone(id: string) {
+      if (isOpen()) ws!.send(envelope('buddy.shot.done', { id }))
     },
     close() {
       stopped = true
