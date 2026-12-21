@@ -115,6 +115,8 @@ def image_for(name: str) -> str:
 # (frontend/public/img 위키미디어 CC 사진, SOURCES.md). 위에서부터 먼저 맞는 낱말. 그 음식 자체 사진은 아님(예시 사진 표시)
 DISH_KIND_PHOTO: tuple[tuple[str, str], ...] = (
     ("김치찌개", "dish_kimchijjigae"),
+    ("백숙|삼계|닭한마리|닭.*전골", "dish_samgyetang"),
+    ("털털이|버무리", "dish_tteok"),
     ("부대찌개", "dish_budaejjigae"),
     ("짜글이|닭볶음탕|매운갈비찜|돼지주물럭", "dish_jjageuli"),
     ("닭갈비", "dish_dakgalbi"),
@@ -134,7 +136,7 @@ DISH_KIND_PHOTO: tuple[tuple[str, str], ...] = (
     ("비빔국수|쫄면", "dish_bibimguksu"),
     ("냉면", "dish_naengmyeon"),
     ("막국수|메밀.*국수", "dish_makguksu"),
-    ("국수|수제비|칼싹두기|면$", "dish_kalguksu"),
+    ("국수|수제비|가수기|칼싹두기|면$", "dish_kalguksu"),
     ("만두", "dish_mandu"),
     ("피자", "dish_pizza"),
     ("빙수", "dish_bingsu"),
@@ -150,7 +152,6 @@ DISH_KIND_PHOTO: tuple[tuple[str, str], ...] = (
     ("떡$|설기|송편|인절미|시루|찹쌀|멥쌀", "dish_tteok"),
     ("게장", "dish_gejang"),
     ("육개장|개장", "dish_yukgaejang"),
-    ("백숙|삼계", "dish_samgyetang"),
     ("해장국|우거지|내장국", "dish_haejangguk"),
     ("매운탕|추어탕|어탕|우럭탕|농어탕|장어탕|복국|쫄복|추복", "dish_maeuntang"),
     ("닭고기|꿩", "dish_andong_jjimdak"),

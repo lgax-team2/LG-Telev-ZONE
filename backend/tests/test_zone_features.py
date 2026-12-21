@@ -866,6 +866,8 @@ def test_dish_image_differs_by_kind():
     assert features.dish_image("김치찌개") == "sample:dish_kimchijjigae"
     assert features.dish_image("건정찜") == "sample:dish_galchijorim"
     assert features.dish_image("건정 고추장 장아찌") == "sample:gimjang"
+    assert features.dish_image("닭한마리전골") == "sample:dish_samgyetang"  # 된장찌개 사진이 아니게
+    assert features.dish_image("쑥 털털이") == "sample:dish_tteok"
     assert features.dish_image("처음 듣는 음식") == "sample:dish_hansik"
     assert features.dish_image("갓김치") == "sample:dish_gatkimchi"  # 사전 사진이 먼저
 
