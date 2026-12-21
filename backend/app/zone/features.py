@@ -111,6 +111,34 @@ def image_for(name: str) -> str:
     return f"sample:{key}" if key else ""
 
 
+# 12/21 사용자: 음식 사진이 다 똑같이 떠서 덜 만든 것처럼 보임 → 사전에 없는 음식은 그 음식 종류의 대표 실사진
+# (frontend/public/img 위키미디어 CC 사진, SOURCES.md). 위에서부터 먼저 맞는 낱말. 그 음식 자체 사진은 아님(예시 사진 표시)
+DISH_KIND_PHOTO: tuple[tuple[str, str], ...] = (
+    ("김치찌개", "dish_kimchijjigae"),
+    ("부대찌개", "dish_budaejjigae"),
+    ("육개장|개장", "dish_yukgaejang"),
+    ("된장|청국장|찌개|전골", "doenjang"),
+    ("곰탕|설렁탕|국밥|갈비탕|탕$|국$", "dish_gomtang"),
+    ("김치|김장|장아찌|짠지|겉절이|깍두기|젓갈|절임", "gimjang"),
+    ("숙회|문어|낙지|주꾸미|오징어|회$|해물", "dish_muneo"),
+    ("달걀|계란", "dish_gyeranmari"),
+    ("삼겹|구이|불고기|갈비|수육|보쌈", "dish_samgyeopsal"),
+    ("제육|불백|두루치기", "dish_jeyuk"),
+    ("조림|찜|생선|건정|굴비|조기|민어|우럭|고등어|갈치|병어|가자미|코다리|명태|황태", "dish_galchijorim"),
+    ("볶음|나물|무침|가지", "dish_gajibokkeum"),
+    ("밥|비빔|죽", "bibimbap"),
+)
+
+
+def dish_image(name: str) -> str:
+    """음식 이름 → 사진. 그 음식 예시 사진(사전) → 음식 종류 대표 사진 → 한식 밥상 사진 (늘 한 장, 같은 그림 반복 줄임)."""
+    if got := image_for(name):
+        return got
+    n = name.strip()
+    key = next((k for pat, k in DISH_KIND_PHOTO if re.search(pat, n)), "baekban")
+    return f"sample:{key}"
+
+
 def hobby_image(topic: str) -> str:
     key = next((v for k, v in SAMPLES.get("hobby_images", {}).items() if k in topic), "")
     return f"sample:{key}" if key else ""
@@ -585,7 +613,7 @@ def _episode(session: Session, p: Program, kinds: tuple[str, ...] | None) -> Fea
         if not kinds or x.get("kind") in kinds
     ]
     dishes = [
-        FeatureDish(**{**x, "image": x.get("image") or image_for(x.get("name", ""))}) for x in ep.dishes
+        FeatureDish(**{**x, "image": x.get("image") or dish_image(x.get("name", ""))}) for x in ep.dishes
     ]
     found = ep.status == "found" and bool(places or (dishes and not kinds))
     if not found:
@@ -637,6 +665,22 @@ def point(session: Session, sid: str, pid: str | None, title: str, video: str, t
 
 # 영상 설명에서 뽑은 '음식'에 섞인 재료·묶음 낱말 (레시피로 못 만듦)
 NOT_DISH = {"생선", "국", "탕", "찌개", "전골", "떡", "해산물", "고랭지 배추", "메밀", "묵", "장물", "치즈"}
+# 12/21: 양념·날재료는 요리가 아님 (증도 편 '소금'이 첫 음식으로 떠 소금 요리법을 찾던 것)
+NOT_DISH |= {
+    "소금",
+    "천일염",
+    "간장",
+    "된장",
+    "고추장",
+    "설탕",
+    "식초",
+    "참기름",
+    "들기름",
+    "함초",
+    "젓갈",
+    "쌀",
+    "물",
+}
 # 만드는 일 이름 → 그 영상에서 만든 음식 (김장 영상 = 배추김치)
 # 12/17 사용자가 영상을 보고 알려 준 음식 (설명에 음식 이름이 없던 12/11 요리 칸 영상). 반찬가게 = 반찬 요리법 위주
 VIDEO_DISHES: dict[str, tuple[str, ...]] = {
@@ -671,19 +715,30 @@ def video_dishes(video_id: str, title: str) -> FeatureEpisode | None:
 
 
 def _meta_dishes(meta: dict) -> list[str]:
-    return list(
+    names = list(
         dict.fromkeys(
             DISH_OF.get(n, n)
             for n in meta.get("foods") or []
             if len(n) >= 2 and n not in NOT_DISH and "뷔페" not in n
         )
-    )[:3]
+    )
+    # 12/21: 재료 이름('건정')보다 그 재료로 만든 요리('건정찜')가 있으면 요리만 (재료 이름으로 요리법을 찾으면 엉뚱한 게 나옴)
+    names = [n for n in names if not any(o != n and o.startswith(n) for o in names)] or names
+    # 요리 이름(찜·조림·국수…)을 날재료 이름(감자·대파)보다 앞에: 첫 음식이 레시피 화면 제목이 됨
+    names.sort(key=lambda n: not COOKED.search(n))
+    return names[:3]
+
+
+COOKED = re.compile(
+    r"(찜|조림|구이|볶음|무침|국|탕|찌개|전골|전|밥|죽|국수|칼국수|면|라면|수제비|떡|김치|장아찌|젓|회|숙회|백숙|게장|만두|"
+    r"파스타|리조또|빵|부침|말이|샐러드|잡채|불고기|갈비|수육|보쌈|족발|무국|냉채|강정|빠스|나물|채|전병|묵사발)$"
+)
 
 
 def _point_episode(hit: pointbook.Point, base: FeatureEpisode | None, name: str) -> FeatureEpisode:
     """pointbook 이 찾은 곳·음식을 회차 정보 모양으로. base = 편성표 회차 조회 결과(있으면 방송 사실을 그대로 둠)."""
     places = [FeaturePlace(**x) for x in hit.places]
-    dishes = [FeatureDish(**{**x, "image": image_for(x["name"])}) for x in hit.dishes]
+    dishes = [FeatureDish(**{**x, "image": dish_image(x["name"])}) for x in hit.dishes]
     if places:
         say = f"{places[0].lead or places[0].name} 가고 싶은 곳 지도에 저장할까요?"
     else:
@@ -994,7 +1049,7 @@ def recipe(session: Session, sid: str, req: RecipeRequest) -> RecipeResponse:
             else "",
             appliance=list(getattr(r, "cook", []) or []),
         )
-    return _recipes[key].model_copy(update={"recipe_url": url, "image": image_for(dish)})
+    return _recipes[key].model_copy(update={"recipe_url": url, "image": dish_image(dish)})
 
 
 # ---------------------------------------------------------------- 배움: 취미 가이드
