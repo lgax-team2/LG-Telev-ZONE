@@ -1160,6 +1160,11 @@ export interface components {
             /** @description 음식·장소 질문이면 회차 정보 (지도·레시피 버튼에 씀) */
             episode?: components["schemas"]["FeatureEpisode"] | null;
             /**
+             * Foods
+             * @description 음식을 콕 집어 묻지 않았어도('저게 뭐야') 요리 영상이면 그 영상에 나온 음식 이름 (저장한 정보의 레시피 만들기에 씀)
+             */
+            foods?: string[];
+            /**
              * Sample
              * @default false
              */

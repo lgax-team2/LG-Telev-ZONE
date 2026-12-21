@@ -1,7 +1,7 @@
 // 01 장르 고르기 (피그마 02.1, 필수) · 01-2 최근 본 프로그램 (피그마 02.2, 건너뛰기 가능)
 // 4열 카드 420×266, 고르면 흰 테두리 + 체크. 화면에 두 줄씩 보이고 아래로 내리면 줄이 올라감 (움직임 없이 바로: 애니메이션 최소)
 import { Dotted,FB,FCHK,Page,Title } from '../components/layout.tsx'
-import { pic } from '../data/pics.ts'
+import { fitOf,pic } from '../data/pics.ts'
 import { GLAB } from '../data/setup.ts'
 import { useTv } from '../lib/context.ts'
 import { useFocusable } from '../lib/focus.ts'
@@ -13,7 +13,7 @@ function FigCard({ id, title, k, on, sub }: any) {
   const f = useFocusable(id)
   return (
     <div {...f.props} className={`relative h-[266px] min-w-0 cursor-pointer overflow-hidden rounded-[18px] bg-card bg-cover bg-center ${f.on ? 'tv-focus' : ''}`}
-      style={{ backgroundImage: `url('${pic(k)}')`, boxShadow: on ? 'inset 0 0 0 1.5px #fff' : undefined }}>
+      style={{ backgroundImage: `url('${pic(k)}')`, ...fitOf(k, 'top'), boxShadow: on ? 'inset 0 0 0 1.5px #fff' : undefined }}>
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_45.2%,rgba(0,0,0,.82))]" />
       {sub && <div className="absolute inset-x-9 truncate text-[28px] leading-[1.19] text-[#E3E6EC]" style={{ top: 190 - 28 * 0.95 }}>{sub}</div>}
       <div className="absolute inset-x-9 truncate text-[32px] font-semibold leading-[1.19] text-white" style={{ top: 234 - 32 * 0.95 }}><Dotted text={title} /></div>

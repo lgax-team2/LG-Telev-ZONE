@@ -407,7 +407,7 @@ def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> Fe
             vidmeta.ensure([{"id": video_id, "title": video_title}])
         return None
     k = out.kind
-    ep, names, say = None, [], ""
+    ep, names, say, foods = None, [], "", []
     if k in SCENE_KINDS:  # 12/15: 인물·노래는 장면마다 바뀜 → 화면(자막 포함)이 답했으면 그게 먼저
         if out.status in ("found", "seen") and out.names:
             return None
@@ -458,6 +458,9 @@ def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> Fe
         say = f"영상 정보를 보면 ‘{names[0]}’{_ida(names[0])}."
     elif k in ("story", "other") and meta.get("summary"):
         say = meta["summary"]
+        # 12/21 사용자: '저게 뭐야'로 저장한 음식에도 레시피 만들기 → 요리 영상이면 음식 이름도 같이 줌
+        if meta.get("zone") == "food" or "recipe" in (meta.get("hints") or []):
+            foods = _meta_dishes(meta)
     else:
         return None
     if ep is not None:
@@ -467,6 +470,7 @@ def _meta_word(out: FeatureAnswer, video_id: str | None, video_title: str) -> Fe
             "status": "found",
             "say": say,
             "names": names,
+            "foods": foods,
             "episode": ep or (out.episode if k not in ("place", "food") else None),
             "seen_from": "meta",
             "sample": False,
@@ -730,7 +734,7 @@ def _meta_dishes(meta: dict) -> list[str]:
 
 
 COOKED = re.compile(
-    r"(찜|조림|구이|볶음|무침|국|탕|찌개|전골|전|밥|죽|국수|칼국수|면|라면|수제비|떡|김치|장아찌|젓|회|숙회|백숙|게장|만두|"
+    r"(찜|짜글이|조림|구이|볶음|무침|국|탕|찌개|전골|전|밥|죽|국수|칼국수|면|라면|수제비|떡|김치|장아찌|젓|회|숙회|백숙|게장|만두|"
     r"파스타|리조또|빵|부침|말이|샐러드|잡채|불고기|갈비|수육|보쌈|족발|무국|냉채|강정|빠스|나물|채|전병|묵사발)$"
 )
 
@@ -781,7 +785,10 @@ def _saved(r: ZonePlace) -> SavedPlace:
         program_title=r.program_title,
         air_date=r.air_date,
         sample=r.sample,
-        image=image_for(r.name) or vidmeta.place_thumb(r.name, r.program_title),
+        # 12/21 사용자: 그 곳 실사진(pointbook)이 있으면 영상 썸네일보다 먼저
+        image=image_for(r.name)
+        or pointbook.photo_url((pointbook.place_named(r.name) or {}).get("photo", ""))
+        or vidmeta.place_thumb(r.name, r.program_title),
     )
 
 

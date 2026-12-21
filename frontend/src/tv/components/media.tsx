@@ -1,5 +1,5 @@
 import type { CSSProperties,ReactNode } from "react";
-import { pic } from '../data/pics.ts';
+import { fitOf,pic } from '../data/pics.ts';
 import { PLATC } from '../lib/program.ts';
 
 // 한 줄 말줄임 글자와 방송 사진.
@@ -7,7 +7,7 @@ export function FE({ wd, px, color = '#fff', w = 400, children }: { wd?: CSSProp
   return <div className="relative min-w-0 shrink overflow-hidden text-ellipsis whitespace-nowrap leading-[1.19]" style={{ maxWidth: wd, fontSize: px, color, fontWeight: w }}>{children}</div>
 }
 export function Img({ w, h, r = 18, k, className = 'relative shrink-0', style }: { w?: CSSProperties["width"]; h?: CSSProperties["height"]; r?: number; k: string; className?: string; style?: CSSProperties }) {
-  return <div className={`${className} overflow-hidden bg-[#2a2d34] bg-cover bg-center bg-no-repeat`} style={{ width: w, height: h, borderRadius: r, backgroundImage: `url('${String(pic(k)).replace(/'/g, '%27')}')`, ...style }} />
+  return <div className={`${className} overflow-hidden bg-[#2a2d34] bg-cover bg-center bg-no-repeat`} style={{ width: w, height: h, borderRadius: r, backgroundImage: `url('${String(pic(k)).replace(/'/g, '%27')}')`, ...fitOf(k), ...style }} />
 }
 export function PRow({ name, time, px = 12, h = 28, tpx = 20 }) {
   return (
