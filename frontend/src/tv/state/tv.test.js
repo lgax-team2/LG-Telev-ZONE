@@ -661,7 +661,7 @@ describe('못 찾은 질문은 찾아볼게요 → 웹 검색 답 (12/15)', () =
     expect(late.said.at(-1)).toBe('고흥은 유자로 유명해요.')
     const { said } = await run(() => new Promise(() => {}))
     await vi.advanceTimersByTimeAsync(20100)
-    expect(said.at(-1)).toBe('지금은 확인이 어려워요. 잠시 뒤에 다시 물어봐 주세요.')
+    expect(said.at(-1)).toContain('그건 지금 바로 찾지 못했어요.')
   })
 })
 

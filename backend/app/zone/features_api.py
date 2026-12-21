@@ -21,6 +21,7 @@ GET      …/features/animals?date=&at=          동물: 오늘 남은 동물 �
 
 import logging
 import os
+import re
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -170,9 +171,17 @@ def where(
             title=title or "",
             air_date="",
             status="none",
-            say="방송 정보를 찾는 중이에요. 잠시 뒤에 다시 눌러 주세요.",
+            say=_busy_say(title),
         ),
     )
+
+
+def _busy_say(title: str | None) -> str:
+    """서버가 바빠 예산 안에 못 찾음 → '잠시 뒤에' 대신 아는 것(지금 방송 제목)이라도 (12/21 사용자: 심사위원이 아무 방송에서나 물음)"""
+    t = re.sub(r"^(\[[^\]]*\]\s*)+", "", title or "").strip()
+    if not t:
+        return "그건 지금 바로 찾지 못했어요. 한 번 더 물어봐 주시면 다시 찾아볼게요."
+    return f"지금 보시는 건 ‘{t}’{f._ida(t)}. 그건 지금 바로 찾지 못했어요."
 
 
 @router.get("/point", response_model=FeatureEpisode)
@@ -201,7 +210,7 @@ def point(
             title=title or video[:40],
             air_date="",
             status="none",
-            say="방송 정보를 찾는 중이에요. 잠시 뒤에 다시 눌러 주세요.",
+            say=_busy_say(title),
         ),
     )
 
@@ -248,7 +257,7 @@ def ask(
             question=q,
             kind=kind,
             status="none",
-            say="방송 정보를 찾고 있어요. 잠시 뒤에 다시 물어봐 주세요.",
+            say=_busy_say(title),
         ),
     )
 
