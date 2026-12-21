@@ -510,6 +510,23 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     asVoice(null, ans); emit()
     reply({ heard: q, status: 'answer', say: ans })
   }
+  // 배포 주소(CloudFront)가 8KB 넘는 요청 본문을 403 으로 막음 (12/21 실측: 8,000 통과·8,300 막힘) → 이름 묻는 사진만 작게 줄여 보냄 (도감엔 원본)
+  function small(src: string): Promise<string> {
+    return new Promise((ok, no) => {
+      const im = new Image()
+      im.onload = () => {
+        const cv = document.createElement('canvas'), g = cv.getContext('2d'); if (!g) { no(new Error('canvas')); return }
+        for (const [px, q] of [[224, 0.6], [192, 0.55], [160, 0.5], [128, 0.5], [96, 0.45]]) {
+          const k = Math.min(1, px / Math.max(im.width, im.height)); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k)
+          g.drawImage(im, 0, 0, cv.width, cv.height)
+          const out = cv.toDataURL('image/jpeg', q).split(',', 2)[1]
+          if (out.length < 7600) { ok(out); return }
+        }
+        no(new Error('too big'))
+      }
+      im.onerror = () => no(new Error('img')); im.src = src
+    })
+  }
   // 폰이 보낸 사진 → 나만의 동식물 도감 (12/21 사용자: 산책하다 찍어 올려 나만의 도감). 이름은 뒤에서 찾고 화면은 바로 담음
   function albumAdd(d) {
     if (!d || !DATA_IMG.test(d.src || '') || d.src.length > 240000) return
@@ -519,7 +536,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     const redraw = () => { if (snapshot.s === 'fx' && snapshot.fx && featuresController.FX[snapshot.fx.tab].key === 'animal' && !snapshot.fx.preview) featuresController.fxLoad(); emit() }
     keep(); say('새 사진이 도착했어요. 이름을 찾아 도감에 담을게요.'); lastApi = `중계 buddy.photo → 동식물 도감 ${ALBUM.length}장 · POST …/features/dex 보내는 중`; redraw()
     const late = new Promise<null>(ok => setTimeout(() => ok(null), 12000))
-    Promise.race([requestFeature('dex', { method: 'POST', body: { image: d.src } }).catch(() => null), late]).then((r: any) => {
+    Promise.race([small(d.src).then(image => requestFeature('dex', { method: 'POST', body: { image } })).catch(() => null), late]).then((r: any) => {
       e.look = 'done'
       if (r && r.sure !== 'no' && r.name) { e.name = r.name; e.kind = r.kind; e.line = r.line }
       keep(); lastApi = `POST …/features/dex → ${r ? `${r.sure} ‘${r.name}’ · ${r.via}` : '시간 초과'}`
