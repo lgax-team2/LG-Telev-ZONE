@@ -890,3 +890,16 @@ def test_claude_recipe_unknown_dish_is_empty(monkeypatch):
     assert r.steps == [] and r.ingredients == []
     r = ai.recipe("김치찌개", 2)  # 사전 요리법이 먼저 (AI 안 부름)
     assert r.steps
+
+
+def test_same_place_saved_twice_shows_once(client, session):
+    """12/21 사용자: '신안'이 두 줄 저장돼(동시 저장) 무료 2칸을 다 차지함 → 목록은 한 칸, 방송 이름은 있는 쪽."""
+    client.post(url("places"), json={"name": "신안", "region": "전남"})
+    session.add(
+        ZonePlace(senior_id="s1", name="신안", region="전남", program_title="서해 생명의 바다")
+    )  # 동시에 들어간 두 번째 줄
+    session.commit()
+    got = client.get(url("places")).json()["places"]
+    assert [p["name"] for p in got] == ["신안"] and got[0]["program_title"] == "서해 생명의 바다"
+    assert client.post(url("places"), json={"name": "신안"}).status_code == 201
+    assert len(client.get(url("places")).json()["places"]) == 1

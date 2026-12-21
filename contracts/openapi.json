@@ -1990,6 +1990,60 @@
         }
       }
     },
+    "/api/zones/{senior_id}/features/dex": {
+      "post": {
+        "tags": [
+          "zones",
+          "zone-features"
+        ],
+        "summary": "Dex Identify",
+        "description": "동식물 도감: 폰 사진 → 도감 칸(match)·새 종(new)·동물·꽃 아님(none). 못 하면 unknown (화면이 정답 순서로).",
+        "operationId": "dex_identify_api_zones__senior_id__features_dex_post",
+        "parameters": [
+          {
+            "name": "senior_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Senior Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DexRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DexResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/zones/{senior_id}/features/culture-note": {
       "get": {
         "tags": [
@@ -3340,6 +3394,80 @@
           "videos"
         ],
         "title": "DemoVideoList"
+      },
+      "DexRequest": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "maxLength": 300000,
+            "minLength": 1,
+            "title": "Image",
+            "description": "폰 사진 JPEG base64 (data: 앞머리 있어도 됨)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "DexRequest"
+      },
+      "DexResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "match",
+              "new",
+              "none",
+              "unknown"
+            ],
+            "title": "Status",
+            "description": "match=도감 칸 / new=도감에 없는 동물·꽃 / none=동물·꽃 아님 / unknown=판별 못 함(화면이 정답 순서로)"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "animal",
+              "flower",
+              "plant",
+              "other"
+            ],
+            "title": "Kind",
+            "default": "other"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line",
+            "description": "새 종일 때만: 널리 알려진 사실 한 문장",
+            "default": ""
+          },
+          "by": {
+            "type": "string",
+            "title": "By",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "DexResult"
       },
       "ExerciseDay": {
         "properties": {
