@@ -19,6 +19,7 @@ const dayUsed = () => { try { return +(localStorage.getItem(dayKey()) || 0) } ca
 export const adLeft = () => Math.max(0, AD_DAILY - dayUsed())
 export const dayAdd = () => { try { localStorage.setItem(dayKey(), String(dayUsed() + 1)) } catch { /* 기억 못 해도 그대로 */ } }
 // 12/21 사용자: 광고 보고 한 번 쓴 기능은 24시간 동안 광고 없이 바로 (이 TV에 기억, 횟수는 안 깎임)
+const MAKE_LABEL = 'AI 맞춤 서비스'   // 11→12 길(광고 후 바로 13)의 기능 이름
 const FREE_MS = 24 * 60 * 60 * 1000
 const freeKey = (label: string) => `tz_adfree_${label}`
 const freeOpen = (label: string) => { try { return Date.now() - +(localStorage.getItem(freeKey(label)) || 0) < FREE_MS } catch { return false } }
@@ -67,7 +68,7 @@ export function createPremiumController(context: PremiumContext) {
     finishGate(id === 'o1' ? '시연: 결제 없이 1회 이용권을 드렸어요.' : '시연: ZONE+ 구독으로 계속 쓸 수 있어요.')
   }
   // 광고 보는 중(게이트 없이 11 → 12 에서 고른 길): 3초 뒤 13
-  function tickAd() { if (context.state.s !== 'ad') return; if (context.state.ad <= 0) { dayAdd(); context.state.s = 's13'; context.state.f = 0; emit(); return } emit(); setTimer(() => { context.state.ad--; tickAd() }, 1000) }
+  function tickAd() { if (context.state.s !== 'ad') return; if (context.state.ad <= 0) { dayAdd(); freeSet(MAKE_LABEL); context.state.s = 's13'; context.state.f = 0; emit(); return } emit(); setTimer(() => { context.state.ad--; tickAd() }, 1000) }
   // ── AI 맞춤 서비스 (My Point 10 → 11 → 12 → 13). 결과는 지어내지 않음: 여행 = 담기 + 가까운 순서(…/outing), 음식 = 일반 요리법(…/recipe) ──
   function openPremium() {
     const place = mpPlace(context.state), dish = mpDish(context.state); context.state.prem = null
@@ -147,7 +148,8 @@ export function createPremiumController(context: PremiumContext) {
     const m = context.state.prem
     if (s === 's11') {
       if (id === 'make') {
-        if (context.state.pass.sub || context.state.pass.free > 0) { if (!context.state.pass.sub) context.state.pass.free--; go('s13'); say(context.state.pass.sub ? 'ZONE+ 구독 중이라 바로 만들어 드려요.' : '받아 두신 무료 이용권을 썼어요.') }
+        if (freeOpen(MAKE_LABEL) && !context.state.pass.sub) { go('s13'); context.lastApi = '광고 보고 쓴 지 24시간 안이라 바로 (AI 맞춤 서비스)' }
+        else if (context.state.pass.sub || context.state.pass.free > 0) { if (!context.state.pass.sub) context.state.pass.free--; go('s13'); say(context.state.pass.sub ? 'ZONE+ 구독 중이라 바로 만들어 드려요.' : '받아 두신 무료 이용권을 썼어요.') }
         else { go('s12'); context.lastApi = '이용권 0장 → 이용 방법 선택 (피그마 07.1). 실제 앱은 이용권 장부 API 가 필요 (지금은 이 화면 안 상태, 결제 없음)' }
       } else { context.state.s = 's10'; context.state.toast = ''; context.state.f = Math.max(0, grid().flat().indexOf('adv')) }
       return true
