@@ -35,3 +35,12 @@ describe('musicPlan 공연 칸 (12/16)', () => {
     expect(opts.filter(o => /서울/.test(o.desc)).length).toBe(1)
   })
 })
+
+describe('최애 모음 예매 버튼 하나 (12/21)', () => {
+  it('예매하고 폰으로 받기 = 바로 폰 전송, 따로 알림·굿즈 버튼 없음, 카드에 알림·굿즈 한 줄', () => {
+    const v = musicPlan('나훈아', [], new Date('2026-12-16T12:00:00+09:00'))
+    expect(v.acts).toEqual([])
+    const c = v.cta([0, 0]); expect(c.sendNow).toBe(true); expect(c.label).toContain('폰으로 받기')
+    const labels = v.card([0, 0]).rows.map(r => r[0]); expect(labels).toEqual(expect.arrayContaining(['알림', '굿즈']))
+  })
+})
