@@ -76,6 +76,7 @@ export default function App() {
   const [showNotes, setShowNotes] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)   // 12/16 사용자: 받은 글 = 목록에서 골라 하나씩 (null = 목록)
   const file = useRef<HTMLInputElement | null>(null)
+  const cam = useRef<HTMLInputElement | null>(null)   // 12/21 사용자: 누르면 카메라가 바로 (capture)
   const conn = useRef<ReturnType<typeof connect> | null>(null)
   const mic = useRef<{ stop(): void } | null>(null)
   // 받아쓰기를 못 쓰는 곳(폰에서 http 주소 등)이면 그 까닭을 버튼 안에 보여 줌
@@ -216,6 +217,17 @@ export default function App() {
           e.target.value = ''
         }}
       />
+      <input
+        ref={cam}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          void sendPhoto(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
       {/* 눌러서 말하기 */}
       <button
         className={`flex h-[clamp(132px,24dvh,190px)] touch-none flex-col items-center justify-center gap-1 rounded-[20px] px-4 transition-[background-color,scale] duration-[120ms] active:scale-[0.98] active:bg-accent-press ${
@@ -241,16 +253,22 @@ export default function App() {
         <button className={PILL} {...press('back')}>
           뒤로
         </button>
-        {/* 12/21 사용자: 동식물 도감 빈칸은 폰 사진으로만 채움 → '사진'(찍기·고르기)을 저장소 옆에 바로 보이게 */}
-        <div className="flex gap-2">
+        {/* 12/21 사용자: 동식물 도감 빈칸은 폰 사진으로만 채움 → '찍기'(카메라 바로)·'앨범'(고르기)을 저장소 옆에 바로 보이게 */}
+        <div className="flex gap-1.5">
           <button
-            className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
-            onClick={() => file.current?.click()}
+            className="rounded-full bg-chip px-3 py-2 text-[15px] font-semibold active:bg-chip-press"
+            onClick={() => cam.current?.click()}
           >
-            사진
+            찍기
           </button>
           <button
-            className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
+            className="rounded-full bg-chip px-3 py-2 text-[15px] font-semibold active:bg-chip-press"
+            onClick={() => file.current?.click()}
+          >
+            앨범
+          </button>
+          <button
+            className="rounded-full bg-chip px-3 py-2 text-[15px] font-semibold active:bg-chip-press"
             onClick={() => { setOpenId(null); setShowNotes(true) }}
           >
             저장소
