@@ -275,6 +275,23 @@ R_ASK_NOT = (
     r"다음|내일|어제|모레|주말|이따|나중|틀어|켜|꺼|보여|바꿔|넘겨|돌려|줄여|키워|저장|담아|보내|자막|리모컨|존|zone|"
     r"말하면|어떻게하|해줘|해주|그만|싫|너|넌|니가|대통령|중에|제일|생각|전화|모르겠|같으니|내나이|만들었"
 )
+# 12/21 사용자: 요리 방송 보며 "무슨 음식들이 있어" → 일반 질문·웹으로 빠져 '잠시 뒤에 다시'. 심사위원은 아무 방송에서나 묻는다.
+# 방송을 보는 중(program 있음)이면 가리키는 말 없이도 화면 속 것(음식·곳·동물·노래·출연자)을 묻는 말 = 화면 속 질문 (where·ask)
+R_SHOW_THING = (
+    r"음식|요리|반찬|메뉴|나물|재료|레시피|찌개|국이|국은|무슨국|만드(는|네|나|니|냐|고|시는|셔)|만들고있|해먹는|먹는거|먹는게|"
+    r"장소|어느나라|무슨나라|어느동네|무슨동네|어느지역|무슨지역|어디(야|여|고|냐|예요|에요|인가|지|래)|어딘|"
+    r"동물|무슨새|무슨꽃|노래|곡|출연자|누가나와|누구나와|누가나오|누구나오"
+)
+R_SHOW_ASK = r"뭐|뭘|뭔|무슨|무엇|어떤|어느|어디|있어|있나|있냐|있지|나와|나오|이름|알려|누구|누가"
+R_SHOW_NOT = R_ASK_NOT + r"|먹을까|먹지|먹고싶|해먹을|추천|방송|프로그램|채널|수도|대한민국|우리나라"
+
+
+def show_question(text: str) -> bool:
+    """방송을 보며 화면 속 것을 묻는 말인가 ("무슨 음식들이 있어" "어느 나라야" "누가 나와"). program 있을 때만 씀."""
+    c = compact(text)
+    return _has(R_SHOW_THING, c) and _has(R_SHOW_ASK, c) and not _has(R_SHOW_NOT, c)
+
+
 # 화면 속 장소를 묻는 말이려면 가리키는 말이 있어야 ("대한민국 수도가 어디야?" 는 아님). "어디야?" 한마디는 됨
 R_POINT = r"여기|저기|거기|장소|여가|저가|여그|저그|여긴|저긴|저(곳|게|건|동네|바닷가|산|데|집|마을|섬|절|시장)|이(곳|게|데)|화면|지금|나오는|방금|^.{0,3}$"
 R_QUESTION = r"어떤|무슨|몇|뭐가|뭐야|뭐예요|뭔가요|있어요|있나요|나와요|나오나요|인가요|주로"  # ZONE 을 묻는 말 (틀라는 말 아님)
@@ -1221,6 +1238,10 @@ async def understand(
     if is_noise(text):
         return Parsed("retry", [], "none", RETRY)
     actions, via = classify(text, zones)
+    if not actions and program and show_question(text):
+        # 방송을 보는 중 화면 속 것을 묻는 말 → Claude 판단(일반 대화로 빠지기 쉬움)·웹 없이 바로 화면 속 질문
+        a = Action("where", topic="ask")
+        return Parsed("do", [a], "rule", done(a, screen, program))
     if not actions and is_rude(text):
         return Parsed("guide", [], "none", RUDE)
     plain = (
