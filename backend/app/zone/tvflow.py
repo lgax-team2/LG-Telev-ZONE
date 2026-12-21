@@ -9,6 +9,7 @@ POST /api/zones/{viewer}/tv/search  {q, genres, series, clock, …}     홈 검�
 DB 에 아무것도 안 씀 (tv/plan 과 같음). API 약속(openapi) 밖 (include_in_schema=False).
 """
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -16,10 +17,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..api.schedules import get_session
+from ..engine.genres import genres_of
 from ..settings import settings
 from . import mix, topicfind, wish
 from .service import Ref
-from .themes import BY_KEY
+from .themes import BY_KEY, MOVIE_CHANNELS
 from .tvplan import Screen, TvItem, TvPlanRequest, _item, _zone_items, loaded
 from .voice import compact
 
@@ -73,6 +75,11 @@ PREVIEW_MIN = 4  # 미리보기('이런 방송이 들어 있어요')가 꽉 차 
 async def tv_make(session: Session, viewer: str, req: TvMakeRequest, llm=None) -> TvMakeResponse:
     keys, via = await wish.understand(req.text, llm, settings.llm_timeout_s)
     if not keys:
+        topic = custom_topic(
+            req.text
+        )  # 12/21 사용자: 알아들었지만 편성표에 없는 주제("액션 영화")도 ZONE 은 만든다
+        if topic:
+            return _tv_make_custom(session, viewer, req, topic)
         return TvMakeResponse(heard=req.text, ok=False, say=wish.SAY_UNKNOWN, via=via)
     main = keys[0]
     if len(keys) == 1:
@@ -121,6 +128,98 @@ async def tv_make(session: Session, viewer: str, req: TvMakeRequest, llm=None) -
         intro=intro,
         items=items,
         via=via,
+    )
+
+
+# 주제로 안 치는 말: 웅얼거림·되묻기·"아무거나"·질문 (이런 말엔 기존 '잘 못 알아들었어요')
+_NOT_TOPIC = re.compile(
+    r"^(아무거나|아무|뭐든|뭐|글쎄|몰라|모르겠|그냥|다시|저기|여기|이거|저거|그거|이게|저게|그게|응|어|음|아|네|예|아니|그래|그럼|좋아|맞아|알겠|괜찮|됐)+(요|야|어|네)?$"
+    r"|^(.)\3+$|^[어음으아에이그저흠]+$"
+)
+_VERB = re.compile(
+    r"^(보고|싶어요?|싶다|싶네요?|볼래요?|보여|틀어|찾아|만들어|만들|해줘|해주세요|보자|같은|오늘|지금|그런|이런)"
+)
+_QUESTION = re.compile(r"뭐야|뭐예요|뭔데|어디야|어디예요|누구야|언제|몇시|왜")
+CUSTOM_MAX_CHARS = 14
+
+
+def custom_topic(text: str) -> str:
+    """ "액션 영화 보고 싶어" → "액션 영화". 군더더기를 뺀 낱말이 2글자 이상이고 질문·웅얼거림이 아닐 때만."""
+    if _QUESTION.search(compact(text)):
+        return ""
+    words = []
+    for w in re.split(r"\s+", text.strip()):
+        c = topicfind.core_of(w)
+        if (
+            c
+            and not _VERB.match(c)
+            and re.fullmatch(r"[0-9a-z가-힣]+", c, re.IGNORECASE)
+            and not _NOT_TOPIC.match(c)
+        ):
+            words.append(re.sub(r"[^0-9A-Za-z가-힣]", "", w) if compact(w) == c else c)
+    name = " ".join(words[:3])
+    return name if 2 <= len(compact(name)) <= CUSTOM_MAX_CHARS and not _NOT_TOPIC.match(compact(name)) else ""
+
+
+def _near_items(session: Session, ctx, topic: str, words: list[str]) -> list[TvItem]:
+    """오늘 편성표 → 낱말이 든 방송 먼저, 없으면 가까운 것(영화면 영화 채널·영화 장르). 지어낸 방송 없음."""
+    at = ctx.at
+    movie = any("영화" in w or "무비" in w for w in words)
+    out: list[tuple[int, object]] = []
+    for p in ctx.x.programs:
+        if (at is not None and p.end <= at) or ctx.x.numbers.get(p.channel_id) is None:
+            continue
+        hay = compact(" ".join([p.title, *genres_of(p)]))
+        hit = [w for w in words if compact(w) in hay]
+        near = movie and (p.channel_id in MOVIE_CHANNELS or "영화" in genres_of(p))
+        if len(hit) == len(words):
+            out.append((0, p))
+        elif hit and len(words) > 1:
+            out.append((1, p))
+        elif near:
+            out.append((2, p))
+    out.sort(key=lambda t: (t[0], not (at is not None and t[1].start <= at), t[1].start, t[1].title))
+    items, seen = [], set()
+    for _, p in out:
+        if p.series_key in seen:
+            continue
+        seen.add(p.series_key)
+        items.append(_item(p, ctx.x.numbers.get(p.channel_id), "live", ""))
+        if len(items) >= PREVIEW_MIN:
+            break
+    return items
+
+
+def _tv_make_custom(session: Session, viewer: str, req: TvMakeRequest, topic: str) -> TvMakeResponse:
+    """편성표 주제 밖 말로 ZONE 만들기. 방송이 없어도 ZONE 은 만들고, 비는 동안은 가까운 방송·LG 채널·유튜브로 채움."""
+    words = [w for w in topic.split() if len(compact(w)) >= 2]
+    with loaded(session, viewer, req) as ctx:
+        items = _near_items(session, ctx, topic, words)
+        if (
+            len(items) < PREVIEW_MIN
+        ):  # LG 채널·유튜브 영상 중 제목에 낱말이 든 것 (topicfind 가 같은 규칙으로 고름)
+            more, _ = topicfind.find(ctx, topic, [])
+            seen = {x.title for x in items}
+            items += [x for x in more if x.title not in seen]
+    main = next((k for x in items for k in (x.themes or []) if k in BY_KEY), "culture")
+    exact = bool(items) and any(all(compact(w) in compact(x.title) for w in words) for x in items)
+    if exact:
+        say = f"‘{topic}’ ZONE으로 모아 봤어요. 지금 시청하시겠어요?"
+    else:
+        say = f"{topic} ZONE을 만들었어요. 지금 편성표엔 {topic}이 없어서, 방송이 잡히면 바로 채워 드릴게요."
+    return TvMakeResponse(
+        heard=req.text,
+        ok=True,
+        say=say,
+        kind="mix",
+        key=f"custom:{compact(topic)}",
+        main=main,
+        parts=[main],
+        part_names=[topic],
+        name=f"{topic} ZONE",
+        intro=f"말씀하신 ‘{topic}’ 방송을 모아 드려요. 방송이 잡히면 바로 채워 드릴게요.",
+        items=items,
+        via="custom",
     )
 
 
