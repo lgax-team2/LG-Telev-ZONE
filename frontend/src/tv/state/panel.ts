@@ -159,7 +159,7 @@ export function makePanel(c) {
     c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/make`, { method: 'POST', body: { ...c.engReq(), text } }).then(r => {
       c.api(`POST /api/zones/${c.zapi}/tv/make {text:'${text}'} → ${r.ok ? `${r.kind} ${r.key} (주 ${r.main}) · ‘${r.name}’ · 방송 ${r.items.length}칸 · ${r.via}` : '못 알아들음 → 다시 묻기'}`)
       done(r)
-    }).catch(e => { c.api(`POST …/tv/make 실패: ${e.message}`); done({ heard: text, ok: false, say: '지금은 ZONE을 만들지 못했어요. 잠시 뒤에 다시 말씀해 주세요.' }) })
+    }).catch(e => { c.api(`POST …/tv/make 실패: ${e.message}`); done({ heard: text, ok: false, say: '지금은 ZONE을 만들지 못했어요. 한 번 더 말씀해 주시거나, 홈의 ZONE 중에서 골라 보세요.' }) })
   }
   const previewItems = r => (r.local ? r.titles.map(([t, k]) => ({ title: t, genre: KO[k] || '', min: 0, img: (PG[t] || {}).img || 'village' }))
     : r.items.filter(x => x.source !== 'ad').slice(0, 3).map(x => { const n = engShort(x.title); return { title: clean(x.title), genre: (x.genres || [])[0] || KO[(x.themes || [])[0]] || '', min: mins(x), img: (PG[n] || {}).img || 'village' } }))
@@ -262,7 +262,7 @@ export function makePanel(c) {
     }
     c.fetchJson(`/api/zones/${enc(c.zapi)}/tv/search`, { method: 'POST', body: { ...c.engReq(), q } }).then(r => {
       c.api(`POST /api/zones/${c.zapi}/tv/search {q:'${q}'} → 방송 ${r.items.length}개${r.zones.length ? ' · ZONE ' + r.zones.join(',') : ''} (오늘 편성표 제목·출연자에서만)`); done(r)
-    }).catch(() => done({ items: [], zones: [], say: '지금은 찾아 드리지 못했어요. 잠시 뒤에 다시 말씀해 주세요.' }))
+    }).catch(() => done({ items: [], zones: [], say: '지금은 찾아 드리지 못했어요. 방송 이름을 한 번 더 말씀해 주시거나, “편성표 보여줘”라고 해 보세요.' }))
   }
   function searchAct(id) {
     const p = open(), i = +id.slice(4)

@@ -418,7 +418,35 @@ async def _answer(
     ):  # 남 얘기 꼴("~켜 달라고 하더라고")은 Clef 가 '대답'이라 해도 가만히 (12/14 실측 0.785)
         return out
     via = v.via if not v.respond else "rule"  # Clef 는 '대답'인데 남 얘기 규칙이 막았으면 rule
+    rescued = _not_ignore(req.text, out)
+    if rescued is not None:
+        return rescued
     return VoiceResponse(heard=req.text, status="ignore", actions=[], say="", via=via, stt_ms=stt_ms)
+
+
+TASTE = ("zone_like", "exclude", "other_now", "other_mood", "browse")
+
+
+def _not_ignore(text: str, out: VoiceResponse) -> VoiceResponse | None:
+    """12/21 심사 대비: Clef 가 혼잣말로 본 말 중 그냥 넘기면 고장처럼 보이는 것.
+    ① 욕 → 사과 한 줄 ② 취향·빼기 말("요리 싫어"·"뉴스 그만 나왔으면") → 실행 말고 되물음 (혼잣말이었으면 "아니" 한 마디)."""
+    if voice.is_rude(text) and out.status not in ("do", "confirm"):
+        return out.model_copy(update={"status": "guide", "actions": [], "say": voice.RUDE, "via": "rule"})
+    if (
+        out.status in ("do", "confirm")
+        and len(out.actions) == 1
+        and out.actions[0].intent in TASTE
+        and not clef.musing(text)
+    ):
+        a = out.actions[0]
+        ask = voice.question(voice.Action(a.intent, value=a.value, topic=a.topic, zone=_Named(a.zone_name)))
+        return out.model_copy(update={"status": "confirm", "say": ask})
+    return None
+
+
+class _Named:
+    def __init__(self, name: str | None):
+        self.name = name or "ZONE"
 
 
 async def _decide(
@@ -480,7 +508,12 @@ async def _decide(
         )
         if _to_web(req.text, p):
             p = voice.Parsed("answer", [], "web", web.SAY_LOOKING)
+    p = _singer_on(req.text, p, zones)
     p = no_channel(p, await asyncio.to_thread(_real_channels, session))
+    if [a.intent for a in p.actions] == ["schedule"] and re.search(r"내일|모레", req.text):
+        p = voice.Parsed(
+            p.status, p.actions, p.via, "내일 편성은 그날 아침에 새로 짜여요. 오늘 편성표를 보여 드릴게요."
+        )
     if req.at is not None:
         p = await asyncio.to_thread(idle_channel, session, p, req.at)
     return VoiceResponse(
@@ -495,6 +528,28 @@ async def _decide(
         examples=list(voice.EXAMPLES) if p.status in ("guide", "retry") else [],
         stt_ms=stt_ms,
         web=p.via == "web",
+    )
+
+
+def _singer_on(text: str, p: voice.Parsed, zones) -> voice.Parsed:
+    """12/21 심사 대비: "임영웅 틀어줘" → 못 알아듣던 것. 가수 이름 + 틀어 달라는 말 = 추억 ZONE (그 가수 노래가 꼭 나온다고는 말하지 않음)."""
+    if p.status in ("do", "confirm", "answer"):
+        return p
+    c = voice.compact(text)
+    who = next((s for s in sorted(flowtalk.SINGERS, key=len, reverse=True) if s in c), None)
+    if not who or not re.search(voice.STRONG_VERB, c) or re.search(r"좋아|싫|빼|그만|말고", c):
+        return p
+    zone = next((z for z in zones if z.parts == ("memory",)), None) or next(
+        (z for z in zones if "memory" in z.parts), None
+    )
+    if zone is None:
+        return p
+    a = voice.Action("zone_on", zone=zone)
+    return voice.Parsed(
+        "do",
+        [a],
+        "rule",
+        f"{zone.name}을 틀어 드릴게요. {who} 님 공연 일정은 “공연 보여 줘”라고 하시면 찾아 드려요.",
     )
 
 

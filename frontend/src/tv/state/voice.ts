@@ -57,7 +57,11 @@ export function createVoiceSession({ seniorId, fetchJson, context, candidates }:
           }
         }
       } catch {
-        response = { heard: text, status: 'retry', actions: [], say: '지금은 대답을 가져오지 못했어요. 잠시 뒤에 다시 말씀해 주세요.' }
+        // 12/21 심사 대비: 서버가 끝내 답을 못 줘도 '잠시 뒤에'로 멈추지 않음 → 화면이 아는 문장이면 그대로 하고, 아니면 리모컨으로 이어 가게 안내
+        const match = candidates().find(candidate => squash(candidate) === squash(text))
+        response = match
+          ? { heard: text, status: 'do', actions: [], match, say: '' }
+          : { heard: text, status: 'retry', actions: [], say: '방금 말씀은 제대로 받지 못했어요. 한 번 더 말씀해 주시거나, 리모컨 방향키와 확인으로 고르셔도 돼요.' }
       }
     }
     pending = response.status === 'confirm' ? response.actions[0] : null
