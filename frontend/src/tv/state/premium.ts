@@ -84,7 +84,7 @@ export function createPremiumController(context: PremiumContext) {
   function loadPremiumResult() {   // 13 에 들어오면 한 번만
     const m = context.state.prem; if (!m || m.result || m.loading) return
     m.loading = true
-    const fail = e => { if (context.state.prem !== m) return; m.loading = false; m.result = { error: '지금은 만들지 못했어요. 잠시 뒤에 다시 해 주세요.' }; context.lastApi = `AI 맞춤 서비스 실패: ${e.message}`; emit() }
+    const fail = e => { if (context.state.prem !== m) return; m.loading = false; m.result = { error: '지금은 만들지 못했어요. 확인을 한 번 더 누르시거나, 뒤로 가서 다른 걸 골라 보세요.' }; context.lastApi = `AI 맞춤 서비스 실패: ${e.message}`; emit() }
     if (m.kind === 'travel') {
       const places = (m.ep.places || []).slice(0, 3)
       // 12/15 사용자: 피그마 07.3 처럼 DAY 1·2 시간별 일정이 늘 채워져야 함 → …/trip (AI 일정, 꺼져 있으면 기본 일정). 담기·가까운 순서(…/outing)는 보내는 글에
@@ -104,7 +104,7 @@ export function createPremiumController(context: PremiumContext) {
               share: [`[여행 계획] ${t.title}`, ...t.days.flatMap(d => [`■ ${d.label} ${one(d.title)}`, ...d.stops.map(x => `· ${x.time} ${x.title} — ${one(x.desc)}`)]), r && r.share_text].filter(Boolean).join('\n') }
             context.lastApi = `POST …/features/trip → ${t.days.length}일 (${t.source === 'ai' ? 'AI 일정' : '기본 일정'})`; emit(); return
           }
-          if (!r) { m.result = { error: '지금은 만들지 못했어요. 잠시 뒤에 다시 해 주세요.' }; emit(); return }
+          if (!r) { m.result = { error: '지금은 만들지 못했어요. 확인을 한 번 더 누르시거나, 뒤로 가서 다른 걸 골라 보세요.' }; emit(); return }
           const stops = (r.days && r.days.length ? r.days : [r.stops]).filter(d => d.length), two = stops.length > 1
           // 근처 밥집 = 서버가 TourAPI 에서 받은 실제 가게만. 해외는 '프리미엄 준비 중' 한 줄
           const line = x => x.name + (x.from_prev_km != null ? ` (앞 곳에서 약 ${x.from_prev_km}km)` : '') + ((x.eats || []).length ? ` · 근처 밥집 ${x.eats.map(e => e.name).join(', ')}` : x.eats_note ? ` · ${x.eats_note}` : '')

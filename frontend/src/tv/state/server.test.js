@@ -64,3 +64,21 @@ describe('서버 연결과 기능 조회 캐시', () => {
     await expect(feature('places')).resolves.toEqual({ places: [1] })
   })
 })
+
+describe('12/21 서버가 다시 켜지는 몇 초', () => {
+  const res = (status, body = {}) => ({ ok: status < 400, status, json: async () => body })
+  it('읽기·말 알아듣기는 504 면 한 번 다시 묻고, 저장은 다시 안 보낸다', async () => {
+    vi.useFakeTimers()
+    const fetch = vi.fn().mockResolvedValueOnce(res(504)).mockResolvedValueOnce(res(200, { ok: 1 }))
+    vi.stubGlobal('fetch', fetch)
+    const got = jfetch('/api/zones/s1/voice', { method: 'POST', body: { text: '요리' } })
+    await vi.advanceTimersByTimeAsync(1300)
+    expect(await got).toEqual({ ok: 1 })
+    expect(fetch).toHaveBeenCalledTimes(2)
+    const save = vi.fn().mockResolvedValue(res(504))
+    vi.stubGlobal('fetch', save)
+    await expect(jfetch('/api/zones/s1/features/places', { method: 'POST', body: {} })).rejects.toThrow('504')
+    expect(save).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+})
