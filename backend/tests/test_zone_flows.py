@@ -19,6 +19,7 @@ from app.api.schedules import get_session, open_session
 from app.main import app
 from app.models.db import Program
 from app.zone import flowtalk, mix, tvflow, wish
+from app.zone.themes import BY_KEY
 from app.zone.voice_eval import CASES, ZONES
 
 EXTRA = [  # 시연일(12/1)에 요리·여행·옛 노래 방송을 더 넣음
@@ -309,3 +310,26 @@ def test_core_of_strips_only_ending_words():
 
     assert core_of("축구 관련 영상") == "축구" and core_of("축구 경기 틀어줘") == "축구"
     assert core_of("프로야구") == "프로야구" and core_of("은행") == "은행"  # 낱말 가운데는 안 건드림
+
+
+def test_make_custom_topic_zone_even_when_not_on_schedule(db):
+    """12/21 사용자: 알아들었지만 편성표에 없는 주제("액션 영화")도 ZONE 은 만든다. 지어낸 방송은 없음."""
+    s = next(open_session(db))
+    out = asyncio.run(
+        tvflow.tv_make(s, "demo1", tvflow.TvMakeRequest(clock="09:00", text="액션 영화 보고 싶어"))
+    )
+    s.close()
+    assert out.ok and out.kind == "mix" and out.name == "액션 영화 ZONE" and out.part_names == ["액션 영화"]
+    assert out.key == "custom:액션영화" and out.main in BY_KEY and out.parts == [out.main]
+    assert "액션 영화 ZONE을 만들었어요" in out.say or "모아 봤어요" in out.say
+    assert out.say.count("ZONE") == 1 and "잘 못 알아들었어요" not in out.say
+    titles = {i.title for i in out.items}
+    assert len(titles) == len(out.items)  # 같은 방송 중복 없음
+
+
+def test_make_custom_topic_not_for_mumbles_or_questions(db):
+    s = next(open_session(db))
+    for text in ("아무거나", "어어어", "음", "저게 뭐야", "으아", "응 그래"):
+        out = asyncio.run(tvflow.tv_make(s, "demo1", tvflow.TvMakeRequest(clock="09:00", text=text)))
+        assert not out.ok and out.say == wish.SAY_UNKNOWN, text
+    s.close()
