@@ -601,10 +601,10 @@ function DexSheet() {
           })}
         </div>
         <div className="mt-6 flex h-[48px] w-[1760px] items-center text-[30px] text-[#e8e8e8]">
-          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '찰칵! 사진을 보고 이름을 찾고 있어요…' : '산책하다 만난 꽃·동물을 폰 리모컨 ‘사진 보내기’로 찍어 보내 주세요. 빈칸이 하나씩 채워져요.'}
+          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '찰칵! 사진을 보고 이름을 찾고 있어요…' : '산책하다 만난 꽃·동물을 폰 리모컨 ‘사진’ 버튼으로 찍거나 골라 보내 주세요. 빈칸이 하나씩 채워져요.'}
         </div>
         <div className="mt-5 flex gap-5">
-          <B id="dfill" w={420} h={72}>{n >= all ? '처음부터 다시 채우기' : '폰 없이 한 칸 채우기'}</B><B id="dreset" w={300} h={72}>처음 3종으로</B><B id="pclose" w={200} h={72}>닫기</B>
+          <B id="dreset" w={300} h={72}>처음 3종으로</B><B id="pclose" w={200} h={72}>닫기</B>
         </div>
       </div>
     </>
@@ -715,7 +715,7 @@ export default function Fx() {
   const row = [...(v.lg ? [['lg', v.lg[0]]] : []), ...(v.share ? [['share', v.shareLabel || '내 폰으로 보내기']] : []), ['close', '닫기']]
   return (
     <>
-      <Page right={f.solo ? 'ZONE 기능 · 뒤로 = 돌아가기' : 'ZONE 기능 · 리모컨 ◀▶ 로 다른 기능'}>
+      <Page>
         <T px={40} cls="b" className="mt-1">{t.name}</T>
         {f.solo ? (f.fromProg && f.items[0] ? <T px={28} cls="d" className="mt-[30px]">뒤로를 누르면 보던 방송으로 돌아가요</T> : null)
           : <div className="mt-4 flex gap-3">{tabs.map(i => <B key={i} id={'t' + i} h={68} pri={i === f.tab} className="max-w-[288px] flex-1">{tv.fx.FX[i].short}</B>)}</div>}

@@ -241,12 +241,21 @@ export default function App() {
         <button className={PILL} {...press('back')}>
           뒤로
         </button>
-        <button
-          className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
-          onClick={() => { setOpenId(null); setShowNotes(true) }}
-        >
-          저장소
-        </button>
+        {/* 12/21 사용자: 동식물 도감 빈칸은 폰 사진으로만 채움 → '사진'(찍기·고르기)을 저장소 옆에 바로 보이게 */}
+        <div className="flex gap-2">
+          <button
+            className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
+            onClick={() => file.current?.click()}
+          >
+            사진
+          </button>
+          <button
+            className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
+            onClick={() => { setOpenId(null); setShowNotes(true) }}
+          >
+            저장소
+          </button>
+        </div>
         <button className={PILL} {...press('home')}>
           홈
         </button>

@@ -318,9 +318,9 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
     press(tv, 'right', 'ok')
     expect(tv.state()).toMatchObject({ screen: 'mpp', focus: 'p2' })
     press(tv, 'left', 'ok'); expect(tv.view().plus.sel).toEqual([2, 0])   // 아쿠아로빅
-    expect(tv.view().plus.view.cta(tv.view().plus.sel).label).toBe('아쿠아로빅 수요일 예약하기')
+    expect(tv.view().plus.view.cta(tv.view().plus.sel).label).toBe('아쿠아로빅 수요일 예약하고 폰으로 알림 받기')
     press(tv, 'right', 'ok'); expect(tv.view().plus.done.p2).toBe(true)
-    press(tv, 'up', 'ok'); expect(tv.view().plus.sent).toBe(true)
+    expect(tv.view().plus.sent).toBe(true)   // 12/21: 예약하면 바로 내 폰으로 알림
     press(tv, 'back'); expect(tv.state().screen).toBe('fx')
   })
 

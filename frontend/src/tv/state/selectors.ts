@@ -148,7 +148,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 's11': return [['make', 'skip']]
     case 's12': return [['o0', 'o1', 'o2']]
     case 'sub': return [['go', 'later']]
-    case 'mpp': return [['tv', 'send'], ['k0', 'k1', 'k2', 'p2'], ['j0', 'j1', 'j2', 'p0'], ['p1']]   // My Point+ 결과 (pages/PlusPage): 고르는 칸 + 제휴 랜딩 p2
+    case 'mpp': { const ids = new Set(((st.plus && st.plus.view && st.plus.view.acts) || [{ id: 'p0' }, { id: 'p1' }]).map(a => a.id)); return [['tv', 'send'], ['k0', 'k1', 'k2', 'p2'], ['j0', 'j1', 'j2', ...(ids.has('p0') ? ['p0'] : [])], ids.has('p1') ? ['p1'] : []].filter(r => r.length) }   // My Point+ 결과 (pages/PlusPage): 고르는 칸 + 제휴 랜딩 p2
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : st.prem && st.prem.kind === 'food' ? [['thinq', 'tv']] : [['thinq'], ['tv']]   // 요리 결과 = 버튼 가로 → ◀▶ (12/16 사용자)   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
     case 'sv': { const v = svView(st, null, mpPlace, mpHead), sub = st.pass && st.pass.sub; return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : v.cur && v.cur.plan ? ['i0', 'plan'] : ['i0'])), ...(sub ? [] : [['lock']])] }   // tz = 펼침 목록(ZONE 이름 · 기능), lock = 무료 2칸 아래 잠금
     default: return [['noop']]

@@ -721,7 +721,11 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     if (id === 'tv') { snapshot.plus = null; snapshot.s = 's03'; snapshot.f = 0; return }
     if (id === 'send') { p.sent = true; const cd = v.card ? v.card(p.sel) : null; buddySend(v.shareTitle, v.share(p.sel), cd ? { ...cd, img: absPic(cd.img) } : undefined); lastApi = `My Point+ → LG 버디로 내 폰에 보냄 (중계 buddy.note) · ${v.note}`; return }
     if (/^[kj]\d$/.test(id)) { p.sel[id[0] === 'k' ? 0 : 1] = +id[1]; p.done.p2 = false; p.sent = false; return }   // 고르면 예매 버튼 글이 바뀜
-    if (id === 'p2') { const c = v.cta(p.sel); p.done.p2 = true; say(c.say); lastApi = `My Point+ ‘${c.label}’ = 제휴사 랜딩 자리 (시연, 실제 예매·예약 없음)`; return }
+    if (id === 'p2') {
+      const c = v.cta(p.sel); p.done.p2 = true; say(c.say); lastApi = `My Point+ ‘${c.label}’ = 제휴사 랜딩 자리 (시연, 실제 예매·예약 없음)`
+      if (c.sendNow) { p.sent = true; const cd = v.card ? v.card(p.sel) : null; buddySend(v.shareTitle, v.share(p.sel), cd ? { ...cd, img: absPic(cd.img) } : undefined); lastApi += ' · 예약 알림을 LG 버디로 내 폰에 보냄 (중계 buddy.note)' }
+      return
+    }
     const a = v.acts.find(x => x.id === id); if (!a) return
     p.done[id] = true; say(a.say); lastApi = `My Point+ ‘${a.label}’ = 연동 자리 (시연, 실제 알림·결제 없음)`
   }
