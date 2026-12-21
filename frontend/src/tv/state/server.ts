@@ -11,13 +11,28 @@ export function zapiFrom(loc = typeof location !== 'undefined' ? location : null
   return /\.vercel\.app$/.test(loc.hostname || '') ? 'demo1' : null
 }
 
-export async function jfetch(url: string, options: JsonRequest = {}) {
+// 12/21 심사 대비: 배포 직후 서버가 다시 켜지는 몇 초(502·503·504·연결 끊김)에 빈 답이 나던 것 → 1.2초 뒤 한 번만 다시.
+// 504 는 서버가 이미 일을 했을 수 있어 읽기(GET)와 말 알아듣기(/voice)만 다시 (저장 같은 건 두 번 안 함)
+const RETRY_MS = 1200
+const retryable = (url: string, method: string, status: number) =>
+  status === 502 || status === 503 || (status === 504 && (method === 'GET' || /\/voice(\/web)?$/.test(url.split('?')[0])))
+
+export async function jfetch(url: string, options: JsonRequest = {}, retried = false): Promise<any> {
   const { body, ...request } = options
   const headers = new Headers(request.headers)
   if (body !== undefined) headers.set('Content-Type', 'application/json')
-  const response = await fetch(url, {
-    ...request, headers, body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  const method = String(request.method || 'GET').toUpperCase()
+  const again = () => new Promise(res => setTimeout(res, RETRY_MS)).then(() => jfetch(url, options, true))
+  let response: Response
+  try {
+    response = await fetch(url, {
+      ...request, headers, body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch (err) {
+    if (!retried && !request.signal?.aborted) return again()
+    throw err
+  }
+  if (!response.ok && !retried && retryable(url, method, response.status)) return again()
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))
     throw new Error(`${response.status} ${typeof error.detail === 'string' ? error.detail : ''}`.trim())

@@ -424,7 +424,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         featuresController.fxLoad()
       }
       emit()
-    }).catch(() => { say('좋아하는 가수에 넣지 못했어요. 잠시 뒤에 다시 말씀해 주세요.'); emit() })
+    }).catch(() => { say('좋아하는 가수에 넣지 못했어요. 한 번 더 말씀해 주시거나, 공연 화면에서 가수를 골라 주세요.'); emit() })
   }
   // 음성 API 응답의 ZONE 동작 (옛 fromVoice): 'ZONE 틀어줘'(zone_on) · '좋아해'(zone_like)
   function zoneVoice(r) {
@@ -845,7 +845,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
         const r = await fetchJson(`/api/zones/${enc(zapi)}/tv/setup/search?q=${enc(text)}`)
         list = r.programs.map(x => { const n = engShort(x.title); seriesKeys[n] = x.series_key; return [n, x.thumb ? `https://i.ytimg.com/vi/${enc(x.thumb)}/mqdefault.jpg` : 'village', /^출연/.test(x.why) ? x.why : (x.genres || [])[0] || ''] })
         answer = r.say; lastApi = `GET /api/zones/${zapi}/tv/setup/search?q=${text} → 낱말 [${r.words.join(', ')}] · ${r.programs.length}개 (편성표 ${r.date_from}~${r.date_to}, 제목·출연자·장르)`
-      } catch (e) { list = []; answer = '지금은 찾지 못했어요. 잠시 뒤에 다시 말씀해 주세요.'; lastApi = `…/tv/setup/search 실패: ${e.message}` }
+      } catch (e) { list = []; answer = '지금은 찾지 못했어요. 목록에서 방향키로 고르시거나 ‘건너뛰기’를 누르셔도 돼요.'; lastApi = `…/tv/setup/search 실패: ${e.message}` }
     } else {
       const ws = onbWords(text), seen = new Set()
       list = ws.length ? programsByGenre.flatMap((l, gi) => l.map(([t, k]) => [t, k, GEN[gi][0]])).filter(([t]) => {

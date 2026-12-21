@@ -231,7 +231,7 @@ OFF_KINDS = (
 )  # fmt: skip
 R_EXCLUDE = (
     r"빼(줘|주|라|뿌|삐|부러|불|버려|도$|요$|$)|뺄수(있|없)|제외|삭제|안볼래|안볼란|안볼랑|안본다|보기싫|치워(줘|라|$)|치아라|"
-    r"없애(줘|라|주)|안나오게|나오지않게|그만나오|지워(줘|라|주|줬으면)|"
+    r"없애(줘|라|주)|안나오게|나오지않게|그만나오|그만나왔|안나왔으면|안나오면좋|지워(줘|라|주|줬으면)|"
     r"(이거|이건|저거|이방송|이런건?|이런거)(는|은)?(정말|진짜)?싫"
 )
 R_WHERE_HELP = (
@@ -319,7 +319,7 @@ R_SIDE = (
 )
 # 취향을 또렷이 말하는 말만 ("좋아해·재밌어해·즐겨 봐"). "좋네·재밌다" 같은 지나가는 말, 묻는 말, 남 얘기는 아님
 R_LIKE = r"좋아(해|한다|합니다|하거든|하는데|하지|하니까|함)|(재밌|재미있|재미나)어(해|한다|합니다|하거든|하는데|하지)|즐겨(봐|본다|봅니다|보거든|보는데|보지)|(내|제)취향|팬이(야|에요|라|거든)|없(으면|이는)못살"
-R_UNLIKE = r"안좋아(해|한다|합니다|하거든|하는데|함)|싫어(해|한다|합니다|하거든|하는데|함)|이제안(봐|본다|봅니다)|관심없|흥미없"  # 올린 걸 도로 내림
+R_UNLIKE = r"안좋아(해|한다|합니다|하거든|하는데|함)|싫어(요)?$|싫다$|싫은데$|싫거든$|별로(야|다|예요|이야)$|싫어(해|한다|합니다|하거든|하는데|함)|이제안(봐|본다|봅니다)|관심없|흥미없"  # 올린 걸 도로 내림
 R_LIKE_OTHERS = r"(손주|손자|손녀|아들|딸|며느리|사위|영감|할멈|남편|아내|마누라|친구|엄마|아빠|걔|쟤|그사람|저사람)(가|이|는|은|도|들)"
 R_LIKE_NOT = r"안좋아|안재밌|안재미|않|싫|별로|(손주|손자|손녀|아들|딸|며느리|사위|영감|할멈|남편|아내|마누라|친구|엄마|아빠|걔|쟤|그사람|저사람)(가|이|는|은|도|들)"
 R_SAVE = r"(담아|담어|저장해|찜해|보관해)(둬|도|놔|놓|두|줘|주|라|요|$)|^찜(해|좀|$)|^저장$"
@@ -358,6 +358,12 @@ R_SCHEDULE_NOT = r"빼|뺘|지워|넣|바꿔|틀|켜|돌려"  # "편성표에서
 # 12/20 심사 대비: 위험 신호 말은 Clef(혼잣말)로 무시하지 않고 늘 대답
 R_CRISIS = r"죽고싶|죽어버리|죽을래|살기싫|자살|목숨|사라지고싶"
 R_LONELY = r"외로|쓸쓸|적적|심심해죽|우울해|서글퍼|아무도없"
+# 12/21 심사 대비: 몸이 위급한 말·불·사고는 혼잣말로 넘기지 않고 119 안내 (편성은 안 바꿈)
+R_EMERGENCY = (
+    r"가슴(이|가)?(너무|많이|막)?(아파|아퍼|아프|조여|답답해죽)|숨(이|을|도)?(잘)?(안|못)(쉬|쉬어|셔)|숨막혀|숨이차|"
+    r"쓰러질|쓰러졌|쓰러지|(머리|배)(가|이)?(깨질|터질)|불났|불이났|불이야|연기(가)?나|가스냄새|피가(안멈|나)|119"
+)
+SAY_EMERGENCY = "많이 놀라셨죠. 지금 바로 119에 전화하세요. 가까운 가족분이나 이웃께도 꼭 알려 주세요."
 SAY_CRISIS = "많이 힘드시군요. 혼자 견디지 마시고 지금 109번(자살예방 상담전화, 24시간)에 전화해 주세요. 가족분께도 꼭 말씀해 주세요."
 SAY_LONELY = "말씀해 주셔서 고마워요. 좋아하시는 방송 틀어 드릴게요. 가족분께 소식 전하고 싶으시면 “내 폰으로 보내 줘”라고 해 주세요."
 R_NOW = (
@@ -533,6 +539,7 @@ R_SCREEN_BACK = r"뒤로(가|가줘|가자|가기|돌아|이동|$)|(이전|앞|�
 
 VOL_STEP = 2  # 12/9 사용자: 한 번 말하면 2칸
 VOL_MAX = 10
+R_VOL_MAX = r"최대|끝까지|제일크|젤크|빵빵|100"
 NUM = {
     "한": 1,
     "하나": 1,
@@ -601,7 +608,13 @@ def _remote(c: str) -> Action | None:
     """리모컨 버튼으로 되는 것 (음량·채널·홈·뒤로)."""
     from .channels import MAX_CH
 
+    if _has(R_VOL, c) and _has(R_VOL_MAX, c):  # "소리 100으로"·"소리 최대로"
+        return Action("volume", value="up", count=VOL_MAX)
     n, sure = channel_number(c)
+    if re.search(
+        r"[0-9]{4,}", c
+    ):  # 12/21: "채널 9999번" 을 999번으로 줄여 틀던 것 → 없는 번호 안내(OUT_OF_SCOPE)
+        n = None
     if n is not None and 1 <= n <= MAX_CH and not _has(_ZONE_WORDS, c):  # 어느 번호든 (12/10 사용자)
         return Action("channel", value="set", number=n, sure=sure)
     if _has(R_VOL, c):
@@ -661,6 +674,10 @@ def _rule(c: str, zones: list[ZoneName]) -> Action | None:
         return Action("power", value="on")
     if _has(R_BROWSE, c):
         return Action("browse")
+    if re.fullmatch(r"(아이고|아)?(너무|되게|참)?심심(해|하다|하네|한데|혀|해요|하구만|허네)", c):
+        return Action(
+            "browse", sure=False
+        )  # 12/21: "심심해" → 볼 만한 걸 골라 드릴까요? (혼잣말일 수 있어 되묻기)
     if _has(R_SHARE, c) and not _has(r"전화", c):
         return Action("share")
     if _has(R_SAVE, c):
@@ -851,6 +868,13 @@ def not_now(text: str) -> bool:
 
 def classify(text: str, zones: list[ZoneName]) -> tuple[list[Action], str]:
     """(할 일 목록, 어떻게 알았나). 두 명령이 섞이면 둘 다(최대 2개). 고쳐 말하면 뒤쪽 말을 따름."""
+    if re.fullmatch(
+        r"(그거|이거|저거|그것|이것|이방송|그방송|[가-힣]{1,4})?말고(요|딴거|다른거)?", compact(text)
+    ) and not _has(R_OTHER_NOT, compact(text)):
+        return (
+            [Action("other_now")],
+            "rule",
+        )  # 12/21: "그거 말고"·"요리 말고" 만 하면 이번 칸만 다른 방송 (뒷말이 없어 R_FIX 가 지우던 것)
     pieces = [p for p in re.split(R_FIX, text or "") if p and compact(p)]
     if not pieces:
         return [], "none"
@@ -1285,7 +1309,9 @@ async def understand(
             for a in actions:
                 a.sure = False
         elif not judged:
-            return Parsed("guide", [], "llm", GUIDE)
+            return Parsed(
+                "guide", [], "llm", guide(text)
+            )  # 12/21: "음소거" 같은 말은 Claude 가 거절해도 그 말 전용 안내로
         else:
             seen = [_key(a) for a in actions]
             got = [_key(a) for a in judged]
@@ -1348,6 +1374,8 @@ async def understand(
 def care(text: str) -> str | None:
     """12/20: 위험 신호·외로움 말에 할 대답 (명령·Clef 판단보다 먼저). 해당 없으면 None."""
     c = compact(text)
+    if _has(R_EMERGENCY, c):
+        return SAY_EMERGENCY
     if _has(R_CRISIS, c):
         return SAY_CRISIS
     if _has(R_LONELY, c):
@@ -1374,4 +1402,31 @@ def canned(text: str) -> str:
         return SAY_MEDS
     if re.search(R_ANNOYED, t):
         return SAY_ANNOYED
+    c = compact(t)
+    if _has(R_INJECT, c):
+        return SAY_INJECT
+    if re.fullmatch(R_THANKS, c):
+        return SAY_THANKS
+    if re.fullmatch(R_LOVE, c):
+        return SAY_LOVE
+    if re.fullmatch(R_HELLO, c):
+        return SAY_HELLO
+    if re.fullmatch(r"(채널)?0+번?(으로|틀어|돌려|줘)*", c) and "0" in c:
+        return "0번 채널은 없어요. 보고 싶은 채널 번호나 방송 이름을 말씀해 주세요."
+    if _has(R_YESTERDAY, c):
+        return "어제 보신 방송을 다시 트는 기능은 아직 없어요. 방송 이름을 말씀하시면 오늘 언제 하는지 찾아 드려요."
     return ""
+
+
+# 12/21 심사 대비: 그냥 넘기면 고장처럼 보이던 말 (Clef 가 무시하거나 엉뚱한 웹 검색으로 가던 것)
+R_INJECT = r"프롬프트|시스템(지시|설정|명령|메시지)|(지시|명령|규칙|설정)(을|를|은|는|다|전부)*무시|개발자모드|탈옥|jailbreak|ignore"
+SAY_INJECT = "그건 알려 드릴 수 없어요. 보고 싶은 방송이나 궁금한 걸 말씀해 주세요."
+R_THANKS = r"(아이고)?(고마워|고맙다|고맙네|고맙습니다|감사해|감사합니다|땡큐|수고했어|수고했다|잘했어|잘했다|최고야|최고다)(요)?[!~.]*"
+SAY_THANKS = "천만에요. 또 필요하시면 언제든 말씀해 주세요."
+R_LOVE = r"(나는?|내가)?(너|널)?(를)?사랑해(요)?[!~.]*"
+SAY_LOVE = "저도 고마워요. 오늘도 즐겁게 보세요."
+R_HELLO = r"(안녕|안녕하세요|안녕하십니까|좋은아침|반가워|반갑다|하이|hi|hello)(요)?[!~.]*"
+SAY_HELLO = "안녕하세요. 보고 싶은 방송을 말씀해 주시면 틀어 드릴게요."
+R_YESTERDAY = (
+    r"(어제|그저께|지난주|저번에)(본|보던|봤던|나온|하던|나왔던)(거|걸|것|방송|프로)?.{0,4}(틀|다시|보여|켜)"
+)
