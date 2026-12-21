@@ -227,11 +227,17 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 서버가 잦은 채널 전환을 감지하면 취향 카드로 안내한다. 묻지 않는 조건이면 기존 한 줄 제안을 사용한다.
   function browseAsk(byVoice = false) {
-    // 12/17 녹화: 취향을 이미 고른 뒤 채널을 휙휙 넘겨도 카드가 안 뜸 → 채널을 여러 번 넘기는 건 '볼 거 찾는 중'이라 고른 뒤에도 다시 물음 ('묻지 않기'만 지킴)
     if (snapshot.s !== 's03' || snapshot.askOff || !ZONES.length) return false
+    // 12/21 사용자: 채널 5번 넘길 때마다 카드가 다시 뜸 → 하루 한 번만. 이미 띄웠거나 오늘 골랐거나(방송 끝 카드 포함)
+    // 두 번 넘겼으면 조용히 넘어감 (true = 처리함 → 한 줄 제안도 안 띄움). 말로 직접 청하면 늘 엶
+    if (!byVoice && (snapshot.browsed || snapshot.askDone || snapshot.skips >= 2)) return true
+    snapshot.browsed = true
+    // 12/21 사용자: 카드 추천이 늘 같은 방송 → 예전 ZONE 번호(zi, 기본 0)를 그대로 써서 늘 같은 ZONE 의 첫 새 방송이었음.
+    // 지금 보던 방송의 ZONE 을 쓰고, 모르면 홈 앞줄 첫 ZONE (취향 순)
+    const own = THEME_OF[snapshot.prog] ? progZone({ ...snapshot, fromZone: false }) : -1, home = homeOrder(snapshot).find(k => k !== 'new')
+    snapshot.zi = own >= 0 ? own : typeof home === 'number' ? home : Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
     snapshot.fromZone = true
     if (snapshot.zone === 'new') snapshot.zone = null
-    snapshot.zi = Math.max(0, Math.min(snapshot.zi || 0, ZONES.length - 1))
     startAsk()
     say(byVoice ? '우리 ZONE에서 취향에 맞춰 골라 드릴까요?' : '채널을 여러 번 넘기셔서, 취향에 맞춰 골라 드릴까요?')
     lastApi = 'POST …/watch/event channel ×5 (1분) → suggest browsing → 취향 더하기·넓히기 (07)'

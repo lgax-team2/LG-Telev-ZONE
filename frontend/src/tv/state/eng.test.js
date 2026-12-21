@@ -147,6 +147,26 @@ describe('채널 1분 5번 넘김 = 취향 더하기·넓히기 카드 (12/15 �
   })
 })
 
+describe('채널 넘김 취향 카드는 하루 한 번 (12/21 사용자)', () => {
+  it('카드를 한 번 띄운 뒤엔 다시 5번 넘겨도 카드·한 줄 제안 모두 안 뜸 (서버 제안·화면 셈 둘 다)', async () => {
+    let n = 0
+    const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => {
+      if (u.includes('/tv/plan')) return structuredClone(PLAN); if (u.includes('/tv/setup')) return { genres: [] }
+      if (u.includes('/watch/event')) return o.body.kind === 'channel' ? { mode: 'manual', auto_ok: false, suggest: { id: `b${++n}`, kind: 'browsing', text: '볼 거 찾으세요?', slot: null } } : {}
+      throw new Error('없음') } })
+    press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
+    await flush(); await flush()
+    tv.side('chDown'); await flush(); await flush()
+    expect(tv.state().screen).toBe('s07')
+    tv.side('back'); await flush()
+    if (tv.state().screen !== 's03') press(tv, 'back')
+    expect(tv.state().screen).toBe('s03')
+    const seen = []
+    for (let i = 0; i < 6; i++) { tv.side('chDown'); await flush(); await flush(); seen.push(tv.state().screen, !!tv.view().wsug) }
+    expect(seen).not.toContain('s07'); expect(seen).not.toContain(true)
+  })
+})
+
 describe('미리 짜 둔 편성 = 지금 시각으로 (12/16)', () => {
   it('받은 편성 at 이 지났으면 지금 칸·at 을 지금 한국 시각으로', () => {
     vi.setSystemTime(new Date('2026-12-01T10:42:00+09:00'))
