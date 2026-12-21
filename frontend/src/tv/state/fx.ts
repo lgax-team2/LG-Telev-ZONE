@@ -321,7 +321,7 @@ export function makeFx(c) {
     const s = st(), f = s.fx, v = f.view || {}; if (!id) return
     if (id === 'pclose') { const back = f.preview === 'buddy' ? 'share' : f.preview === 'steps' ? 'steps' : f.preview === 'photo' || f.preview === 'dex' ? 'a0' : 'lg'; f.preview = false; s.f = Math.max(0, idx(back)) }
     // 다음 조가 오면 처음 3종으로 (책갈피 골든 리트리버가 다시 첫 칸)
-    else if (id === 'dshot' && Date.now() - (f.dexAt || 0) < 800) return   // 12/21: 도감에 들어오며 누른 확인이 '폰으로 찍기'까지 눌리지 않게
+    else if (id === 'dshot' && Date.now() - (f.dexAt || 0) < 1500) return   // 12/21: 도감에 들어오며(확인 연타) 누른 확인이 '폰으로 찍기'까지 눌리지 않게
     else if (id === 'dshot') { const n = c.shot(); f.dnew = null; f.dmsg = n ? '폰에 ‘사진 찍기’ 요청을 보냈어요. 폰 화면의 ‘찍기’를 눌러 주세요.' : '연결된 폰이 없어요. 폰 리모컨을 열면 요청이 가요.'; c.say(f.dmsg) }
     else if (id === 'dreset') { DEX_FOUND.splice(0, DEX_FOUND.length, ...DEX_START); DEX_EXTRA.splice(0); Object.keys(DEX_PIC).forEach(k => delete DEX_PIC[k]); dexKeep(); f.dnew = null; f.dmsg = ''; c.say('도감을 처음 3종으로 되돌렸어요.') }
     else if (id === 'pprev' || id === 'pnext') { const n = Math.max(1, (v.photos || []).length); f.pi = ((f.pi || 0) + (id === 'pnext' ? 1 : -1) + n) % n }
