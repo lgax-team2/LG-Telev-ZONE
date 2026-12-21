@@ -18,7 +18,7 @@ export const SV_DEF = [
         steps: ['맛밤을 우유에 살짝 끓여 갈아요', '밤 퓨레에 크림치즈를 섞어 식혀요', '다이제를 토피넛 라떼에 적셔 깔아요', '크림빵 크림 + 밤 크림을 올려요', '볶은 그래놀라를 얹으면 끝'] } } },
 ]
 // 12/16: 예시 칸은 '예시'로 표시(저장한 척 X). 12/16 사용자: 무료 = 2칸, 그 아래는 잠금 (ZONE+ 구독하면 열림)
-export const SV_FREE = 2   // 12/17 사용자(최신): 무료 2개, 3번째 칸부터 잠금 (앞서 고른 3개를 되돌림)
+export const SV_FREE = 3   // 12/21 사용자(최신): 무료 3개, 4번째 칸부터 잠금
 // 12/18 사용자: 저장 자체를 ZONE 상관없이 전체 2개까지 (ZONE마다 2개면 사실상 무제한). 구독하면 제한 없음
 export const SV_FULL_SAY = '무료로는 2개까지 담을 수 있어요. 담은 것을 빼거나 ZONE+로 더 담아 보세요.'
 export const svFull = (st, places: { name: string }[], name = '') => !(st.pass && st.pass.sub) && places.length >= SV_FREE && !places.some(p => p.name === name)
@@ -51,7 +51,7 @@ function nowItem(st, mpPlace, mpHead) {
 }
 
 export function svAll(st, mpPlace = () => null, mpHead = () => '') {
-  const now = nowItem(st, mpPlace, mpHead), real = (st.svPlaces || []).map(placeItem)
+  const now = nowItem(st, mpPlace, mpHead), real = (st.svPlaces || []).filter((p, i, a) => a.findIndex(q => q.name === p.name) === i).map(placeItem)   // 12/21: 같은 곳 두 줄이면 한 칸
   const list = [...(now ? [now] : []), ...real.filter(r => !now || r.name !== now.name)]
   if (!list.length) return SV_DEF
   return list.some(x => x.tag === '요리') ? list : [...list, SV_DEF[1]]   // 요리 예시는 시연용으로 늘 한 칸
@@ -94,7 +94,7 @@ export function svView(st, focus, mpPlace, mpHead) {
   const open = topic.fx || (st.pass && st.pass.sub) ? sorted : sorted.slice(0, SV_FREE), locked = sorted.length - open.length
   const at = /^i\d+$/.test(String(focus || '')) ? +focus.slice(1) : st.svi || 0
   return { all, tags: topics.map(t => t.key), tag: topic.key, name: topic.name, list: open, locked, cur: open[at] || open[0],
-    quota: st.pass && st.pass.sub ? '' : `${Math.min(all.length, SV_FREE)}/${SV_FREE}개 저장했어요` }   // 12/17 워딩표 B: 한도를 처음부터 보여 줌
+    quota: st.pass && st.pass.sub ? '' : `${Math.min(all.length, SV_FREE)}/${SV_FREE}` }   // 12/21 사용자: 숫자만('저장했어요' 글 뺌)
 }
 
 // 홈 띠 한 줄: 최근 저장한 것 하나 + 그걸로 할 수 있는 일 (매번 바뀜)

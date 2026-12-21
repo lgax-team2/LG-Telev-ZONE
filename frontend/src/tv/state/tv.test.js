@@ -403,16 +403,16 @@ describe('ZONE 기능(fx) · 유료 기능 문 · 13 결과 (서버 흉내)', ()
 
   it('홈 띠 = 저장한 정보 (최근 저장한 곳으로 매번 바뀜) → 07.1, ZONE 이름 토글·마지막 본 ZONE 기억, 이어서 보기 = 검색 오른쪽 (12/15)', async () => {
     const calls = [], base = server(calls)
-    const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
+    const tv = createTv({ zapi: 'demo1', fetchJson: (u, o) => u.endsWith('/features/places') && !o ? Promise.resolve({ places: [{ name: '제주' }, { name: '포지타노' }, { name: '전남 고흥', region: '' }] }) : base(u, o) })
     press(tv, 'home')
-    await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(2))
-    expect(svSummary(tv.view(), () => null)).toEqual({ count: 2, line: '전남 고흥 위치와 방송 속 요리 정보를 다시 확인해보세요.' })   // 12/15 사용자 시안: 최근 저장한 곳으로 · 12/16 개수 = 실제 저장만(예시 칸 뺌)
+    await vi.waitFor(() => expect(tv.view().svPlaces).toHaveLength(3))
+    expect(svSummary(tv.view(), () => null)).toEqual({ count: 3, line: '전남 고흥 위치와 방송 속 요리 정보를 다시 확인해보세요.' })   // 12/15 사용자 시안: 최근 저장한 곳으로 · 12/16 개수 = 실제 저장만(예시 칸 뺌)
     press(tv, 'up'); expect(tv.state().focus).toBe('nmic')   // 프로그램 검색하기
     press(tv, 'right'); expect(tv.state().focus).toBe('resume')   // 이어서 보기
     tv.click('svgo'); expect(tv.state().screen).toBe('sv')
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '전체', name: '저장한 정보 전체' })   // 12/15 사용자: 기본 = 저장한 것 2개
-    expect(svView(tv.view(), null, () => null)).toMatchObject({ locked: 1, quota: '2/2개 저장했어요' })   // 12/17 사용자(최신): 무료 2칸, 3번째 잠금
-    expect(svView(tv.view(), null, () => null).list).toHaveLength(2)
+    expect(svView(tv.view(), null, () => null)).toMatchObject({ locked: 1, quota: '3/3' })   // 12/21 사용자(최신): 무료 3칸, 4번째 잠금 · '저장했어요' 글 뺌
+    expect(svView(tv.view(), null, () => null).list).toHaveLength(3)
     tv.click('lock'); expect(tv.state().screen).toBe('sub'); press(tv, 'back')   // 잠금 칸 = ZONE+ 구독 안내
     tv.click('tz'); press(tv, 'down', 'ok')   // 펼침 목록 → 여행
     expect(svView(tv.view(), null, () => null)).toMatchObject({ tag: '여행' })

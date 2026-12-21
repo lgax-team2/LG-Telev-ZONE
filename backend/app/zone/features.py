@@ -794,6 +794,16 @@ def places(session: Session, sid: str) -> PlacesResponse:
     ).all()
     # 12/15 사용자: 예전 오답('전설'·'방어')이 저장돼 남아 홈 띠에 뜸 → 곳 이름 규칙을 못 넘는 저장은 목록·띠에서 뺌 (지우진 않음)
     out = [_saved(r) for r in rows if placename.not_word(r.name)]
+    # 12/21 사용자: 같은 곳이 두 번 저장돼 무료 2칸을 다 차지함(동시에 두 번 저장된 것) → 이름이 같으면 한 칸, 방송 이름은 있는 쪽 것
+    seen: dict[str, SavedPlace] = {}
+    for p in out:
+        if p.name not in seen:
+            seen[p.name] = p
+        elif p.program_title and not seen[p.name].program_title:
+            seen[p.name] = seen[p.name].model_copy(
+                update={"program_title": p.program_title, "air_date": p.air_date}
+            )
+    out = list(seen.values())
     lines = ["[가고 싶은 곳]"] + [
         f"· {p.name}"
         + (f" ({p.region})" if p.region else "")
@@ -838,6 +848,14 @@ def save_place(session: Session, sid: str, req: PlaceSaveRequest) -> SavedPlace:
     if row.lat is None:
         got = make_geocoder().locate(name, row.region)
         row.lat, row.lng = got if got else (None, None)
+    # 위치 찾는 동안(몇 초) 같은 곳 저장이 먼저 끝났으면 그걸 씀 (두 번 눌러 두 줄 생기던 것)
+    dup = session.scalars(
+        select(ZonePlace).where(
+            ZonePlace.senior_id == sid, ZonePlace.name == name, ZonePlace.active.is_(True)
+        )
+    ).first()
+    if dup:
+        return _saved(dup)
     session.add(row)
     session.commit()
     return _saved(row)
