@@ -8,6 +8,6 @@ export const createInitialState = () => ({
   prog: '걸어서 세계속으로', waitPlay: false, seen: false, playAt: 0, zone: null, fromZone: false, info: true, zi: 0, applied: {}, hl: false, demo: null, vol: 30, cap: null,
   pinned: [], dropped: [], added: false, homeOff: 0,
   auto: false, cd: 30, s07p: null, skips: 0, askDone: null, browsed: false, askOff: false, change: null, fx: null, mp: null, saved: false, other: null,
-  pass: { free: 0, sub: false }, called: [], fresh: false, ff: null, engOsd: null, gate: null, panel: null, osd: null, tuned: null, prem: null, plus: null, ad: 0, saved13: false, buddy: null,
+  pass: { free: 0, sub: false }, called: [], fresh: false, ff: null, engOsd: null, gate: null, panel: null, osd: null, tuned: null, prem: null, plus: null, ad: 0, saved13: false, buddy: null, shot: null,
 })
 

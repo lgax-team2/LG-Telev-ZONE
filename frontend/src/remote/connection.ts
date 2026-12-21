@@ -80,6 +80,7 @@ export function connect(
   onStatus: (s: Status) => void,
   onReply: (r: VoiceReply) => void = () => {},
   onNote: (n: BuddyNote) => void = () => {},
+  onShot: (s: { id: string; title: string }) => void = () => {},
 ) {
   let ws: WebSocket | null = null
   let stopped = false
@@ -109,6 +110,7 @@ export function connect(
       try {
         const m = JSON.parse(e.data)
         if (m?.type === 'voice.reply' && m.data) onReply(m.data as VoiceReply)
+        if (m?.type === 'buddy.shot' && m.data) onShot({ id: String(m.data.id ?? ''), title: String(m.data.title ?? '사진을 찍어 주세요').slice(0, 40) })
         if (m?.type === 'buddy.photo.ack') { const w = waiting.get(String(m.data?.id)); if (w) { waiting.delete(String(m.data.id)); w(m.data.ok !== false) } }
         if (m?.type === 'buddy.note' && m.data && typeof m.data.text === 'string') {
           const n: BuddyNote = {

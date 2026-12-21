@@ -74,7 +74,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   const say = t => { t = t && yoStyle(t); snapshot.toast = t; said++; if (t && Date.now() < voiceUntil) speech.out(t) }
   // ZONE 기능 화면(fx) · 유료 기능 문(gate) · AI 맞춤 서비스(prem): 옛 index.html fx* + flows.js gate · prem* 을 옮긴 것
   const featuresController = makeFx({ st: () => snapshot, zf: requestFeature, say: t => say(t), emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), api: t => { lastApi = t }, grid: () => grid(),
-    buddySend: (t, x, c) => buddySend(t, x, c), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), plus: (k, o) => plusOpen(k, o), vid: t => { try { return (pickVideo(t, curTheme(snapshot)) || {}).id || null } catch { return null } }, pay: () => ({ ...snapshot.pass, gate: snapshot.gate ? snapshot.gate.label : null }) })
+    buddySend: (t, x, c) => buddySend(t, x, c), shot: () => shotAsk(), gate: (l, r) => gate(l, r), travelPlan: v => travelPlan(v), plus: (k, o) => plusOpen(k, o), vid: t => { try { return (pickVideo(t, curTheme(snapshot)) || {}).id || null } catch { return null } }, pay: () => ({ ...snapshot.pass, gate: snapshot.gate ? snapshot.gate.label : null }) })
   // 나의 ZONE 드로어 · 새 ZONE 만들기 · 말로 찾기 판 (옛 flows.js)
   const engReq = () => engine.req()
   const panel = makePanel({ st: () => snapshot, setTimer: (f, ms) => setTimer(f, ms), clearTimer: t => clearTimer(t), zapi, fetchJson, emit: () => emit(), go: (s, f) => go(s, f), play: (n, z) => play(n, z), say: t => say(t), api: t => { lastApi = t },
@@ -273,6 +273,12 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     lastApi = `LG 버디로 내 폰에 보내기 → 중계 buddy.note ‘${title}’ (${n ? '폰 ' + n + '대' : '연결된 폰 없음, 붙으면 다시 보냄'}) · 실제 LG 버디 연동 자리`
     engine.track('send')   // KPI: 생활 연계 이용 (폰 전송)
     snapshot.buddy = { id, title, text, card, sent: n, got: 0 }; return snapshot.buddy
+  }
+  // 12/21 사용자: 도감 화면에서 '폰으로 찍기' → 폰에 '사진을 찍어 주세요' 카드(buddy.shot). 폰이 찍으면 buddy.photo 가 도감 칸으로. 폰이 없으면 붙을 때 다시 보냄
+  function shotAsk() {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n = buddyPost('buddy.shot', { id, title: '도감에 넣을 사진', text: '꽃이나 동물을 찍어 주세요', from: 'TV' })
+    snapshot.shot = { id, sent: n }; lastApi = `동식물 도감 폰으로 찍기 → 중계 buddy.shot (${n ? '폰 ' + n + '대' : '연결된 폰 없음, 붙으면 다시 보냄'})`
+    return n
   }
   // 12/16 2차 점검: 지금 보는 방송의 ZONE 기능 열기 (방송 띠 단추 · My Point '…기능 열기' 같이 씀). ZONE 이 없으면 false
   function zoneFx(from) {
@@ -554,7 +560,7 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
   }
   // 폰이 TV 가 보낸 글을 받았다고 알림 · 폰이 새로 붙으면 못 보낸 글을 다시
   function buddyGot(id) { const b = snapshot.buddy; if (b && b.id === id) { b.got++; if (b.got === 1) say('내 폰에 도착했어요.'); emit() } }
-  function buddyRetry(phones) { const b = snapshot.buddy; if (b && !b.sent && phones > 0) b.sent = buddyPost('buddy.note', { id: b.id, title: b.title, text: b.text.slice(0, 1500), from: 'TV', ...(b.card ? { card: b.card } : {}) }) }
+  function buddyRetry(phones) { const sh = snapshot.shot; if (sh && !sh.sent && phones > 0) sh.sent = buddyPost('buddy.shot', { id: sh.id, title: '도감에 넣을 사진', text: '꽃이나 동물을 찍어 주세요', from: 'TV' }); const b = snapshot.buddy; if (b && !b.sent && phones > 0) b.sent = buddyPost('buddy.note', { id: b.id, title: b.title, text: b.text.slice(0, 1500), from: 'TV', ...(b.card ? { card: b.card } : {}) }) }
   function onbClear() { snapshot.q = null; snapshot.pTop = 0; searchRequestId++; snapshot.f = grid()[0].length }
 
   function act(id) {

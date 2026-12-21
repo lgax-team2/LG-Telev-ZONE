@@ -85,6 +85,7 @@ export default function App() {
   const [notes, setNotes] = useState<BuddyNote[]>(loadNotes) // TV 가 '내 폰으로 보내기'로 보낸 글 (새 글이 앞)
   const [showNotes, setShowNotes] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)   // 12/16 사용자: 받은 글 = 목록에서 골라 하나씩 (null = 목록)
+  const [shot, setShot] = useState<{ id: string; title: string } | null>(null)   // TV 가 '사진을 찍어 주세요' 하고 부름 (도감)
   const file = useRef<HTMLInputElement | null>(null)
   const cam = useRef<HTMLInputElement | null>(null)   // 12/21 사용자: 누르면 카메라가 바로 (capture)
   const conn = useRef<ReturnType<typeof connect> | null>(null)
@@ -110,6 +111,7 @@ export default function App() {
         setOpenId(n.id)   // 새 글은 바로 그 글을 펼침, ← 로 목록
         setShowNotes(true)
       },
+      (r) => { navigator.vibrate?.([30, 60, 30]); setShot(r) },
     )
     return () => conn.current?.close()
   }, [])
@@ -121,6 +123,7 @@ export default function App() {
       const src = await shrink(f)
       setHeard('')
       setAnswer('사진을 보내는 중이에요…')
+      setShot(null)
       const r = (await conn.current?.photo(src)) ?? 'closed'
       setAnswer(r === 'got' ? 'TV가 사진을 받았어요.' : r === 'late' ? '보냈는데 TV가 받았다는 답이 없어요. TV 화면과 같은 방인지 확인해 주세요.' : 'TV와 연결되지 않았어요.')
     } catch {
@@ -240,6 +243,15 @@ export default function App() {
           e.target.value = ''
         }}
       />
+      {shot && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black/90 px-6 text-center">
+          <strong className="text-[28px] font-bold">TV가 사진을 부탁해요</strong>
+          <span className="text-[20px] text-white/80">{shot.title}. 꽃이나 동물을 찍어 주세요.</span>
+          <button className="h-[120px] w-full max-w-[320px] rounded-[20px] bg-accent text-[30px] font-bold active:bg-accent-press" onClick={() => cam.current?.click()}>찍기</button>
+          <button className="rounded-full bg-chip px-6 py-3 text-[18px] font-semibold" onClick={() => file.current?.click()}>앨범에서 고르기</button>
+          <button className="text-[16px] text-white/60 underline" onClick={() => setShot(null)}>나중에</button>
+        </div>
+      )}
       {/* 눌러서 말하기 */}
       <button
         className={`flex h-[clamp(132px,24dvh,190px)] touch-none flex-col items-center justify-center gap-1 rounded-[20px] px-4 transition-[background-color,scale] duration-[120ms] active:scale-[0.98] active:bg-accent-press ${
