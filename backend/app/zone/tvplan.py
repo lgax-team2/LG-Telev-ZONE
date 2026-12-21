@@ -1531,20 +1531,28 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> 
             c.next = c.next and c.next.model_copy(
                 update={"video": screen.video(c.next) or screen.like(c.next)}
             )
-        mixes = []
-        for parts in combinations(mix.MIX_KEYS, 2):
-            slots = build(view, mix.themes(tuple(sorted(parts))), (), at) or build(view, mix.themes(parts))
-            mixes.append(
-                TvMix(
-                    key=mix.mix_key(parts),
-                    items=screen.playable([_slot_item(s) for s in slots], list(parts)),
+
+        def _mixes() -> list:
+            mixes = []
+            for parts in combinations(mix.MIX_KEYS, 2):
+                slots = build(view, mix.themes(tuple(sorted(parts))), (), at) or build(
+                    view, mix.themes(parts)
                 )
-            )  # 조합 제안은 실시간만 (맞는 영상이 없는 칸은 그 주제 영상 칸으로)
+                mixes.append(
+                    TvMix(
+                        key=mix.mix_key(parts),
+                        items=screen.playable([_slot_item(s) for s in slots], list(parts)),
+                    )
+                )  # 조합 제안은 실시간만 (맞는 영상이 없는 칸은 그 주제 영상 칸으로)
+            return mixes
+
         suggest = _suggest(themes, zones)
         if history:
             got = mix.suggest(view, set(), {}, at)
             suggest = mix.mix_key(got.parts) if got else suggest
         titles = {p.series_key: p.title for p in x.programs}  # 세션을 닫기 전에 (닫으면 다시 읽음)
+        # 12/21 레드팀: EC2 에서 고른 대로 짠 첫 편성이 8~19초 → 조합 제안(mixes, 처음 화면에선 안 씀)은 full 에서만 짬
+        mixes: list = []
         if not req.lite:
             if on_lite is not None:
                 lite_zones = [z.model_copy(deep=True) for z in zones]
@@ -1564,6 +1572,7 @@ def tv_plan(session: Session, viewer: str, req: TvPlanRequest, on_lite=None) -> 
                         titles,
                     )
                 )
+            mixes = _mixes()
             for z in zones:
                 _tastes(session, view, z, lg_rows, screen)
     return _response(
@@ -1756,12 +1765,14 @@ async def _lifespan(_app: object) -> AsyncIterator[None]:
                 threading.Event().wait(zday.CHECK_SEC)
 
         def keep_warm() -> None:
+            threading.Event().wait(60)  # 켤 때 대신 편성(warm)이 먼저
             while True:
-                threading.Event().wait(REWARM_SEC)
                 try:
                     rewarm_recent()
+                    warm_slots()
                 except Exception as e:  # noqa: BLE001
                     print(f"최근 취향 다시 짜기 실패 ({type(e).__name__}: {e})", flush=True)
+                threading.Event().wait(REWARM_SEC)
 
         threading.Thread(target=run, daemon=True).start()  # 서버 켜기는 안 기다림
         threading.Thread(target=keep_warm, daemon=True).start()
@@ -1773,7 +1784,9 @@ DB = Annotated[Session, Depends(get_session)]
 
 # 12/14 사용자: 서버를 쓰는 화면은 상용 서비스처럼 기다림이 없어야 함 → 같은 요청은 잠깐 기억해 둔 답을 바로 줌.
 # 처음 설정 후보(하루 고정)·하루표(같은 취향·같은 5분)는 저장 없이 계산만 하는 답이라 다시 계산할 필요가 없다. DB 주소도 열쇠에 넣음(시험 DB 끼리 안 섞임)
-CACHE_SEC = 1800
+CACHE_SEC = 3600  # 12/21: 다음 30분 칸을 미리 짜 두므로 한 시간은 기억
+SLOT_MIN = 30
+MEMO_MAX = 400
 _memo: dict[str, tuple[float, Any]] = {}
 _memo_lock = threading.Lock()
 
@@ -1815,9 +1828,8 @@ def _memoized(session: Session, key: str, make):
     try:
         out = make()
         with _memo_lock:
-            if len(_memo) > 256:
-                _memo.clear()
             _memo[k] = (_t.monotonic(), out)
+            _trim_memo()
         return out
     finally:
         with _memo_lock:
@@ -1826,11 +1838,19 @@ def _memoized(session: Session, key: str, make):
         done.set()
 
 
+def _trim_memo() -> None:
+    """기억이 넘치면 오래된 것부터 4분의 1을 버림 (_memo_lock 안에서 부름. 예전엔 통째로 비워 미리 짠 편성까지 날아감)."""
+    if len(_memo) > MEMO_MAX:
+        for k in sorted(_memo, key=lambda x: _memo[x][0])[: MEMO_MAX // 4]:
+            del _memo[k]
+
+
 def _remember(session: Session, key: str, out) -> None:
     import time as _t
 
     with _memo_lock:
         _memo[_memo_key(session, key)] = (_t.monotonic(), out)
+        _trim_memo()
 
 
 def _later(session: Session, key: str, make) -> None:
@@ -1850,12 +1870,14 @@ def _later(session: Session, key: str, make) -> None:
 
 
 def _clock_slot(clock: str | None) -> str:
-    """하루표 열쇠의 시각: 5분 단위 (같은 5분 안이면 같은 편성)."""
+    """하루표 열쇠의 시각: 30분 단위 (같은 30분 안이면 같은 편성).
+    12/21 레드팀: 5분 열쇠라 미리 짠 편성이 금방 버려져 첫 편성이 8~19초 → 30분으로 넓히고 다음 칸을 미리 짬.
+    화면(eng.ts)이 받은 편성의 지금 칸을 TV 시각으로 다시 자르므로 30분 안의 차이는 화면에 안 보임."""
     if not clock:
         now = datetime.now()
         clock = f"{now.hour:02d}:{now.minute:02d}"
     h, m = clock.split(":")
-    return f"{h}:{int(m) // 5 * 5:02d}"
+    return f"{h}:{int(m) // SLOT_MIN * SLOT_MIN:02d}"
 
 
 @router.get("/{viewer}/tv/setup", response_model=TvSetupResponse, include_in_schema=False)
@@ -1976,6 +1998,45 @@ def rewarm_recent(open_db=get_session) -> int:
             _memoized(session, "lite" + key, lambda r=lite, v=viewer: tv_plan(session, v, r))
             _memoized(session, key, lambda r=req, v=viewer: tv_plan(session, v, r))
             n += 1
+    finally:
+        gen.close()
+    return n
+
+
+def _slot_clocks(now: datetime | None = None) -> list[str]:
+    """미리 짤 시각: 지금 30분 칸, 그리고 칸의 절반이 지났으면 다음 칸 (사람이 다음 칸에 오기 전에 다 짜 둠)."""
+    now = now or datetime.now()
+    start = now.replace(minute=now.minute // SLOT_MIN * SLOT_MIN, second=0, microsecond=0)
+    out = [start]
+    if now.minute % SLOT_MIN >= SLOT_MIN // 2:
+        out.append(start + timedelta(minutes=SLOT_MIN))
+    return [f"{t.hour:02d}:{t.minute:02d}" for t in out if t.date() == now.date()]
+
+
+def warm_slots(open_db=get_session, viewer: str = "demo1", genres: list[str] | None = None) -> int:
+    """12/21 레드팀(부스 기다림 0): 장르 하나짜리 고른 편성을 지금·다음 30분 칸 열쇠로 미리 짜 둠.
+    사람 요청이 처리 중이면 기다림. 짠 개수를 돌려줌."""
+    n = 0
+    gen = open_db()
+    try:
+        session = next(gen)
+        day = demo_day(session)
+        for clock in _slot_clocks():
+            for g in genres or WARM_ORDER:
+                while _busy[0]:
+                    threading.Event().wait(0.2)
+                req = TvPlanRequest(genres=[g], clock=clock, date=day)
+                key = f"plan|{viewer}|{req.model_dump_json(exclude={'clock', 'lite'})}|{_clock_slot(clock)}"
+                if _peek(session, key) is not None:
+                    continue
+                _memoized(
+                    session,
+                    key,
+                    lambda r=req, k=key: tv_plan(
+                        session, viewer, r, on_lite=lambda x: _remember(session, "lite" + k, x)
+                    ),
+                )
+                n += 1
     finally:
         gen.close()
     return n

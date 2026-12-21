@@ -325,8 +325,9 @@ def test_lite_first_then_full_is_the_same_plan(client, monkeypatch):
     assert lite["lite"] is True and full["lite"] is False
     assert all(z["deeper"] is None and z["wider"] is None for z in lite["zones"])
     assert any(z["deeper"] or z["wider"] for z in full["zones"])
-    for k in ("day", "channels", "mixes", "themes"):
+    for k in ("day", "channels", "themes"):
         assert lite[k] == full[k]
+    assert lite["mixes"] == [] and full["mixes"]  # 12/21: 조합 제안은 full 에서만 (첫 편성 빨리)
     assert [z["items"] for z in lite["zones"]] == [z["items"] for z in full["zones"]]
 
 
@@ -549,3 +550,25 @@ def test_taste_card_never_empty_late_night(client):
                 at,
                 [(x["start"][11:16], x["end"][11:16], x["source"], x["title"][:10]) for x in t["items"]][-6:],
             )
+
+
+def test_slot_and_warm_clocks_1221():
+    """12/21: 편성 기억 열쇠 = 30분 칸, 칸 절반이 지나면 다음 칸도 미리 짬, 넘치면 오래된 것만 버림."""
+    from datetime import datetime
+
+    assert tvplan._clock_slot("10:07") == tvplan._clock_slot("10:29") == "10:00"
+    assert tvplan._clock_slot("10:30") == "10:30"
+    assert tvplan._slot_clocks(datetime(2026, 12, 21, 10, 5)) == ["10:00"]
+    assert tvplan._slot_clocks(datetime(2026, 12, 21, 10, 20)) == ["10:00", "10:30"]
+    assert tvplan._slot_clocks(datetime(2026, 12, 21, 23, 50)) == ["23:30"]  # 다음 날로 넘어가는 칸은 안 짬
+    old = dict(tvplan._memo)
+    try:
+        tvplan._memo.clear()
+        for i in range(tvplan.MEMO_MAX + 1):
+            tvplan._memo[f"k{i}"] = (float(i), None)
+        with tvplan._memo_lock:
+            tvplan._trim_memo()
+        assert "k0" not in tvplan._memo and f"k{tvplan.MEMO_MAX}" in tvplan._memo
+    finally:
+        tvplan._memo.clear()
+        tvplan._memo.update(old)
