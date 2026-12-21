@@ -127,9 +127,19 @@ def test_book_is_consistent():
 
 def test_photo_credits_are_free_licences():
     credits = {k: v for k, v in pointbook.credits().items() if not k.startswith("_")}
-    used = {p["photo"] for p in BOOK["places"] if p.get("photo")}
-    assert set(credits) <= used  # 안 쓰는 사진을 장부에 두지 않음
+    used = (
+        {p["photo"] for p in BOOK["places"] if p.get("photo")}
+        | {f for _, f in pointbook.REGION_PHOTOS}
+        | {pointbook.HOME_PHOTO, pointbook.ABROAD_PHOTO}
+    )
+    assert set(credits) <= used  # 안 쓰는 사진을 장부에 두지 않음 (곳 사진 + 지역 대표 사진)
+    assert {f for _, f in pointbook.REGION_PHOTOS} <= set(credits)  # 지역 대표 사진은 모두 장부에 있음
     for name, c in credits.items():
+        if (
+            c["license"] == "AI 생성 예시"
+        ):  # 12/21 사용자가 만든 예시 그림(교육용): 저장소에 파일로 두고 출처 줄에 그렇게 표시
+            assert (pointbook.PHOTOS / name).is_file() and c["shows"] and c["author"], name
+            continue
         assert name.endswith(".jpg") and c["license"] in FREE, name
         assert (
             c["author"] and c["shows"] and c["page"].startswith("https://commons.wikimedia.org/wiki/File:")
@@ -309,3 +319,22 @@ def test_recipe_fits_our_home_not_the_broadcast(client):
     )
     m = client.post(url("recipe"), json={"dish": "김치찌개", "servings": 2, "home": ["mild"]}).json()
     assert m["home"] == ["덜 맵게"] and (not m["steps"] or "덜 맵게" in m["steps"][-1])
+
+
+def test_trip_photo_never_blank():
+    """12/21 사용자: 아무 곳이나 저장해 여행 계획을 짜도 사진 칸이 비면 안 됨 → 그 곳 사진, 없으면 지역 대표 사진."""
+    assert pointbook.place_photo("포지타노")[1].startswith("사진: 포지타노")
+    img, credit = pointbook.place_photo("신안", "전남")
+    assert img.endswith("shinan.jpg") and credit.startswith("지역 대표 사진")
+    assert pointbook.place_photo("강릉")[0].endswith("seorak.jpg")
+    assert pointbook.place_photo("후쿠오카")[0].endswith("fukuoka.jpg")
+    for name, region in [("처음 듣는 곳", ""), ("어딘가", "먼 나라")]:
+        assert pointbook.place_photo(name, region)[0].startswith("/api/zones/photos/")
+
+
+def test_region_photos_for_asia_and_unknown_abroad():
+    assert pointbook.region_photo("왓아룬", "태국 방콕") == "thailand.jpg"
+    assert pointbook.region_photo("지우펀", "대만") == "taiwan.jpg"
+    assert pointbook.region_photo("증도", "전남 신안") == "shinan.jpg"
+    assert pointbook.region_photo("어느 마을", "칠레") == "abroad.jpg"  # 나라를 모르면 특정 나라가 아닌 사진
+    assert "AI 생성 예시" in pointbook.place_photo("왓아룬", "태국")[1]

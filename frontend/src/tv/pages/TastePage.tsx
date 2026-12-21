@@ -24,7 +24,7 @@ function Choice({ id, a, b, st }: any) {
       <div className="mt-[11px]"><FT px={28} color="#C7CBD3">{b}</FT></div>
       <div className="mt-[20px] h-px bg-[#B0B0B0]" />
       <div className="mt-[41px]"><FT px={24} color="#C7CBD3" w={500}>다음에 볼 프로그램</FT></div>
-      {!n ? <div className="mt-[20px]"><FT px={30} color="#C7CBD3">오늘 남은 방송에는 더 넣을 게 없어요. 고르시면 지금 편성 그대로 봐요.</FT></div> : (
+      {!n ? <div className="mt-[20px]"><FW wd="100%" px={30} color="#C7CBD3" lines={3}>오늘 남은 방송에는 더 넣을 게 없어요. 고르시면 지금 편성 그대로 봐요.</FW></div> : (
       <div className="mt-[20px] flex gap-10">
         <Img w={443} h={237} r={16} k={pg.img} />
         <div className="flex min-w-0 flex-1 flex-col pt-[2px]">

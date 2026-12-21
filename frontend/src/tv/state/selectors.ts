@@ -1,7 +1,7 @@
 // 화면에 표시할 값과 리모컨 포커스 목록을 계산한다. 상태를 변경하지 않는다.
 import { CHANGE,DAY,LIST,NEWZONE,PG,SIDE_ZONE,THEME_OF,ZONES } from '../data/demo.ts'
 import { BYGEN,EZ_ROW2,EZ_TILES,GEN,HOME_DEF,ONB_MAX } from '../data/setup.ts'
-import { ENG,engAt,engBand } from './eng.ts'
+import { ENG,engAt,engBand,engMore,engSrcOf } from './eng.ts'
 import { svView } from './saved.ts'
 import { engShort } from './server.ts'
 export const ONB_COLS = 4
@@ -26,6 +26,19 @@ export function curTheme(st) {
   const z = zoneOf(st), parts = z.key.split('+'), own = THEME_OF[st.prog]
   return parts.includes(own) ? own : parts[Math.max(0, z.items.findIndex(x => x[0] === st.prog)) % parts.length]
 }
+// 12/21 사용자: 다음 3칸은 실시간·LG 채널·유튜브가 섞여 보이게. 시각 순서는 지키고, 같은 출처가 이어지면
+// 바로 뒤 몇 칸(최대 6칸 앞까지) 중 아직 안 나온 출처 칸을 당겨 옴. 엔진 편성이 없으면(예시 화면) 앞 3칸 그대로
+export function mix3(all, st) {
+  const win = all.slice(0, 8), src = x => engSrcOf(x[0], st)
+  if (win.length <= 3 || !win.some(src)) return win.slice(0, 3)
+  const out = [win[0]], used = new Set([src(win[0])]), rest = win.slice(1)
+  while (out.length < 3 && rest.length) {
+    const j = rest.findIndex(x => src(x) && !used.has(src(x)))
+    const k = j >= 0 && j <= 5 ? j : 0, x = rest.splice(k, 1)[0]
+    out.push(x); used.add(src(x))
+  }
+  return out.sort((a, b) => win.indexOf(a) - win.indexOf(b))
+}
 // 정보 띠 다음 3칸: ZONE 에서 틀었으면 그 ZONE 편성, 아니면 하루표 [이름, 시각, 바뀜]
 // 12/16 사용자: 취향을 반영해 바뀌면 편성표 화면을 따로 띄우지 않고 이 띠에서 확 보이게 → 바뀐 칸이 3칸 밖이면 뒤 칸을 빼고 당겨 옴
 export function nextItems(st) {
@@ -35,8 +48,10 @@ export function nextItems(st) {
     : st.fromZone ? zoneOf(st).items.filter(([n]) => n !== st.prog).map(([n, when, ch]) => [n, when.split(' · ')[1] || '', ch, ''])
       : Object.values(st.applied || {}).some(Boolean) ? schedRows(st).filter(r => r[1] !== st.prog).map(([t, n, ch, was]) => [n, t, ch, was])
         : DAY.filter(([, n]) => n !== st.prog).map(([t, n]) => [n, t, false, ''])
+  // 12/21 사용자: 무조건 3칸 → 모자라면 엔진 편성(그 ZONE 전체 → 하루표)에서 이어 채움
+  if (all.length < 3) for (const [n, t] of engMore(st)) { if (all.length >= 3) break; if (!seen.has(n) && n !== st.prog) { seen.add(n); all.push([n, t, false, '']) } }
   // 12/17 사용자: 바뀐 표시는 채널을 직접 바꾸면 사라짐(st.hl) — 편성 자체는 그대로
-  if (!st.hl) return all.slice(0, 3).map(([n, t]) => [n, t, false, ''])
+  if (!st.hl) return mix3(all, st).map(([n, t]) => [n, t, false, ''])
   const keep = all.slice(0, 3), more = all.slice(3).filter(x => x[2])
   while (more.length) { const j = keep.map(x => !!x[2]).lastIndexOf(false); if (j < 0) break; keep.splice(j, 1); keep.push(more.shift()) }
   return keep
@@ -44,9 +59,11 @@ export function nextItems(st) {
 // 12/17 사용자: 취향 카드 '다음에 볼 프로그램' = 고르면 바로 트는 방송 = 편성에 처음 들어오는 새 칸 (카드와 실제가 같게)
 export function tasteTarget(st, d) {
   const zi = progZone(st), i = zi >= 0 ? zi : st.zi || 0
-  const r = schedRows({ ...st, applied: { ...(st.applied || {}), [i]: d } }).find(x => x[2] && x[1] !== st.prog)
+  const rows = schedRows({ ...st, applied: { ...(st.applied || {}), [i]: d } }), r = rows.find(x => x[2] && x[1] !== st.prog)
   if (r) return r[1]
-  if (ENG.plan) return ''   // 서버 편성이 있는데 넣을 방송이 없으면 예시 방송을 보이지 않음
+  // 12/21 사용자·QA: 넣을 새 방송이 없을 때 카드가 비어 보임 → 고르면 실제로 이어서 볼 지금 편성의 다음 방송 (그림·제목 그대로)
+  // (고르면 tasteVoice 가 실시간 편성 지금 칸을 틂 → 그 칸, 보던 방송이면 그다음 칸)
+  if (ENG.plan) { const nx = rows.find(x => x[1] && x[1] !== st.prog); return nx ? nx[1] : '' }
   const items = ((CHANGE[d] && CHANGE[d].items) || []).filter(v => v[0] !== st.prog)
   const it = items.find(v => v[1] === '새롭게 추가') || items[0]
   return it ? it[0] : ''
@@ -133,7 +150,7 @@ export function gridOf(st, bygen = BYGEN, zapi = null, fx = null) {
     case 'sub': return [['go', 'later']]
     case 'mpp': return [['tv', 'send'], ['k0', 'k1', 'k2', 'p2'], ['j0', 'j1', 'j2', 'p0'], ['p1']]   // My Point+ 결과 (pages/PlusPage): 고르는 칸 + 제휴 랜딩 p2
     case 's13': return s13New(st) ? [['tv', 'thinq'], ['trip']] : st.prem && st.prem.kind === 'food' ? [['thinq', 'tv']] : [['thinq'], ['tv']]   // 요리 결과 = 버튼 가로 → ◀▶ (12/16 사용자)   // 피그마 07.3 (여행): 위 버튼 가로 + 여행 상품 보기
-    case 'sv': { const v = svView(st, null, mpPlace, mpHead), sub = st.pass && st.pass.sub; return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : ['i0', 'plan'])), ...(sub ? [] : [['lock']])] }   // tz = 펼침 목록(ZONE 이름 · 기능), lock = 무료 2칸 아래 잠금
+    case 'sv': { const v = svView(st, null, mpPlace, mpHead), sub = st.pass && st.pass.sub; return [['more'], ['tz', 'sort'], ...v.list.map((_, i) => (i ? ['i' + i] : v.cur && v.cur.plan ? ['i0', 'plan'] : ['i0'])), ...(sub ? [] : [['lock']])] }   // tz = 펼침 목록(ZONE 이름 · 기능), lock = 무료 2칸 아래 잠금
     default: return [['noop']]
   }
 }

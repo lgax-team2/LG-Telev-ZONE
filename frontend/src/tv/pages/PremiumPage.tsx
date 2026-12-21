@@ -130,7 +130,8 @@ function S13Travel() {
   const place = m && m.place ? m.place.name : T13.place
   const bg = !m || /포지타노|아말피/.test(place)
   // 12/17 녹화: 사진 없는 곳에 지금 방송 그림(체코)·유튜브 썸네일(글자 박힌 '베트남 나짱')이 깔림 → 그 곳 실제 사진만, 없으면 사진 없이 어두운 바탕
-  const ph = m && photoOf(m.place), pic = !bg && ph && !/ytimg\.com/.test(ph) ? ph : ''
+  // 12/21 사용자: 아무 곳이나 저장해 계획을 짜도 사진 칸이 비면 안 됨 → 그 곳 사진이 없으면 서버가 준 지역 대표 실사진(r.image)
+  const own = m && photoOf(m.place), ph = own && !/ytimg\.com/.test(own) ? own : r && photoOf(r), pic = !bg && ph ? ph : ''
   return (
     <>
       <div className="absolute inset-0 bg-tv" />
@@ -170,7 +171,8 @@ function S13Travel() {
           </div>
           <div className="flex h-[616px] min-w-0 flex-1 flex-col rounded-3xl bg-[rgba(46,46,46,0.2)] px-[60px] pb-[65px] pt-[65px]">
             {bg ? <img src={s13Trip} alt="" className="h-[214px] w-full rounded-3xl object-cover" />
-              : <Img w="100%" h={214} r={24} k={pic} />}
+              : <div className="relative"><Img w="100%" h={214} r={24} k={pic} />
+                {pic && r && pic === photoOf(r) && /^지역 대표/.test(r.image_credit || '') && <div className="absolute bottom-3 left-3 rounded-full bg-black/65 px-4 text-[24px] font-semibold leading-[38px] text-white">{String(r.image_credit).split(' · ')[0]}</div>}</div>}
             <div className="mt-[26px]"><FE wd={500} px={30} w={600}>실제로 {place}{eu(place)}로 떠나볼까요?</FE></div>
             <Lines px={24} lh={40} color="#CBCBCB" className="mt-3" text={`${place === T13.place ? '포지타노와 아말피' : place}${place === T13.place ? '가' : ga(place)} 포함된 믿을 수 있는 여행 상품을 추천해드려요.`.replace(/(있는) /, '$1\n')} />
             <div className="mt-auto"><FB id="trip" w="100%" h={90} kind="d4" px={28}>{place} 여행 상품 보기</FB></div>

@@ -1,4 +1,3 @@
-import { Fragment } from 'react'
 import { buddyLine } from '../lib/share-status.ts'
 // 06-2 ZONE 기능 화면 (fx): 옛 확인 화면 index.html 의 fxRender · fxBody · fxMine · fxMemoryBody · fxFanBody · fxExerciseBody · fxSheet · fxHero 를 옮긴 것.
 // 동작은 state/fx.js. 결과는 서버가 준 것만 그림 (서버 없이 열면 안내 글).
@@ -352,43 +351,75 @@ function Body({ v }: any) {
       </div>
     )
   }
-  if (v.kind === 'love') {
-    const L = v.love
-    return (
-      <div className="flex h-full flex-col gap-4">
-        <div className="flex items-center gap-4">
-          <T px={38} cls="b">{`${L.title} · ${L.meta}`}</T>
-          <Tag on>샘플</Tag>
-        </div>
-        <div className="flex items-stretch justify-center gap-6">
-          {L.leads.map((p: any, i: number) => (
-            <Fragment key={i}>
-              {i === 1 && <div className="flex items-center"><T px={64} cls="b">♥</T></div>}
-              <Box className="flex min-w-0 flex-1 flex-col gap-2 px-8 py-5">
-                <T px={28} cls="d">{p.role}</T>
-                <TX px={40} cls="b" lines={1}>{p.name}</TX>
-                <TX px={30} lines={1}>{p.actor}</TX>
-              </Box>
-            </Fragment>
-          ))}
-        </div>
-        <div className="flex gap-6">
-          {L.around.map((p: any, i: number) => (
-            <Box key={i} className="flex min-w-0 flex-1 flex-col gap-2 px-8 py-4">
-              <TX px={34} cls="b" lines={1}>{`${p.name} (${p.actor})`}</TX>
-              <TX px={28} cls="d" lines={2}>{p.rel}</TX>
-            </Box>
-          ))}
-        </div>
-        <TX px={28} cls="d" lines={2}>{L.family}</TX>
-        <T px={28} cls="d">{L.source}</T>
-      </div>
-    )
-  }
+  if (v.kind === 'love') return <LoveMap L={v.love} />
   if (v.kind === 'memory') return <MemoryBody v={v} />
   if (v.kind === 'fan') return <FanBody v={v} />
   if (v.kind === 'exercise') return <ExerciseBody v={v} />
   return <div className="flex h-full"><Box className="h-full flex-1 px-10 pt-10"><TX px={34} cls="pre" lines={8} lh={1.5}>{(v.lines || []).filter(Boolean).join('\n')}</TX></Box></div>
+}
+
+// 사랑 ZONE 인물 관계도 (12/21 사용자: '최애의 사원' 관계도처럼 — 인물 카드 + 화살표 관계 글 + 핑크 톤)
+// 인물 사진은 저작권 때문에 안 씀 → 이름 두 글자 동그라미(일러스트 자리). 관계 글은 data/love.ts 의 확인된 사실만
+const PINK = '#E5457F', INK = '#3B2230', SUBINK = '#7A5566'
+const given = (n: string) => String(n).split('/')[0].trim().slice(1, 3)
+function Face({ name, size, tone, pic }: { name: string, size: number, tone: string, pic?: string }) {
+  if (pic) return <img src={pic} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: tone, boxShadow: '0 0 0 5px #fff, 0 6px 16px rgba(190,60,110,.25)' }} />
+  return (
+    <div className="flex shrink-0 items-center justify-center rounded-full font-extrabold text-white" style={{ width: size, height: size, fontSize: size * 0.32, background: tone, boxShadow: '0 0 0 5px #fff, 0 6px 16px rgba(190,60,110,.25)' }}>
+      {given(name)}
+    </div>
+  )
+}
+function LoveCard({ p, x, y, w, lead }: any) {
+  return (
+    <div className="absolute flex flex-col items-center rounded-[26px] bg-white px-4 pb-4" style={{ left: x, top: y, width: w, paddingTop: lead ? 26 : 20, boxShadow: '0 8px 22px rgba(190,60,110,.18)' }}>
+      {lead && <div className="absolute left-1/2 top-[10px] h-[8px] w-[56px] -translate-x-1/2 rounded-full bg-[#F6B8CF]" />}
+      <Face name={p.name} pic={p.pic} size={lead ? 100 : 84} tone={lead ? 'linear-gradient(135deg,#FF8FB5,#C56CF0)' : 'linear-gradient(135deg,#F7A8C4,#A9A3F5)'} />
+      <div className="mt-4 max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-5 text-[30px] font-extrabold leading-[46px] text-white" style={{ background: PINK }}>{p.name}</div>
+      <div className="mt-2 whitespace-nowrap text-[28px] font-semibold" style={{ color: SUBINK }}>{lead ? `${p.actor} · ${p.role}` : p.actor}</div>
+    </div>
+  )
+}
+function LoveMap({ L }: any) {
+  const [jun, yu] = L.leads, [sang, chae] = L.around, k = L.links || {}
+  // 1760×472 판: 상혁 ⇄ 유진 ♥ 준상 ⇄ 채린, 아래 점선 곡선 = 채린 → 유진 옛 라이벌, 맨 아래 줄 = 가족
+  const lab = (t: string, x: number, y: number) => <div className="absolute -translate-x-1/2 whitespace-pre text-center text-[28px] font-extrabold leading-[1.15]" style={{ left: x, top: y, color: PINK }}>{t}</div>
+  return (
+    <div className="relative h-full overflow-hidden rounded-[30px]" style={{ background: 'linear-gradient(180deg,#FFE6EF 0%,#FCDDEB 55%,#ECE2FA 100%)' }}>
+      <div className="absolute left-8 top-3 flex items-center gap-4">
+        <div className="text-[36px] font-extrabold" style={{ color: PINK }}>{L.title}</div>
+        <div className="text-[28px] font-bold" style={{ color: INK }}>{L.meta}</div>
+        <div className="rounded-full bg-white px-4 text-[26px] font-bold leading-[40px]" style={{ color: PINK }}>인물 관계도</div>
+        <div className="rounded-full px-4 text-[26px] font-bold leading-[40px] text-white" style={{ background: '#8E6B7C' }}>샘플</div>
+      </div>
+      <div className="absolute right-8 top-5 text-[24px] font-semibold" style={{ color: SUBINK }}>{L.source}</div>
+      <svg className="pointer-events-none absolute inset-0" width="1760" height="472" viewBox="0 0 1760 472" fill="none" aria-hidden="true">
+        <defs>
+          <marker id="lvA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill={PINK} /></marker>
+        </defs>
+        <g stroke={PINK} strokeWidth="4" strokeLinecap="round">
+          <path d="M266 196H522" markerStart="url(#lvA)" markerEnd="url(#lvA)" />
+          <path d="M828 196H904" markerEnd="url(#lvA)" />
+          <path d="M1012 196H1088" markerStart="url(#lvA)" />
+          <path d="M1394 196H1524" markerStart="url(#lvA)" markerEnd="url(#lvA)" />
+          <path d="M1642 312C1642 392 690 398 675 320" strokeDasharray="12 10" markerEnd="url(#lvA)" />
+        </g>
+        <path d="M958 222c-30-20-48-36-48-56a22 22 0 0 1 48-8 22 22 0 0 1 48 8c0 20-18 36-48 56z" fill={PINK} />
+      </svg>
+      <LoveCard p={sang} x={28} y={84} w={230} />
+      <LoveCard p={yu} x={530} y={66} w={290} lead />
+      <LoveCard p={jun} x={1096} y={66} w={290} lead />
+      <LoveCard p={chae} x={1532} y={84} w={220} />
+      {lab((k.left || []).join('\n'), 394, 116)}
+      {lab(k.leads || '', 958, 232)}
+      {lab(k.right || '', 1459, 146)}
+      <div className="absolute -translate-x-1/2 rounded-full bg-white px-5 text-[28px] font-extrabold leading-[44px]" style={{ left: 1160, top: 350, color: PINK }}>{k.rival}</div>
+      <div className="absolute bottom-3 left-8 flex items-center gap-5">
+        <div className="rounded-full px-4 text-[26px] font-bold leading-[40px] text-white" style={{ background: PINK }}>가족</div>
+        {(L.family || []).map((f: any) => <div key={f.name} className="flex items-center gap-2 whitespace-nowrap text-[28px] font-semibold" style={{ color: INK }}>{f.pic && <img src={f.pic} alt="" className="h-[48px] w-[48px] rounded-full object-cover" />}{`${f.name}(${f.actor}) ${f.rel}`}</div>)}
+      </div>
+    </div>
+  )
 }
 
 // LG 버디로 보낸 글이 어디까지 갔는지 (옛 buddyLine)
@@ -516,36 +547,61 @@ function Sheet({ kind, v }: any) {
 
 // 12/16 우리 집 동물 앨범 '사진 크게 보기' = 액자처럼 한 장씩 (◀ ▶ 버튼으로 넘김)
 // My Point+ 동식물 도감 (12/21 사용자: 포켓몬 도감 채우듯). 15칸, 찾은 칸 = 그림+이름, 빈칸 = '?'+번호. 정답은 샘플 (실제 인식 X)
+// 12/21 사용자: '사진 찍어서 도감 채우는 느낌' → 칸 = 번호 붙은 도감 카드(찍은 칸은 폴라로이드), 사진이 오면 뷰파인더 + 찰칵 번쩍 + NEW 도장
+const Cam = ({ s = 40, c = 'currentColor' }: { s?: number, c?: string }) => (
+  <svg width={s} height={s * 0.8} viewBox="0 0 40 32" fill="none" stroke={c} strokeWidth="3" strokeLinejoin="round" aria-hidden="true"><path d="M3 9h8l3-5h12l3 5h8v20H3z" /><circle cx="20" cy="17" r="7" /></svg>
+)
+const Finder = () => (
+  <div className="pointer-events-none absolute inset-3">
+    {['left-0 top-0 border-l-[6px] border-t-[6px]', 'right-0 top-0 border-r-[6px] border-t-[6px]', 'left-0 bottom-0 border-l-[6px] border-b-[6px]', 'right-0 bottom-0 border-r-[6px] border-b-[6px]'].map(c => <i key={c} className={`absolute h-10 w-10 border-[#ffd33d] ${c}`} />)}
+  </div>
+)
 function DexSheet() {
   const { st } = useTv(), nw = st.fx.dnew, n = DEX_FOUND.length, all = DEX_SAMPLE.length
   const last = nw && !nw.wait ? DEX_SAMPLE.find(x => x.key === nw.key) : null
   return (
     <>
       <div className={`${SHADE} bg-[#08090B]`} />
-      <div className="absolute inset-x-0 top-[40px] flex flex-col items-center">
+      <div className="absolute inset-x-0 top-[36px] flex flex-col items-center">
         <div className="flex w-[1760px] items-center gap-5">
+          <span className="text-[#ffd33d]"><Cam s={52} /></span>
           <T px={44} cls="b">나만의 동식물 도감</T>
           <Tag on>샘플</Tag>
-          <span className="ml-auto text-[36px] font-bold text-[#ffe9a8]">{`${all}종 중 ${n}종 발견`}</span>
+          <div className="ml-auto flex items-center gap-5">
+            <div className="h-[14px] w-[320px] overflow-hidden rounded-full bg-[#2b2f37]"><div className="h-full rounded-full bg-[#ffd33d]" style={{ width: `${Math.round((n / all) * 100)}%` }} /></div>
+            <span className="text-[36px] font-bold text-[#ffe9a8]">{`${all}종 중 ${n}종 발견`}</span>
+          </div>
         </div>
-        <div className="mt-8 grid w-[1760px] grid-cols-8 gap-5">
+        <div className="mt-7 grid w-[1760px] grid-cols-8 gap-5">
           {DEX_SAMPLE.map((x, i) => {
             const got = DEX_FOUND.includes(x.key), wait = nw && nw.wait && nw.key === x.key, fresh = nw && !nw.wait && nw.key === x.key
-            const pic = wait ? nw.photo : got ? x.src || DEX_PIC[x.key] : ''
-            return (
-              <div key={x.key} className={`relative flex h-[300px] flex-col overflow-hidden rounded-[16px] ${got ? 'bg-[#F4F1EA]' : 'bg-[#23262d]'} ${fresh || wait ? 'outline outline-[6px] outline-[#ffd33d]' : ''}`}>
-                {pic ? <div className="min-h-0 flex-1 bg-cover bg-center" style={{ backgroundImage: `url('${String(pic).replace(/'/g, '%27')}')` }} />
-                  : <div className="flex min-h-0 flex-1 items-center justify-center text-[72px] font-extrabold text-[#5a5f69]">{wait ? '…' : got ? '♥' : '?'}</div>}
-                <span className="absolute left-2 top-2 rounded-full bg-black/60 px-3 text-[28px] font-bold text-white">{String(i + 1).padStart(2, '0')}</span>
-                <div className={`flex h-[60px] items-center justify-center px-2 text-[28px] font-bold ${got ? 'text-[#222]' : 'text-[#A9ADB5]'}`}>
-                  <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{got ? x.name : wait ? '찾는 중…' : DEX_KIND[x.kind]}</span>
+            const pic = wait ? nw.photo : got ? x.src || DEX_PIC[x.key] : '', no = 'No.' + String(i + 1).padStart(2, '0')
+            if (got || wait) return (
+              <div key={x.key} className={`relative flex h-[300px] flex-col rounded-[10px] bg-[#FBF7EE] p-[10px] pb-0 ${fresh || wait ? 'outline outline-[6px] outline-[#ffd33d]' : ''}`} style={{ boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}>
+                <div className="relative min-h-0 flex-1 overflow-hidden rounded-[4px] bg-[#d9d4c8]">
+                  {pic ? <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('${String(pic).replace(/'/g, '%27')}')` }} />
+                    : <div className="absolute inset-0 flex items-center justify-center text-[#8d8577]"><Cam s={64} /></div>}
+                  {wait && <><Finder /><div className="dex-flash absolute inset-0 bg-white" /><div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-4 text-[28px] font-extrabold text-[#ffd33d]">찰칵!</div></>}
+                  {fresh && <div className="absolute right-2 top-2 rotate-[-8deg] rounded-[8px] border-[4px] border-[#E0344B] bg-white/85 px-2 text-[26px] font-black leading-[36px] text-[#E0344B]">NEW</div>}
+                  <span className="absolute left-2 top-2 rounded-full bg-black/65 px-3 text-[24px] font-bold text-white">{no}</span>
                 </div>
+                <div className="flex h-[58px] items-center justify-center px-1 text-[28px] font-bold text-[#222]">
+                  <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{wait ? '이름 찾는 중…' : x.name}</span>
+                </div>
+              </div>
+            )
+            return (
+              <div key={x.key} className="relative flex h-[300px] flex-col items-center justify-center gap-3 rounded-[10px] border-[3px] border-dashed border-[#4a4f59] bg-[#1b1e24] text-[#6f7580]">
+                <span className="absolute left-3 top-2 text-[24px] font-bold text-[#8c929c]">{no}</span>
+                <Cam s={56} />
+                <span className="text-[64px] font-extrabold leading-none text-[#4f5560]">?</span>
+                <span className="text-[28px] font-bold text-[#A9ADB5]">{DEX_KIND[x.kind]}</span>
               </div>
             )
           })}
         </div>
         <div className="mt-6 flex h-[48px] w-[1760px] items-center text-[30px] text-[#e8e8e8]">
-          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '사진을 보고 이름을 찾고 있어요…' : '폰 리모컨 ‘사진 보내기’로 찍어 보내 주세요. 빈칸이 하나씩 채워져요.'}
+          {last ? `새로 발견! ‘${last.name}’ · ${last.line}` : nw && nw.wait ? '찰칵! 사진을 보고 이름을 찾고 있어요…' : '산책하다 만난 꽃·동물을 폰 리모컨 ‘사진 보내기’로 찍어 보내 주세요. 빈칸이 하나씩 채워져요.'}
         </div>
         <div className="mt-5 flex gap-5">
           <B id="dfill" w={420} h={72}>{n >= all ? '처음부터 다시 채우기' : '폰 없이 한 칸 채우기'}</B><B id="dreset" w={300} h={72}>처음 3종으로</B><B id="pclose" w={200} h={72}>닫기</B>

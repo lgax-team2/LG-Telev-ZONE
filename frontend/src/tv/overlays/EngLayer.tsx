@@ -67,5 +67,13 @@ export function EngBand({ st }) {
 export function EngWait({ st }) {
   // 12/18 사용자: 고른 직후 홈이 먼저 보였다가 이 화면이 끼어들던 것 → 고르자마자(홈에서 기다리는 동안도) 이 화면, 편성이 오면 바로 방송
   if (!(st.fresh && ENG.waiting && (st.s === 's03' || st.waitPlay))) return null
-  return <div className="absolute inset-0 flex items-center justify-center bg-[#0B1120] text-[44px] font-semibold text-white">고르신 취향으로 오늘 편성을 만들고 있어요…</div>
+  // 12/21 QA: '…' 빼고 로딩 막대 (편성은 보통 몇 초~15초 → 18초 동안 90%까지 차고, 편성이 오면 이 화면이 바로 사라짐)
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-12 bg-[#0B1120] text-white">
+      <div className="text-[44px] font-semibold">고르신 취향으로 오늘 편성을 만들고 있어요.</div>
+      <div className="h-[14px] w-[720px] overflow-hidden rounded-full bg-[#2A3245]" role="progressbar" aria-label="편성 만드는 중">
+        <div className="eng-load h-full rounded-full bg-white" />
+      </div>
+    </div>
+  )
 }

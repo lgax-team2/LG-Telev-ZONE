@@ -15,32 +15,48 @@ export const pickedThemes = (labels: string[]) => new Set(labels.flatMap(l => GE
 type Item = { title: string, series_key?: string, start: string, end: string, themes?: string[], genres?: string[], source?: string, kind?: string, channel_id?: string, changed?: boolean }
 const ms = (t: string) => { const v = Date.parse(String(t).slice(0, 19)); return isNaN(v) ? 0 : v }
 const mins = (a: string, b: string) => Math.max(0, (ms(b) - ms(a)) / 60000)
-const hit = (x: Item, want: Set<string>) => (x.themes || []).some(t => want.has(t)) || want.has(engKey(x))
+const themeHit = (x: Item, want: Set<string>) => (x.themes || []).some(t => want.has(t)) || want.has(engKey(x))
+
+// 12/21 사용자: '야인시대 다시보기'에 '트로트·가요' 칩이 붙음 → 같은 주제(추억)를 쓰는 장르는 제목 낱말·편성표 장르까지 맞을 때만 그 장르 칩
+// (낱말·장르는 서버 tvplan.SETUP_GENRES 와 같게). 주제 하나가 곧 장르인 것(요리·여행 등)은 주제만 맞으면 됨
+const STRICT: Record<string, { genres: string[], words: string[] }> = {
+  '트로트·가요': { genres: ['트로트', '가요', '음악'], words: ['트로트', '트롯', '가요', '노래', '콘서트', '무대', '음악', '뮤직', '열린음악회', '불후', '가수'] },
+  '옛 드라마·추억': { genres: ['드라마', '사극'], words: ['전원일기', '대장금', '허준', '추억', '명작', '사극', '다시보기', '드라마'] },
+}
+function matches(x: Item, label: string) {
+  const ts = [engKey(x), ...(x.themes || [])]
+  if (!(GENRE_THEMES[label] || []).some(t => ts.includes(t))) return false
+  const s = STRICT[label]
+  if (!s) return true
+  const t = String(x.title || '').replace(/\s/g, '')
+  return s.words.some(w => t.includes(w)) || (x.genres || []).some(g => s.genres.includes(g))
+}
+// labels 가 있으면 '고른 장르에 실제로 맞는 칸'만, 없으면 주제만 (옛 호출)
+const hit = (x: Item, want: Set<string>, labels?: string[]) => (labels ? labels.some(l => matches(x, l)) : themeHit(x, want))
 
 // 칩 이름: 고른 장르에 맞는 칸이면 그 장르 이름(트로트·가요 골랐으면 '추억' 대신 '트로트·가요'), 아니면 주제 이름
 export function chipOf(x: Item | null, labels: string[]) {
   if (!x) return ''
-  const ts = [engKey(x), ...(x.themes || [])], l = labels.find(g => (GENRE_THEMES[g] || []).some(t => ts.includes(t)))
-  return l || THEME_KO[engKey(x)] || ''
+  return labels.find(l => matches(x, l)) || ''
 }
 
 // 지금부터 끝까지 고른 주제 방송 분 수·전체 분 수
-export function tasteMin(day: Item[], now: string, want: Set<string>) {
+export function tasteMin(day: Item[], now: string, want: Set<string>, labels?: string[]) {
   let all = 0, mine = 0
   for (const x of day || []) {
     if (ms(x.end) <= ms(now)) continue
-    const m = mins(ms(x.start) < ms(now) ? now : x.start, x.end); all += m; if (hit(x, want)) mine += m
+    const m = mins(ms(x.start) < ms(now) ? now : x.start, x.end); all += m; if (hit(x, want, labels)) mine += m
   }
   return { min: Math.round(mine), all: Math.round(all) }
 }
 export const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`)
 
 // 지금부터 끝까지 그 칸 분 수 중 고른 주제 비중(%). 칸이 없으면 0
-export function tasteShare(day: Item[], now: string, want: Set<string>) {
+export function tasteShare(day: Item[], now: string, want: Set<string>, labels?: string[]) {
   let all = 0, mine = 0
   for (const x of day || []) {
     if (ms(x.end) <= ms(now)) continue
-    const m = mins(ms(x.start) < ms(now) ? now : x.start, x.end); all += m; if (hit(x, want)) mine += m
+    const m = mins(ms(x.start) < ms(now) ? now : x.start, x.end); all += m; if (hit(x, want, labels)) mine += m
   }
   return all ? Math.round((mine / all) * 100) : 0
 }
@@ -70,6 +86,6 @@ export function lane(day: Item[], from: string, to: string, want: Set<string>, l
   const a = ms(from), b = ms(to), span = Math.max(1, b - a)
   return (day || []).filter(x => ms(x.end) > a && ms(x.start) < b).map(x => {
     const s = Math.max(a, ms(x.start)), e = Math.min(b, ms(x.end))
-    return { x: (s - a) / span, w: (e - s) / span, title: x.title, hit: hit(x, want), chip: chipOf(x, labels) }
+    return { x: (s - a) / span, w: (e - s) / span, title: x.title, hit: hit(x, want, labels), chip: chipOf(x, labels) }
   })
 }

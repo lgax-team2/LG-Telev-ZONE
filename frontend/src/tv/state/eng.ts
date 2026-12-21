@@ -97,6 +97,16 @@ export const engItems = all => {
   const xs = all.filter(x => engSrc(x) !== 'ad'), from = engFrom(xs)
   return xs.slice(from, from + 3).map((x, i) => [engShort(x.title), engWhen(x, i), !!x.changed])
 }
+// 12/21 사용자: 다음 방송은 늘 3칸 → 띠가 모자라면 채울 후보 (지금 ZONE 엔진 편성 전체 → 하루표, 지금 시각 뒤 칸만) [이름, 시각]
+export function engMore(st) {
+  if (!ENG.plan) return []
+  const z = st && st.fromZone && st.zone !== 'new' && ZONES[st.zi] && ZONES[st.zi].eng, c = z && st.applied[st.zi]
+  const rows = [...(z ? [...(c && z[c] ? z[c].items : []), ...z.items] : []), ...(ENG.day || [])].filter(x => x && engSrc(x) !== 'ad' && String(x.end) > engAt())
+  rows.sort((a, b) => String(a.start).localeCompare(String(b.start)))
+  return rows.map(x => [engShort(x.title), engHm(x.start)])
+}
+// 칸 이름 → 출처 (live·lg·yt) — 다음 3칸을 실시간·LG 채널·유튜브로 섞을 때
+export const engSrcOf = (n, st = engCtx.st) => { const x = engItemOf(n, st) || ENG.item[n]; return x ? engSrc(x) : '' }
 // 방송 시각 'HH:MM – HH:MM' (ZONE 에서 보는 중이면 그 ZONE 편성 칸 시각 먼저). 모르면 ''
 // 12/16 2차 점검: 같은 방송 끝 시각이 띠·진행 막대·My Point 에서 셋으로 갈리던 것 → 셋 다 이 한 칸(지금 보는 편성의 칸)을 봄
 export function engItemOf(n, st = engCtx.st) {
@@ -195,7 +205,9 @@ function planVideos(p) {
   planRows(p).forEach(each)
   VID.none.forEach(n => { if (VID.has.has(n)) VID.none.delete(n); else kinds.forEach(k => delVideo(n, k)) })
 }
-const planRows = p => [...p.day, ...p.zones.flatMap(z => [...z.items, ...(z.deeper ? z.deeper.items : []), ...(z.wider ? z.wider.items : [])]),
+// 12/21: 07 카드 '다음에 볼 프로그램'(deeper·wider 의 pick)도 그림을 배워 둠 — 빠지면 PG 에 없어 공용 바닷가 그림이 나옴
+const picksOf = z => [z.deeper && z.deeper.pick, z.wider && z.wider.pick].filter(Boolean)
+const planRows = p => [...p.day, ...p.zones.flatMap(z => [...z.items, ...(z.deeper ? z.deeper.items : []), ...(z.wider ? z.wider.items : []), ...picksOf(z)]),
   ...p.mixes.flatMap(m => m.items), ...p.channels.flatMap(c => [c.now, c.next])]
 // 띠에 같은 장르 공용 그림이 연달아 나오지 않게 (바로 앞 3칸과 겹치면 같은 장르의 다른 그림)
 function spreadPics(p) {
@@ -332,7 +344,7 @@ export function makeEngine(c) {
     const r = req(), my = ++tok, s0 = st(), autoProg = s0.s === 's03' ? s0.prog : null, t0 = Date.now()
     ENG.waiting = true
     if (fromSetup) { s0.fresh = true; ENG.seen = []; ENG.watching = null; ENG.ffBase = null; ENG.ffDays = 0; s0.ff = null }
-    if (fromSetup) { c.say('고르신 취향으로 오늘 편성을 만들고 있어요…'); c.api(`POST /api/zones/${c.zapi}/tv/plan  ${JSON.stringify(r)} → 팀 엔진 하루표 만드는 중…`) }
+    if (fromSetup) { c.say('고르신 취향으로 오늘 편성을 만들고 있어요.'); c.api(`POST /api/zones/${c.zapi}/tv/plan  ${JSON.stringify(r)} → 팀 엔진 하루표 만드는 중…`) }
     // 12/17 레드팀: 대신 편성(stand_in)을 먼저 보여 주고 몇 초 뒤 고른 대로 짠 편성으로 바꾸면 '지금 방송'이 눈앞에서 바뀜(요청 9번↑)
     // → 대신 편성은 보여 주지 않고 고른 대로 짠 편성(lite, 보통 2~3초)을 기다림. 12초 넘게 안 오면 그때만 대신 편성
     const firstReal = (p, t0w = Date.now()) => !p.stand_in ? Promise.resolve(p) : new Promise(res => {

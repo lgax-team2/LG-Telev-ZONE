@@ -82,9 +82,9 @@ export function createPremiumController(context: PremiumContext) {
           m.loading = false
           if (t && (t.days || []).length) {
             const one = x => String(x || '').replace(/\n/g, ' ')
-            m.result = { title: '여행 계획이 준비됐어요.', name: t.title, note: t.note, shareTitle: '여행 계획',
+            m.result = { title: '여행 계획이 준비됐어요.', name: t.title, note: t.note, shareTitle: '여행 계획', image: t.image || '', image_credit: t.image_credit || '',
               days: t.days.map(d => ({ label: d.label, title: d.title, stops: d.stops, items: d.stops.map(x => `${x.time} ${x.title}`) })),
-              card: { kind: 'trip', title: t.title, note: t.note || '', place: m.place.name, abroad: !!m.place.region && !/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주|한국|[시군구도])$/.test(m.place.region), img: absPic(photoOf(m.place) || (/포지타노|아말피/.test(m.place.name) ? 'amalfi' : 'cinque')),
+              card: { kind: 'trip', title: t.title, note: t.note || '', place: m.place.name, abroad: !!m.place.region && !/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주|한국|[시군구도])$/.test(m.place.region), img: absPic([photoOf(m.place)].find(u => u && !/ytimg\.com/.test(u)) || photoOf(t) || (/포지타노|아말피/.test(m.place.name) ? 'amalfi' : 'cinque')),
                 days: t.days.slice(0, 4).map(d => ({ label: d.label, title: one(d.title), stops: (d.stops || []).slice(0, 6).map(x => ({ time: x.time || '', title: x.title, desc: one(x.desc) })) })) },
               share: [`[여행 계획] ${t.title}`, ...t.days.flatMap(d => [`■ ${d.label} ${one(d.title)}`, ...d.stops.map(x => `· ${x.time} ${x.title} — ${one(x.desc)}`)]), r && r.share_text].filter(Boolean).join('\n') }
             context.lastApi = `POST …/features/trip → ${t.days.length}일 (${t.source === 'ai' ? 'AI 일정' : '기본 일정'})`; emit(); return

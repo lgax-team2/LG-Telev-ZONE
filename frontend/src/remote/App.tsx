@@ -205,38 +205,28 @@ export default function App() {
         </span>
       </header>
 
-      {/* 피그마: '나만의 TV 리모컨' 줄. 사진 보내기·받은 글(우리 기능)은 이 줄 오른쪽에 */}
-      <section className="-mb-1 flex items-center gap-2">
-        <span className="text-[17px]">나만의 TV 리모컨</span>
-        <button
-          className="ml-auto rounded-full bg-chip px-3 py-1.5 text-[13px] font-semibold active:bg-chip-press"
-          onClick={() => { setOpenId(null); setShowNotes(true) }}
-        >
-          저장소{notes.length > 0 ? ` ${notes.length}` : ''}
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            void sendPhoto(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-      </section>
-
+      {/* 12/21 사용자: '나만의 TV 리모컨' 글자 줄 뺌, 저장소 칩은 뒤로·홈 사이로 */}
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          void sendPhoto(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
       {/* 눌러서 말하기 */}
       <button
-        className={`flex h-[clamp(96px,16dvh,128px)] touch-none flex-col items-center justify-center gap-1 rounded-[20px] px-4 transition-[background-color,scale] duration-[120ms] active:scale-[0.98] active:bg-accent-press ${
+        className={`flex h-[clamp(132px,24dvh,190px)] touch-none flex-col items-center justify-center gap-1 rounded-[20px] px-4 transition-[background-color,scale] duration-[120ms] active:scale-[0.98] active:bg-accent-press ${
           talking ? 'scale-[0.98] bg-accent-press' : 'bg-accent'
         }`}
         {...talk}
       >
-        <MicIcon />
-        <strong className="mt-1 text-[17px] font-bold">{talking ? '듣고 있어요…' : '눌러서 말하기'}</strong>
+        <span className="scale-125"><MicIcon /></span>
+        <strong className="mt-2 text-[21px] font-bold">{talking ? '듣고 있어요…' : '눌러서 말하기'}</strong>
         {/* 들은 말 · TV 대답 (TV 는 대답을 소리로도 읽음). 버튼 안에 둬서 화면 높이가 안 바뀜 */}
-        <small className="line-clamp-2 text-center text-[13px] leading-snug text-sub" aria-live="polite">
+        <small className="line-clamp-2 text-center text-[15px] leading-snug text-sub" aria-live="polite">
           {heard || answer ? (
             <>
               {heard && `“${heard}” `}
@@ -249,9 +239,15 @@ export default function App() {
       </button>
 
       {/* 뒤로·홈 (피그마 최신 판: 방향키 위 양쪽) */}
-      <section className="flex justify-between">
+      <section className="flex items-center justify-between">
         <button className={PILL} {...press('back')}>
           뒤로
+        </button>
+        <button
+          className="rounded-full bg-chip px-4 py-2 text-[15px] font-semibold active:bg-chip-press"
+          onClick={() => { setOpenId(null); setShowNotes(true) }}
+        >
+          저장소{notes.length > 0 ? ` ${notes.length}` : ''}
         </button>
         <button className={PILL} {...press('home')}>
           홈
