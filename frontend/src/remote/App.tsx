@@ -37,8 +37,18 @@ const saveNotes = (n: BuddyNote[]) => {
 }
 
 // 사진을 긴 변 720px JPEG 로 줄임 (중계에 실어 보낼 크기, 100KB 안팎)
+// createImageBitmap 을 못 쓰는 폰(옛 브라우저)이면 <img> 로 읽음
+function bitmapViaImg(file: File): Promise<ImageBitmap> {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image()
+    im.onload = () => { URL.revokeObjectURL(u); res(im as unknown as ImageBitmap) }
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('사진을 읽지 못했어요')) }
+    im.src = u
+  })
+}
+
 async function shrink(file: File): Promise<string> {
-  const img = await createImageBitmap(file)
+  const img = await createImageBitmap(file).catch(() => bitmapViaImg(file))
   const k = Math.min(1, 720 / Math.max(img.width, img.height))
   const c = document.createElement('canvas')
   c.width = Math.round(img.width * k)
@@ -108,9 +118,11 @@ export default function App() {
   const sendPhoto = async (f: File | undefined) => {
     if (!f) return
     try {
-      const ok = conn.current?.photo(await shrink(f))
+      const src = await shrink(f)
       setHeard('')
-      setAnswer(ok ? '사진을 TV 앨범으로 보냈어요.' : 'TV와 연결되지 않았어요.')
+      setAnswer('사진을 보내는 중이에요…')
+      const r = (await conn.current?.photo(src)) ?? 'closed'
+      setAnswer(r === 'got' ? 'TV가 사진을 받았어요.' : r === 'late' ? '보냈는데 TV가 받았다는 답이 없어요. TV 화면과 같은 방인지 확인해 주세요.' : 'TV와 연결되지 않았어요.')
     } catch {
       setAnswer('이 사진은 보낼 수 없어요. 다른 사진으로 해 보세요.')
     }

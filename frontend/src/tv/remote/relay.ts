@@ -55,8 +55,8 @@ export function installRelay(tv, remote, win = window) {
       if (!m || typeof m !== 'object') return
       if (m.type === 'relay.peers') { r.phones = m.data && m.data.remote; show(); tv.buddyRetry(r.phones); return }
       if (m.type === 'buddy.ack') { tv.buddyGot(m.data && m.data.id); return }   // 폰이 TV 가 보낸 글을 받음
-      if (m.type === 'buddy.photo') { tv.albumAdd(m.data); return }               // 폰이 보낸 사진 → 우리 집 동물 앨범
-      if (['buddy.note', 'ui.ready', 'voice.reply'].includes(m.type)) return       // 같은 방의 폰·다른 TV 가 보낸 것
+      if (m.type === 'buddy.photo') { const ok = tv.albumAdd(m.data); if (open(r)) r.ws.send(msg('buddy.photo.ack', { id: m.id, ok: !!ok })); return }   // 폰이 보낸 사진 → 도감(열려 있으면)·앨범. 받았다고 폰에 알림
+      if (['buddy.note', 'buddy.photo.ack', 'ui.ready', 'voice.reply'].includes(m.type)) return       // 같은 방의 폰·다른 TV 가 보낸 것
       const b = m.type === 'remote.press' && m.data && m.data.button
       if (typeof b === 'string') remote.press(RELAY_NAME[b] || b)
       else remote.fromOutside(m)
