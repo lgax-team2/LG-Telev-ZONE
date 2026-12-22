@@ -57,7 +57,9 @@ export function svAll(st, mpPlace = () => null, mpHead = () => '') {
   const now = nowItem(st, mpPlace, mpHead), real = (st.svPlaces || []).filter((p, i, a) => a.findIndex(q => q.name === p.name) === i).map(placeItem)   // 12/21: 같은 곳 두 줄이면 한 칸
   const list = [...(now ? [now] : []), ...real.filter(r => !now || r.name !== now.name)]
   if (!list.length) return SV_DEF
-  return list.some(x => x.tag === '요리') ? list : [...list, SV_DEF[1]]   // 요리 예시는 시연용으로 늘 한 칸
+  // 12/22 사용자: 다른 곳을 저장해도 예시 두 칸(포지타노·밤 티라미수)은 안 사라짐. 무료 3칸 안에 보이게 최근 것 하나 바로 뒤에
+  const ex = SV_DEF.filter(d => !list.some(x => x.name === d.name))
+  return [...list.slice(0, SV_FREE - ex.length), ...ex, ...list.slice(SV_FREE - ex.length)]
 }
 
 // 12/15 사용자: 기본 = 저장한 것 2개(최근 것) 그대로. 위 토글 = ZONE 기능 주제 (여행·요리 = 저장한 것만, 나머지 = 그 기능 바로 열기 칸)

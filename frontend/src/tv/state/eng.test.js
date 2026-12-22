@@ -133,7 +133,7 @@ describe('직접 시청 보호·제안 = 서버 watch API 연결 (12/15)', () =>
 })
 
 describe('채널 1분 5번 넘김 = 취향 더하기·넓히기 카드 (12/15 사용자)', () => {
-  it('서버가 browsing 을 주면 한 줄 제안 대신 07 카드', async () => {
+  it('서버가 browsing 을 줘도 이 화면에서 5번 넘기기 전엔 안 뜨고, 5번째에 07 카드 (12/22 사용자)', async () => {
     const calls = []
     const tv = createTv({ zapi: 'demo1', fetchJson: async (u, o) => {
       calls.push([u, o && o.body]); if (u.includes('/tv/plan')) return structuredClone(PLAN); if (u.includes('/tv/setup')) return { genres: [] }
@@ -141,9 +141,10 @@ describe('채널 1분 5번 넘김 = 취향 더하기·넓히기 카드 (12/15 �
       throw new Error('없음') } })
     press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
     await flush(); await flush()
+    for (let i = 0; i < 4; i++) { tv.side('chDown'); await flush(); await flush(); expect(tv.state().screen).toBe('s03'); expect(tv.view().wsug).toBeFalsy() }
     tv.side('chDown'); await flush(); await flush()
     expect(tv.state().screen).toBe('s07'); expect(tv.view().wsug).toBeFalsy()
-    expect(calls.filter(([u]) => u.includes('/watch/event')).map(([, b]) => b.kind)).toEqual(['channel', 'suggest_shown'])
+    expect(calls.filter(([u]) => u.includes('/watch/event')).map(([, b]) => b.kind)).toEqual(Array(5).fill('channel'))
   })
 })
 
@@ -156,7 +157,7 @@ describe('채널 넘김 취향 카드는 하루 한 번 (12/21 사용자)', () =
       throw new Error('없음') } })
     press(tv, 'ok', 'ok', 'up', 'ok', 'up', 'ok')
     await flush(); await flush()
-    tv.side('chDown'); await flush(); await flush()
+    for (let i = 0; i < 5; i++) { tv.side('chDown'); await flush(); await flush() }
     expect(tv.state().screen).toBe('s07')
     expect(tasteTarget(tv.view(), 'wider')).not.toBe(tasteTarget(tv.view(), 'deeper'))   // 12/21 사용자: 두 칸에 같은 방송 X
     tv.side('back'); await flush()
