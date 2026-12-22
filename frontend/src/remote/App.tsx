@@ -60,6 +60,21 @@ async function shrink(file: File): Promise<string> {
   return out
 }
 
+// 12/22: 폰 페이지 안에서 바로 찍은 화면(video)을 줄여 data URL 로 (카메라 앱으로 나가지 않음 → 그 사이 페이지가 새로고침돼 사진이 사라지는 일 없음)
+function shrinkVideo(v: HTMLVideoElement): string {
+  const w = v.videoWidth, h = v.videoHeight
+  if (!w || !h) throw new Error('no frame')
+  const k = Math.min(1, 720 / Math.max(w, h))
+  const c = document.createElement('canvas')
+  c.width = Math.round(w * k)
+  c.height = Math.round(h * k)
+  c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
+  let q = 0.72
+  let out = c.toDataURL('image/jpeg', q)
+  while (out.length > 180_000 && q > 0.35) out = c.toDataURL('image/jpeg', (q -= 0.12))
+  return out
+}
+
 // 글 속 주소는 누를 수 있게 (나들이 계획의 지도 주소)
 function Lines({ text }: { text: string }) {
   return (
@@ -125,18 +140,64 @@ export default function App() {
   }, [shot])
 
   // 사진 고르기 → 줄여서 TV 의 '우리 집 동물 앨범'으로
+  // 줄인 사진(data URL) → TV
+  const sendSrc = async (src: string) => {
+    setHeard('')
+    setAnswer('사진을 보내는 중이에요…')
+    setShot(null)
+    const r = (await conn.current?.photo(src)) ?? 'closed'
+    // 12/21: 끊겨 있어도 다시 붙는 대로 TV 가 받을 때까지 계속 보냄(최대 1분) → 실패는 1분 뒤에만
+    setAnswer(r === 'got' ? 'TV가 사진을 받았어요.' : r === 'late' ? '1분 동안 보냈는데 TV가 받았다는 답이 없어요. TV 화면이 켜져 있고 주소의 방(room)이 같은지 확인해 주세요.' : '1분 동안 TV와 연결되지 않았어요. 인터넷을 확인하고 다시 찍어 주세요.')
+  }
   const sendPhoto = async (f: File | undefined) => {
+    camWait.current = 0
     if (!f) return
+    setAnswer('사진을 받았어요. 보낼 준비 중이에요…')
     try {
-      const src = await shrink(f)
-      setHeard('')
-      setAnswer('사진을 보내는 중이에요…')
-      setShot(null)
-      const r = (await conn.current?.photo(src)) ?? 'closed'
-      // 12/21: 끊겨 있어도 다시 붙는 대로 TV 가 받을 때까지 계속 보냄(최대 1분) → 실패는 1분 뒤에만
-      setAnswer(r === 'got' ? 'TV가 사진을 받았어요.' : r === 'late' ? '1분 동안 보냈는데 TV가 받았다는 답이 없어요. TV 화면이 켜져 있고 주소의 방(room)이 같은지 확인해 주세요.' : '1분 동안 TV와 연결되지 않았어요. 인터넷을 확인하고 다시 찍어 주세요.')
+      await sendSrc(await shrink(f))
     } catch {
       setAnswer('이 사진은 보낼 수 없어요. 다른 사진으로 해 보세요.')
+    }
+  }
+
+  // 12/22 사용자 실제 폰: 카메라 앱으로 나갔다 오면 사진이 안 옴 → 폰 페이지 안에서 카메라를 띄워 찍음. 카메라를 못 쓰면(권한 거부 등) 예전처럼 카메라 앱
+  const [camOn, setCamOn] = useState(false)
+  const video = useRef<HTMLVideoElement | null>(null)
+  const stream = useRef<MediaStream | null>(null)
+  const camStop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCamOn(false) }
+  // 카메라 앱으로 나갔다 왔는데 사진이 안 들어오면(브라우저가 놓침) 그렇다고 알려 줌
+  const camWait = useRef(0)
+  const camApp = () => { camWait.current = Date.now(); setAnswer('카메라로 찍고 확인을 눌러 주세요.'); cam.current?.click() }
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== 'visible' || !camWait.current) return
+      setTimeout(() => { if (camWait.current) { camWait.current = 0; setAnswer('사진이 안 들어왔어요. 다시 찍거나 앨범에서 골라 주세요.') } }, 4000)
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [])
+  const camStart = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) { camApp(); return }
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
+      stream.current = st
+      setCamOn(true)
+    } catch {
+      camApp()   // 권한 거부·카메라 없음 → 카메라 앱
+    }
+  }
+  useEffect(() => {
+    if (camOn && video.current && stream.current) { video.current.srcObject = stream.current; void video.current.play().catch(() => {}) }
+  }, [camOn])
+  useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), [])
+  const snap = () => {
+    const v = video.current
+    try {
+      const src = v ? shrinkVideo(v) : ''
+      camStop()
+      if (src) void sendSrc(src)
+    } catch {
+      setAnswer('화면이 아직 안 나왔어요. 잠깐 뒤 다시 눌러 주세요.')
     }
   }
 
@@ -256,9 +317,19 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black px-6 text-center">
           <strong className="text-[28px] font-bold">TV가 사진을 부탁해요</strong>
           <span className="text-[22px] text-white/85">도감에 넣을 꽃이나 동물을 찍어 주세요.</span>
-          <button className="h-[120px] w-full max-w-[320px] rounded-[20px] bg-accent text-[30px] font-bold active:bg-accent-press" onClick={() => cam.current?.click()}>찍기</button>
+          <button className="h-[120px] w-full max-w-[320px] rounded-[20px] bg-accent text-[30px] font-bold active:bg-accent-press" onClick={() => void camStart()}>찍기</button>
           <button className="rounded-full bg-chip px-6 py-3 text-[18px] font-semibold" onClick={() => file.current?.click()}>앨범에서 고르기</button>
           <button className="text-[16px] text-white/60 underline" onClick={() => { conn.current?.shotDone(shot.id); setShot(null) }}>나중에</button>
+        </div>
+      )}
+      {camOn && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-black">
+          <video ref={video} className="min-h-0 flex-1 object-cover" playsInline muted autoPlay />
+          <div className="flex items-center justify-around gap-4 px-6 py-6">
+            <button className="rounded-full bg-chip px-6 py-4 text-[20px] font-semibold" onClick={camStop}>취소</button>
+            <button aria-label="찍기" className="size-[96px] rounded-full border-[6px] border-white bg-accent active:bg-accent-press" onClick={snap} />
+            <span className="w-[88px]" />
+          </div>
         </div>
       )}
       {/* 눌러서 말하기 */}
