@@ -347,6 +347,7 @@ REGION_PHOTOS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("그리스", "산토리니", "아테네", "메테오라", "아크로폴리스"), "greece.jpg"),
     (("체코", "프라하"), "czech.jpg"),
     (("네덜란드", "암스테르담", "델프트"), "delft.jpg"),
+    (("베니스",), "rome.jpg"),
     (("프랑스", "파리", "니스", "리옹", "몽생미셸", "생말로"), "paris.jpg"),
     (("아일랜드", "더블린", "스코틀랜드", "에든버러", "영국", "런던"), "ireland.jpg"),
     (("스위스", "알프스", "루체른", "오스트리아", "독일", "뮌헨", "돌로미티"), "dolomiti.jpg"),
@@ -408,8 +409,9 @@ def region_photo(name: str, region: str = "") -> str:
     text = f"{name} {region}".replace(" ", "")
     pick = next((f for keys, f in REGION_PHOTOS if any(k in text for k in keys)), "")
     if not pick:
-        abroad = bool(region.strip()) and not any(k in region for k in _KOREA)
-        pick = ABROAD_PHOTO if abroad else HOME_PHOTO
+        # 12/22: 지역을 모르는 곳(그린란드 등)에 지리산 사진이 붙던 것 → 국내라고 확인된 곳만 국내 사진, 모르면 특정 장소가 아닌 하늘 사진
+        home = any(k in text for k in _KOREA) or bool(re.search(r"[가-힣][시군구]$", region.strip()))
+        pick = HOME_PHOTO if home else ABROAD_PHOTO
     return pick if pick in credits() else ""
 
 

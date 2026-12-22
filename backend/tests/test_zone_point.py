@@ -381,3 +381,6 @@ def test_region_photos_for_asia_and_unknown_abroad():
     assert pointbook.region_photo("증도", "전남 신안") == "shinan.jpg"
     assert pointbook.region_photo("어느 마을", "칠레") == "abroad.jpg"  # 나라를 모르면 특정 나라가 아닌 사진
     assert "AI 생성 예시" in pointbook.place_photo("왓아룬", "태국")[1]
+    for n in ("그린란드", "아이슬란드", "스페인", "인도"):  # 12/22: 지역 글이 비어도 해외에 지리산 사진 X
+        assert pointbook.region_photo(n) == "abroad.jpg"
+    assert pointbook.region_photo("어느 마을", "전북") == "jeonju.jpg"
