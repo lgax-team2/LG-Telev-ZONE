@@ -224,7 +224,9 @@ export function createTv({ setTimer = setTimeout, clearTimer = clearTimeout, zap
     // 12/17: 영상이 편성 칸보다 짧아 먼저 끝났으면(칸 길이를 아는 방송) 채널을 넘기지 않고 같은 영상을 처음부터 다시 틂
     const slot = durOf(snapshot.prog)
     if (slot > 3 && snapshot.playAt && (Date.now() - snapshot.playAt) / 6e4 < slot - 1 && ytReplay()) return
-    if (snapshot.fromZone) {
+    // 12/22: ZONE 사이 짧은 영상(3분 이하)이 끝나도 취향 카드가 떴음 → 본 방송이 끝났을 때만 물음
+    if (snapshot.fromZone && slot > 0 && slot <= 3) nextInZone('')
+    else if (snapshot.fromZone) {
       lastApi = 'GET /api/zones/{senior_id}/{ref}/taste/ask?program_id=…&watched_min=60 → ask'
       const no = snapshot.askOff ? '‘묻지 않기’를 켜 두셔서 묻지 않아요.' : snapshot.askDone ? '오늘은 이미 고르셔서 그대로 이어 볼게요.' : snapshot.skips >= 2 ? '오늘은 두 번 넘기셔서 더 묻지 않아요.' : ''
       if (no) nextInZone(no); else startAsk()

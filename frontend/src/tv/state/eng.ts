@@ -402,8 +402,8 @@ export function makeEngine(c) {
     if (!r) return; ENG.watchMode = r.mode
     const g = r.suggest, s = st(); if (!g || ENG.sugSeen.has(g.id) || s.s !== 's03') return
     ENG.sugSeen.add(g.id)
-    if (g.kind === 'browsing' && Date.now() - (ENG.browseAt || 0) < 120000) return   // 화면이 방금 띄움 → 늦게 온 서버 제안은 버림
-    if (g.kind === 'browsing' && c.browseAsk && c.browseAsk()) { watchEvent('suggest_shown', { ref: g.id }, true); return }
+    // 12/22: 서버는 새로고침 전·다른 화면에서 넘긴 것까지 세어 한 번만 넘겨도 카드가 떴음 → 카드는 이 화면이 센 5번(위 hops)만 따름
+    if (g.kind === 'browsing') return
     const title = g.slot ? engShort(g.slot.title) : ENG.hero ? ENG.hero.title : ''
     const text = g.slot || !title ? g.text : g.text.replace('오늘 편성표 방송', `‘${title}’`)
     s.wsug = { id: g.id, kind: g.kind, text, title, until: Date.now() + 15000 }
